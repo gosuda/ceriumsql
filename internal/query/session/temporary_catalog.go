@@ -1,0 +1,461 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"z.gfire.dev/supersql/internal/controlplane/catalog"
+	"z.gfire.dev/supersql/internal/controlplane/schema"
+	"z.gfire.dev/supersql/internal/model"
+	"z.gfire.dev/supersql/internal/query/bind"
+	"z.gfire.dev/supersql/internal/zpgparse"
+)
+
+const temporarySchemaName = "pg_temp"
+
+func (named *sessionNamedObjects) ensureTemporaryMaps() {
+	if named.temporary == nil {
+		named.temporary = make(map[model.ObjectID]*model.Descriptor)
+		named.temporaryNames = make(map[model.NamespaceName]model.ObjectID)
+	}
+}
+
+func (named *sessionNamedObjects) temporaryDescriptors() []*model.Descriptor {
+	if len(named.temporary) == 0 {
+		return nil
+	}
+	result := make([]*model.Descriptor, 0, len(named.temporary))
+	for _, descriptor := range named.temporary {
+		result = append(result, descriptor)
+	}
+	slices.SortFunc(result, func(left, right *model.Descriptor) int {
+		if left.ID() < right.ID() {
+			return -1
+		}
+		if left.ID() > right.ID() {
+			return 1
+		}
+		return 0
+	})
+	return result
+}
+
+func (named *sessionNamedObjects) setTemporary(descriptor *model.Descriptor) error {
+	if descriptor == nil {
+		return model.ErrInvalidDescriptor
+	}
+	named.ensureTemporaryMaps()
+	before := named.temporary[descriptor.ID()]
+	if conflict := named.temporaryNames[descriptor.Name()]; conflict != 0 && conflict != descriptor.ID() {
+		return &model.Error{Code: "42P07", Message: "temporary relation already exists"}
+	}
+	named.temporaryChanges = append(named.temporaryChanges, temporaryCatalogChange{before: before, after: descriptor})
+	if before != nil && before.Name() != descriptor.Name() {
+		delete(named.temporaryNames, before.Name())
+	}
+	named.temporary[descriptor.ID()] = descriptor
+	named.temporaryNames[descriptor.Name()] = descriptor.ID()
+	return nil
+}
+
+func (named *sessionNamedObjects) dropTemporary(descriptor *model.Descriptor) error {
+	if descriptor == nil || named.temporary[descriptor.ID()] == nil {
+		return model.ErrInvalidDescriptor
+	}
+	before := named.temporary[descriptor.ID()]
+	named.temporaryChanges = append(named.temporaryChanges, temporaryCatalogChange{before: before})
+	delete(named.temporary, descriptor.ID())
+	delete(named.temporaryNames, before.Name())
+	return nil
+}
+
+func (named *sessionNamedObjects) rollbackTemporary(mark int) {
+	if mark < 0 || mark > len(named.temporaryChanges) {
+		return
+	}
+	for i := len(named.temporaryChanges) - 1; i >= mark; i-- {
+		change := named.temporaryChanges[i]
+		if change.after != nil {
+			delete(named.temporary, change.after.ID())
+			delete(named.temporaryNames, change.after.Name())
+		}
+		if change.before != nil {
+			named.temporary[change.before.ID()] = change.before
+			named.temporaryNames[change.before.Name()] = change.before.ID()
+		}
+	}
+	clear(named.temporaryChanges[mark:])
+	named.temporaryChanges = named.temporaryChanges[:mark]
+}
+
+func (named *sessionNamedObjects) finishTemporary(committed bool) {
+	if !committed {
+		named.rollbackTemporary(0)
+	}
+	clear(named.temporaryChanges)
+	named.temporaryChanges = named.temporaryChanges[:0]
+	clear(named.temporaryMarks)
+	named.temporaryMarks = named.temporaryMarks[:0]
+}
+
+func (named *sessionNamedObjects) applyTemporaryCommand(bound *bind.BoundObjectCommand) error {
+	mark := len(named.temporaryChanges)
+	for _, descriptor := range bound.Drops() {
+		if err := named.dropTemporary(descriptor); err != nil {
+			named.rollbackTemporary(mark)
+			return err
+		}
+	}
+	for _, update := range bound.Updates() {
+		if err := named.setTemporary(update.Next); err != nil {
+			named.rollbackTemporary(mark)
+			return err
+		}
+	}
+	for _, descriptor := range bound.Creates() {
+		if err := named.setTemporary(descriptor); err != nil {
+			named.rollbackTemporary(mark)
+			return err
+		}
+	}
+	return nil
+}
+
+func (named *sessionNamedObjects) applyTemporaryDeclaration(bound *bind.BoundDeclaration) error {
+	if bound == nil || bound.Existing() != nil {
+		return model.ErrInvalidDescriptor
+	}
+	mark := len(named.temporaryChanges)
+	for _, update := range bound.Updates() {
+		current := named.temporary[update.Base.ID()]
+		if current == nil || current.Version() != update.Base.Version() || update.Next.Version() != update.Base.Version()+1 {
+			named.rollbackTemporary(mark)
+			return model.ErrInvalidDescriptor
+		}
+		if err := named.setTemporary(update.Next); err != nil {
+			named.rollbackTemporary(mark)
+			return err
+		}
+	}
+	for _, descriptor := range bound.Descriptors() {
+		if err := named.setTemporary(descriptor); err != nil {
+			named.rollbackTemporary(mark)
+			return err
+		}
+	}
+	return nil
+}
+
+func addTemporaryOverlay(snapshot *catalog.CatalogSnapshot, named *sessionNamedObjects) error {
+	if snapshot == nil || named == nil {
+		return nil
+	}
+	return snapshot.AddSessionOverlay(named.temporaryDescriptors())
+}
+
+func (transactions *Transactions) ensureTemporarySchema(ctx context.Context, options *bind.CreateDeclarationOptions) error {
+	transactions.named.ensureTemporaryMaps()
+	name := model.NamespaceName{Kind: model.ObjectSchema, Name: temporarySchemaName}
+	if id := transactions.named.temporaryNames[name]; id != 0 && transactions.named.temporary[id] != nil {
+		return nil
+	}
+	id, oid, err := options.Identities.AllocateDeclarationIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	descriptor, err := model.NewDescriptor(ctx, model.DescriptorSpec{ID: id, OID: oid, Name: name, Version: 1, State: model.StatePublic, Schema: &model.SchemaMetadata{Owner: options.Owner}}, options.Descriptors)
+	if err != nil {
+		return err
+	}
+	return transactions.named.setTemporary(descriptor)
+}
+
+func temporaryObjectNode(node *zpgparse.Node) bool {
+	if node == nil {
+		return false
+	}
+	if create := node.GetCreateStmt(); create != nil && create.Relation != nil {
+		return create.Relation.Relpersistence == "t"
+	}
+	if create := node.GetCreateTableAsStmt(); create != nil && create.Into != nil && create.Into.Rel != nil {
+		return create.Into.Rel.Relpersistence == "t"
+	}
+	if create := node.GetViewStmt(); create != nil && create.View != nil {
+		return create.View.Relpersistence == "t"
+	}
+	if create := node.GetCreateSeqStmt(); create != nil && create.Sequence != nil {
+		return create.Sequence.Relpersistence == "t"
+	}
+	return false
+}
+
+func qualifyTemporaryObject(node *zpgparse.Node) error {
+	if create := node.GetCreateStmt(); create != nil && create.Relation != nil {
+		if create.Relation.Schemaname != "" && create.Relation.Schemaname != temporarySchemaName {
+			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
+		}
+		create.Relation.Schemaname = temporarySchemaName
+		return nil
+	}
+	if create := node.GetCreateTableAsStmt(); create != nil && create.Into != nil && create.Into.Rel != nil {
+		if create.Into.Rel.Schemaname != "" && create.Into.Rel.Schemaname != temporarySchemaName {
+			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
+		}
+		create.Into.Rel.Schemaname = temporarySchemaName
+		return nil
+	}
+	if create := node.GetViewStmt(); create != nil && create.View != nil {
+		if create.View.Schemaname != "" && create.View.Schemaname != temporarySchemaName {
+			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
+		}
+		create.View.Schemaname = temporarySchemaName
+		return nil
+	}
+	if create := node.GetCreateSeqStmt(); create != nil && create.Sequence != nil {
+		if create.Sequence.Schemaname != "" && create.Sequence.Schemaname != temporarySchemaName {
+			return &model.Error{Code: "42P16", Message: "temporary sequence cannot be created in a permanent schema"}
+		}
+		create.Sequence.Schemaname = temporarySchemaName
+		return nil
+	}
+	return errors.New("temporary object statement is invalid")
+}
+
+func (transactions *Transactions) stageTemporarySequenceDrops(ctx context.Context, descriptors []*model.Descriptor) error {
+	for _, descriptor := range descriptors {
+		spec, err := descriptor.Spec(ctx)
+		if err != nil {
+			return err
+		}
+		if spec.Sequence == nil || spec.Sequence.Persistence != "t" || spec.Sequence.Incarnation == 0 {
+			continue
+		}
+		index, err := transactions.sequences.reserve(schema.SequenceIncarnation(spec.Sequence.Incarnation))
+		if err != nil {
+			return err
+		}
+		transactions.sequences.changes[index].published = true
+	}
+	return nil
+}
+
+func (named *sessionNamedObjects) temporaryClosure(ctx context.Context, root model.ObjectID) ([]*model.Descriptor, error) {
+	selected := map[model.ObjectID]bool{root: true}
+	changed := true
+	for changed {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		changed = false
+		for id, descriptor := range named.temporary {
+			if selected[id] {
+				continue
+			}
+			spec, err := descriptor.Spec(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, dependency := range spec.Dependencies {
+				if selected[dependency.Object] {
+					selected[id] = true
+					changed = true
+					break
+				}
+			}
+		}
+	}
+	result := make([]*model.Descriptor, 0, len(selected))
+	for id := range selected {
+		if descriptor := named.temporary[id]; descriptor != nil {
+			result = append(result, descriptor)
+		}
+	}
+	slices.SortFunc(result, func(left, right *model.Descriptor) int {
+		if left.ID() > right.ID() {
+			return -1
+		}
+		if left.ID() < right.ID() {
+			return 1
+		}
+		return 0
+	})
+	return result, nil
+}
+
+func (transactions *Transactions) applyTemporaryCommitActions(ctx context.Context) error {
+	options := transactions.named.temporaryOptions
+	if options == nil || len(transactions.named.temporary) == 0 {
+		return nil
+	}
+	return transactions.routineAtomicStatement(ctx, func(statement context.Context) (statementErr error) {
+		mark := len(transactions.named.temporaryChanges)
+		defer func() {
+			if statementErr != nil {
+				transactions.named.rollbackTemporary(mark)
+			}
+		}()
+		current := transactions.named.temporaryDescriptors()
+		var drops []*model.Descriptor
+		var admissions []*model.Descriptor
+		var retired []*model.Descriptor
+		dropped := make(map[model.ObjectID]bool)
+		for _, descriptor := range current {
+			spec, err := descriptor.SpecWithin(statement, options.Binding.Descriptors)
+			if err != nil {
+				return err
+			}
+			if spec.Table == nil || spec.Table.Persistence != "t" {
+				continue
+			}
+			switch spec.Table.OnCommit {
+			case "", "preserve":
+				continue
+			case "drop":
+				closure, err := transactions.named.temporaryClosure(statement, descriptor.ID())
+				if err != nil {
+					return err
+				}
+				for _, child := range closure {
+					if !dropped[child.ID()] {
+						dropped[child.ID()] = true
+						drops = append(drops, child)
+					}
+				}
+			case "delete":
+				nextSpec := spec
+				if nextSpec.Version == ^uint64(0) || nextSpec.Physical.Generation == ^uint64(0) {
+					return model.ErrInvalidDescriptor
+				}
+				nextSpec.Version++
+				nextSpec.Physical.Generation++
+				next, err := model.NewDescriptor(statement, nextSpec, options.Binding.Descriptors)
+				if err != nil {
+					return err
+				}
+				if err := transactions.named.setTemporary(next); err != nil {
+					return err
+				}
+				admissions = append(admissions, next)
+				retired = append(retired, descriptor)
+				for _, indexID := range spec.Table.Indexes {
+					baseIndex := transactions.named.temporary[indexID]
+					if baseIndex == nil {
+						return model.ErrInvalidDescriptor
+					}
+					indexSpec, err := baseIndex.SpecWithin(statement, options.Binding.Descriptors)
+					if err != nil {
+						return err
+					}
+					if indexSpec.Version == ^uint64(0) || indexSpec.Physical.Generation == ^uint64(0) {
+						return model.ErrInvalidDescriptor
+					}
+					indexSpec.Version++
+					indexSpec.Physical.Generation++
+					for i := range indexSpec.Dependencies {
+						if indexSpec.Dependencies[i].Object == descriptor.ID() {
+							indexSpec.Dependencies[i].Version = next.Version()
+						}
+					}
+					nextIndex, err := model.NewDescriptor(statement, indexSpec, options.Binding.Descriptors)
+					if err != nil {
+						return err
+					}
+					if err := transactions.named.setTemporary(nextIndex); err != nil {
+						return err
+					}
+					admissions = append(admissions, nextIndex)
+					retired = append(retired, baseIndex)
+				}
+				rowTypeID := spec.Table.RowType
+				if rowTypeID != 0 {
+					baseRow := transactions.named.temporary[rowTypeID]
+					if baseRow == nil {
+						return model.ErrInvalidDescriptor
+					}
+					rowSpec, err := baseRow.SpecWithin(statement, options.Binding.Descriptors)
+					if err != nil || rowSpec.Type == nil {
+						return model.ErrInvalidDescriptor
+					}
+					baseArray := transactions.named.temporary[rowSpec.Type.Array]
+					if baseArray == nil {
+						return model.ErrInvalidDescriptor
+					}
+					nextRow, nextArray, err := model.NextImplicitRelationRowTypes(statement, next, baseRow, baseArray, baseArray.Name().Name, options.Binding.Descriptors)
+					if err != nil {
+						return err
+					}
+					if err := transactions.named.setTemporary(nextRow); err != nil {
+						return err
+					}
+					if err := transactions.named.setTemporary(nextArray); err != nil {
+						return err
+					}
+				}
+			default:
+				return model.ErrInvalidDescriptor
+			}
+		}
+		for _, descriptor := range drops {
+			if err := transactions.named.dropTemporary(descriptor); err != nil {
+				return err
+			}
+		}
+		if err := transactions.stageTemporarySequenceDrops(statement, drops); err != nil {
+			return err
+		}
+		retirements := append(objectDescriptorRetirements(retired), objectDescriptorRetirements(drops)...)
+		if err := transactions.acquireObjectRetirement(statement, retirements); err != nil {
+			return err
+		}
+		if len(admissions) != 0 {
+			if err := transactions.admitTemporaryDescriptors(statement, admissions, *options); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (transactions *Transactions) admitTemporaryDescriptors(ctx context.Context, descriptors []*model.Descriptor, options ObjectCommandOptions) error {
+	view, err := transactions.transaction.ReadView(ctx, options.Dependencies)
+	if err != nil {
+		return err
+	}
+	store := transactions.sequences.config.Catalog
+	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
+	if err != nil {
+		return errors.Join(err, view.Close())
+	}
+	err = func() error {
+		if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
+			return err
+		}
+		columns := options.Columns
+		columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		columns.Temporal = transactions.temporal
+		_, err := admitDeclaration(ctx, transactions.transaction, snapshot, descriptors, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+		return err
+	}()
+	return errors.Join(err, snapshot.Close(), view.Close())
+}
+
+func (transactions *Transactions) discardSessionTemporary(ctx context.Context) error {
+	descriptors := transactions.named.temporaryDescriptors()
+	if len(descriptors) == 0 {
+		return nil
+	}
+	if err := transactions.stageTemporarySequenceDrops(ctx, descriptors); err != nil {
+		return err
+	}
+	if err := transactions.acquireObjectRetirement(ctx, objectDescriptorRetirements(descriptors)); err != nil {
+		return err
+	}
+	for _, descriptor := range descriptors {
+		if err := transactions.named.dropTemporary(descriptor); err != nil {
+			return err
+		}
+	}
+	transactions.named.temporaryOptions = nil
+	return nil
+}

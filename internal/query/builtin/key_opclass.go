@@ -1,0 +1,166 @@
+package builtin
+
+import (
+	"context"
+	"fmt"
+
+	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"z.gfire.dev/supersql/internal/model"
+)
+
+var _ storage.IndexKeyEncoder = (*KeyEncoder)(nil)
+
+// ValidateOperatorClassInput checks B-tree input compatibility, not key codec
+// support. PostgreSQL binary coercibility requires a direct implicit binary cast;
+// matching storage kinds or assignment casts are insufficient.
+func ValidateOperatorClassInput(typ model.Type, classID model.OID) error {
+	_, err := lookupKeyOperatorClass(typ, classID)
+	return err
+}
+
+func lookupKeyOperatorClass(typ model.Type, classID model.OID) (OperatorClassInfo, error) {
+	class, ok := LookupOperatorClass(classID)
+	if !ok {
+		return OperatorClassInfo{}, sqlError("42704", fmt.Sprintf("operator class %d does not exist", classID))
+	}
+	if class.Method != "btree" {
+		return OperatorClassInfo{}, sqlError("0A000", fmt.Sprintf("operator class %q does not use B-tree", class.Name))
+	}
+	if rangeKeyGenericInput(typ, class.InputType) {
+		return class, nil
+	}
+	if typ.ID == class.InputType {
+		return class, nil
+	}
+	if class.InputType == 2277 && typ.Storage == model.TypeArray {
+		return class, nil
+	}
+	if class.InputType == 2249 && typ.Storage == model.TypeComposite {
+		return class, nil
+	}
+	cast, ok := LookupCast(typ.ID, class.InputType)
+	if ok && cast.Context == 'i' && cast.Method == 'b' {
+		return class, nil
+	}
+	return OperatorClassInfo{}, sqlError("42804", fmt.Sprintf("operator class %q does not accept data type %d", class.Name, typ.ID))
+}
+
+func (e *KeyEncoder) operatorClassType(typ model.Type) model.Type {
+	layout, declared := e.keyLayout(model.TypeLayout{Type: typ})
+	typ = layout.Type
+	if declared != nil {
+		switch declared.Kind() {
+		case model.TypeKindEnum:
+			typ.ID = 3500
+			return typ
+		case model.TypeKindComposite:
+			typ.ID = 2249
+			return typ
+		case model.TypeKindArray:
+			typ.ID = 2277
+			return typ
+		}
+	}
+	if e != nil && e.informationSchemaTypes != nil {
+		if binding, known := e.informationSchemaTypes.ResolveInformationSchemaType(typ.ID); known && binding.Kind == model.TypeKindArray {
+			typ.ID = 2277
+			return typ
+		}
+	}
+	if family, known := e.rangeFamily(typ.ID); known {
+		if typ.ID == family.Range {
+			typ.ID = 3831
+		} else {
+			typ.ID = 4537
+		}
+	}
+	return typ
+}
+
+func (e *KeyEncoder) keyOrderingEquivalent(source model.Type, input model.TypeID) bool {
+	return KeyOrderingEquivalent(e.operatorClassType(source), input)
+}
+
+// OrderingEquivalent reports whether EncodePrefix's ordering and equality for
+// source match the operator class input, unwrapping declared types the codec
+// resolves. Codec availability and collation are certified separately.
+func (e *KeyEncoder) OrderingEquivalent(source model.Type, input model.TypeID) bool {
+	return e.keyOrderingEquivalent(source, input)
+}
+
+// ValidateOperatorClass certifies the existing EncodePrefix equality and ordering
+// for typ without changing its key representation. It retains no catalog state.
+func (e *KeyEncoder) ValidateOperatorClass(ctx context.Context, layout model.TypeLayout, classID model.OID) error {
+	typ := layout.Type
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if e == nil {
+		return storage.ErrInvalidScanPlan
+	}
+	class, err := lookupKeyOperatorClass(e.operatorClassType(typ), classID)
+	if err != nil {
+		return err
+	}
+	if !keyOperatorClassFamilyEquivalent(class) {
+		return sqlError("0A000", fmt.Sprintf("operator class %q has no equivalent SQL key ordering and equality", class.Name))
+	}
+	if err := e.validateKeyLayout(ctx, layout, 0); err != nil {
+		return fmt.Errorf("operator class %q: %w", class.Name, err)
+	}
+	if !e.keyOrderingEquivalent(typ, class.InputType) {
+		return sqlError("0A000", fmt.Sprintf("operator class %q requires different SQL key ordering or equality for data type %d", class.Name, typ.ID))
+	}
+	if class.KeyType != 0 && class.KeyType != class.InputType {
+		return sqlError("0A000", fmt.Sprintf("operator class %q requires a different SQL key representation", class.Name))
+	}
+	return ctx.Err()
+}
+
+func keyOperatorClassFamilyEquivalent(class OperatorClassInfo) bool {
+	standard, ok := LookupDefaultOperatorClass("btree", class.InputType)
+	if ok && class.Family == standard.Family {
+		return true
+	}
+	// REL_18_4 varlena.c and varchar.c use memcmp followed by length for
+	// pattern comparison, just like their C/POSIX comparators. Both bpchar
+	// comparators trim trailing U+0020 through bcTruelen, as keyTextLength does.
+	// validateKeyType must still certify the encoder's effective collation.
+	switch class.Name {
+	case "text_pattern_ops", "varchar_pattern_ops", "bpchar_pattern_ops":
+		return true
+	default:
+		return false
+	}
+}
+
+// KeyOrderingEquivalent reports identical canonical SQL key equality and order.
+// Codec availability and the operator's collation are checked separately.
+func KeyOrderingEquivalent(source model.Type, input model.TypeID) bool {
+	if rangeKeyGenericInput(source, input) {
+		return true
+	}
+	if source.ID == input {
+		return true
+	}
+	if input == 2277 && source.Storage == model.TypeArray {
+		return source.ID != 30
+	}
+	if input == 2249 && source.Storage == model.TypeComposite {
+		return true
+	}
+	// Binary-compatible does not imply equal ordering: int4 -> oid changes
+	// signedness, and text/varchar -> bpchar discards trailing spaces.
+	switch input {
+	case 25:
+		return source.ID == 1043
+	case 26:
+		return IsOIDType(source.ID)
+	case 869:
+		return source.ID == 650
+	case 1560, 1562:
+		return source.ID == 1560 || source.ID == 1562
+	default:
+		return false
+	}
+}
