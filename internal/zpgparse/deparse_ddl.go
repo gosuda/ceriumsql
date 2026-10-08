@@ -521,6 +521,11 @@ func (w *deparseWriter) alterTableCmd(n *p.AlterTableCmd, alterType bool) {
 		w.text(" ")
 	case "AT_AlterColumnGenericOptions", "AT_GenericOptions":
 		w.genericOptions(n.Def.GetList().GetItems(), true)
+		// Two spaces, not one: genericOptions stops at ')', while the reference
+		// deparser's helper emits ") " and then trims a single trailing space.
+		// Writing two spaces and trimming one keeps the same single space the
+		// reference leaves before a following ", " in a multi-command ALTER
+		// (see testdata/postgresql-18.4.json.gz, foreign_data.sql:406 and :452).
 		w.text("  ")
 	case "AT_AddInherit", "AT_DropInherit":
 		w.relation(n.Def.GetRangeVar(), deparseRelationNormal)

@@ -99,6 +99,50 @@ func TestDeparseWindowFrameExclusion(t *testing.T) {
 	requireDeparsedSQL(t, deparseSelectTree(call), "SELECT sum(v) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW EXCLUDE TIES)")
 }
 
+// TestDeparseAlterColumnGenericOptionsMatchesReference pins the reference
+// spacing of ALTER ... OPTIONS subcommands. The reference deparser appends
+// ") " from its generic-options helper and only then trims a single trailing
+// space, so a non-final OPTIONS subcommand keeps one space before the ", " the
+// command list adds; the port reproduces that by writing two spaces and
+// trimming one. Do not "clean up" the space: it is byte-identical to
+// pg_query_go v6 (v6.2.3-0.20260902212127-e6a9b9881a8b, the oracle that
+// generated testdata/postgresql-18.4.json.gz) and required by
+// TestPostgreSQLCorpusDeparse for src/test/regress/sql/foreign_data.sql:406
+// and :452.
+func TestDeparseAlterColumnGenericOptionsMatchesReference(t *testing.T) {
+	for _, tt := range []struct {
+		sql  string
+		want string
+	}{
+		{
+			sql:  "ALTER FOREIGN TABLE ft ALTER COLUMN c OPTIONS (ADD x '1'), ALTER COLUMN d OPTIONS (SET y '2')",
+			want: "ALTER FOREIGN TABLE ft ALTER COLUMN c OPTIONS (ADD x '1') , ALTER COLUMN d OPTIONS (SET y '2')",
+		},
+		{
+			sql:  "ALTER FOREIGN TABLE ft OPTIONS (ADD x '1'), ALTER COLUMN d OPTIONS (SET y '2')",
+			want: "ALTER FOREIGN TABLE ft OPTIONS (ADD x '1') , ALTER COLUMN d OPTIONS (SET y '2')",
+		},
+		{
+			sql:  "ALTER FOREIGN TABLE ft ALTER COLUMN c OPTIONS (DROP x), ALTER COLUMN d OPTIONS (ADD y '2')",
+			want: "ALTER FOREIGN TABLE ft ALTER COLUMN c OPTIONS (DROP x) , ALTER COLUMN d OPTIONS (ADD y '2')",
+		},
+		{
+			sql:  "ALTER FOREIGN TABLE ft OPTIONS (ADD x '1')",
+			want: "ALTER FOREIGN TABLE ft OPTIONS (ADD x '1')",
+		},
+		{
+			sql:  "ALTER TABLE t ALTER COLUMN c OPTIONS (ADD x '1'), ALTER COLUMN d SET DEFAULT 1",
+			want: "ALTER TABLE t ALTER COLUMN c OPTIONS (ADD x '1') , ALTER COLUMN d SET DEFAULT 1",
+		},
+	} {
+		tree, err := Parse(tt.sql)
+		if err != nil {
+			t.Fatalf("Parse(%q): %v", tt.sql, err)
+		}
+		requireDeparsedSQL(t, tree, tt.want)
+	}
+}
+
 func TestDeparseRejectsAnalyzedExpression(t *testing.T) {
 	tree := deparseSelectTree(&p.Node{Node: &p.Node_FuncExpr{FuncExpr: &p.FuncExpr{Funcid: 42}}})
 	got, err := Deparse(tree)
