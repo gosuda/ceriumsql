@@ -111,3 +111,30 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 ## Verified non-blockers
 
 - `internal/controlplane/schema/index_plan.go` `KeyLayout()` / `relational_policy.go` `cloneConstraintKeys` `panic(err)`: unreachable. Key layouts are validated by `model.NewDescriptor` before use, and the budgets cover the copy.
+
+## Gate evidence
+
+Gate G run on commit `b6fda3d` (worktree clean apart from the conformance
+re-run instrumentation; corpus totals appended when `regress-corpus` completes).
+
+- `go build ./...` → exit 0.
+- `go vet ./...` → clean except 27 generated-scanner `scan.rl:NNN: unreachable
+  code` lines (baseline, excluded).
+- `govulncheck ./...` → `No vulnerabilities found.`
+- `go run ./internal/tools/licensecheck` → exit 0 (no findings).
+- `go run ./internal/tools/docgen -check` → exit 0 after regenerating
+  `docs/reference/{configuration,sql-compatibility}.md` for the
+  `aggregate_or_replace`/`session_state` feature ids (`b6fda3d`).
+- `go generate ./internal/query/bind ./internal/query/builtin` → zero drift.
+- `go get github.com/gosuda/supersql-alpha@b6fda3d` → resolves + downloads
+  (module pinned by commit SHA; verified via SSH insteadOf for the private
+  host).
+- `go test -count=1 -short ./...` → 56 `ok`, 0 `FAIL`.
+- `go test -count=1 -race -short ./...` → 56 `ok`, 0 `FAIL`, no `DATA RACE`.
+- Fuzz smoke (30 s each): `FuzzEncodedBatchFraming` 6.84 M execs PASS,
+  `FuzzDecodeMutation` 6.54 M PASS, `FuzzReverseMVCCVisibility` PASS,
+  `FuzzPAXColumnDecoding` 2.64 M execs PASS — no crashes.
+- `go test -count=1 ./...` (full) → 56 `ok`, 0 `FAIL` (root package 323 s).
+- Conformance (C2): `TestPG184Differential` 114 steps, **0 mismatches**.
+  Regression corpus: re-run in flight (`SUPERSQL_REGRESS_DUMP=/tmp/regressdump2`)
+  — totals + zero-open-P1-clusters verdict appended on completion.
