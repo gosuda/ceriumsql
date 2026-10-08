@@ -166,6 +166,8 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 	var totals regressionCounts
 	byState := make(map[string]int)
 	unsupportedLeaks := 0
+	// The diagnostic is inert unless SUPERSQL_REGRESS_DUMP names a directory.
+	dump := newRegressionDump(t, corpus)
 	for _, name := range files {
 		source, err := os.ReadFile(filepath.Join(corpus, "sql", name+".sql"))
 		if err != nil {
@@ -181,7 +183,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 		var counts regressionCounts
 		broken := false
 		for i, statement := range statements {
-			outcome, state := runRegressionStatement(t, database, statement, unsupported)
+			outcome, state, err := runRegressionStatement(t, database, statement, unsupported)
 			if state != "" {
 				byState[state]++
 			}
@@ -198,6 +200,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 			}
 			if outcome == regFailed && state == "0A000" {
 				unsupportedLeaks++
+				dump.recordLeak(name, statement, err)
 			}
 			if outcome == regFailed && broken && dependentCodes[state] {
 				outcome = regDependent
@@ -206,6 +209,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 			if outcome == regFailed || outcome == regUnsupported || outcome == regExpectedError {
 				broken = true
 			}
+			dump.recordFailure(name, statement, outcome, state, err)
 		}
 		for i := range totals {
 			totals[i] += counts[i]
@@ -225,6 +229,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 	for _, state := range states {
 		t.Logf("%s SQLSTATE %s: %d", corpus, state, byState[state])
 	}
+	dump.write(t, totals, unsupportedLeaks)
 	if totals[regPass] == 0 {
 		t.Fatalf("%s: no statement executed successfully; harness is broken", corpus)
 	}
@@ -258,12 +263,13 @@ var (
 )
 
 // runRegressionStatement executes one scheduled statement and returns its
-// outcome plus the SQLSTATE ("" when the statement succeeded or is a client
-// command).
-func runRegressionStatement(t *testing.T, database *Catalog, statement regStatement, unsupported map[string]bool) (regressionOutcome, string) {
+// outcome, the SQLSTATE ("" when the statement succeeded or is a client
+// command) and the error the engine reported (nil on success and for client
+// commands).
+func runRegressionStatement(t *testing.T, database *Catalog, statement regStatement, unsupported map[string]bool) (regressionOutcome, string, error) {
 	switch statement.kind {
 	case regClientCommand:
-		return regClient, ""
+		return regClient, "", nil
 	case regCopyIn, regCopyOut:
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 		defer cancel()
@@ -273,17 +279,17 @@ func runRegressionStatement(t *testing.T, database *Catalog, statement regStatem
 		} else {
 			_, err = database.CopyTo(ctx, statement.text, io.Discard, CopyOptions{MaxRecordBytes: 1 << 20})
 		}
-		return classifyRegressionError(err, unsupported), regressionSQLState(err)
+		return classifyRegressionError(err, unsupported), regressionSQLState(err), err
 	default:
 		// Statements containing psql variable interpolation need the client
 		// layer; they are not executable engine SQL.
 		if regVarPattern.MatchString(statement.text) {
-			return regClient, ""
+			return regClient, "", nil
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 		defer cancel()
 		_, err := database.Exec(ctx, statement.text, 10000)
-		return classifyRegressionError(err, unsupported), regressionSQLState(err)
+		return classifyRegressionError(err, unsupported), regressionSQLState(err), err
 	}
 }
 
@@ -304,6 +310,200 @@ func classifyRegressionError(err error, unsupported map[string]bool) regressionO
 		return regUnsupported
 	}
 	return regFailed
+}
+
+// regMaxClusterSamples caps the sample statements listed per cluster.
+const regMaxClusterSamples = 3
+
+// regMaxSampleSQL bounds the sample statement text written to the cluster
+// report; the leak report carries the full statement instead.
+const regMaxSampleSQL = 160
+
+// regUnexpectedSuccessMessage clusters statements the reference .out rejected
+// but that this engine executed: they carry no error, so they share one key.
+const regUnexpectedSuccessMessage = "(unexpected success: reference .out expects an error)"
+
+// regClusterKey groups failures by SQLSTATE and the first line of the engine
+// error message, per the C2 triage rule.
+type regClusterKey struct {
+	state   string
+	message string
+}
+
+// regCluster accumulates one failure group's count and sample statements.
+type regCluster struct {
+	count   int
+	samples []string
+}
+
+// regressionDump collects per-corpus failure detail for the C2 triage rule when
+// SUPERSQL_REGRESS_DUMP names a directory. A nil dump is inert, so the default
+// test behavior is unchanged.
+type regressionDump struct {
+	corpusDir string
+	corpus    string
+	dir       string
+	clusters  map[regClusterKey]*regCluster
+	leaks     []string
+}
+
+// newRegressionDump returns the diagnostic sink for one corpus, or nil when
+// SUPERSQL_REGRESS_DUMP is unset.
+func newRegressionDump(t *testing.T, corpus string) *regressionDump {
+	t.Helper()
+	dir := os.Getenv("SUPERSQL_REGRESS_DUMP")
+	if dir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("create regression dump directory %q: %v", dir, err)
+	}
+	return &regressionDump{
+		corpusDir: corpus,
+		corpus:    filepath.Base(corpus),
+		dir:       dir,
+		clusters:  make(map[regClusterKey]*regCluster),
+	}
+}
+
+// regressionErrorMessage splits an engine error into its first message line and
+// the embedded_pg18 exclusion id, when the error carries one.
+func regressionErrorMessage(err error) (string, string) {
+	if err == nil {
+		return "", ""
+	}
+	var typed *model.Error
+	if errors.As(err, &typed) {
+		return firstLine(typed.Message), typed.FeatureID
+	}
+	return firstLine(err.Error()), ""
+}
+
+// firstLine returns the first non-empty, trimmed line of text.
+func firstLine(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+// truncateStatement collapses whitespace and bounds a statement for the sample
+// list; the ellipsis marks truncation.
+func truncateStatement(text string) string {
+	flat := collapseWhitespace(text)
+	runes := []rune(flat)
+	if len(runes) <= regMaxSampleSQL {
+		return flat
+	}
+	return string(runes[:regMaxSampleSQL]) + "…"
+}
+
+// location renders a statement's source position for the report.
+func (dump *regressionDump) location(name string, statement regStatement) string {
+	return filepath.Join(dump.corpusDir, "sql", name+".sql") + ":" + fmt.Sprint(statement.line)
+}
+
+// recordFailure adds one statement whose final outcome is a failure or an
+// unexpected success to its (sqlstate, first message line) cluster.
+func (dump *regressionDump) recordFailure(name string, statement regStatement, outcome regressionOutcome, state string, err error) {
+	if dump == nil || (outcome != regFailed && outcome != regUnexpectedSuccess) {
+		return
+	}
+	message, _ := regressionErrorMessage(err)
+	if outcome == regUnexpectedSuccess {
+		message = regUnexpectedSuccessMessage
+	}
+	key := regClusterKey{state: state, message: message}
+	cluster := dump.clusters[key]
+	if cluster == nil {
+		cluster = &regCluster{}
+		dump.clusters[key] = cluster
+	}
+	cluster.count++
+	if len(cluster.samples) < regMaxClusterSamples {
+		cluster.samples = append(cluster.samples,
+			fmt.Sprintf("%s | %s", dump.location(name, statement), truncateStatement(statement.text)))
+	}
+}
+
+// recordLeak adds one statement that failed with 0A000 without a manifest
+// exclusion id: the hard-fail set the regression gate reports.
+func (dump *regressionDump) recordLeak(name string, statement regStatement, err error) {
+	if dump == nil {
+		return
+	}
+	message, featureID := regressionErrorMessage(err)
+	if featureID == "" {
+		featureID = "(none)"
+	}
+	dump.leaks = append(dump.leaks, fmt.Sprintf(
+		"--- leak %d\nfile: %s\nsqlstate: 0A000\nfeature_id: %s\nmessage: %s\nsql:\n%s\n",
+		len(dump.leaks)+1, dump.location(name, statement), featureID, message, statement.text))
+}
+
+// write emits <dump>/<corpus>-clusters.txt (clusters sorted by count desc) and
+// <dump>/<corpus>-leaks.txt (0A000 statements with no manifest exclusion id).
+func (dump *regressionDump) write(t *testing.T, totals regressionCounts, unsupportedLeaks int) {
+	if dump == nil {
+		return
+	}
+	t.Helper()
+	header := fmt.Sprintf(
+		"# SUPERSQL_REGRESS_DUMP corpus=%s\n# statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d\n",
+		dump.corpus, totals.total(), totals[regPass], totals[regExpectedError], totals[regUnsupported],
+		totals[regDependent], totals[regClient], totals[regUnexpectedSuccess], totals[regFailed])
+
+	keys := make([]regClusterKey, 0, len(dump.clusters))
+	for key := range dump.clusters {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		left, right := dump.clusters[keys[i]], dump.clusters[keys[j]]
+		if left.count != right.count {
+			return left.count > right.count
+		}
+		if keys[i].state != keys[j].state {
+			return keys[i].state < keys[j].state
+		}
+		return keys[i].message < keys[j].message
+	})
+
+	var clusters strings.Builder
+	clusters.WriteString(header)
+	clusters.WriteString(fmt.Sprintf(
+		"# clusters=%d failures=%d (grouped by sqlstate + first line of the engine error message, sorted by count desc)\n",
+		len(keys), totals[regFailed]+totals[regUnexpectedSuccess]))
+	clusters.WriteString("# columns: sqlstate | count | first message line\n")
+	for _, key := range keys {
+		cluster := dump.clusters[key]
+		clusters.WriteString(fmt.Sprintf("%s | %d | %s\n", key.state, cluster.count, key.message))
+		for _, sample := range cluster.samples {
+			clusters.WriteString("    sample: " + sample + "\n")
+		}
+	}
+	clustersPath := filepath.Join(dump.dir, dump.corpus+"-clusters.txt")
+	if err := os.WriteFile(clustersPath, []byte(clusters.String()), 0o644); err != nil {
+		t.Errorf("write cluster report %s: %v", clustersPath, err)
+	}
+
+	var leaks strings.Builder
+	leaks.WriteString(header)
+	leaks.WriteString(fmt.Sprintf(
+		"# leaks=%d (regFailed statements rejected with 0A000 whose FeatureID is not in testdata/postgres/embedded_features.json)\n",
+		len(dump.leaks)))
+	if len(dump.leaks) != unsupportedLeaks {
+		t.Errorf("dump recorded %d leaks but the schedule counted %d", len(dump.leaks), unsupportedLeaks)
+	}
+	for _, leak := range dump.leaks {
+		leaks.WriteString(leak)
+	}
+	leaksPath := filepath.Join(dump.dir, dump.corpus+"-leaks.txt")
+	if err := os.WriteFile(leaksPath, []byte(leaks.String()), 0o644); err != nil {
+		t.Errorf("write leak report %s: %v", leaksPath, err)
+	}
+	t.Logf("%s: dump written to %s (%d clusters, %d leaks)", dump.corpus, dump.dir, len(keys), len(dump.leaks))
 }
 
 // expectedErrorSet locates each statement in the file's reference
