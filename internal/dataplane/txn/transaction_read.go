@@ -169,7 +169,9 @@ func encodeDependencySpan(ctx context.Context, encoder storage.KeyEncoder, targe
 }
 
 func (transaction *Transaction) dependencies(ctx context.Context, supplied []ReadDependency) ([]transactionDependency, uint64, error) {
-	memory := overlayMemory{limit: transaction.viewBytes}
+	// The declared set is copied within what the shared view allowance can still
+	// take; the resulting charge is reserved when the view is created.
+	memory := overlayMemory{limit: transaction.viewSpace.available()}
 	if err := memory.add(uint64(len(supplied)), uint64(unsafe.Sizeof(transactionDependency{}))); err != nil {
 		return nil, 0, errTransactionBudget
 	}
@@ -277,7 +279,7 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 		if err == nil {
 			if len(rowPolicies) != 0 {
 				var extra uint64
-				owned, extra, err = transaction.lockRowPolicyDependencies(operation, owned, rowPolicies, transaction.viewBytes-used)
+				owned, extra, err = transaction.lockRowPolicyDependencies(operation, owned, rowPolicies, transaction.viewSpace.remaining(used))
 				used += extra
 			} else {
 				acquired, err = transaction.lockDependencies(operation, owned, policy)
@@ -291,9 +293,19 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 		}
 		return nil, false, transactionError(err)
 	}
+	// The view retains its dependency set until it closes; the allowance is
+	// shared with the other views the transaction has open.
+	if err := transaction.viewSpace.charge(used); err != nil {
+		transaction.resources.Add(-1)
+		if position.owner != nil {
+			err = errors.Join(err, transaction.manager.locks.rollback(transaction.owner, position))
+		}
+		return nil, false, err
+	}
 	reader, timestamp, err := transaction.snapshot(operation)
 	if err != nil {
 		transaction.resources.Add(-1)
+		transaction.viewSpace.release(used)
 		if position.owner != nil {
 			err = errors.Join(err, transaction.manager.locks.rollback(transaction.owner, position))
 		}
@@ -301,14 +313,15 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 	}
 	if transaction.viewSerial == ^uint64(0) {
 		transaction.resources.Add(-1)
+		transaction.viewSpace.release(used)
 		if position.owner != nil {
-			err = transaction.manager.locks.rollback(transaction.owner, position)
+			err = errors.Join(err, transaction.manager.locks.rollback(transaction.owner, position))
 		}
 		return nil, false, errors.Join(errTransactionBudget, err, reader.Close())
 	}
 	transaction.viewSerial++
 	life, cancel := context.WithCancelCause(transaction.life)
-	view := &transactionView{transaction: transaction, reader: reader, timestamp: timestamp, life: life, cancel: cancel, dependencies: owned, scopedOccurrences: len(rowPolicies) != 0, serial: transaction.viewSerial, used: used, limit: transaction.viewBytes}
+	view := &transactionView{transaction: transaction, reader: reader, timestamp: timestamp, life: life, cancel: cancel, dependencies: owned, scopedOccurrences: len(rowPolicies) != 0, serial: transaction.viewSerial, used: used}
 	view.publicationOwner = transaction.PublicationOwner()
 	transaction.views = append(transaction.views, view)
 	return view, true, nil

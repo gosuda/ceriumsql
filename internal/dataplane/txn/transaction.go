@@ -126,36 +126,37 @@ type transactionTarget struct {
 // Transaction serializes statements. Only synchronous bound-expression calls
 // carrying the active private token can enter the current statement recursively.
 type Transaction struct {
-	manager                                              *Manager
-	id                                                   model.TxnID
-	mode                                                 TransactionMode
-	state                                                atomic.Uint32
-	publications                                         publicationRegistry
-	dataAccessed                                         atomic.Bool
-	gate                                                 chan struct{}
-	life                                                 context.Context
-	cancel                                               context.CancelCauseFunc
-	stopCleanup                                          func() bool
-	cleanupDone                                          chan struct{}
-	owner                                                *lockOwner
-	resolver                                             MutationResolver
-	encoder                                              storage.KeyEncoder
-	log                                                  *mutationLog
-	overlay                                              *Overlay
-	base                                                 storage.SnapshotReader
-	timestamp                                            model.Timestamp
-	maxViews                                             int
-	viewBytes, scratchBytes, metadataLimit, metadataUsed uint64
-	scratchUsed                                          uint64
-	resources                                            atomic.Int64
-	views                                                []*transactionView
-	viewSerial, ordinal                                  uint64
-	rowIdentitySerial                                    uint64
-	targets                                              []transactionTarget
-	marks                                                []*transactionMark
-	statementDepth                                       int
-	result                                               storage.ApplyResult
-	terminalError                                        error
+	manager                                   *Manager
+	id                                        model.TxnID
+	mode                                      TransactionMode
+	state                                     atomic.Uint32
+	publications                              publicationRegistry
+	dataAccessed                              atomic.Bool
+	gate                                      chan struct{}
+	life                                      context.Context
+	cancel                                    context.CancelCauseFunc
+	stopCleanup                               func() bool
+	cleanupDone                               chan struct{}
+	owner                                     *lockOwner
+	resolver                                  MutationResolver
+	encoder                                   storage.KeyEncoder
+	log                                       *mutationLog
+	overlay                                   *Overlay
+	base                                      storage.SnapshotReader
+	timestamp                                 model.Timestamp
+	maxViews                                  int
+	viewSpace                                 viewBudget
+	scratchBytes, metadataLimit, metadataUsed uint64
+	scratchUsed                               uint64
+	resources                                 atomic.Int64
+	views                                     []*transactionView
+	viewSerial, ordinal                       uint64
+	rowIdentitySerial                         uint64
+	targets                                   []transactionTarget
+	marks                                     []*transactionMark
+	statementDepth                            int
+	result                                    storage.ApplyResult
+	terminalError                             error
 }
 
 func (transaction *Transaction) ID() model.TxnID { return transaction.id }

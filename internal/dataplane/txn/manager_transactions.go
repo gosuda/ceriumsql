@@ -43,12 +43,15 @@ func (manager *Manager) Begin(ctx context.Context, options TransactionOptions) (
 		return nil, errMutationLogDirectory
 	}
 	transaction := &Transaction{manager: manager, mode: options.Mode, timestamp: options.Timestamp, maxViews: options.MaxViews, gate: make(chan struct{}, 1), cleanupDone: make(chan struct{})}
-	// Each simultaneous reader owns a fixed share; metadata and statement scratch
-	// cannot borrow from the overlay or the separately spilled commit sequence.
+	// Metadata and statement scratch cannot borrow from the overlay or the
+	// separately spilled commit sequence. The view allowance is shared by the
+	// views that are actually open, not divided by the maximum view count: a
+	// statement's declared read set grows with the catalog, so a single view
+	// must be able to use the whole allowance when it is the only one open.
 	transaction.metadataLimit = options.MemoryBytes / 8
 	transaction.scratchBytes = options.MemoryBytes / 8
-	transaction.viewBytes = options.MemoryBytes / 4 / uint64(options.MaxViews)
-	if transaction.metadataLimit < uint64(unsafe.Sizeof(Transaction{}))+uint64(options.MaxViews)*16+uint64(unsafe.Sizeof(model.PublicationOwner{})) || transaction.viewBytes < 1024 {
+	transaction.viewSpace.limit = options.MemoryBytes / 4
+	if transaction.metadataLimit < uint64(unsafe.Sizeof(Transaction{}))+uint64(options.MaxViews)*16+uint64(unsafe.Sizeof(model.PublicationOwner{})) || transaction.viewSpace.limit < 1024 {
 		return nil, errTransactionBudget
 	}
 	transaction.metadataUsed = uint64(unsafe.Sizeof(Transaction{})) + uint64(options.MaxViews)*16 + uint64(unsafe.Sizeof(model.PublicationOwner{}))

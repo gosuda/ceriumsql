@@ -21,20 +21,67 @@ type ReadView interface {
 }
 
 type transactionView struct {
-	mu                  sync.Mutex
-	transaction         *Transaction
-	publicationOwner    *model.PublicationOwner
-	reader              storage.SnapshotReader
-	timestamp           model.Timestamp
-	life                context.Context
-	cancel              context.CancelCauseFunc
-	closed              atomic.Bool
-	dependencies        []transactionDependency
-	scopedOccurrences   bool
-	serial, used, limit uint64
-	plans               []transactionPlan
-	cursors             []*transactionCursor
-	closeError          error
+	mu                sync.Mutex
+	transaction       *Transaction
+	publicationOwner  *model.PublicationOwner
+	reader            storage.SnapshotReader
+	timestamp         model.Timestamp
+	life              context.Context
+	cancel            context.CancelCauseFunc
+	closed            atomic.Bool
+	dependencies      []transactionDependency
+	scopedOccurrences bool
+	serial, used      uint64
+	plans             []transactionPlan
+	cursors           []*transactionCursor
+	closeError        error
+}
+
+// viewBudget is a transaction's shared allowance for retained read views: each
+// view's declared dependency set plus every scan plan it registers. Views draw
+// from the allowance while they are open and return their charge when they
+// close, so one long view may use the whole allowance while the transaction's
+// total retained view memory stays bounded. Dividing the allowance by the
+// maximum view count instead would reject a single view whose declaration is
+// proportional to the catalog, which is exactly the shape binding produces.
+type viewBudget struct {
+	mu          sync.Mutex
+	limit, used uint64
+}
+
+// available reports the allowance not yet charged to an open view.
+func (budget *viewBudget) available() uint64 {
+	budget.mu.Lock()
+	defer budget.mu.Unlock()
+	return budget.limit - budget.used
+}
+
+// charge reserves bytes for one view; it never waits for another view to close.
+func (budget *viewBudget) charge(bytes uint64) error {
+	budget.mu.Lock()
+	defer budget.mu.Unlock()
+	if bytes > budget.limit-budget.used {
+		return errTransactionBudget
+	}
+	budget.used += bytes
+	return nil
+}
+
+// release returns a view's charge; the caller must have charged the same bytes.
+func (budget *viewBudget) release(bytes uint64) {
+	budget.mu.Lock()
+	defer budget.mu.Unlock()
+	budget.used -= bytes
+}
+
+// remaining reports the allowance left after already charged bytes, saturating
+// at zero so a concurrent view that grew the charge cannot underflow the limit.
+func (budget *viewBudget) remaining(charged uint64) uint64 {
+	available := budget.available()
+	if charged >= available {
+		return 0
+	}
+	return available - charged
 }
 
 type transactionPlan struct {
@@ -176,7 +223,7 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 			request.EncodedSpans = spans
 		} else {
 			for _, span := range request.Spans {
-				encoded, _, err := encodeDependencySpan(operation, view.transaction.encoder, request.Target, request.KeyLayout, span, view.limit-view.used)
+				encoded, _, err := encodeDependencySpan(operation, view.transaction.encoder, request.Target, request.KeyLayout, span, view.transaction.viewSpace.remaining(view.used))
 				if err != nil {
 					return storage.PushdownPlan{}, err
 				}
@@ -193,15 +240,21 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 	if len(view.plans) == cap(view.plans) {
 		registryGrowth = uint64(unsafe.Sizeof(transactionPlan{}))
 	}
-	if overhead+registryGrowth > view.limit-view.used {
+	available := view.transaction.viewSpace.available()
+	if overhead+registryGrowth > available {
 		return storage.PushdownPlan{}, errTransactionBudget
 	}
-	owned, bytes, err := storage.CopyPushdownRequest(operation, request, (view.limit-view.used-overhead-registryGrowth)/3)
+	owned, bytes, err := storage.CopyPushdownRequest(operation, request, (available-overhead-registryGrowth)/3)
 	if err != nil {
 		return storage.PushdownPlan{}, errors.Join(errTransactionBudget, err)
 	}
+	charged := bytes*3 + overhead + registryGrowth
+	if err := view.transaction.viewSpace.charge(charged); err != nil {
+		return storage.PushdownPlan{}, err
+	}
 	plan, err := view.reader.PlanScan(operation, owned)
 	if err != nil {
+		view.transaction.viewSpace.release(charged)
 		return storage.PushdownPlan{}, transactionError(err)
 	}
 	if registryGrowth != 0 {
@@ -209,15 +262,14 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 		copy(plans, view.plans)
 		view.plans = plans
 	}
-	charged := bytes*3 + overhead
-	view.used += charged + registryGrowth
-	view.plans = append(view.plans, transactionPlan{binding: plan.Binding, bytes: charged})
+	view.used += charged
+	view.plans = append(view.plans, transactionPlan{binding: plan.Binding, bytes: charged - registryGrowth})
 	return plan, nil
 }
 
 func (view *transactionView) admittedEncodedSpans(ctx context.Context, request storage.PushdownRequest) ([]storage.EncodedKeySpan, error) {
 	unit := uint64(unsafe.Sizeof(storage.EncodedKeySpan{}))
-	available := view.limit - view.used
+	available := view.transaction.viewSpace.remaining(view.used)
 	headerBudget := available / 2
 	maxParts := int(min(headerBudget/unit, uint64(^uint(0)>>1)))
 	if maxParts == 0 && len(request.Spans) != 0 {
@@ -305,6 +357,7 @@ func (view *transactionView) ReleasePlan(plan storage.PushdownPlan) error {
 		return transactionError(err)
 	}
 	view.used -= view.plans[index].bytes
+	view.transaction.viewSpace.release(view.plans[index].bytes)
 	view.plans = slices.Delete(view.plans, index, index+1)
 	return nil
 }
@@ -360,6 +413,7 @@ func (view *transactionView) Close() error {
 	view.closeError = errors.Join(view.closeError, view.reader.Close())
 	view.reader = nil
 	view.cursors, view.dependencies, view.plans = nil, nil, nil
+	view.transaction.viewSpace.release(view.used)
 	view.used = 0
 	view.closed.Store(true)
 	view.transaction.resources.Add(-1)

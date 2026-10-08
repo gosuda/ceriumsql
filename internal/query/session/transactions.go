@@ -440,6 +440,17 @@ func (transactions *Transactions) begin(ctx context.Context, start TransactionSt
 		return err
 	}
 	options := transactions.options
+	// A transaction retains what every statement in it wrote: normalized
+	// mutations, admitted target metadata and registered scan plans all live
+	// until the transaction ends. The session's work memory is the memory it
+	// already grants one statement, so the transaction budget follows it
+	// upward; a fixed process-wide default smaller than one statement's grant
+	// rejects a long transaction while it is still well inside the session's
+	// declared memory. The composition's configured budget stays the floor so a
+	// deliberately small work_mem cannot make transactions unusable.
+	if memory := uint64(transactions.settings.Resources().EffectiveWorkMemoryBytes); memory > options.MemoryBytes {
+		options.MemoryBytes = memory
+	}
 	// Writes to session-temporary relations resolve their row normalizer from
 	// the session: a temporary descriptor is never published, so the durable
 	// policy chain cannot rebuild it.

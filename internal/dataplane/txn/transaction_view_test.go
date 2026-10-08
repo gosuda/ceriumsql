@@ -165,7 +165,9 @@ func TestManagedReleaseReclaimsOnlyPlanBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view.limit = view.used
+	// The allowance is shared by open views, so exhausting it means giving it no
+	// headroom beyond what this view already holds.
+	transaction.viewSpace.limit = transaction.viewSpace.used
 	if _, err := view.PlanScan(t.Context(), request); !errors.Is(err, errTransactionBudget) {
 		t.Fatalf("full byte budget accepted another plan: %v", err)
 	}
@@ -177,11 +179,11 @@ func TestManagedReleaseReclaimsOnlyPlanBytes(t *testing.T) {
 	if err := view.ReleasePlan(plan); err != nil {
 		t.Fatalf("failed cursor opening retained registration: %v", err)
 	}
-	view.limit--
+	transaction.viewSpace.limit--
 	if _, err := view.PlanScan(t.Context(), request); !errors.Is(err, errTransactionBudget) {
 		t.Fatalf("release refunded retained registry storage: %v", err)
 	}
-	view.limit++
+	transaction.viewSpace.limit++
 	for range 16 {
 		plan, err = view.PlanScan(t.Context(), request)
 		if err != nil {
