@@ -80,7 +80,8 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
 ```
 <Data Directory>/
 ├── manifest                             # Generation run manifest (NSRUN001)
-├── wal.log                              # Append-only Redo WAL (No-Steal policy)
+├── commits/<pos>.wal                    # Per-position commit segments (Redo WAL, No-Steal policy)
+├── runs/base-<gen>.runs                 # Base run manifest (retires covered commit segments)
 ├── <gen>.<run_id>.active.sst            # Active Tier SST (Latest visible versions, PAX v2)
 ├── <gen>.<time_window>.inactive.sst     # Inactive Tier SST (Historical MVCC versions)
 └── ...
@@ -276,7 +277,7 @@ Regular expressions adhere strictly to the Go `regexp` (RE2) engine semantics. B
 SuperSQL intentionally departs from legacy PostgreSQL physical storage mechanisms to guarantee linear performance, memory bounds, and zero-CGO purity:
 
 ### 1. Physical Storage & Heap Tuple Management
-- **`VACUUM`, `VACUUM FULL`, `FREEZE`**: Replaced entirely by NeoSepia's **Active/Inactive Dual-Tier compaction** and monotonic timestamp `GCWatermark` pruning. Invocations of `VACUUM` are safely accepted and mapped to compaction.
+- **`VACUUM`, `VACUUM FULL`, `FREEZE`**: Rejected with `0A000` (feature not supported). NeoSepia's **Active/Inactive Dual-Tier compaction** and monotonic timestamp `GCWatermark` pruning run automatically in a background maintenance loop started by `Open` (configured via `OpenOptions.Maintenance`); no `VACUUM` command is needed or accepted.
 - **`TOAST` & `pglz` Compression**: Replaced by **Out-of-Line Vector Chunk Storage** with 24-byte indirect pointers in the primary PAX block.
 - **Table OIDs & CTID System Columns**: NeoSepia is a pure columnar engine; physical row locations are logical vector offsets rather than static `(block, tuple)` disk pointers.
 

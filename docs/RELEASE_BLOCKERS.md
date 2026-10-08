@@ -13,11 +13,11 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 ## P1
 
-- [ ] **Documented `database/sql` entry point does not exist.**
+- [x] **Documented `database/sql` entry point does not exist.**
   - Location: `README.md` §7.1 (`sql.Open("supersql", "./data_dir")`), `connector.go`.
-  - Evidence: no `sql.Register` anywhere in the repo, so `sql.Open("supersql", …)` fails with `unknown driver "supersql"`. `Driver.Open` always returns `ErrClockRequired` (`connector.go` ~L35-36), so even a registered driver could not open a database.
-  - Fix: register a driver that accepts a DSN, **or** rewrite §7.1 to use `OpenConnector` + `sql.OpenDB`.
-  - Verify: compile and run the README §7.1 snippet unmodified as an example test.
+  - Evidence: no `sql.Register` anywhere in the repo, so `sql.Open("supersql", …)` fails with `unknown driver "supersql"`. `Driver.Open` always returns `ErrClockRequired`, so even a registered driver could not open a database.
+  - Fix: §7.1 now documents the supported path — `OpenConnector` + `sql.OpenDB`, no registry driver, because a certified clock is not expressible in a DSN (plan Assumption 2). The §7.1 snippet is generated verbatim from `example_readme_test.go` (docgen region `readme-example`) and executed as `ExampleOpenConnector`. `export_test.go` exports `NewTestClock` so the external example package uses the deterministic root test clock.
+  - Verify: `go test -count=1 -run '^ExampleOpenConnector$' -v .` → `--- PASS: ExampleOpenConnector (5.96s)`, `ok github.com/gosuda/supersql-alpha` (HEAD 6aed6ca). Pre-fix form still fails: `sql.Open("supersql", "./data_dir")` → `sql: unknown driver "supersql"`.
 
 - [x] **`go test ./...` fails with the default test timeout.**
   - Location: root package `z.gfire.dev/supersql`.
@@ -42,11 +42,11 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: re-check `commitUnresolved()` immediately after `defer manager.sequencer.unlock()`, mirroring `openStrongSnapshot`. New `TestCheckpointSpecRejectsQueuedCommitResolution` (testing/synctest) parks a commit at the gate, queues `CheckpointSpec`, makes the commit indeterminate, asserts `ErrCommitIndeterminate` + zero `SnapshotSpec`.
   - Verify: `go test -race -count=1 ./internal/dataplane/txn/...` passes; failing-before shown via `git stash push internal/dataplane/txn/manager.go` (`checkpoint certified over an unresolved commit`).
 
-- [ ] **Compaction and garbage collection never run in production.**
+- [x] **Compaction and garbage collection never run in production.**
   - Location: `internal/dataplane/storage/api.go` `ScheduleCompaction`, `internal/controlplane/schema/retention.go` `NewRetentionCoordinator` / `Backend.Collect`.
-  - Evidence: no non-test caller of `ScheduleCompaction(` or `NewRetentionCoordinator(` exists; `Open` does not compose a retention coordinator and the public API exposes no maintenance entry point. WAL segments are retired only when a base manifest covers them (`neosepia/backend_maintenance.go` `retireCoveredWAL`), so `commits/` and `runs/` grow without bound, and every `Open` SHA-256s every run file (`neosepia/publish_runs.go` ~L104), making startup cost proportional to the full history.
-  - Fix: compose a retention coordinator and a compaction scheduler in `Open` (background loop bounded by `CompactionConfig`), or expose an explicit maintenance API and document that embedders must call it.
-  - Verify: a long-running test (N commits) shows bounded `commits/` file count and bounded reopen time.
+  - Evidence: no non-test caller of `ScheduleCompaction(` or `NewRetentionCoordinator(` existed; `Open` did not compose a retention coordinator. WAL segments retired only when a base manifest covered them, so `commits/` and `runs/` grew without bound and every `Open` SHA-256ed every run file.
+  - Fix: `Open` now composes a `RetentionCoordinator` and starts a `maintenanceLoop` worker (new `maintenance.go`, `MaintenanceConfig` on `OpenOptions`). The loop probes `Backend.MaintenanceBacklog` (new) on `Interval`; when commit-segment or run-file counts cross `WALThreshold`/`RunThreshold` it runs `RetentionCoordinator.Advance` + `Backend.Collect(Boundary: HistoryFloor)`, capping `MaxRetiredTargets`. `ensureHistoryPolicy` seeds the durable policy row once per `Open`. `Disabled` opts out; `MaintenanceError()` surfaces fatal failures; transient faults (`ErrSnapshotPinned`, `ErrCommitIndeterminate`, `ErrBatchBudget`, `ErrJobLimit`, clock unavailability) retry. `closeAll` joins the loop before protections/manager/backend close. Crash points `maintenanceBeforeBase/AfterBase/AfterState` added to `publishMaintenance`.
+  - Verify: `go test -count=1 -run 'Maintenance' . ./internal/dataplane/storage/neosepia` ok; `SUPERSQL_SOAK=1 go test -run TestCatalogSoakBoundedGrowth -v .` PASS (10,000 inserts, `max commits 1`, `max runs bytes 3011474`, reopen **236ms**); `NEOSEPIA_SOAK=1 go test -run TestNeoSepiaSoakBoundedHistory` PASS (10,000 commits, `commits/ = 16`, reopen **236ms**); real `SIGKILL` recovery `TestMaintenanceSigkillRecovery` PASS (5 iterations, contiguous rows); `TestMaintenanceCrashRecovery` over all four publish boundaries PASS. Failing-before: `git stash push open.go` -> `TestMaintenanceLoopBoundsHistory` build-fails (`unknown field Maintenance`).
 
 - [ ] **Triage open Dependabot alerts.**
   - Evidence: GitHub reports 18 alerts on the default branch (9 critical, 2 high, 6 moderate, 1 low) on push. Local `govulncheck ./...` and `govulncheck -scan module` report no vulnerabilities, so the alerts may be unreachable or outside the Go vuln DB. They have not been inspected.
@@ -90,9 +90,9 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: the two statements are whitelisted in `plpgsqlSuperset` (`postgresql_corpus_test.go`), which asserts only a clean parse; correct `%TYPE` behaviour is pinned by `TestPLpgSQLPercentType`.
   - Status: **waived** — intentional superset, not a defect. Approver: repository owner via plan approval. Documented in README "Known limitations".
 
-- [ ] **README storage description drifts from the implementation.**
-  - Evidence: README describes a single `wal.log` redo log and VACUUM mapping to compaction; the code writes per-position `commits/<pos>.wal` segments and rejects VACUUM with 0A000 (`internal/query/bind/features.go` ~L132-136).
-  - Fix: update README to the actual on-disk layout and supported maintenance commands.
+- [x] **README storage description drifts from the implementation.**
+  - Evidence: README described a single `wal.log` redo log and VACUUM mapping to compaction; the code writes per-position `commits/<pos>.wal` segments and rejects VACUUM with 0A000.
+  - Fix: §3.1 topology now shows `commits/<pos>.wal` and `runs/base-<gen>.runs`; §"Physical Storage" `VACUUM` bullet now states it is rejected with `0A000` and that compaction/GC run automatically in the `Open` maintenance loop (`OpenOptions.Maintenance`).
 
 - [ ] **Materialized views can be created and refreshed but not read.**
   - Evidence: DDL/REFRESH implemented (`internal/query/bind/object_declaration.go` ~L514), but `internal/query/bind/catalog_relation.go` ~L162 still returns `missing("materialized-view scan")`; no test reads a materialized view.
