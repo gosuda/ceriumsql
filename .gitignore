@@ -1,7 +1,3 @@
-# Test data
-testdata/
-**/testdata/**
-
 # Binaries & build artifacts
 *.exe
 *.exe~
@@ -10,6 +6,8 @@ testdata/
 *.dylib
 *.test
 *.out
+# PostgreSQL regression expected outputs are tracked fixtures, not build artifacts
+!testdata/**/expected/*.out
 
 # Data directories generated during runs
 data_dir/

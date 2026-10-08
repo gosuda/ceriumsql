@@ -25,8 +25,9 @@ Trigger output intentionally fixes malformed JSON in the upstream parser. Other 
 ```sh
 CGO_ENABLED=0 go test ./...
 go generate ./...                         # requires Ragel
-python3 tools/regenerate_fixtures.py --check  # requires Python 3.10+ and a C compiler
 ```
+
+Test fixtures under `testdata/` are copied verbatim from `gosuda/pg18_query_go@10d566809991b10ff1182369705c19743e16c155/testdata`.
 
 Tests pass on Go 1.25 and 1.27, including race and pointer-safety checks. AST lint findings remain.
 
