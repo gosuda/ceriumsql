@@ -11,7 +11,7 @@ import (
 // record fails the statement atomically.
 func TestCopyCallerStreams(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

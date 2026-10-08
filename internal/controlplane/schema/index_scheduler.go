@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"z.gfire.dev/supersql/internal/dataplane/txn"
 	"z.gfire.dev/supersql/internal/model"
 )
 
@@ -177,7 +178,10 @@ func (s *IndexJobScheduler) scan(ctx context.Context) (err error) {
 	if _, _, err := s.options.Runner.Protections.Oldest(); err != nil {
 		return err
 	}
-	view, err := s.options.Runner.Manager.CurrentReadView(ctx)
+	view, err := s.options.Runner.Manager.ClosedReadView(ctx)
+	if errors.Is(err, txn.ErrNoClosedFrontier) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,8 @@
 package bind
 
 import (
+	"google.golang.org/protobuf/proto"
+
 	"z.gfire.dev/supersql/internal/model"
 	"z.gfire.dev/supersql/internal/query/builtin"
 	"z.gfire.dev/supersql/internal/query/ir"
@@ -182,12 +184,12 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 	}
 	if n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && n.Lexpr != nil && n.Lexpr.GetRowExpr() != nil && n.Rexpr != nil {
 		if raw := n.Rexpr.GetSubLink(); raw != nil && raw.SubLinkType == zpgparse.SubLinkType_EXPR_SUBLINK {
-			subquery := *raw
+			subquery := proto.Clone(raw).(*zpgparse.SubLink)
 			subquery.SubLinkType = zpgparse.SubLinkType_ROWCOMPARE_SUBLINK
 			subquery.Testexpr = n.Lexpr
 			subquery.OperName = n.Name
 			subquery.Location = n.Location
-			return b.subquery(&subquery, s)
+			return b.subquery(subquery, s)
 		}
 	}
 	if n.Kind == zpgparse.A_Expr_Kind_AEXPR_NULLIF {

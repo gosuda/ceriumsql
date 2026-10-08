@@ -161,6 +161,9 @@ func requireCompletePendingBody(t *testing.T, fixture backendFixture, batch stor
 }
 
 func TestAtomicCommitRecovery(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	bodyWrites := 0
 	t.Run("measure_canonical_body_boundaries", func(t *testing.T) {
 		fixture := openBackendFixture(t)

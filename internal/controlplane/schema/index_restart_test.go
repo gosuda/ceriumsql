@@ -12,6 +12,9 @@ import (
 )
 
 func TestSchemaJobRestartAndDualWrite(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	t.Run("publication_with_writes_between_recovered_chunks", func(t *testing.T) {
 		f := newIndexRestartFixture(t)
 		for id := int64(1); id <= 6; id++ {

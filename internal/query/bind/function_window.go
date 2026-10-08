@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 
+	"google.golang.org/protobuf/proto"
+
 	"z.gfire.dev/supersql/internal/model"
 	"z.gfire.dev/supersql/internal/query/builtin"
 	"z.gfire.dev/supersql/internal/query/ir"
@@ -72,13 +74,13 @@ func extendWindowDefinition(window *zpgparse.WindowDef, definitions map[string]w
 	if base.spec.FrameOptions != defaultWindowFrameOptions {
 		return nil, bindError("42P20", fmt.Sprintf("cannot copy window %q because it has a frame clause", window.Refname), position)
 	}
-	resolved := *window
+	resolved := proto.Clone(window).(*zpgparse.WindowDef)
 	resolved.Refname = ""
 	resolved.PartitionClause = base.spec.PartitionClause
 	if len(resolved.OrderClause) == 0 {
 		resolved.OrderClause = base.spec.OrderClause
 	}
-	return &resolved, nil
+	return resolved, nil
 }
 
 func (b *binder) windowFunction(n *zpgparse.FuncCall, s *scope, sig builtin.Signature, args []expression) (expression, error) {

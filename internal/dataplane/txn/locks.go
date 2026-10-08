@@ -257,11 +257,6 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 	timeout, timeoutConfigured := locks.LockTimeout(ctx)
 	var waitContext context.Context
 	var stopWait context.CancelFunc
-	defer func() {
-		if stopWait != nil {
-			stopWait()
-		}
-	}()
 	var blockers []locks.WaitOwner
 	for {
 		if err := r.active(owner); err != nil {
@@ -294,6 +289,9 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 		}
 		if waitContext == nil && timeoutConfigured && timeout > 0 {
 			waitContext, stopWait = context.WithTimeoutCause(ctx, timeout, ErrLockTimeout)
+			// Registered here, not before the assignment: the cancel function only
+			// exists once the wait context does, and this branch runs at most once.
+			defer func() { stopWait() }()
 		}
 		var timeoutDone <-chan struct{}
 		if waitContext != nil {

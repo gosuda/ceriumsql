@@ -33,8 +33,11 @@ func queryValue(t *testing.T, ctx context.Context, database *Catalog, statement 
 // through the public execution surface: regclass casts, visibility and
 // description lookups all read the OID collection the plan never scans.
 func TestRuntimeCatalogResolution(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -58,7 +61,7 @@ func TestRuntimeCatalogResolution(t *testing.T) {
 // their owning sequence through pg_get_serial_sequence.
 func TestSequenceRuntime(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -122,7 +125,7 @@ func TestSequenceRuntime(t *testing.T) {
 // the transaction resolver, for a named table and for all tables.
 func TestAnalyzeExecution(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -138,7 +141,7 @@ func TestAnalyzeExecution(t *testing.T) {
 // creation: reads on the indexed table keep working once the index exists.
 func TestPartialIndexPredicate(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -160,7 +163,7 @@ func TestPartialIndexPredicate(t *testing.T) {
 // path and FOR ORDINALITY columns carry PostgreSQL's bigint type.
 func TestJSONTableOrdinality(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -187,7 +190,7 @@ func TestJSONTableOrdinality(t *testing.T) {
 // 0A000 while ordinary columns project normally.
 func TestLogicalCatalogRelations(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -274,8 +277,11 @@ func TestLogicalCatalogRelations(t *testing.T) {
 // domain keys unwrap to their base ordering, and domain CHECK constraints
 // evaluate under the caller's granted invocation budget.
 func TestDeclaredTypeKeys(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -341,7 +347,7 @@ func TestDeclaredTypeKeys(t *testing.T) {
 // surface carry SQLSTATE 42601 like the wire-protocol parse wrapper.
 func TestPublicParseErrorState(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

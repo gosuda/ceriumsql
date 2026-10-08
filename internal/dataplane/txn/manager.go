@@ -169,9 +169,6 @@ func (manager *Manager) CheckpointSpec(ctx context.Context) (spec storage.Snapsh
 		return spec, err
 	}
 	defer finish()
-	if manager.commitUnresolved() {
-		return spec, storage.ErrCommitIndeterminate
-	}
 	if manager.historicalOnly {
 		// No fresh certification is possible; re-issue the fence over the
 		// persisted closed frontier exactly as stored.
@@ -191,6 +188,12 @@ func (manager *Manager) CheckpointSpec(ctx context.Context) (spec storage.Snapsh
 		return spec, err
 	}
 	defer manager.sequencer.unlock()
+	// The gate is held before the unresolved-commit check: a commit that becomes
+	// indeterminate while this call waits for the gate must not be followed by a
+	// fresh fence over a frontier that was never published.
+	if manager.commitUnresolved() {
+		return storage.SnapshotSpec{}, storage.ErrCommitIndeterminate
+	}
 	err = manager.sequencer.fenceLocked(operation, 0, func(ctx context.Context, timestamp model.Timestamp, epoch clock.Epoch) error {
 		manager.mu.Lock()
 		state := manager.frontier

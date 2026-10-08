@@ -8,6 +8,8 @@ import (
 	"math"
 	"slices"
 
+	"google.golang.org/protobuf/proto"
+
 	"z.gfire.dev/supersql/internal/controlplane/catalog"
 	cpstats "z.gfire.dev/supersql/internal/controlplane/statistics"
 	"z.gfire.dev/supersql/internal/dataplane/storage"
@@ -271,9 +273,9 @@ func (transactions *Transactions) admitAnalyzeRelations(ctx context.Context, sta
 		return nil, nil, false, err
 	}
 	if !acquired {
-		restricted := *statement
+		restricted := proto.Clone(statement).(*zpgparse.VacuumStmt)
 		restricted.Rels = nil
-		return &restricted, nil, true, nil
+		return restricted, nil, true, nil
 	}
 	dependencies := []txn.ReadDependency{rootDependency}
 	tableDependencies := make([]txn.ReadDependency, 0, len(schemas))
@@ -292,9 +294,9 @@ func (transactions *Transactions) admitAnalyzeRelations(ctx context.Context, sta
 			return nil, nil, false, err
 		}
 		if !acquired {
-			restricted := *statement
+			restricted := proto.Clone(statement).(*zpgparse.VacuumStmt)
 			restricted.Rels = nil
-			return &restricted, dependencies, true, nil
+			return restricted, dependencies, true, nil
 		}
 		snapshot, err := options.Catalog.TransactionSnapshot(view, catalog.BorrowReader)
 		if err != nil {
@@ -337,7 +339,7 @@ func (transactions *Transactions) admitAnalyzeRelations(ctx context.Context, sta
 		dependencies = append(dependencies, options.Catalog.DescriptorDependency(schema.ID), options.Catalog.DescriptorDependency(table.ID))
 		return true, nil
 	}
-	restricted := *statement
+	restricted := proto.Clone(statement).(*zpgparse.VacuumStmt)
 	restricted.Rels = nil
 	if len(statement.Rels) == 0 {
 		for _, table := range tables {
@@ -395,7 +397,7 @@ func (transactions *Transactions) admitAnalyzeRelations(ctx context.Context, sta
 			}
 		}
 	}
-	return &restricted, dependencies, len(restricted.Rels) == 0, ctx.Err()
+	return restricted, dependencies, len(restricted.Rels) == 0, ctx.Err()
 }
 
 func (transactions *Transactions) scanAnalyzeNamespaceReferences(ctx context.Context, store *catalog.Store, dependencies []txn.ReadDependency, parent model.ObjectID, kind model.ObjectKind, maximum uint32) ([]catalog.NamespaceReference, bool, error) {

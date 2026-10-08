@@ -340,6 +340,9 @@ func TestPartitionPopulationSmoke(t *testing.T) {
 }
 
 func TestPartitionPopulationAfterInlineCommitSmoke(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	fixture := newNativeRoutineFixture(t)
 	var dependencies []txn.ReadDependency
 	for _, layout := range fixture.catalog.Layouts() {

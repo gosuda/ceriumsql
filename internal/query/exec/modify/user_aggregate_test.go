@@ -413,6 +413,9 @@ func zzRequireState(t *testing.T, err error, want string, what string) {
 // observable ORDER BY, empty input, strict versus non-strict transitions, final
 // function application, and nine aggregated arguments.
 func TestZZUserAggregateOrdinaryExecution(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	fixture := newNullableNativeRoutineFixture(t)
 	zzInstallDeclarations(t, fixture)
 	zzSeedRows(t, fixture)

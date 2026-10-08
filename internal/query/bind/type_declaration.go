@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	"z.gfire.dev/supersql/internal/model"
 	"z.gfire.dev/supersql/internal/query/builtin"
 	"z.gfire.dev/supersql/internal/zpgparse"
@@ -575,9 +577,9 @@ func ordinaryDomainConstraint(constraint *zpgparse.Constraint) error {
 	if constraint.IsNoInherit {
 		return bindError("42601", "NO INHERIT is not valid for a domain constraint", int(constraint.Location)+1)
 	}
-	owned := *constraint
+	owned := proto.Clone(constraint).(*zpgparse.Constraint)
 	owned.SkipValidation = false
-	return ordinaryConstraint(&owned)
+	return ordinaryConstraint(owned)
 }
 
 

@@ -58,8 +58,11 @@ func TestEmbeddedPipelineParameters(t *testing.T) {
 // SQL surface: it excludes wire-protocol negotiation and psql client
 // commands, which never reach the engine.
 func TestEmbeddedUnsupportedProfile(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -461,7 +464,7 @@ func TestSerializableOnlyIsolation(t *testing.T) {
 func TestHistoricalCatalogSnapshot(t *testing.T) {
 	ctx := t.Context()
 	testClock := newTestClock()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: testClock})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: testClock})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -499,7 +502,7 @@ func TestHistoricalCatalogSnapshot(t *testing.T) {
 // driver-level tests.
 func mustConnector(t *testing.T, ctx context.Context) *Connector {
 	t.Helper()
-	connector, err := OpenConnector(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	connector, err := OpenConnector(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
 	}

@@ -13,7 +13,7 @@ import (
 func TestEmbeddedPipelineSmoke(t *testing.T) {
 	ctx := t.Context()
 	testClock := newTestClock()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: testClock})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: testClock})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

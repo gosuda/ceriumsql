@@ -86,7 +86,7 @@ func (c *testClock) ToUTC(value clock.Instant) (clock.UTCProjection, error) {
 // the session stack and reads the committed rows back.
 func TestOpenExecutesStatementsEndToEnd(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestOpenRejectsLegacyDirectoryWithoutWriting(t *testing.T) {
 // that statements fail with the typed closed error afterwards.
 func TestCloseIsIdempotent(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

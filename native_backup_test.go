@@ -13,7 +13,7 @@ import (
 // certified fence.
 func TestCheckpointRestore(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestCheckpointRestore(t *testing.T) {
 // verification and publishes nothing.
 func TestCheckpointRestoreRejectsCorruption(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestCheckpointRestoreRejectsCorruption(t *testing.T) {
 // be empty.
 func TestCheckpointRestoreRejectsOccupiedDestination(t *testing.T) {
 	ctx := t.Context()
-	database, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	database, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}

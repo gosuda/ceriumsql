@@ -24,6 +24,9 @@ func conflictRows(t *testing.T, f *sessionExecutionFixture, sql string) ([][]int
 	return got, result, err
 }
 func TestConflictActionsUseSelectedPrimaryOrSecondaryOwner(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	for _, scenario := range []struct {
 		name, sql string
 		want      [][]int64

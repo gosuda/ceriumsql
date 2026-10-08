@@ -168,6 +168,9 @@ func reopenedMutationSnapshot(t *testing.T, s *store) storage.SnapshotReader {
 }
 
 func TestPortalBackpressureAndSpill(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	t.Run("ENOSPC restores only the failed statement", func(t *testing.T) {
 		fs := &mutationSpillFS{}
 		s := constrainedMutationStore(t, fs)

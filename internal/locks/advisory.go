@@ -192,11 +192,6 @@ func (manager *AdvisoryLockManager) acquire(ctx context.Context, owner AdvisoryO
 	}()
 	var waitContext context.Context
 	var stopWait context.CancelFunc
-	defer func() {
-		if stopWait != nil {
-			stopWait()
-		}
-	}()
 	var blockers []WaitOwner
 	for {
 		if err := context.Cause(ctx); err != nil {
@@ -235,6 +230,10 @@ func (manager *AdvisoryLockManager) acquire(ctx context.Context, owner AdvisoryO
 		if waitContext == nil {
 			if timeout, configured := LockTimeout(ctx); configured && timeout > 0 {
 				waitContext, stopWait = context.WithTimeoutCause(ctx, timeout, ErrAdvisoryLockTimeout)
+				// Registered here, not before the assignment: the cancel function
+				// only exists once the wait context does, and this branch runs at
+				// most once because waitContext stays non-nil afterwards.
+				defer func() { stopWait() }()
 			}
 		}
 		var timeoutDone <-chan struct{}

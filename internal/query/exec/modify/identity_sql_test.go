@@ -117,6 +117,9 @@ func TestIdentityOwnershipCannotBeDetached(t *testing.T) {
 }
 
 func TestOwnedSequenceTableRollbackReclaimsEveryIncarnation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	f, _, _, _, dependencies := sequenceDDLFixture(t)
 	if err := f.session.Begin(t.Context(), session.TransactionStart{}); err != nil {
 		t.Fatal(err)

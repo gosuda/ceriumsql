@@ -246,6 +246,9 @@ func TestPLpgSQLIntoTargets(t *testing.T) {
 // stay bounded as the domain count grows rather than scaling with the
 // catalog namespace size.
 func TestDomainCheckScaling(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	db, _ := openTestDB(t)
 	const domains = 24
 	var worst time.Duration

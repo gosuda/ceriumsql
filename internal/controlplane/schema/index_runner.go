@@ -16,6 +16,7 @@ import (
 type IndexJobTransactions interface {
 	Begin(context.Context, txn.TransactionOptions) (*txn.Transaction, error)
 	CurrentReadView(context.Context) (txn.ReadView, error)
+	ClosedReadView(context.Context) (txn.ReadView, error)
 	HistoricalSnapshot(context.Context, model.Timestamp) (storage.SnapshotReader, error)
 }
 

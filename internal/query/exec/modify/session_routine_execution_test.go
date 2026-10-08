@@ -403,6 +403,9 @@ func assertNativeInvocationReleased(t *testing.T, fixture *nativeRoutineFixture,
 }
 
 func TestNativePreparedCallCommitsPrefixAndRollsBackReplacementTransaction(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	fixture := newNativeRoutineFixture(t)
 	fixture.installProcedure(t, `CREATE PROCEDURE public.commit_prefix()
 LANGUAGE plpgsql

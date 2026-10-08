@@ -103,6 +103,9 @@ func tapeRows(count int) [][]model.Value {
 }
 
 func TestManyRunsTransferOncePerBalancedPassAndStreamFinalMerge(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	for _, maxRuns := range []int{2, 3, 5} {
 		t.Run(fmt.Sprint(maxRuns), func(t *testing.T) {
 			dir := t.TempDir()

@@ -12,7 +12,7 @@ import (
 // openTestDB opens one connector-backed sql.DB over a fresh directory.
 func openTestDB(t *testing.T) (*sql.DB, *Connector) {
 	t.Helper()
-	connector, err := OpenConnector(t.Context(), OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	connector, err := OpenConnector(t.Context(), OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
 	}
@@ -190,6 +190,9 @@ func TestConnectorSessionIsolation(t *testing.T) {
 // TestConnectorCloseOrdering pins the close contract: sql.DB before Connector,
 // and statements fail with a typed error after the connector closes.
 func TestConnectorCloseOrdering(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	ctx := t.Context()
 	connector, err := OpenConnector(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
 	if err != nil {
@@ -217,6 +220,9 @@ func TestConnectorCloseOrdering(t *testing.T) {
 // pulling rows through Next, closing mid-stream, and cancelling mid-stream all
 // unwind the session invocation and leave the pool usable.
 func TestConnectorRowsStreamAndEarlyClose(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	ctx := t.Context()
 	db, _ := openTestDB(t)
 	if _, err := db.ExecContext(ctx, `CREATE TABLE big (id bigint PRIMARY KEY, payload text)`); err != nil {

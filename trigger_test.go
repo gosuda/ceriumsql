@@ -129,6 +129,9 @@ func TestRoutinePseudotypeReturns(t *testing.T) {
 // argument layouts, while positions sharing a marker must agree and markers
 // that cannot be inferred fail as binding errors.
 func TestRoutinePolymorphicCalls(t *testing.T) {
+	if testing.Short() {
+		t.Skip("long end-to-end fixture; run without -short")
+	}
 	db, _ := openTestDB(t)
 	exec := func(q string) {
 		t.Helper()
