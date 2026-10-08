@@ -66,6 +66,29 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
 - `go vet` `lostcancel`/`copylocks` findings resolved; PL/pgSQL `%ROWTYPE` and
   whole-row assignment emit the upstream `PLpgSQL_var`+`PLpgSQL_row` shape.
 
+- Conformance corpus fixes (against the official PostgreSQL 18.4
+  `parallel_schedule`):
+  - `TestPG184Differential` now runs 114 steps with **0 mismatches** vs a live
+    `postgres:18.4` reference — `pg_typeof` `any`-param specialization, numeric
+    `format_type` typmod scale (signed 11-bit), spool `MetadataBytes`/modify
+    `MaxRecordBytes` budgets, domain→base `::text` coercion + resolver
+    propagation, and `ANALYZE` reservoir clamp + `Nullable`/`MissingValue`
+    layout emission.
+  - Statements against **session-temporary** (`pg_temp`) relations no longer
+    fail `55000 read is outside declared transaction dependencies` or
+    `40001 catalog descriptor version changed` — binding, dependency
+    declaration, search-path, routine-definition loading, and the write policy
+    now reach temp objects through the session overlay.
+  - `53200 transaction resource limit exceeded` no longer fires at catalog
+    scale: the `MemoryBytes/4` read-view allowance is shared by actually-open
+    views (a `viewBudget`) instead of being divided by `MaxViews` (which gave a
+    16× smaller per-view share that catalog-sized dependency declarations
+    overflowed). Long `BEGIN` blocks no longer hit a fixed 2 MiB overlay —
+    the transaction memory budget scales to `work_mem`.
+  - `CREATE OR REPLACE AGGREGATE` and `DISCARD ALL`/`DISCARD SEQUENCES`
+    rejections now carry `aggregate_or_replace`/`session_state` FeatureIDs so
+    the conformance manifest classifies them as intentional exclusions.
+
 ### Deprecated
 
 - N/A
