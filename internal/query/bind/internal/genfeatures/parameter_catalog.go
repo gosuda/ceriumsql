@@ -166,7 +166,7 @@ func generateParameterCatalog(profile manifest, manifestPath, output string) err
 		return 0
 	})
 	var code bytes.Buffer
-	code.WriteString("// Code generated from PostgreSQL 18.4 pg_proc.dat and system_functions.sql. DO NOT EDIT.\npackage builtin\n\nvar functionParameterMetadata = [...]functionParameterInfo{\n")
+	code.WriteString("// Code generated from PostgreSQL 18.4 pg_proc.dat and system_functions.sql. DO NOT EDIT.\n" + provenance + "package builtin\n\nvar functionParameterMetadata = [...]functionParameterInfo{\n")
 	names := []string{""}
 	var defaults []string
 	for _, entry := range entries {

@@ -1,4 +1,6 @@
 // Code generated from libpg_query statement type selection. DO NOT EDIT.
+// Source: https://github.com/gosuda/pg18_query_go at 10d566809991b10ff1182369705c19743e16c155; upstream https://github.com/pganalyze/libpg_query at bbfab3948719782cc4ce48dbf2485f8ed0519089
+// License: BSD-3-Clause AND PostgreSQL (see internal/zpgparse/NOTICE)
 package zpgparse
 
 var summaryStatementTypes = map[string]bool{

@@ -1,5 +1,6 @@
 // Code generated from PostgreSQL REL_18_4 src/backend/snowball/stopwords/*.stop; DO NOT EDIT.
-// Distributed under internal/query/builtin/snowball/LICENSE.POSTGRESQL.
+// Source: PostgreSQL REL_18_4 src/backend/snowball/stopwords, pinned in testdata/postgres184/tsearch_data
+// License: PostgreSQL (see testdata/postgres184/COPYRIGHT)
 package builtin
 
 import "slices"

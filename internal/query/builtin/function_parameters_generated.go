@@ -1,4 +1,6 @@
 // Code generated from PostgreSQL 18.4 pg_proc.dat and system_functions.sql. DO NOT EDIT.
+// Source: PostgreSQL REL_18_4 catalogs (pg_type, pg_operator, pg_opclass, pg_amop, pg_range, pg_proc.dat, system_functions.sql) and testdata/postgres/embedded_features.json
+// License: PostgreSQL (see testdata/postgres184/COPYRIGHT)
 package builtin
 
 var functionParameterMetadata = [...]functionParameterInfo{

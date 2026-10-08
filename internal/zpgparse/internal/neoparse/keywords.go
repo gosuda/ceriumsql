@@ -1,4 +1,6 @@
 // Code generated from PostgreSQL 18 kwlist.h; DO NOT EDIT.
+// Source: PostgreSQL REL_18_4 src/include/parser/kwlist.h, vendored as internal/zpgparse/internal/neoparse/pg18/kwlist.h (libpg_query@bbfab3948719782cc4ce48dbf2485f8ed0519089)
+// License: BSD-3-Clause AND PostgreSQL (see internal/zpgparse/NOTICE)
 
 package neoparse
 
