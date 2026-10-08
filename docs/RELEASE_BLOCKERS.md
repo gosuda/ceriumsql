@@ -83,7 +83,8 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 - [ ] **PostgreSQL conformance gates are skipped by default.**
   - Location: `regression_test.go` (`NEOSEPIA_POSTGRES_REGRESS=1`), `pg184_differential_test.go` (`SUPERSQL_PG184_DSN`).
-  - Fix: run both in CI with the required environment and record the pass rate here.
+  - Fix: both wired into CI (`pg184` job in `.github/workflows/ci.yml`, postgres:18.4 service). Differential gate result: `SUPERSQL_PG184_DSN=... go test -run '^TestPG184Differential$' -v .` → **114 steps, 0 mismatches** after `3a5cdd6` + `ff5b24b` (5 engine root causes: pg_typeof `any`-param, numeric typmod scale, spool/modify row budgets, domain ::text relabel + resolver propagation) + 2 harness fixes (DROP SCHEMA deadlock, diffScript step-1 column-count bug) + `pg184_regression_test.go` driver-surface pins. Regression corpus (`NEOSEPIA_POSTGRES_REGRESS=1`) pass-rate pending `RegressTriage` cluster triage.
+  - Status: differential done; corpus clustering in progress.
 
 - [x] **`go vet` lostcancel warnings (possible context leak).**
   - Location: `internal/dataplane/txn/locks.go` (`acquireWithConflict`), `internal/locks/advisory.go` (`acquire`). The `cancel` var was declared early; its only use was a `defer` registered *before* the `context.WithTimeoutCause` assignment, which `lostcancel` could not connect.
