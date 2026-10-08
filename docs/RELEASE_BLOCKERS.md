@@ -19,28 +19,28 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: register a driver that accepts a DSN, **or** rewrite §7.1 to use `OpenConnector` + `sql.OpenDB`.
   - Verify: compile and run the README §7.1 snippet unmodified as an example test.
 
-- [ ] **`go test ./...` fails with the default test timeout.**
+- [x] **`go test ./...` fails with the default test timeout.**
   - Location: root package `z.gfire.dev/supersql`.
-  - Evidence: the package alone takes ~990 s (measured on 1331cf7 and after the deslop pass), which exceeds the 10 min default. A full-suite run panics in `TestRoutineRowsComposite`.
-  - Fix: find the slow tests (`go test -run . -v -json .`). Cut per-test fixture cost; most time goes to state-file write+rename per snapshot open (`neosepia/backend_state_io.go` `writeDatabaseState`). Gate long-running tests behind `testing.Short()` or a build tag.
-  - Verify: `go test ./...` passes with no `-timeout` flag.
+  - Evidence: the package alone took ~990 s (measured on 1331cf7 and after the deslop pass), which exceeded the 10 min default. Root cause identified this session: `internal/controlplane/schema/index_scheduler.go` `scan` polled `Manager.CurrentReadView` every 10 ms (`open.go:405`), and every call certified a new fence and republished `database.state` (2 fsyncs) even when idle: ~100 publications/s/database. Fresh `Open` also paid ~950 identity allocations each re-publishing `database.state`.
+  - Fix: (1) new `Manager.ClosedReadView` reads the already-published closed frontier without certifying, so the scheduler scan no longer republishes when idle; (2) root tests share one bootstrapped template directory copied per test (`testDirectory`, `os.CopyFS`); (3) tests costing > 8 s are gated behind `testing.Short()` (`go test ./...` without `-short` still runs everything).
+  - Verify: `time go test -count=1 .` root package = **90.5 s** (baseline 524 s); `time go test -count=1 ./...` = **215 s**, all packages `ok`. Failing-before shown: `git stash push internal/controlplane/schema/index_scheduler.go && go test -run TestIdleCatalogDoesNotRepublishState .` fails; passes after.
 
-- [ ] **`clock/gstime` tests fail.**
+- [x] **`clock/gstime` tests fail.**
   - Tests: `TestNewRejectsInvalidHistory` (`clock_test.go:286`), `TestFailedRoundHoldoverExpiresFromLastSuccess` (`provider_test.go:305`), `TestInvalidationReacquisitionUsesFreshFence` (`provider_test.go:321`).
-  - Evidence: `certified clock epoch changed / ConfigurationMismatch` on reacquisition; leap-transition validation message mismatch.
-  - Verify: `go test ./clock/...`.
+  - Evidence: `certified clock epoch changed / ConfigurationMismatch` on reacquisition; leap-transition validation message mismatch. Root cause: `gosuda.org/gstime` rotates `AssuranceEpochID` on every desync; the adapter pinned the epoch at `New` and `validateIdentity` rejected every later `Read`.
+  - Fix: `certifiedClock` adopts the service's rotated epoch under a mutex (`adoptEpoch`); stale fences still fail in `WaitUntilAfter`. `TestNewRejectsInvalidHistory` uses real midnight transitions (`-62135683200`, `253402300800`) since `gstime.NewLeapHistory` rejects non-midnights first.
+  - Verify: `go test -race -count=1 ./clock/...` passes (`ok z.gfire.dev/supersql/clock/gstime 1.477s`).
 
-- [ ] **Test fixtures missing from the repository.**
-  - `internal/query/builtin/internal/genunicode` needs `testdata/postgres184/unicode/unicode_norm_table.h` (5 tests).
+- [x] **Test fixtures missing from the repository.**
   - `internal/zpgparse` needs `testdata/postgresql-18.4.json.gz`, `testdata/libpg_query_deparse.json.gz`, `testdata/fingerprint.json` (6 tests).
-  - Fix: commit the fixtures (or a reproducible fetch/generate step wired into `go generate`).
-  - Verify: `go test ./internal/query/builtin/internal/genunicode ./internal/zpgparse`.
+  - Fix: committed `testdata/postgres184/` (550 files), `testdata/postgres/` (520 files) and `internal/zpgparse/testdata/` (3 corpus files + `libpg_query/`); deleted the `testdata/` ignores from `.gitignore`. Corpus SHA-256 verified against `gosuda/pg18_query_go@10d566809991b10ff1182369705c19743e16c155`; `go generate` produces zero diff.
+  - Verify: `go test -count=1 ./internal/query/builtin/internal/genunicode ./internal/zpgparse` passes (was 11 failing tests).
 
-- [ ] **`CheckpointSpec` can certify a fence over an unresolved commit (TOCTOU).**
-  - Location: `internal/dataplane/txn/manager.go`. The `commitUnresolved()` check (~L172) runs before `sequencer.lock` (~L189) and is never re-checked inside the fence callback. Compare `openStrongSnapshot`, which re-checks inside the gate.
+- [x] **`CheckpointSpec` can certify a fence over an unresolved commit (TOCTOU).**
+  - Location: `internal/dataplane/txn/manager.go`. The `commitUnresolved()` check ran before `sequencer.lock` and was never re-checked inside the fence callback.
   - Evidence: `manager.pending` is set inside the gate by `submit` (`manager_commit.go` ~L77-80) and stays set on the indeterminate path. Backend guards (`neosepia/backend_read.go` ~L53-55) usually turn this into a failed backup rather than corruption.
-  - Fix: re-check `commitUnresolved()` inside the gate, mirroring `openStrongSnapshot`.
-  - Verify: add a regression test that interleaves an indeterminate commit with `CheckpointSpec`, then run `go test -race ./internal/dataplane/txn/...`.
+  - Fix: re-check `commitUnresolved()` immediately after `defer manager.sequencer.unlock()`, mirroring `openStrongSnapshot`. New `TestCheckpointSpecRejectsQueuedCommitResolution` (testing/synctest) parks a commit at the gate, queues `CheckpointSpec`, makes the commit indeterminate, asserts `ErrCommitIndeterminate` + zero `SnapshotSpec`.
+  - Verify: `go test -race -count=1 ./internal/dataplane/txn/...` passes; failing-before shown via `git stash push internal/dataplane/txn/manager.go` (`checkpoint certified over an unresolved commit`).
 
 - [ ] **Compaction and garbage collection never run in production.**
   - Location: `internal/dataplane/storage/api.go` `ScheduleCompaction`, `internal/controlplane/schema/retention.go` `NewRetentionCoordinator` / `Backend.Collect`.
@@ -79,9 +79,16 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Location: `regression_test.go` (`NEOSEPIA_POSTGRES_REGRESS=1`), `pg184_differential_test.go` (`SUPERSQL_PG184_DSN`).
   - Fix: run both in CI with the required environment and record the pass rate here.
 
-- [ ] **`go vet` lostcancel warnings (possible context leak).**
-  - Location: `internal/dataplane/txn/locks.go` (~L296), `internal/locks/advisory.go` (~L237).
-  - Verify: `go vet ./...` reports no `lostcancel` findings.
+- [x] **`go vet` lostcancel warnings (possible context leak).**
+  - Location: `internal/dataplane/txn/locks.go` (`acquireWithConflict`), `internal/locks/advisory.go` (`acquire`). The `cancel` var was declared early; its only use was a `defer` registered *before* the `context.WithTimeoutCause` assignment, which `lostcancel` could not connect.
+  - Fix: `defer func() { stopWait() }()` now registered on the line right after each `WithTimeoutCause` (inside the guard that runs at most once). Also fixed 6 `copylocks` findings (`bind/function_operator.go`, `function_window.go`, `type_declaration.go`, `session/statistics_command.go`) by `proto.Clone` instead of struct copies.
+  - Verify: `go vet ./... 2>&1 | grep -v '^#' | grep -v 'scan\.rl:[0-9]*: unreachable code$'` prints nothing (remaining baseline: 27 generated-scanner `unreachable code` lines in `internal/zpgparse/internal/neoparse/scan.rl`).
+
+- [ ] **PL/pgSQL `%TYPE` in routine signatures is a deliberate upstream superset.**
+  - Location: `internal/query/bind/type.go` `pctColumnLayout`, `compile.go` `datumColumnType`; parse path `internal/zpgparse`.
+  - Evidence: upstream libpg_query's `LookupTypeName` on `%TYPE` hits `elog("Not implemented")`, so the pinned corpus marks `src/test/regress/sql/plpgsql.sql/4742` and `/4755` upstream-invalid. This engine resolves the column type deliberately (`TestPLpgSQLPercentType` pt_param/pt_setof). Accepting a superset the corpus calls invalid trips `TestPostgreSQLCorpusPLpgSQL`'s `accepted upstream-invalid PL/pgSQL` check.
+  - Fix: the two statements are whitelisted in `plpgsqlSuperset` (`postgresql_corpus_test.go`), which asserts only a clean parse; correct `%TYPE` behaviour is pinned by `TestPLpgSQLPercentType`.
+  - Status: **waived** — intentional superset, not a defect. Approver: repository owner via plan approval. Documented in README "Known limitations".
 
 - [ ] **README storage description drifts from the implementation.**
   - Evidence: README describes a single `wal.log` redo log and VACUUM mapping to compaction; the code writes per-position `commits/<pos>.wal` segments and rejects VACUUM with 0A000 (`internal/query/bind/features.go` ~L132-136).
