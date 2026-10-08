@@ -101,7 +101,7 @@ The root package fixes its own envelope when it opens a database; the table list
 | internal/query/procedural/trigger.go:267 | MaxBytes=maxBytes MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
 | internal/query/procedural/trigger.go:322 | MaxBytes=max(maxBytes, runtime.limits.MaxResultBytes) MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
 | internal/query/session/catalog_access.go:112 | MaxBytes=budget.remaining MaxDepth=64 MaxItems=int(budget.remaining) |
-| internal/query/session/declaration.go:881 | MaxBytes=options.Limits.MetadataBytes MaxDepth=64 MaxItems=options.Limits.MaxColumns |
+| internal/query/session/declaration.go:909 | MaxBytes=options.Limits.MetadataBytes MaxDepth=64 MaxItems=options.Limits.MaxColumns |
 | internal/query/session/native_catalog.go:452 | MaxBytes=1 << 16 MaxDepth=8 MaxItems=8 |
 | open.go:256 | MaxBytes=1 << 20 MaxDepth=64 MaxItems=1024 |
 

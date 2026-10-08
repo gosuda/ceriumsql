@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 20 |
+| features | 22 |
 
 ## Feature dispositions
 
@@ -38,6 +38,8 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | rewrite_hooks | unsupported | 0A000 | 5 | 10 | User rewrite rules and DDL event triggers are unavailable. |
 | physical_maintenance | unsupported | 0A000 | 5 | 0 | PostgreSQL heap and cluster maintenance is not embedded backend maintenance. |
 | server_observability | unsupported | 0A000 | 2 | 797 | PostgreSQL server processes, physical statistics, and server-only settings are unavailable. |
+| aggregate_or_replace | unsupported | 0A000 | 1 | 0 | Replacing an existing aggregate with CREATE OR REPLACE AGGREGATE is not implemented; only the CREATE AGGREGATE form is admitted. |
+| session_state | unsupported | 0A000 | 2 | 0 | Session-local sequence state cannot be discarded, so DISCARD SEQUENCES and the sequence reset of DISCARD ALL are unavailable. |
 | required_sql | required |  | 1 | 2970 | All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input, not executable SQL or compatibility passes. |
 
@@ -547,6 +549,39 @@ Resolved objects: 797.
 | setting |  | 382 |
 | type | pg_catalog | 2 |
 
+### `aggregate_or_replace`
+
+Replacing an existing aggregate with CREATE OR REPLACE AGGREGATE is not implemented; only the CREATE AGGREGATE form is admitted.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 2 |
+
+AST match strings:
+
+- `DefineStmt.kind = OBJECT_AGGREGATE with replace = true`
+
+No resolved catalog objects.
+
+### `session_state`
+
+Session-local sequence state cannot be discarded, so DISCARD SEQUENCES and the sequence reset of DISCARD ALL are unavailable.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 3 |
+
+AST match strings:
+
+- `DiscardStmt.target = DISCARD_SEQUENCES`
+- `DiscardStmt.target = DISCARD_ALL sequence reset`
+
+No resolved catalog objects.
+
 ### `required_sql`
 
 All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations.
@@ -593,7 +628,7 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-119 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+118 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
@@ -613,9 +648,8 @@ No resolved catalog objects.
 | internal/query/bind/declaration_constraint.go:360 | `only B-tree exclusion constraints are supported` |
 | internal/query/bind/declaration_constraint.go:384 | `only equality exclusion operators are supported` |
 | internal/query/bind/declaration_constraint.go:73 | `MATCH PARTIAL is not implemented` |
-| internal/query/bind/definition_declaration.go:1255 | `CREATE OR REPLACE AGGREGATE is not supported` |
 | internal/query/bind/definition_declaration.go:307 | `support function arguments must be inferred from the declaration` |
-| internal/query/bind/features.go:40 | `model.Error{Code: "0A000"}` |
+| internal/query/bind/features.go:48 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:204 | `ordered-set aggregates cannot be used as window functions` |
 | internal/query/bind/function.go:511 | `routine dependency version changed` |
 | internal/query/bind/function.go:516 | `routine semantic definition encoding is unavailable` |
@@ -713,7 +747,7 @@ No resolved catalog objects.
 | internal/query/session/named_execute.go:341 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:105 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:107 | `model.Error{Code: "0A000"}` |
-| internal/query/session/sequence_runtime.go:124 | `model.Error{Code: "0A000"}` |
+| internal/query/session/sequence_runtime.go:129 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
 | open.go:885 | `model.Error{Code: "0A000"}` |
 
