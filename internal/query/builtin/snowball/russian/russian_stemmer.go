@@ -4,7 +4,7 @@
 package russian
 
 import(
-  snowballRuntime "z.gfire.dev/supersql/internal/query/builtin/snowball/runtime"
+  snowballRuntime "github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/runtime"
 )
 
 var A_0 = []*snowballRuntime.Among{

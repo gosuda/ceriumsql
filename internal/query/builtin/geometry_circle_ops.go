@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func geoCircleArea(circle geoCircle) (float64, error) {

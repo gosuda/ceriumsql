@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var errJSONBSubscriptScalar = sqlError("22023", "cannot replace existing key: the path assumes a composite object, but it is a scalar value")

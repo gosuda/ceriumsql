@@ -6,9 +6,9 @@ import (
 	"io"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (transaction *Transaction) enumerateRange(ctx context.Context, target transactionTarget, mutation storage.Mutation, budget uint64) (err error) {

@@ -3,9 +3,9 @@ package span
 import (
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (e *extractor) combine(a, b fact, op ir.BoolOp) fact {

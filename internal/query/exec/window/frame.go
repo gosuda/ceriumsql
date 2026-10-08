@@ -3,7 +3,7 @@ package window
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 type span struct{ start, end int64 }

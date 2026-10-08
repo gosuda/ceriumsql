@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func formatArrayText(ctx context.Context, value model.Value, delimiter byte, element *arrayElementCall, callBudget CallBudget) (model.Value, error) {

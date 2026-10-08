@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func retirementProof(t *testing.T, target storage.ObjectRef, retiredAt model.Timestamp) storage.ObjectRetirement {

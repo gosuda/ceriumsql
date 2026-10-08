@@ -3,7 +3,7 @@ package zpgparse
 import (
 	"strings"
 
-	p "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+	p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 )
 
 type deparseExpressionContext uint8

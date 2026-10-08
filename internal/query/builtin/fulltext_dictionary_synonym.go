@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // nativeSynonymDictionary is PostgreSQL's synonym dictionary: an exact-match

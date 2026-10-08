@@ -3,8 +3,8 @@ package bind
 import (
 	"slices"
 
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func (b *binder) projectGrouping(input relation, s *scope, expressions []expression) (relation, error) {

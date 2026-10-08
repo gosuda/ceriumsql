@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func arrayPositionTestCallable(t *testing.T, id model.FunctionID, elementID model.TypeID, storage model.DataType, options ResolveOptions) Callable {

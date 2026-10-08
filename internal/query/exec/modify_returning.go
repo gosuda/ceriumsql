@@ -3,10 +3,10 @@ package exec
 import (
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func (c *invocation) returningSourceColumns(graph *ir.Graph, roots []ir.ScalarID, slots []physical.Slot) ([]int, error) {

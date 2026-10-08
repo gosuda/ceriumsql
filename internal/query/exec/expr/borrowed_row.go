@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // EvalBorrowedRow requires one logical input row and one output slot per program

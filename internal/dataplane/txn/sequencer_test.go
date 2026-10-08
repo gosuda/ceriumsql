@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type sequencerTestClock struct {

@@ -3,7 +3,7 @@ package neoparse
 import (
 	"strings"
 
-	pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 )
 
 // ScanResult and ScanToken are aliased to pg_query types for 100% surface compatibility.

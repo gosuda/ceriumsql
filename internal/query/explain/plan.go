@@ -6,9 +6,9 @@ import (
 	"io"
 	"time"
 
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 type Limits struct {

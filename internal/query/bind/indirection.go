@@ -1,6 +1,6 @@
 package bind
 
-import "z.gfire.dev/supersql/internal/zpgparse"
+import "github.com/gosuda/supersql-alpha/internal/zpgparse"
 
 func (b *binder) indirection(n *zpgparse.A_Indirection, s *scope) (expression, error) {
 	if n.Arg == nil || len(n.Indirection) == 0 {

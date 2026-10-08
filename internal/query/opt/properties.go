@@ -5,12 +5,12 @@ import (
 	"cmp"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/controlplane/statistics"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func (o *optimizer) column(slot model.SlotID) (statistics.Column, bool) {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // IntervalTypeModifier returns the packed PostgreSQL modifier and any precision

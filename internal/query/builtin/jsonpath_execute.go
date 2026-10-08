@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var errJSONPathStop = errors.New("jsonpath evaluation stopped")

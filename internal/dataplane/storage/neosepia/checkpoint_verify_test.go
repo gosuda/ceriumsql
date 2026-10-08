@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func checkpointVerificationFixture(t *testing.T) (storage.CheckpointManifest, *os.Root, CheckpointVerifier) {

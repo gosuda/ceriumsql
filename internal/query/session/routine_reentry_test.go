@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 )
 
 type trackedRoutineReadView struct {

@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func TestResolveRunsCancellationDoesNotInferAbort(t *testing.T) {

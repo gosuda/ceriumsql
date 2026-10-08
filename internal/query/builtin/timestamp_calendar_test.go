@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func timestampCalendarDatum(t *testing.T, year, month, day, hour, minute int64, second float64) model.Value {

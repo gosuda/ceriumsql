@@ -7,13 +7,13 @@ import (
 	"os"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/exec/aggregate"
-	"z.gfire.dev/supersql/internal/query/exec/groupingset"
-	"z.gfire.dev/supersql/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/groupingset"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 )
 
 var int4 = model.TypeLayout{Type: model.Type{ID: 23, Storage: model.TypeInt64}}

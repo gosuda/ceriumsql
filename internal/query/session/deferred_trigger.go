@@ -6,11 +6,11 @@ import (
 	"maps"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/query/procedural"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/procedural"
 )
 
 func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) (err error) {

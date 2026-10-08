@@ -4,7 +4,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Registration is charged monotonically: abandoned bindings can outlive rollback.

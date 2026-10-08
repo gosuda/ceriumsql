@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/exec/exchange"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func partitionExchangeGraph(t *testing.T, sql string, partitionCap bool) *fragment.FragmentGraph {

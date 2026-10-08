@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // SQL time stores microseconds since midnight, including the distinct 24:00 end.

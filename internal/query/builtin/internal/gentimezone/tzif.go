@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"z.gfire.dev/supersql/internal/query/builtin/internal/tzrule"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule"
 )
 
 type zone struct {

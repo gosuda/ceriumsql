@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func namedZoneStamp(year int, month time.Month, day, hour, minute int) int64 {

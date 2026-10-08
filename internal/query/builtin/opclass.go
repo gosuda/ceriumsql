@@ -3,7 +3,7 @@ package builtin
 import (
 	"iter"
 	"sort"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // OperatorClassInfo describes a pinned pg_catalog identity, not an executable key codec.

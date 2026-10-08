@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (b *binder) coerceArray(s *scope, input expression, target model.TypeLayout, context ir.CastContext) (expression, error) {

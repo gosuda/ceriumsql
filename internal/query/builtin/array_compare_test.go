@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 var arrayComparisonIDs = [...]model.FunctionID{744, 390, 391, 392, 393, 396, 382}

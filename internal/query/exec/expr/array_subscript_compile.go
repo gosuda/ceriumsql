@@ -3,7 +3,7 @@ package expr
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (c *compiler) arrayFetch(ctx context.Context, id ir.ScalarID, node ir.Scalar, destination, depth int) error {

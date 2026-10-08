@@ -6,13 +6,13 @@ import (
 	"reflect"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/exec/distinctset"
-	exjoin "z.gfire.dev/supersql/internal/query/exec/join"
-	"z.gfire.dev/supersql/internal/query/exec/recursive"
-	"z.gfire.dev/supersql/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/distinctset"
+	exjoin "github.com/gosuda/supersql-alpha/internal/query/exec/join"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/recursive"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 )
 
 func recursiveEnvironment(t *testing.T) exec.Environment {

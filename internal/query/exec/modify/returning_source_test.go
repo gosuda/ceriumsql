@@ -7,13 +7,13 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
-	execution "z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/exec/modify"
-	"z.gfire.dev/supersql/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	execution "github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/modify"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 )
 
 func TestParsedUpdateFromReturningIncludesSourceAndImages(t *testing.T) {

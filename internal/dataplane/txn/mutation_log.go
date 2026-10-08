@@ -12,8 +12,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 const mutationLogHeaderBytes = 20

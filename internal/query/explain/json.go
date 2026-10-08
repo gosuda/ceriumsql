@@ -10,7 +10,7 @@ import (
 	"math"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var ErrInvalid = errors.New("invalid plan explanation request")

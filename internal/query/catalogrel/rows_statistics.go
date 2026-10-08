@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/controlplane/statistics"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func emitStatistics(ctx context.Context, snapshot Snapshot, view ReadView, relation Relation, options SourceOptions, emit rowEmitter) error {

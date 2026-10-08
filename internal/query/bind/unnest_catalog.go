@@ -3,8 +3,8 @@ package bind
 import (
 	"errors"
 
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var errUnnestTypeFound = errors.New("unnest composite type found")

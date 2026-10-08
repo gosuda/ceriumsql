@@ -1,6 +1,6 @@
 package normalize
 
-import "z.gfire.dev/supersql/internal/query/ir"
+import "github.com/gosuda/supersql-alpha/internal/query/ir"
 
 func (n *normalizer) rowCompare(id ir.ScalarID, source, meta ir.Scalar, depth uint32) scalarResult {
 	if depth+1 >= n.o.Limits.MaxDepth {

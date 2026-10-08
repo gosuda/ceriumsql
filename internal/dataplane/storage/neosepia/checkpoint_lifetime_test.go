@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 )
 
 func TestBackendReopenPreservesLiveCheckpointLease(t *testing.T) {

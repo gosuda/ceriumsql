@@ -4,7 +4,7 @@ import (
 	"iter"
 	"sort"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Operator identifies a PostgreSQL operator independently of its function kernel.

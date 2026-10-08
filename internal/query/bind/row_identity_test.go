@@ -7,13 +7,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/session"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 type checkSequenceRuntime struct {

@@ -2,7 +2,7 @@ package builtin
 
 import (
 	"math"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // SQL timestamps use microseconds since 2000-01-01, never wall-clock units.

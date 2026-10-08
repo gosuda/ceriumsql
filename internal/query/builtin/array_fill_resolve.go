@@ -1,6 +1,6 @@
 package builtin
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 func resolveArrayFill(signature Signature, arguments []model.TypeLayout, result model.TypeLayout, options ResolveOptions) (Callable, error) {
 	_, element, err := arrayCodecLayout(result, options)

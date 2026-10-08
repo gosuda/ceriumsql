@@ -1,6 +1,6 @@
 package builtin
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 // TypeCollatable follows catalog collation support, including array element types.
 func TypeCollatable(typ model.Type) bool {

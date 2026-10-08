@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func concatenateArrays(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

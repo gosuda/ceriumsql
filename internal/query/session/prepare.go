@@ -6,15 +6,15 @@ import (
 	"slices"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	qcopy "z.gfire.dev/supersql/internal/query/copy"
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/normalize"
-	"z.gfire.dev/supersql/internal/query/opt"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/normalize"
+	"github.com/gosuda/supersql-alpha/internal/query/opt"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // PrepareOptions supplies bounded stage configuration and immutable planning

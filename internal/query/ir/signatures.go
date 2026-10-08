@@ -3,7 +3,7 @@ package ir
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (b *Builder) AddSignature(ctx context.Context, spec SignatureSpec) (SignatureID, error) {

@@ -3,8 +3,8 @@ package physical
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier) error {

@@ -5,8 +5,8 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (d *keyDecoder) oidVectorCount(mask byte) (uint64, error) {

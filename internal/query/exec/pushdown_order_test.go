@@ -3,11 +3,11 @@ package exec_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func pushdownOrderedGraph(t *testing.T, reader storage.SnapshotReader, request storage.PushdownRequest, limit bool) *fragment.FragmentGraph {

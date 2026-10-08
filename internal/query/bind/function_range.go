@@ -1,9 +1,9 @@
 package bind
 
 import (
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func rangePolymorphic(id model.TypeID) bool {

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"reflect"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // CurrentReadViews transfers an owned, certified current reader on each call.

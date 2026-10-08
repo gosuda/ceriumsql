@@ -5,7 +5,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 type pausedSnapshotCommit struct {

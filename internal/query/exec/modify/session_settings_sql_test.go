@@ -7,11 +7,11 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/session"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func settingsSQL(t *testing.T, f *sessionExecutionFixture, sql string) (session.ExecutionResult, [][]model.Value, error) {

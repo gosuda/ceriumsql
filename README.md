@@ -4,6 +4,17 @@
 
 Powered by its native embedded columnar storage engine **NeoSepia**, SuperSQL operates locally on NVMe/SSD storage without external cluster or distributed filesystem dependencies. It seamlessly unifies real-time OLTP transactions (Private Concurrency Control + Redo-Only WAL) and high-throughput OLAP column vector analytics (Vectorized Execution Engine) within a single engine.
 
+
+## Using this module
+
+Module path `github.com/gosuda/supersql-alpha`, hosted in a **private** repository. To consume it:
+
+```sh
+GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alpha@<commit-sha>
+```
+
+`GOPRIVATE` (or `GONOSUMDB`/`GONOSUMCHECK`) directs the Go tool to fetch the module directly and skip the checksum database; configure `git` credentials for `github.com` (SSH or a credential helper / `GITHUB_TOKEN` insteadOf) so `go get` can clone the private repo.
+
 ---
 
 ## 1. System Architecture
@@ -194,7 +205,7 @@ import (
     "fmt"
     "log"
 
-    _ "z.gfire.dev/supersql"
+    _ "github.com/gosuda/supersql-alpha"
 )
 
 func main() {

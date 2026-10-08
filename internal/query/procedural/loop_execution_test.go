@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // loopTestSnapshot resolves no catalog objects. Every expression these tests

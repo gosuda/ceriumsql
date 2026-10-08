@@ -1,6 +1,6 @@
 package neoparse
 
-import pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+import pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 
 func grammarBoolExpr(op pg_query.BoolExprType, left, right Node) *pg_query.BoolExpr {
 	if op != pg_query.BoolExprType_NOT_EXPR && left != nil {

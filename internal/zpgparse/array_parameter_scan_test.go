@@ -3,7 +3,7 @@ package zpgparse_test
 import (
 	"testing"
 
-	pg_query "z.gfire.dev/supersql/internal/zpgparse"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func TestArraySliceParametersAreNotDollarQuoteTags(t *testing.T) {

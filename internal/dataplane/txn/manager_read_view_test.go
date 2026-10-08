@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 // readDatabaseState returns the fixture's durable state bytes.

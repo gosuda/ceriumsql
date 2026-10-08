@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/catalogrel"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/catalogrel"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // BindCatalogViewDefinition freezes one canonical native view without creating

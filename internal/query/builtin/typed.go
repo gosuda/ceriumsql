@@ -5,7 +5,7 @@ import (
 	"errors"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // ResolveTyped borrows layouts only during resolution. Retained type metadata

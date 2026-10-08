@@ -3,7 +3,7 @@ package builtin
 import (
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func integerLimits(id model.TypeID) (int64, int64) {

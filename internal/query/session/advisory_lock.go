@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/locks"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/locks"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type sessionAdvisoryRuntime struct {

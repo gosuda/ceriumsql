@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // TestPLpgSQLProcedureOutParams exercises the embedded profile's required

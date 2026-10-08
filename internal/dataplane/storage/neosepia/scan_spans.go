@@ -5,8 +5,8 @@ import (
 	"context"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 // A cut lies before or after every extension of its prefix. This distinguishes

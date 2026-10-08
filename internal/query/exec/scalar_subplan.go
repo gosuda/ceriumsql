@@ -4,12 +4,12 @@ import (
 	"context"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/model"
-	exapply "z.gfire.dev/supersql/internal/query/exec/apply"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	exapply "github.com/gosuda/supersql-alpha/internal/query/exec/apply"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func scalarSubqueryID(owner physical.NodeID, port uint32) expr.SubqueryID {

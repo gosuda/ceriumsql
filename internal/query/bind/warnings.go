@@ -3,7 +3,7 @@ package bind
 import (
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (b *binder) addWarning(warning model.Error) error {

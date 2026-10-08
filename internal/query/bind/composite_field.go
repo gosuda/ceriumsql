@@ -3,8 +3,8 @@ package bind
 import (
 	"strconv"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 // Anonymous field names require descriptor provenance, not just physical child types.

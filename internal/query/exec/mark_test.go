@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/opt"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/opt"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func compiledMark(t *testing.T, kind ir.SubqueryKind, operator string, negate bool, values []model.Value) *fragment.FragmentGraph {

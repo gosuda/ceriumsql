@@ -3,8 +3,8 @@ package bind
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func TestForeignKeyEqualityAcceptsCompatibleIntegerFamily(t *testing.T) {

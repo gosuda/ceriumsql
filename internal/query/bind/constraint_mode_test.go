@@ -3,8 +3,8 @@ package bind_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 )
 
 func TestSetConstraintsResolvesQuotedSchemaMatchesToStableIDs(t *testing.T) {

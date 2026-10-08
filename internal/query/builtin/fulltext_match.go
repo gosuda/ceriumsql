@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type tsMatchSpan struct{ start, end int }

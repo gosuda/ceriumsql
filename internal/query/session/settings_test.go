@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // The state tests supply only the catalog entries they use. This is not a

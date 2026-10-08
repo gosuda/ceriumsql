@@ -3,7 +3,7 @@ package bind
 import (
 	"errors"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (b *binder) deferWriteError(err error) {

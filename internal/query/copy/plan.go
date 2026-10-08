@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // RowSourceFunction is an intrinsic IR identity. It is never resolved through

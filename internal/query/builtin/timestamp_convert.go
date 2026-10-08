@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileTimestamp(signature Signature) scalarKernel {

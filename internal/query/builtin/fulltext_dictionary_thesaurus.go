@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // nativeThesaurusDictionary is PostgreSQL's thesaurus dictionary: phrase to

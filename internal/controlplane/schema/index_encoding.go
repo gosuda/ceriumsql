@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Entry borrows a complete base row in increasing ColumnID order. No entry is

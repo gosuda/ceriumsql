@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var declaredTypeTestLimits = model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 64, MaxDepth: 16}

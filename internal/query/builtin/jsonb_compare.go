@@ -6,8 +6,8 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // claimJSONBDocument admits the parser's exact node, frame and decoded arena payload.

@@ -3,7 +3,7 @@ package physical
 import (
 	"slices"
 
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func validateAggregateDistribution(node, input NodeSpec, graph *ir.Graph, logical ir.Rel) error {

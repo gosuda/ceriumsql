@@ -3,12 +3,12 @@ package session
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	exaggregate "z.gfire.dev/supersql/internal/query/exec/aggregate"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 )
 
 // aggregateRuntime resolves SQL-defined aggregates and their support routines

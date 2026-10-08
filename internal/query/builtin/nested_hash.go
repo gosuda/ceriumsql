@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (codec *nestedHash) hash(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

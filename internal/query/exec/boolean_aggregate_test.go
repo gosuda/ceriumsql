@@ -6,10 +6,10 @@ import (
 	"reflect"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec"
-	exaggregate "z.gfire.dev/supersql/internal/query/exec/aggregate"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
 )
 
 func TestSQLBooleanAggregatesIgnoreNulls(t *testing.T) {

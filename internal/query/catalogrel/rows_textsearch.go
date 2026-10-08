@@ -3,7 +3,7 @@ package catalogrel
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"math"
 	"strconv"
 
-	"z.gfire.dev/supersql/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
 )
 
 // PostgreSQL 18.4 uses binary floating point only to select display and working

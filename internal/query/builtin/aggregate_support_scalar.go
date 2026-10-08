@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileSQLCallableSupport(signature Signature) scalarKernel {

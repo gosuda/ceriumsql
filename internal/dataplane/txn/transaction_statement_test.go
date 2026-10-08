@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func statementBalance(fixture commitFixture, value int64) storage.Mutation {

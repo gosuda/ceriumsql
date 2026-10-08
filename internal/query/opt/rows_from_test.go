@@ -3,9 +3,9 @@ package opt
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func TestRowsFromLongestInputDefinesCardinality(t *testing.T) {

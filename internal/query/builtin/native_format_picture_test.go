@@ -3,7 +3,7 @@ package builtin
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var nativeTestFormatLocale = model.FormatLocale{

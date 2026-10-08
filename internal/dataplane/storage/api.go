@@ -5,9 +5,9 @@ import (
 	"errors"
 	"io"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type Backend interface {

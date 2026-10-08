@@ -6,8 +6,8 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/decimalint"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type NumericStatistic uint8

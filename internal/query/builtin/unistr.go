@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func unicodeString(ctx context.Context, args []model.Value, callBudget CallBudget) (model.Value, error) {

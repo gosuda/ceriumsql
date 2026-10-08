@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func sqrtWorkspace(t *testing.T) *decimalint.Workspace {

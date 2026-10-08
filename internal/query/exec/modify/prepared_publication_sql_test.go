@@ -6,11 +6,11 @@ import (
 	"reflect"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/query/session"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func prepareProvisionalSQL(t *testing.T, f *sessionExecutionFixture, dependencies []txn.ReadDependency, sql string) *session.Prepared {

@@ -5,8 +5,8 @@ import (
 	"context"
 	"math"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 type levelCompaction struct {

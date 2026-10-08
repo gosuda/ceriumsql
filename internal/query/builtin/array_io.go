@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Per-call scratch; the compiled element callable remains immutable and shared.

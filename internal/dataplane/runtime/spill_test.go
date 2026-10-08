@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func testQuery(t *testing.T, fs FileSystem, config QueryConfig) *Query {

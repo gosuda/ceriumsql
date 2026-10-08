@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"z.gfire.dev/supersql/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
 )
 
 func numericSign(value decimal) int {

@@ -1,6 +1,6 @@
 package builtin
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 // ScalarMayError describes SQL value errors, not cancellation or resource
 // failures. Unknown and allocation-bearing kernels remain conservative.

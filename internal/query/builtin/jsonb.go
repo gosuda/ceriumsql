@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileJSONB(signature Signature) scalarKernel {

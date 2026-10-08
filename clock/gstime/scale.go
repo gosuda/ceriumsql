@@ -9,7 +9,7 @@ import (
 
 	"gosuda.org/gstime"
 
-	"z.gfire.dev/supersql/clock"
+	"github.com/gosuda/supersql-alpha/clock"
 )
 
 func ownHistory(history *gstime.LeapHistory) (*gstime.LeapHistory, error) {

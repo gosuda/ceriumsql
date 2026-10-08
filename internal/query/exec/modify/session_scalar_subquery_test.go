@@ -5,10 +5,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	exapply "z.gfire.dev/supersql/internal/query/exec/apply"
-	"z.gfire.dev/supersql/internal/query/exec/rowstore"
-	"z.gfire.dev/supersql/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	exapply "github.com/gosuda/supersql-alpha/internal/query/exec/apply"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
 )
 
 func TestNestedScalarReadProtectsAbsentPrimaryKey(t *testing.T) {

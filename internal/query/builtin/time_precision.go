@@ -2,7 +2,7 @@ package builtin
 
 import (
 	"fmt"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // TimePrecision validates a declared TIME(p), retaining PostgreSQL's clamp warning.

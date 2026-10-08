@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	pg_query "z.gfire.dev/supersql/internal/zpgparse"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 var summaryTests = []struct {

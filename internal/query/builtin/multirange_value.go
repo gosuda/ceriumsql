@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // encodeMultirange borrows an already sorted, disjoint, non-adjacent sequence.

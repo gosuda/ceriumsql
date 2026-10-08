@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func intervalInputCallable(t *testing.T, style IntervalStyle) Callable {

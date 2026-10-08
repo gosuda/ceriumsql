@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func recordCodecResolutionFatal(err error) bool {

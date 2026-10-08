@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileStringToArray(signature Signature, options ResolveOptions) scalarKernel {

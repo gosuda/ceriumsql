@@ -8,8 +8,8 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 const envelopeMagic = "SSQBKP01"

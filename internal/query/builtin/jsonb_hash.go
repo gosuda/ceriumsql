@@ -5,7 +5,7 @@ import (
 	"math/bits"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileJSONBHash(signature Signature) scalarKernel {

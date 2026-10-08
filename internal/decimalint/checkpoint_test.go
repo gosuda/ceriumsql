@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
 )
 
 func TestCheckpointRetainsSelectedResultsAfterEarlierValuesClose(t *testing.T) {

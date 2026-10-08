@@ -2,9 +2,9 @@ package span_test
 
 import (
 	"testing"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/opt/span"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/opt/span"
 )
 
 func TestStaticSpanExtractionLeavesUnknownParameterResidual(t *testing.T) {

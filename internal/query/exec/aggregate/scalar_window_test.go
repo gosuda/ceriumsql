@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec/window"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/window"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func TestMoneyBitAggregateWindowFramesAndPartitionReset(t *testing.T) {

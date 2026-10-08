@@ -3,8 +3,8 @@ package session
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 type sequenceDDLBinding struct {

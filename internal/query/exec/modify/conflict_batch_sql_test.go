@@ -7,9 +7,9 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
 )
 
 func conflictRows(t *testing.T, f *sessionExecutionFixture, sql string) ([][]int64, session.ExecutionResult, error) {

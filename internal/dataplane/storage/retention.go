@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // RetentionState is one lock-consistent view, not a reservation or a read fence.

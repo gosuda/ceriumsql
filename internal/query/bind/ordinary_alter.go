@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/controlplane/schema"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // OrdinaryObjectAlter identifies metadata-only relation commands staged by the

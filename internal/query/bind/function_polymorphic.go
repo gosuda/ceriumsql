@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func (b *binder) exactPolymorphicElement(signature builtin.Signature, args []expression, pos int) (model.TypeID, bool, error) {

@@ -3,7 +3,7 @@ package builtin
 import (
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // IntervalStyle selects PostgreSQL's independent interval input/output policy.

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func TestOrderedSetSeparatesDirectAndAggregatedArguments(t *testing.T) {

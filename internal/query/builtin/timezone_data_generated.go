@@ -4,7 +4,7 @@
 
 package builtin
 
-import "z.gfire.dev/supersql/internal/query/builtin/internal/tzrule"
+import "github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule"
 
 const TimeZoneDataVersion = "2026b"
 const TimeZoneDataSHA256 = "d8cf809c2518270a93056b396c96de0b6545441c01eead3bd7bad73dbbeb6e01"

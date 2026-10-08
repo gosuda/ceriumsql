@@ -3,8 +3,8 @@ package bind_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/normalize"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/normalize"
 )
 
 func TestRowOrderingNormalizesInputsBeforeRuntimeShortCircuit(t *testing.T) {

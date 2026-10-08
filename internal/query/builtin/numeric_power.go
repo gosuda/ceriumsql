@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"z.gfire.dev/supersql/internal/decimalint"
+	"github.com/gosuda/supersql-alpha/internal/decimalint"
 )
 
 func numericExponentiate(ctx context.Context, work *decimalint.Workspace, base, exponent decimal) (result decimal, err error) {

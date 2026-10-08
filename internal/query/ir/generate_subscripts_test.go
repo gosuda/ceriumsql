@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func TestGenerateSubscriptsAcceptsNullableArguments(t *testing.T) {

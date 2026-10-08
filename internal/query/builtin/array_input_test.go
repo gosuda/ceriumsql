@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func arrayInputCallable(t testing.TB, id model.TypeID, storage model.DataType, options builtin.ResolveOptions) builtin.Callable {

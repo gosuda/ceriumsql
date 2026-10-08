@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func atomicRecoveryBatch(t *testing.T, fixture backendFixture, id byte, timestamp model.Timestamp, transferred bool) storage.MutationBatch {

@@ -3,7 +3,7 @@ package zpgparse
 import (
 	"sort"
 
-	"z.gfire.dev/supersql/internal/zpgparse/internal/neoparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse"
 )
 
 // KeywordCategory classifies an exact lower-case spelling using the parser's

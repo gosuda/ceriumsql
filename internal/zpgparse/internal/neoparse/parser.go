@@ -1,7 +1,7 @@
 package neoparse
 
 import (
-	pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 )
 
 // ParseMode uses PostgreSQL RawParseMode values without modifying the input.

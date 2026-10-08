@@ -3,9 +3,9 @@ package txn_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage/neosepia"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 )
 
 func TestManagerReplacementClockFencesRecoveredFrontier(t *testing.T) {

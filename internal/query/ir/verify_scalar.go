@@ -4,7 +4,7 @@ import (
 	"context"
 	"math/bits"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func validID[I ~uint32, T any](id I, values []T) bool {

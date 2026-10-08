@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Array output capacity is bounded by limit; resizing temporarily holds at most

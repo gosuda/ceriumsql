@@ -3,8 +3,8 @@ package neosepia
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (pin *runPin) bindTimestamp(ctx context.Context, timestamp model.Timestamp) error {

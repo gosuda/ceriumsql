@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // CloneRelSpec preserves all handles and returns owned operand metadata suitable

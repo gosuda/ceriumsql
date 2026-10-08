@@ -7,12 +7,12 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	exsort "z.gfire.dev/supersql/internal/query/exec/sort"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	exsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 // The transport tag is payload, never a comparator key. Sorting the multiplexed

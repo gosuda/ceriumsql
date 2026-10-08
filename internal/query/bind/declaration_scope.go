@@ -1,6 +1,6 @@
 package bind
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 // declarationScope is private to expression compilation before publication.
 // It never reports private objects as catalog publications.

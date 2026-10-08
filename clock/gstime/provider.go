@@ -14,7 +14,7 @@ import (
 	rawclock "gosuda.org/gstime/clock"
 	"gosuda.org/gstime/config"
 
-	"z.gfire.dev/supersql/clock"
+	"github.com/gosuda/supersql-alpha/clock"
 )
 
 type Config struct {

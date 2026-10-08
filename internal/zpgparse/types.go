@@ -2,7 +2,7 @@
 
 package zpgparse
 
-import pgproto "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+import pgproto "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 
 type QuerySource = pgproto.QuerySource
 

@@ -3,7 +3,7 @@ package bind_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 // PostgreSQL 18.4 reference: src/backend/parser/parse_func.c,

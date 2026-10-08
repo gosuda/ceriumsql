@@ -3,8 +3,8 @@ package zpgparse_test
 import (
 	"testing"
 
-	pg_query "z.gfire.dev/supersql/internal/zpgparse"
-	"z.gfire.dev/supersql/internal/zpgparse/parser"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse/parser"
 )
 
 // Prevent compiler optimizations by assigning all results to global variables

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func TestScalarModifierResultMetadata(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
 )
 
 type regexpSyntax uint8

@@ -6,15 +6,15 @@ import (
 	"errors"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec/distinctset"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/ir"
-	logicalpartition "z.gfire.dev/supersql/internal/query/partition"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/distinctset"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	logicalpartition "github.com/gosuda/supersql-alpha/internal/query/partition"
 )
 
 func (c *cursor) configureConflict(ctx context.Context, table *model.TableMetadata) error {

@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func reverseScanFixture(t *testing.T, run *sstFile, spec paxScanSpec) storage.BatchCursor {

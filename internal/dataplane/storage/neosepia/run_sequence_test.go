@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func TestLeveledScanDoesNotPinOnePayloadPerFile(t *testing.T) {

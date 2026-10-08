@@ -1,6 +1,6 @@
 package ir
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 func (g *Graph) validateMinMax(n Scalar, args []ScalarID) error {
 	if len(args) == 0 || !validID(n.Signature, g.signatures) {

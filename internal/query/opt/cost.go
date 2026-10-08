@@ -5,8 +5,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func (o *optimizer) newExpression(node physical.NodeSpec, children []*expression, producer *expression) *expression {

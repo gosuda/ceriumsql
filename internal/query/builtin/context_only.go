@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 func compileContextOnly(signature Signature) scalarKernel {
 	if kernel := compileSQLCallableSupport(signature); kernel != nil {

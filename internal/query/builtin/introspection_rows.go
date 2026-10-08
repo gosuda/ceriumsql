@@ -10,10 +10,10 @@ import (
 	"unicode"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/controlplane/statistics"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 type introspectionRowsPlan struct {

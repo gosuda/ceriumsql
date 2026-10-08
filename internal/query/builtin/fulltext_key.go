@@ -6,9 +6,9 @@ import (
 	"hash/crc32"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func fullTextKeySize(ctx context.Context,id model.TypeID,raw []byte,budget uint64)(uint64,error){

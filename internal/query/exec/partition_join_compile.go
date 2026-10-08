@@ -3,10 +3,10 @@ package exec
 import (
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/query/exec/exchange"
-	exjoin "z.gfire.dev/supersql/internal/query/exec/join"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
+	exjoin "github.com/gosuda/supersql-alpha/internal/query/exec/join"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 type partitionInputAdapter struct{ partitionedCursor }

@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func groupingFixture(t *testing.T) (fixture, RelSpec) {

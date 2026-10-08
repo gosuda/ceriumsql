@@ -3,7 +3,7 @@ package builtin
 import (
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // PostgreSQL 18.4 utils/float.h orders NaN above infinity and equates all NaNs.

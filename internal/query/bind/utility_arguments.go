@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // ResolveParameterTypes resolves PREPARE's declared type names against one

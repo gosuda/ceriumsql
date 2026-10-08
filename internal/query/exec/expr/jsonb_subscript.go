@@ -1,6 +1,6 @@
 package expr
 
-import "z.gfire.dev/supersql/internal/query/builtin"
+import "github.com/gosuda/supersql-alpha/internal/query/builtin"
 
 func evalJSONBStore(e *evaluation, in instruction) error {
 	out := &e.state.registers[in.dst]

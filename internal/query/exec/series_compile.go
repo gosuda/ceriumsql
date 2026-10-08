@@ -3,11 +3,11 @@ package exec
 import (
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	exseries "z.gfire.dev/supersql/internal/query/exec/series"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	exseries "github.com/gosuda/supersql-alpha/internal/query/exec/series"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func (c *invocation) series(node physical.NodeSpec, layouts []model.TypeLayout) (storage.BatchCursor, error) {

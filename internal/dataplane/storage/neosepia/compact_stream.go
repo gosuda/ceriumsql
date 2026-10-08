@@ -6,8 +6,8 @@ import (
 	"io"
 	"math"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 // Source ownership transfers on every return. The writer remains caller-owned;

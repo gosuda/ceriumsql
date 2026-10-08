@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func inputRecordLayout(fields ...model.TypeLayout) model.TypeLayout {

@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 // Expected catalog sizes. They are the pin of the embedded profile: a change in

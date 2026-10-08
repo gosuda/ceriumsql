@@ -10,8 +10,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func requireOwnedTextTransform(t *testing.T, function builtin.Callable, args []model.Value, want string) {

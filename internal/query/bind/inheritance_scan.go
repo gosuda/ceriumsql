@@ -3,10 +3,10 @@ package bind
 import (
 	"slices"
 
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.TableMetadata, inherit bool, scope *scope, position int, occurrence model.ScanOccurrence) (relation, error) {

@@ -1,6 +1,6 @@
 package builtin
 
-import "z.gfire.dev/supersql/internal/query/builtin/internal/tzrule"
+import "github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule"
 
 const timezoneUnixEpoch = int64(946684800)
 

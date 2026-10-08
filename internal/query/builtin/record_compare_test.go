@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 var recordComparisonIDs = [...]model.FunctionID{2981, 2982, 2983, 2984, 2985, 2986, 2987}

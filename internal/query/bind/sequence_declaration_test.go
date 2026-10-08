@@ -6,9 +6,9 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func sequenceDeclaration(t *testing.T, ctx context.Context, sql string, snapshot metadataSnapshot, identities *declarationIdentities) (*bind.BoundSequenceDefinition, error) {

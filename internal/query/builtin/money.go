@@ -8,7 +8,7 @@ import (
 	"math"
 	"strconv"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // Money uses the embedded C/POSIX monetary profile: two fractional digits,

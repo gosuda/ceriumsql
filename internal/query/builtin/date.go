@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // SQL date uses signed days from 2000-01-01, not clock.Instant nanoseconds.

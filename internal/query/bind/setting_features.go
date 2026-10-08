@@ -3,7 +3,7 @@ package bind
 import (
 	"strings"
 
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func settingStatementFeature(statement *zpgparse.VariableSetStmt) FeatureID {

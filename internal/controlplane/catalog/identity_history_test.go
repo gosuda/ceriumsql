@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func ownedDescriptor(t *testing.T, spec model.DescriptorSpec) *model.Descriptor {

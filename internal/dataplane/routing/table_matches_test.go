@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/routing"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/routing"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func TestTableMatchesLogicalIdentityAcrossPlacementChanges(t *testing.T) {

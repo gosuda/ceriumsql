@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 )
 
 func TestClosedFenceRejectsReplayAndChangedPublicationBarrier(t *testing.T) {

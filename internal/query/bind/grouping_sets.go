@@ -4,7 +4,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 type boundGrouping struct {

@@ -3,7 +3,7 @@ package ir
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (g *Graph) validateAggregate(ctx context.Context, n Rel, limits Limits) error {

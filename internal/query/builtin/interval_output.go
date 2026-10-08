@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // The longest verbose output has 1 prefix byte, field widths 16+8+17+18+9+16,

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func temporalTransactionTimestamp(ctx context.Context, budget CallBudget) (int64, error) {

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func macAddressSize(typeID model.TypeID) int {

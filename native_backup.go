@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math"
 
-	"z.gfire.dev/supersql/internal/controlplane/maintenance"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/dataplane/storage/neosepia"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/maintenance"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 )
 
 // ErrCorruptBackup reports a checkpoint backup whose manifest or file content

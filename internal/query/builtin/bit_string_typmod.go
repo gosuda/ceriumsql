@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func bitStringTypmodIn(ctx context.Context, argument model.Value, varying bool) (model.Value, error) {

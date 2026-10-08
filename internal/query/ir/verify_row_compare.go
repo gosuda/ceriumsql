@@ -1,6 +1,6 @@
 package ir
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 func (g *Graph) validateRowCompare(n Scalar, args []ScalarID) error {
 	switch n.RowComparison {

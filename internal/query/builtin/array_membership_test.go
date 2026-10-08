@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func membershipCallable(t *testing.T, id model.FunctionID, layout model.TypeLayout, options ResolveOptions) Callable {

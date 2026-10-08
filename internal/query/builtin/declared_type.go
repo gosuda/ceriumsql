@@ -8,7 +8,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type TypeScalarCall func(context.Context, []model.Value, CallBudget) (model.Value, error)

@@ -3,7 +3,7 @@ package builtin
 import (
 	"math/bits"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type intervalSpan struct {

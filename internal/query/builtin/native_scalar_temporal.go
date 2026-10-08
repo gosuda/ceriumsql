@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileNativeTemporal(signature Signature, zone namedTimeZone) scalarKernel {

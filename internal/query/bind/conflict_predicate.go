@@ -3,9 +3,9 @@ package bind
 import (
 	"reflect"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (b *binder) conflictExpressionEqual(a *BoundIndexExpression, ai ir.ScalarID, c *BoundIndexExpression, ci ir.ScalarID) (bool, error) {

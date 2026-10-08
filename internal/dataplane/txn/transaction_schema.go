@@ -3,7 +3,7 @@ package txn
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 // LockSchema drains or wounds conflicting writers across all generations of the

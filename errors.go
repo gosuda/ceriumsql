@@ -3,7 +3,7 @@ package supersql
 import (
 	"errors"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // SQLState returns the PostgreSQL SQLSTATE carried by an error produced by the

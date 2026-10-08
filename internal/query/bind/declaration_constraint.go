@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func declarationConstraintAttributes(c *zpgparse.Constraint, kind model.ConstraintKind) (model.ConstraintDescriptor, error) {

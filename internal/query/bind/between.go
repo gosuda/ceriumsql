@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func (b *binder) betweenExpression(n *zpgparse.A_Expr, s *scope) (expression, error) {

@@ -5,11 +5,11 @@ import (
 	"slices"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	exaggregate "z.gfire.dev/supersql/internal/query/exec/aggregate"
-	"z.gfire.dev/supersql/internal/query/exec/exchange"
-	"z.gfire.dev/supersql/internal/query/exec/groupingset"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/groupingset"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 type partitionAggregateOutput struct {

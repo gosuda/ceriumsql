@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // TypeBinaryCodec is a snapshot-pinned unary PostgreSQL binary value codec.

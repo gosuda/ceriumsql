@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func (backend *Backend) OpenSnapshot(ctx context.Context, spec storage.SnapshotSpec) (storage.SnapshotReader, error) {

@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 )
 
 // Zone is an immutable resolver identity, not a Go civil-time conversion policy.

@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileArrayComparison(signature Signature, element Callable, lookupErr error) scalarKernel {

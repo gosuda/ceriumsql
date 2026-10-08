@@ -5,7 +5,7 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 const mcvWireMagic uint64 = 0x4d43560000000001

@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type barrierConstraintDeferral struct {

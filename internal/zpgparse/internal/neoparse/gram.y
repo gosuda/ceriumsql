@@ -4,7 +4,7 @@ package neoparse
 import (
  "strings"
  "fmt"
- pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+ pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 )
 
 func grammarType(name any, mods any) *TypeName {

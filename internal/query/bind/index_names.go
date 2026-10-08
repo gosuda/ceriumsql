@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // PostgreSQL names physical index attributes uniquely before constructing the

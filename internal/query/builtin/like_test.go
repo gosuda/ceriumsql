@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func requireLikeResult(t *testing.T, function builtin.Callable, source, pattern model.Value, want bool) {

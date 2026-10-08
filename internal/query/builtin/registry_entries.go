@@ -1,6 +1,6 @@
 package builtin
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 type primitiveOp uint8
 

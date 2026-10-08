@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
 )
 
 // Input trees share one exact node allocation. The second root follows every

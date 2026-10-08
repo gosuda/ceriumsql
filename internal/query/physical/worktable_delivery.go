@@ -3,7 +3,7 @@ package physical
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
 func (p *Plan) validateCTEDelivery(ctx context.Context, node NodeSpec) error {

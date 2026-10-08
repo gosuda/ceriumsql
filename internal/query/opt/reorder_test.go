@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/ir"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 func largeJoinGraph(t *testing.T, count int, withPredicates bool) (*ir.Graph, []model.SlotID, []ir.ScalarID) {

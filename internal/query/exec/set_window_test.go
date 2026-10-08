@@ -4,11 +4,11 @@ import (
 	"reflect"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/exec/rowstore"
-	"z.gfire.dev/supersql/internal/query/exec/setop"
-	"z.gfire.dev/supersql/internal/query/exec/window"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/setop"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/window"
 )
 
 func setWindowEnvironment(t *testing.T) exec.Environment {

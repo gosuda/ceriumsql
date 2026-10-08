@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func addInheritanceDropUpdates(ctx context.Context, command *BoundObjectCommand, snapshot CatalogSnapshot, limits model.DescriptorLimits) error {

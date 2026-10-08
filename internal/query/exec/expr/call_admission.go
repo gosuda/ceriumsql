@@ -4,10 +4,10 @@ import (
 	"errors"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func (e *evaluation) invokeScalar(call ScalarCall, args []model.Value, result register, owned bool) (value model.Value, err error) {

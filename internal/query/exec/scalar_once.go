@@ -6,10 +6,10 @@ import (
 	"io"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	exapply "z.gfire.dev/supersql/internal/query/exec/apply"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	exapply "github.com/gosuda/supersql-alpha/internal/query/exec/apply"
 )
 
 // Scalar cardinality needs at most two rows. The producer stores that bounded

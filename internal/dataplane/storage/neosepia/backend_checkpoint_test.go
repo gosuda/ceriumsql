@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func checkpointManifest(t testing.TB, checkpoint storage.CheckpointHandle) storage.CheckpointManifest {

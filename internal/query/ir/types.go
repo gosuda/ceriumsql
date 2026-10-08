@@ -3,7 +3,7 @@
 // Utility orchestration belongs to session, outside this relational boundary.
 package ir
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 type ScalarID uint32
 type RelID uint32

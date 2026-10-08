@@ -1,6 +1,6 @@
 package zpgparse
 
-import "z.gfire.dev/supersql/internal/zpgparse/internal/neoparse"
+import "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse"
 
 // ParseOptions configures SuperSQL extensions and request-local PostgreSQL
 // lexical settings. Its zero value accepts only PostgreSQL syntax and uses

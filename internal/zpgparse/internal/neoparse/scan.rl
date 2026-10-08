@@ -8,7 +8,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 )
 
 %%{

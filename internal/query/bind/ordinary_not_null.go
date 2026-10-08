@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func bindAlterNotNull(ctx context.Context, b *binder, options CreateDeclarationOptions, spec *model.DescriptorSpec, command *zpgparse.AlterTableCmd) (model.ObjectID, error) {

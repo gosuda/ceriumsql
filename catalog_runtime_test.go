@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // execSQL runs one statement through the public Catalog.Exec surface and

@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func makeInterval(_ context.Context, args []model.Value, callBudget CallBudget) (model.Value, error) {

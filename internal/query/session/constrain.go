@@ -1,7 +1,7 @@
 package session
 
 import (
-	"z.gfire.dev/supersql/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
 )
 
 // constrainEnvironment propagates the session's effective work_mem and

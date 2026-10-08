@@ -5,7 +5,7 @@ import (
 	"math"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func evalArrayIndex(e *evaluation, in instruction) error {

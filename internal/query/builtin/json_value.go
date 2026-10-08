@@ -4,7 +4,7 @@ import (
 	"context"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // JSONFormat controls only the outer array or composite separator.

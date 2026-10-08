@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/dataplane/storage/neosepia"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // testClock is a deterministic certified clock. It never reads wall time: every

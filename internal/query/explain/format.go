@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/query/exec"
-	"z.gfire.dev/supersql/internal/query/fragment"
-	"z.gfire.dev/supersql/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/fragment"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
 )
 
 type Format uint8
@@ -195,7 +195,7 @@ func writeXML(ctx context.Context, output io.Writer, graph *fragment.FragmentGra
 		return err
 	}
 	w.raw(`<?xml version="1.0" encoding="UTF-8"?>`)
-	w.raw("\n<Explain xmlns=\"https://z.gfire.dev/supersql/explain/v1\"><Plan>")
+	w.raw("\n<Explain xmlns=\"https://github.com/gosuda/supersql-alpha/explain/v1\"><Plan>")
 	for index := range graph.Plan().NodeCount() {
 		id := physical.NodeID(index + 1)
 		node, cloneErr := graph.Plan().CloneNode(ctx, id, options.Limits.MaxNodeBytes)

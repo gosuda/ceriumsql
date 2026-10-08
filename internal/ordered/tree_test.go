@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/ordered"
+	"github.com/gosuda/supersql-alpha/internal/ordered"
 )
 
 type key int

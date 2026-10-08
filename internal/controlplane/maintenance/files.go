@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func copyFile(ctx context.Context, root *os.Root, expected storage.CheckpointFile, source io.ReadCloser, scratch []byte) (err error) {

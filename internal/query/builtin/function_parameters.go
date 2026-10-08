@@ -3,7 +3,7 @@ package builtin
 import (
 	"sort"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type functionParameterInfo struct {

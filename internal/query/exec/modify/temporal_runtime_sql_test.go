@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"z.gfire.dev/supersql/clock"
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/query/session"
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
 )
 
 func temporalSessionFixture(t *testing.T) *sessionExecutionFixture {

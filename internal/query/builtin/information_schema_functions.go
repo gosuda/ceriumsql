@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type InformationSchemaFunction uint8

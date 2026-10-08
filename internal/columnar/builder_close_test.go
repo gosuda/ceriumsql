@@ -3,8 +3,8 @@ package columnar_test
 import (
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func TestBuilderCloseDoesNotMutatePublishedNestedBuffers(t *testing.T) {

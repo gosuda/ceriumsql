@@ -6,7 +6,7 @@ import (
 	"math"
 	"math/bits"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileBitString(signature Signature, _ ResolveOptions) scalarKernel {

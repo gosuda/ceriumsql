@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 func nullCountLayout(id model.TypeID, storage model.DataType) model.TypeLayout {

@@ -1,6 +1,6 @@
 package ir
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 func (g *Graph) validateUnnest(n Rel, outputs []model.SlotID) error {
 	if n.JSONTableRoot != 0 {

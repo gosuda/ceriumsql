@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/controlplane/maintenance"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/maintenance"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 type cancelingCheckpointSource struct {

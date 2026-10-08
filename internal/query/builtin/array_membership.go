@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func compileArrayMembership(signature Signature, element Callable, lookupErr error) scalarKernel {

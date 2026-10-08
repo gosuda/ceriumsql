@@ -6,16 +6,16 @@ import (
 	"io"
 	"slices"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/controlplane/catalog"
-	"z.gfire.dev/supersql/internal/dataplane/txn"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/query/opt"
-	"z.gfire.dev/supersql/internal/query/physical"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/opt"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 func (transactions *Transactions) executeNamedPrepared(ctx context.Context, command bind.ExecuteCommand, options PreparedExecution, consume func(context.Context, *Prepared, *Rows) error) (result ExecutionResult, err error) {

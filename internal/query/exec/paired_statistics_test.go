@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec"
 )
 
 const pairedStatisticsProjection = `regr_count(y,x),regr_avgx(y,x),regr_avgy(y,x),

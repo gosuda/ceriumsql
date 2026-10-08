@@ -3,7 +3,7 @@ package aggregate
 import (
 	"math"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type pairedMoments struct {

@@ -1,6 +1,6 @@
 package expr
 
-import "z.gfire.dev/supersql/internal/model"
+import "github.com/gosuda/supersql-alpha/internal/model"
 
 func evalMinMax(e *evaluation, in instruction) error {
 	out := &e.state.registers[in.dst]

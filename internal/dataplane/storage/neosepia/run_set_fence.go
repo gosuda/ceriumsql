@@ -3,8 +3,8 @@ package neosepia
 import (
 	"context"
 
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/ordered"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/ordered"
 )
 
 func (set *runSet) validateFence(ctx context.Context, fence storage.ReadFence, covered ordered.Tree[recoveryTxnID, transactionRecord]) error {

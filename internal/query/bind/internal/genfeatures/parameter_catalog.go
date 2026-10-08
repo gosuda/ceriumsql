@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 type parameterDeclaration struct {

@@ -5,7 +5,7 @@ import (
 	"context"
 	"io"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 const valueWireMagic = 0x3156534e // NSV1

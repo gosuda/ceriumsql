@@ -6,7 +6,7 @@ import (
 	"math/bits"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type rangeHash struct {

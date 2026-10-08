@@ -6,10 +6,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/query/opt"
-	"z.gfire.dev/supersql/internal/query/physical"
-	"z.gfire.dev/supersql/internal/query/session"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/query/opt"
+	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"github.com/gosuda/supersql-alpha/internal/query/session"
 )
 
 func TestSessionPreparedDerivesDescriptorAndScanReads(t *testing.T) {

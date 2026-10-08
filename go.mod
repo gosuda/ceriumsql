@@ -1,4 +1,4 @@
-module z.gfire.dev/supersql
+module github.com/gosuda/supersql-alpha
 
 go 1.27.0
 

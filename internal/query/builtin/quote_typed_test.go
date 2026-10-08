@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func typedQuoteLayout(id model.TypeID, storage model.DataType) model.TypeLayout {

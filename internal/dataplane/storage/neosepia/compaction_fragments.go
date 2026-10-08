@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 
-	"z.gfire.dev/supersql/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
 )
 
 // Retained fragments keep their source's level. Their bounds become occupied

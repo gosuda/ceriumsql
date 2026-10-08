@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 func runPinValues(t *testing.T, pin *runPin) []int64 {

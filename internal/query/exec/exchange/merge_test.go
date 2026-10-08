@@ -10,13 +10,13 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/dataplane/runtime"
-	"z.gfire.dev/supersql/internal/dataplane/storage"
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/builtin"
-	"z.gfire.dev/supersql/internal/query/exec/exchange"
-	externalsort "z.gfire.dev/supersql/internal/query/exec/sort"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
+	externalsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
 )
 
 var mergeInt = model.TypeLayout{Type: model.Type{ID: 20, Storage: model.TypeInt64}}

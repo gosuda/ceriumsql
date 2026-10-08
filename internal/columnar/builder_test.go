@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"z.gfire.dev/supersql/internal/columnar"
-	"z.gfire.dev/supersql/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func TestBatchBuilderRestoresNestedColumnsAfterRejectedRow(t *testing.T) {

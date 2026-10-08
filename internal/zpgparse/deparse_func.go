@@ -1,6 +1,6 @@
 package zpgparse
 
-import p "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
+import p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
 
 func (w *deparseWriter) funcCall(n *p.FuncCall) { w.funcCallIn(n, deparseExpressionA) }
 

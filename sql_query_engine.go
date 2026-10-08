@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 
-	"z.gfire.dev/supersql/internal/model"
-	"z.gfire.dev/supersql/internal/query/bind"
-	expr "z.gfire.dev/supersql/internal/query/exec/expr"
-	"z.gfire.dev/supersql/internal/zpgparse"
+	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	expr "github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
 // QueryMetrics reports per-statement execution counters. The native engine
