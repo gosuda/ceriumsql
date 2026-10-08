@@ -102,6 +102,7 @@ type UpgradeRequired struct {
 	Cause     error
 }
 
+// Error returns the upgrade-required message.
 func (e *UpgradeRequired) Error() string {
 	return "supersql: " + e.Directory + " holds a legacy database that requires an offline upgrade"
 }

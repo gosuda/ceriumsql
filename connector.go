@@ -32,7 +32,11 @@ type Driver struct{}
 var _ driver.Driver = Driver{}
 var _ driver.DriverContext = Driver{}
 
-func (Driver) Open(string) (driver.Conn, error)               { return nil, ErrClockRequired }
+// Open always fails with ErrClockRequired: a certified clock is not expressible
+// in a DSN. Use OpenConnector.
+func (Driver) Open(string) (driver.Conn, error) { return nil, ErrClockRequired }
+
+// OpenConnector always fails with ErrClockRequired. Use OpenConnector.
 func (Driver) OpenConnector(string) (driver.Connector, error) { return nil, ErrClockRequired }
 
 // Connector is a driver.Connector that owns one opened Catalog. Every Connect
@@ -58,6 +62,8 @@ func OpenConnector(ctx context.Context, options OpenOptions) (*Connector, error)
 	return &Connector{database: database}, nil
 }
 
+// Connect returns a driver.Conn bound to a new isolated sessionScope. It fails
+// with ErrDatabaseClosed after Close or once the owning Catalog is closed.
 func (connector *Connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if connector == nil || connector.closed.Load() || connector.database == nil {
 		return nil, ErrDatabaseClosed
@@ -69,8 +75,11 @@ func (connector *Connector) Connect(ctx context.Context) (driver.Conn, error) {
 	return &connection{database: connector.database, scope: scope, done: make(chan struct{})}, nil
 }
 
+// Driver returns the shared Driver value that produced this connector.
 func (connector *Connector) Driver() driver.Driver { return Driver{} }
 
+// Close releases the owning Catalog. The host must have closed its sql.DB
+// first so no live connection outlives the database.
 func (connector *Connector) Close() error {
 	if connector == nil || !connector.closed.CompareAndSwap(false, true) {
 		return nil

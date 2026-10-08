@@ -71,20 +71,31 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
 | **Query Optimizer** | `internal/query/opt/` | `Memo`, `Optimizer`, `PhysicalPlan` | Cascades-style cost-based optimizer, exploration/implementation rules, access path selection |
 | **Query Execution** | `internal/query/exec/` | `Pipeline`, `BatchCursor`, `HashJoin`, `Expr` | Streaming vectorized execution operators, typed expression VM, and builtin functions |
 
+Generated reference docs — API surface, SQL compatibility, the function/operator/cast catalog, SQLSTATE map, configuration fields, and the on-disk storage format — live under [`docs/reference/`](docs/reference/) and are produced by `go run ./internal/tools/docgen`.
+
 ---
 
 ## 3. Storage Wire Format & Physical Layout
 
 ### 3.1 Directory Topology
 
+A database directory contains (see `docs/reference/storage-format.md` for the
+generated, build-pinned layout):
+
 ```
 <Data Directory>/
-├── manifest                             # Generation run manifest (NSRUN001)
-├── commits/<pos>.wal                    # Per-position commit segments (Redo WAL, No-Steal policy)
-├── runs/base-<gen>.runs                 # Base run manifest (retires covered commit segments)
-├── <gen>.<run_id>.active.sst            # Active Tier SST (Latest visible versions, PAX v2)
-├── <gen>.<time_window>.inactive.sst     # Inactive Tier SST (Historical MVCC versions)
-└── ...
+├── database.state                       # Published state: magic, generation, log position, fence, clock scales
+├── database.state.pending               # Staging name for the state rewrite; discarded on recovery
+├── fence.secret                         # Fence authority secret, created on first open
+├── tmp/                                 # Spill directory for preparation buffers
+├── commits/<020d>.wal                   # One immutable commit segment per log position (Redo WAL)
+├── commits/.<020d>.pending              # Staging name for a commit segment
+├── runs/<020d>.runs                     # Run manifest for one log position
+├── runs/<020d>-<8hex>.sst               # One PAX v2 run file
+├── runs/base-<020d>.runs                # Base manifest of one maintenance generation
+├── runs/.base.pending                   # Staging name for the base manifest
+├── .lock                                # Directory lock held for the backend's lifetime
+└── .checkpoint-<hex>/                   # Published checkpoint directory, linked into a hot backup
 ```
 
 ### 3.2 64KB PAX v2 Data Block Layout (`pax_format.go`)
@@ -141,8 +152,8 @@ Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment,
   - `inactiveTier`: Stores shadowed historical versions partitioned into coarse time windows. Watermark expiration allows instant file unlink ($O(1)$ GC).
 
 ### 4.2 Crash Recovery & Torn-Write Protection
-- **No-Steal / Redo-Only WAL Replay**: Uncommitted data is kept exclusively in transactional memory overlays. Upon restart after an ungraceful shutdown, only durable committed batches in `wal.log` are replayed into clean generation states.
-- **Torn-Write Detection**: CRC32 block and WAL record verification bounds replay strictly to the last valid atomic commit boundary.
+- **No-Steal / Redo-Only WAL Replay**: Uncommitted data is kept exclusively in transactional memory overlays. On restart after an ungraceful shutdown, `neosepia.Open` scans `commits/` in position order, requires contiguous positions and monotonic commit timestamps, replays published commit segments into the recovered run set, and discards `.pending` segments.
+- **Torn-Write Detection**: CRC32 block and WAL record verification bounds replay strictly to the last valid atomic commit boundary; a violated format or ordering invariant fails the open (`storage.ErrCorruptStorage`) rather than serving a partially recovered database. The full ordered recovery sequence is generated in `docs/reference/storage-format.md`.
 
 ---
 
@@ -197,51 +208,71 @@ Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment,
 
 ### 7.1 Go Standard `database/sql` API
 
+SuperSQL is embedded: there is no server and no DSN, so `sql.Open` cannot reach
+it (a certified clock is not expressible in a DSN, and `sql.Open("supersql", …)`
+is rejected). Open a `Connector` with `OpenConnector` — which owns the catalog
+and the clock — then wrap it in `sql.OpenDB`. The host must close the `sql.DB`
+first, then the connector, then the clock provider.
+
+<!-- docgen:begin readme-example -->
+
 ```go
-package main
 
 import (
-    "context"
-    "database/sql"
-    "fmt"
-    "log"
+	"context"
+	"database/sql"
+	"fmt"
+	"io"
 
-    _ "github.com/gosuda/supersql-alpha"
+	supersql "github.com/gosuda/supersql-alpha"
+	"github.com/gosuda/supersql-alpha/clock"
 )
 
-func main() {
-    ctx := context.Background()
-    db, err := sql.Open("supersql", "./data_dir")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer db.Close()
-
-    // 1. DDL
-    _, _ = db.ExecContext(ctx, "CREATE TABLE accounts (id INT PRIMARY KEY, name VARCHAR, balance INT)")
-    _, _ = db.ExecContext(ctx, "CREATE INDEX idx_acc_name ON accounts(name)")
-
-    // 2. Transaction
-    tx, _ := db.BeginTx(ctx, nil)
-    _, _ = tx.ExecContext(ctx, "INSERT INTO accounts (id, name, balance) VALUES (1, 'Alice', 50000)")
-    _, _ = tx.ExecContext(ctx, "INSERT INTO accounts (id, name, balance) VALUES (2, 'Bob', 85000)")
-    _ = tx.Commit()
-
-    // 3. Vectorized Query
-    rows, err := db.QueryContext(ctx, "SELECT id, name, balance FROM accounts WHERE name = 'Alice'")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer rows.Close()
-
-    for rows.Next() {
-        var id, balance int64
-        var name string
-        _ = rows.Scan(&id, &name, &balance)
-        fmt.Printf("Account: %d | %s | %d\n", id, name, balance)
-    }
+// runReadme is the README quick start: open a connector, wrap it in database/sql, run DDL, a transaction and a query.
+func runReadme(ctx context.Context, clk clock.Clock, dir string, out io.Writer) error {
+	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{Directory: dir, Clock: clk})
+	if err != nil {
+		return err
+	}
+	db := sql.OpenDB(connector) // db.Close also closes the connector
+	defer db.Close()
+	if _, err := db.ExecContext(ctx, "CREATE TABLE accounts (id INT PRIMARY KEY, name VARCHAR, balance INT)"); err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, "CREATE INDEX idx_acc_name ON accounts(name)"); err != nil {
+		return err
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	for _, row := range []string{"(1, 'Alice', 50000)", "(2, 'Bob', 85000)"} {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO accounts (id, name, balance) VALUES "+row); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	rows, err := db.QueryContext(ctx, "SELECT id, name, balance FROM accounts WHERE name = 'Alice'")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, balance int64
+		var name string
+		if err := rows.Scan(&id, &name, &balance); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Account: %d | %s | %d\n", id, name, balance)
+	}
+	return rows.Err()
 }
 ```
+
+<!-- docgen:end readme-example -->
 
 ### 7.2 PostgreSQL-Style SQL Support
 
@@ -310,3 +341,18 @@ CGO_ENABLED=0 go test ./internal/zpgparse/...
 ```
 
 `go generate` uses the `github.com/vitessio/goyacc` tool version pinned in `go.mod` through `go tool goyacc`. Its generated semantic union uses shared `uintptr` storage and `unsafe.Pointer` roots to keep pointer-bearing values visible to the GC. Edit `gram.y` and `scan.rl`, not the generated `y.go` or `scan.go`. `keywords.go` is generated from `pg18/kwlist.h` and the PG18 token enum.
+
+---
+
+## 10. Known Limitations
+
+Deliberate, documented departures from PostgreSQL that are not bugs (tracked in `docs/RELEASE_BLOCKERS.md`):
+
+- **`information_schema.sql_features`, `sql_parts`, `sql_sizing` return zero rows.** No ISO conformance inventory is vendored; the relations intentionally report an empty feature set (`open_targets.go`).
+- **PL/pgSQL `%TYPE` in routine signatures is an upstream superset.** Upstream libpg_query marks `%TYPE` in signatures invalid (`LookupTypeName` is unimplemented); this engine resolves the column type. Statements upstream calls invalid are accepted here.
+- **RE2, not Tcl ARE.** Regular expressions use Go `regexp` linear-time semantics (§7.3); backreferences and lookarounds are rejected.
+- **Embedded, not a server.** No network protocol, no `pg_hba`, no per-connection roles; a single process owns the directory (`.lock`) and the certified clock.
+
+## 11. License
+
+BSD-3-Clause — see [`LICENSE`](LICENSE). Bundled third-party attributions and vendored-source licenses are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the regenerated-grammar provenance is in [`internal/zpgparse/UPSTREAM`](internal/zpgparse/UPSTREAM).

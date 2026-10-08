@@ -40,6 +40,8 @@ type QueryResult struct {
 	Message       string
 }
 
+// String renders the result for display: the EXPLAIN text when present, the
+// command tag when there are no rows, otherwise the materialized row table.
 func (r *QueryResult) String() string {
 	if r.Explain != "" {
 		return r.Explain
