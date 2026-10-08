@@ -60,16 +60,22 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 ## P2
 
-- [ ] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
-  - Location: `internal/query/explain/plan.go` `Options.Memory/Buffers/WAL` are set by `internal/query/session/explain_command.go` but never read.
-  - Fix: implement the sections, or reject the options with a feature-not-supported error.
+- [x] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
+  - Location: `internal/query/explain/plan.go` `Options.Memory/Buffers/WAL` were set by `internal/query/session/explain_command.go` but never read.
+  - Fix: `bindExplain` (`internal/query/bind/explain.go`) keeps the three option cases writing locals `buffers, wal, memory`; the existing `22023` "requires ANALYZE" checks use the locals and stay first; after the GENERIC_PLAN check `buffers || wal || memory` returns `unsupported(ServerObservability, 0)` = SQLSTATE `0A000`, `feature is outside embedded_pg18: server_observability`. The dead `Options` fields and their emission sites were removed.
+  - Verify: `git stash push internal/query/bind/explain.go && go test -run TestBindExplainRejectsObservabilitySections ./internal/query/bind` fails (`error = <nil>, want SQLSTATE 0A000`); after the fix it passes. Regression test `TestBindExplainRejectsObservabilitySections`.
 
-- [ ] **Hunspell replacement flags (`repl/flags`) are ignored.**
+- [x] **Hunspell replacement flags (`repl/flags`) are ignored.**
   - Location: `internal/query/builtin/fulltext_dictionary_ispell.go` (`ispellAffix.replFlags`).
-  - Evidence: PostgreSQL `spell.c` enforces these flags through `CheckAffix`. The pinned `hunspell_sample.affix` uses this construct, so lexize output diverges for standalone words.
+  - Evidence: PostgreSQL `spell.c` enforces these flags through `CheckAffix`. The pinned `hunspell_sample.affix` uses this construct, so lexize output diverged for standalone words.
+  - Fix: `normalizeSubWord` now skips, for an ordinary word (`flag == 0`), every affix whose flagflags or replacement flags carry `ONLYINCOMPOUND` (`affixCompoundOnly`/`affixReplCompoundFlags`), reproducing CheckAffix's `flagflags == 0` branch; the replacement flag set keeps the affix file's case so the compound-flag table lookup matches.
+  - Verify: `git stash push internal/query/builtin/fulltext_dictionary_ispell.go && go test -run TestNativeIspellDictionaryStandaloneCompoundOnlyAffix ./internal/query/builtin` fails (`Lexize("bally") = [ball], want []`, all four dictionaries); after the fix it passes and `go test ./internal/query/builtin` passes.
 
-- [ ] **Deparse emits a double space for `AT_AlterColumnGenericOptions` / `AT_GenericOptions`.**
-  - Location: `internal/zpgparse/deparse_ddl.go` (`w.text("  ")` in the alter-table-cmd switch). Non-final subcommands of a multi-command `ALTER` leak a space before `, `.
+- [x] **Deparse emits a double space for `AT_AlterColumnGenericOptions` / `AT_GenericOptions`.**
+  - Location: `internal/zpgparse/deparse_ddl.go` (`w.text("  ")` in the alter-table-cmd switch).
+  - Evidence: **Invalid as reported.** The space before `, ` in non-final ALTER ... OPTIONS subcommands is the reference deparser's byte-exact output, not a leak. Verified against the actual reference oracle (`pganalyze/pg_query_go` v6.2.3-0.20260902212127-e6a9b9881a8b, the module that generated the corpus): `pg.Deparse` emits `...OPTIONS (ADD x '1') , ALTER COLUMN ...`. libpg_query `postgres_deparse.c` `deparseAlterGenericOptions` + `removeTrailingSpace` (removes one trailing space) net one space before the command-list `", "`. This port's `genericOptions` stops at `")"`, hence the compensating two spaces minus `trimSpace(1)`. Changing to one space broke `TestPostgreSQLCorpusDeparse` on corpus entries `foreign_data.sql/406` and `/452`.
+  - Resolution: behavior left byte-identical to the reference; added a clarifying comment and `TestDeparseAlterColumnGenericOptionsMatchesReference` (5 shapes) pinning the reference output. Moved to Verified non-blockers.
+
 
 - [ ] **`information_schema.sql_features`, `sql_parts`, `sql_sizing` always return zero rows.**
   - Location: `open_targets.go` (`CatalogFeatures`/`CatalogSQLParts`/`CatalogSQLSizing` return `nil, nil`), registered at `internal/query/catalogrel/registry.go`.
@@ -94,9 +100,10 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Evidence: README described a single `wal.log` redo log and VACUUM mapping to compaction; the code writes per-position `commits/<pos>.wal` segments and rejects VACUUM with 0A000.
   - Fix: §3.1 topology now shows `commits/<pos>.wal` and `runs/base-<gen>.runs`; §"Physical Storage" `VACUUM` bullet now states it is rejected with `0A000` and that compaction/GC run automatically in the `Open` maintenance loop (`OpenOptions.Maintenance`).
 
-- [ ] **Materialized views can be created and refreshed but not read.**
-  - Evidence: DDL/REFRESH implemented (`internal/query/bind/object_declaration.go` ~L514), but `internal/query/bind/catalog_relation.go` ~L162 still returns `missing("materialized-view scan")`; no test reads a materialized view.
-  - Fix: implement the scan, or reject `CREATE MATERIALIZED VIEW` with 0A000 until it exists.
+- [ ] **Materialized views cannot be created, so they cannot be read.**
+  - Location: `internal/query/bind/object_declaration.go` `bindViewDefinition`/`bindCreateTableAs` (~L293-355, ~L481); `internal/controlplane/schema/index_resolver.go` `NewIndexSet` (~L49, ~L220); `internal/controlplane/schema/index_policy.go` (~L297); `internal/query/session/object_ddl.go` `populateObjectCommand` (~L456-489); `internal/query/session/declaration.go` `admitDeclaration`/`catalogDiscoveryDependencies` (~L79-150); `internal/query/bind/catalog_relation.go` `descriptorRelation` (~L161).
+  - Evidence (HEAD c241b12, fresh `t.TempDir()`): `CREATE MATERIALIZED VIEW mv AS SELECT ... WITH NO DATA` -> 55000 `index maintenance does not match table descriptor`; populated form -> `invalid logical descriptor`; `CREATE TABLE AS SELECT` -> 55000 `read is outside declared transaction dependencies`. Root causes: `bindViewDefinition` sets `ViewMetadata.Automatic` which `validateViewMetadata(materialized=true)` rejects; `NewIndexSet`/write-policy kind gates require `ObjectTable`; population's nested `statementPlanning` (`newDeclaredTypeRuntime`, `type_runtime.go` ~L124-128) scans catalog namespace/type references the binding dependencies never declared. Zero matview test coverage anywhere.
+  - Fix (in progress, user-approved full implementation): clear `Automatic` for matviews; admit `ObjectMaterializedView` in the index-set/write-policy kind gates; declare the catalog namespace/type-scan dependencies population needs; add the 55000 unpopulated-read guard in `descriptorRelation`; new `matview_test.go`. If creation/population cannot be made correct, fall back to rejecting `CREATE MATERIALIZED VIEW` with `0A000`.
 
 ## Verified non-blockers
 
