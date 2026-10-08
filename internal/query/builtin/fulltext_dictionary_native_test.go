@@ -146,6 +146,55 @@ func TestNativeIspellDictionaryLexize(t *testing.T) {
 	}
 }
 
+// ispellCompoundOnlyCases pins CheckAffix's `flagflags == 0` branch for the
+// four pinned affix files. Every one of them marks the Y suffix ONLYINCOMPOUND
+// — hunspell_sample.affix through the replacement flags `Y/L`,
+// hunspell_sample_long.affix through the alias `Y/2`, hunspell_sample_num.affix
+// through `Y/102`, and ispell_sample.affix through the old-format `flag ~\`
+// form — so that suffix may only build a compound member. A standalone token
+// that would need it (ball + Y) therefore has no lexeme, while the same token
+// still splits inside a compound: testdata/postgres184/expected/tsdicts.out
+// lines 182-193 hold ballyklubber -> {ball,klubber}.
+var ispellCompoundOnlyCases = []struct {
+	token string
+	want  []string
+}{
+	{"ball", []string{"ball"}},
+	{"bally", nil},
+	{"ballyklubber", []string{"ball", "klubber"}},
+	{"footballyklubber", []string{"foot", "ball", "klubber"}},
+}
+
+// TestNativeIspellDictionaryStandaloneCompoundOnlyAffix checks that an affix
+// marked ONLYINCOMPOUND is refused for an ordinary word. Before the fix the
+// lexizer applied the suffix unconditionally, so Lexize("bally") returned
+// [ball] instead of nil for all four dictionaries.
+func TestNativeIspellDictionaryStandaloneCompoundOnlyAffix(t *testing.T) {
+	ctx := context.Background()
+	for _, fixture := range []struct{ name, dict, affix string }{
+		{"ispell", "ispell_sample", "ispell_sample"},
+		{"hunspell", "ispell_sample", "hunspell_sample"},
+		{"hunspell_long", "hunspell_sample_long", "hunspell_sample_long"},
+		{"hunspell_num", "hunspell_sample_num", "hunspell_sample_num"},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			dictionary, err := newNativeIspellDictionary(ctx, fixture.dict, fixture.affix)
+			if err != nil {
+				t.Fatalf("newNativeIspellDictionary: %v", err)
+			}
+			for _, testCase := range ispellCompoundOnlyCases {
+				got, err := dictionary.Lexize(ctx, testCase.token)
+				if err != nil {
+					t.Fatalf("Lexize(%q): %v", testCase.token, err)
+				}
+				if !slices.Equal(got, testCase.want) {
+					t.Errorf("Lexize(%q) = %v, want %v", testCase.token, got, testCase.want)
+				}
+			}
+		})
+	}
+}
+
 // TestCompileTextSearchDictionaryKernelIspell pins the dispatch a real
 // ts_lexize call takes: a descriptor with Kind ispell must reach the native
 // lexizer, so the constructor being correct is not by itself sufficient.

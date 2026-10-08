@@ -372,13 +372,15 @@ func (d *nativeIspellDictionary) importHunspellAffixes(ctx context.Context, line
 			affix.find = hunspellStrip(strings.ToLower(fields[2]))
 			// A Hunspell replacement may carry extra flags after '/': the text
 			// before the slash is the affix and the rest are flags the produced
-			// word must also satisfy.
-			repl := hunspellStrip(strings.ToLower(fields[3]))
-			if slash := strings.IndexByte(repl, '/'); slash >= 0 {
-				affix.replFlags = repl[slash+1:]
-				repl = repl[:slash]
+			// word must also satisfy. Those flags are looked up in the
+			// compound-flag table exactly as the affix file declares them, so
+			// only the replacement text is lower-cased.
+			rawRepl := hunspellStrip(fields[3])
+			if slash := strings.IndexByte(rawRepl, '/'); slash >= 0 {
+				affix.replFlags = rawRepl[slash+1:]
+				rawRepl = rawRepl[:slash]
 			}
-			affix.repl = repl
+			affix.repl = strings.ToLower(rawRepl)
 			// The mask is lower-cased with the other affix fields.
 			cond := ""
 			if len(fields) > 4 {
@@ -790,6 +792,9 @@ func (d *nativeIspellDictionary) normalizeSubWord(ctx context.Context, word stri
 	}
 	for _, index := range d.prefixes {
 		affix := &d.affixes[index]
+		if flag == 0 && d.affixCompoundOnly(affix) {
+			continue
+		}
 		newword, ok := affix.apply(word)
 		if !ok {
 			continue
@@ -800,6 +805,9 @@ func (d *nativeIspellDictionary) normalizeSubWord(ctx context.Context, word stri
 	}
 	for _, index := range d.suffixes {
 		suffix := &d.affixes[index]
+		if flag == 0 && d.affixCompoundOnly(suffix) {
+			continue
+		}
 		newword, baselen, ok := suffix.applySuffix(word)
 		if !ok {
 			continue
@@ -809,6 +817,9 @@ func (d *nativeIspellDictionary) normalizeSubWord(ctx context.Context, word stri
 		}
 		for _, prefixIndex := range d.prefixes {
 			prefix := &d.affixes[prefixIndex]
+			if flag == 0 && d.affixCompoundOnly(prefix) {
+				continue
+			}
 			result, _, ok := prefix.applySuffixPrefix(newword, baselen)
 			if !ok {
 				continue
@@ -965,6 +976,30 @@ func (d *nativeIspellDictionary) wordCompoundFlags(entry *ispellWord) uint8 {
 		result &^= ispellCompoundOnly
 	}
 	return result & ispellCompoundFlagMask
+}
+
+// affixReplCompoundFlags maps the '/'-suffixed flags of a Hunspell replacement
+// onto the compound bits their declarations granted, mirroring the
+// getCompoundAffixFlagValue lookup NIImportOOAffixes performs when it folds
+// those flags into the affix's own flagflags.
+func (d *nativeIspellDictionary) affixReplCompoundFlags(flags string) uint8 {
+	var result uint8
+	for _, flag := range d.decodeFlags(flags) {
+		result |= d.compoundFlags[flag]
+	}
+	return result
+}
+
+// affixCompoundOnly reports whether an affix is marked ONLYINCOMPOUND, either on
+// the affix rule itself (the old-format `flag ~X` form) or on its replacement
+// (the Hunspell `repl/flags` form). CheckAffix's `flagflags == 0` branch refuses
+// such an affix for an ordinary word, so a standalone token can never be
+// normalized through it; compound positions keep using the affix.
+func (d *nativeIspellDictionary) affixCompoundOnly(affix *ispellAffix) bool {
+	if affix.flagflags&ispellCompoundOnly != 0 {
+		return true
+	}
+	return d.affixReplCompoundFlags(affix.replFlags)&ispellCompoundOnly != 0
 }
 
 // splitFlagsByMode splits raw flag text into individual flags according to the
