@@ -462,6 +462,9 @@ func invocationSampleSeed(id model.TxnID, serial uint64) uint64 {
 
 func runPreparedStatement(ctx context.Context, owner *Transactions, transaction *txn.Transaction, execution statementExecution, options PreparedExecution, consume func(context.Context, *Prepared, *Rows) error, nonAtomic bool) (affected uint64, err error) {
 	environment := options.Environment
+	if len(owner.named.temporary) != 0 {
+		environment.MutationTargets = temporaryMutationTargets{named: &owner.named, fallback: environment.MutationTargets}
+	}
 	owner.sampleSerial++
 	environment.SampleSeed = invocationSampleSeed(transaction.ID(), owner.sampleSerial)
 	transferred := false

@@ -14,6 +14,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	execution "github.com/gosuda/supersql-alpha/internal/query/exec"
 	"github.com/gosuda/supersql-alpha/internal/query/opt"
 )
 
@@ -58,13 +59,26 @@ type temporaryCatalogChange struct {
 }
 
 type sessionNamedObjects struct {
-	options          SessionNamedObjectOptions
-	prepared         map[string]*namedPreparedStatement
-	cursors          map[string]*namedCursor
-	metadataBytes    uint64
-	cursorSerial     uint64
-	temporary        map[model.ObjectID]*model.Descriptor
-	temporaryNames   map[model.NamespaceName]model.ObjectID
+	options        SessionNamedObjectOptions
+	prepared       map[string]*namedPreparedStatement
+	cursors        map[string]*namedCursor
+	metadataBytes  uint64
+	cursorSerial   uint64
+	temporary      map[model.ObjectID]*model.Descriptor
+	temporaryNames map[model.NamespaceName]model.ObjectID
+	// temporaryIDs retains every id this session ever declared temporary, so a
+	// drop still recognizes the object as session-local after the descriptor
+	// leaves the overlay.
+	temporaryIDs map[model.ObjectID]struct{}
+	// temporaryTargets carries the write policy of each live session-temporary
+	// relation: its descriptor, index expansion and row normalizer. Nothing
+	// outside the session can rebuild them, because temporary descriptors are
+	// never published.
+	temporaryTargets map[model.ObjectID]execution.MutationTarget
+	// temporaryRows carries the row normalizer of each live session-temporary
+	// relation and of each index over it: the transaction's write path resolves
+	// its policy by physical object id, and no catalog row can supply one.
+	temporaryRows    map[model.ObjectID]*txn.RowNormalizer
 	temporaryChanges []temporaryCatalogChange
 	temporaryMarks   []int
 	temporaryOptions *ObjectCommandOptions

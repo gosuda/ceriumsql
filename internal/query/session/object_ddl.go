@@ -960,7 +960,7 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 	store := transactions.sequences.config.Catalog
 	dependencies := slicesCloneReadDependencies(options.Dependencies)
 	for _, dependency := range bound.Dependencies() {
-		if transactions.named.temporary[dependency.Object] == nil {
+		if !transactions.named.isTemporary(dependency.Object) {
 			dependencies = append(dependencies, store.DescriptorDependency(dependency.Object))
 		}
 	}
@@ -992,7 +992,7 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 			return err
 		}
 		for _, dependency := range bound.Dependencies() {
-			if local := transactions.named.temporary[dependency.Object]; local != nil {
+			if transactions.named.isTemporary(dependency.Object) {
 				continue
 			}
 			published, err := snapshot.Descriptor(ctx, dependency.Object)
@@ -1013,9 +1013,11 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 			columns := options.Columns
 			columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
 			columns.Temporal = transactions.temporal
-			if _, err := admitDeclaration(ctx, transactions.transaction, snapshot, descriptors, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}); err != nil {
+			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, descriptors, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+			if err != nil {
 				return err
 			}
+			transactions.named.setTemporaryTargets(admitted)
 		}
 		if retirementID != 0 {
 			return transactions.sequences.config.Identities.StageRetirements(ctx, transactions.transaction, retirementID, retired)

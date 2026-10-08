@@ -201,6 +201,14 @@ func (s *CatalogSnapshot) Resolve(ctx context.Context, name model.NamespaceName)
 	if descriptor := s.overlayByName[name]; descriptor != nil {
 		return PublishedDescriptor{Descriptor: descriptor}, nil
 	}
+	// A parent that exists only in the session overlay owns no stored namespace
+	// rows: a session-temporary schema and its members are never published, and
+	// no statement declares a read of them. Resolving a name under such a parent
+	// therefore cannot find a row, so the lookup is answered without reading the
+	// namespace collection.
+	if name.Parent != 0 && s.overlayByID[name.Parent] != nil {
+		return PublishedDescriptor{}, ErrUnknownObject
+	}
 	key, err := s.store.nameKey(name)
 	if err != nil {
 		return PublishedDescriptor{}, err
@@ -265,6 +273,15 @@ func (s *CatalogSnapshot) ScanNamespaceReferences(ctx context.Context, parent mo
 	}
 	if visit == nil {
 		return model.ErrInvalidDescriptor
+	}
+	// A parent that exists only in the session overlay owns no stored namespace
+	// rows: its members are exactly the overlay descriptors named under it, so
+	// the storage scan below is provably empty. Session-temporary schemas and
+	// their objects are never published, and a statement's declared read set
+	// enumerates committed schemas only, so issuing that scan would be rejected
+	// as a read outside the declaration.
+	if s.overlayByID[parent] != nil {
+		return s.scanSessionNamespaceReferences(ctx, parent, kind, visit)
 	}
 	span, err := s.store.namespaceScanSpan(ctx, parent, kind)
 	if err != nil {

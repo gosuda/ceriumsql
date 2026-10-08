@@ -310,6 +310,20 @@ func normalizeSelectInto(statement *zpgparse.RawStmt) *zpgparse.RawStmt {
 	return normalized
 }
 
+// searchPath returns the session search path with the session's temporary
+// schema first once the session owns a temporary object. PostgreSQL resolves
+// pg_temp before every catalog entry, so a session that created a temporary
+// relation binds that name ahead of an identically named permanent one. The
+// temporary schema itself is session-local: it exists only in the session
+// overlay, never in the catalog the session's reads are declared against.
+func (transactions *Transactions) searchPath() []string {
+	path := transactions.settings.SearchPath()
+	if len(transactions.named.temporary) == 0 || slices.Contains(path, temporarySchemaName) {
+		return path
+	}
+	return append([]string{temporarySchemaName}, path...)
+}
+
 func (transactions *Transactions) statementPlanning(ctx context.Context, view txn.ReadView, builtins builtin.ResolveOptions, options StatementExecution) (*catalog.CatalogSnapshot, PrepareOptions, error) {
 	snapshot, err := options.Execution.Catalog.TransactionSnapshot(view, catalog.BorrowReader)
 	if err != nil {
@@ -321,9 +335,6 @@ func (transactions *Transactions) statementPlanning(ctx context.Context, view tx
 	planning, err := options.Planning(ctx, snapshot, view)
 	if err != nil {
 		return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
-	}
-	if len(transactions.named.temporary) != 0 && !slices.Contains(planning.Bind.SearchPath, temporarySchemaName) {
-		planning.Bind.SearchPath = append([]string{temporarySchemaName}, planning.Bind.SearchPath...)
 	}
 	builtins.InformationSchemaFunctions = planning.Bind.CatalogRelations
 	builtins.InformationSchemaTypes = planning.Bind.CatalogRelations
@@ -345,7 +356,7 @@ func (transactions *Transactions) statementPlanning(ctx context.Context, view tx
 	}
 	planning.Normalize.Builtin = builtins
 	planning.Bind.Temporal = transactions.temporal
-	planning.Bind.SearchPath = transactions.settings.SearchPath()
+	planning.Bind.SearchPath = transactions.searchPath()
 	planning.Optimize.WorkingMemory = min(planning.Optimize.WorkingMemory, uint64(transactions.settings.Resources().EffectiveWorkMemoryBytes))
 	planning.Optimize.StatisticsKeyEncoder = transactions.options.KeyEncoder
 	if encoder, ok := transactions.options.KeyEncoder.(*builtin.KeyEncoder); ok {

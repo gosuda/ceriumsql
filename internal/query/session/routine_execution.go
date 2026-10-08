@@ -102,7 +102,7 @@ func attachRoutineExecutionState(ctx context.Context, owner *Transactions, trans
 		baseFunctions: configured.BaseFunctions, baseBuiltin: configured.BaseBuiltin,
 		baseKeys: configured.BaseKeys, options: options, nonAtomic: nonAtomic,
 	}
-	definitions, err := loadRoutineDefinitions(ctx, store, view, dependencies, options.Limits.MaxStatements)
+	definitions, err := loadRoutineDefinitions(ctx, store, view, owner.named.temporaryDescriptors(), dependencies, options.Limits.MaxStatements)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -117,12 +117,18 @@ func attachRoutineExecutionState(ctx context.Context, owner *Transactions, trans
 	return procedural.WithSQLExecutor(ctx, executor), executor, nil
 }
 
-func loadRoutineDefinitions(ctx context.Context, store *catalog.Store, view txn.ReadView, dependencies []model.Dependency, limit int) (definitions []procedural.Definition, err error) {
+// loadRoutineDefinitions resolves the descriptors the statement depends on, so
+// any session-temporary object it names resolves from the overlay rather than
+// from the catalog the statement's reads are declared against.
+func loadRoutineDefinitions(ctx context.Context, store *catalog.Store, view txn.ReadView, temporary []*model.Descriptor, dependencies []model.Dependency, limit int) (definitions []procedural.Definition, err error) {
 	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, snapshot.Close()) }()
+	if err := snapshot.AddSessionOverlay(temporary); err != nil {
+		return nil, err
+	}
 	queue := make([]model.ObjectID, 0, len(dependencies))
 	for _, dependency := range dependencies {
 		queue = append(queue, dependency.Object)
@@ -361,7 +367,7 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	}
 	dependencies := bound.Dependencies()
 	dependencies = append(dependencies, inlineDependencies...)
-	definitions, err := loadRoutineDefinitions(ctx, executor.catalog, executor.view, dependencies, executor.options.Limits.MaxStatements)
+	definitions, err := loadRoutineDefinitions(ctx, executor.catalog, executor.view, executor.transactions.named.temporaryDescriptors(), dependencies, executor.options.Limits.MaxStatements)
 	if err != nil {
 		return result, err
 	}

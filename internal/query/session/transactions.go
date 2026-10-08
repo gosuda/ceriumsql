@@ -440,6 +440,12 @@ func (transactions *Transactions) begin(ctx context.Context, start TransactionSt
 		return err
 	}
 	options := transactions.options
+	// Writes to session-temporary relations resolve their row normalizer from
+	// the session: a temporary descriptor is never published, so the durable
+	// policy chain cannot rebuild it.
+	if len(transactions.named.temporary) != 0 {
+		options.Resolver = temporaryMutationResolver{named: &transactions.named, base: options.Resolver}
+	}
 	options.Mode, options.Timestamp = txn.ReadWrite, 0
 	if staged.TransactionPolicy().ReadOnly {
 		options.Mode = txn.ReadOnly

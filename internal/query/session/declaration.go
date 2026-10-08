@@ -30,6 +30,20 @@ type DeclarationOptions struct {
 // are usable only while the creating transaction's branch remains visible.
 type DeclarationResult struct {
 	targets []execution.MutationTarget
+	// rows holds the admitted table normalizer per table-shaped target. A
+	// caller that keeps the target's descriptor out of the catalog cannot
+	// rebuild it later, so it retains the normalizer with the target.
+	rows map[model.ObjectID]*txn.RowNormalizer
+}
+
+// Targets returns the mutation targets this declaration admitted, in
+// descriptor-id order. A session that keeps descriptors out of the catalog
+// retains them itself so later statements can still resolve their write policy.
+func (r *DeclarationResult) Targets() []execution.MutationTarget {
+	if r == nil {
+		return nil
+	}
+	return r.targets
 }
 
 func (r *DeclarationResult) ResolveMutationTarget(ctx context.Context, target storage.ObjectRef) (execution.MutationTarget, error) {
@@ -481,6 +495,15 @@ func stageDeclarationMetadata(ctx context.Context, transaction *txn.Transaction,
 }
 
 func admitDeclaration(ctx context.Context, transaction *txn.Transaction, snapshot *catalog.CatalogSnapshot, descriptors []*model.Descriptor, options DeclarationOptions) (*DeclarationResult, error) {
+	return declarationTargets(ctx, transaction, snapshot, descriptors, options, true)
+}
+
+// declarationTargets assembles the mutation targets of the supplied table
+// descriptors. admitPolicies transfers each new table's policy and index layouts
+// to the transaction, which the create path needs before it populates rows; a
+// caller that only refreshes the target of an already-created relation passes
+// false, because re-admitting a changed physical target is rejected.
+func declarationTargets(ctx context.Context, transaction *txn.Transaction, snapshot *catalog.CatalogSnapshot, descriptors []*model.Descriptor, options DeclarationOptions, admitPolicies bool) (*DeclarationResult, error) {
 	result := &DeclarationResult{}
 	declared := make(map[model.ObjectID]*model.Descriptor, len(descriptors))
 	for _, descriptor := range descriptors {
@@ -508,7 +531,7 @@ func admitDeclaration(ctx context.Context, transaction *txn.Transaction, snapsho
 		if !ok {
 			continue
 		}
-		admit := declared[table.ID()] != nil
+		admit := admitPolicies && declared[table.ID()] != nil
 		var retainedBytes uint64
 		var policy *txn.RowNormalizer
 		if admit {
@@ -554,17 +577,22 @@ func admitDeclaration(ctx context.Context, transaction *txn.Transaction, snapsho
 			if err := transaction.AdmitCreatedTarget(ctx, policy, policy.RetainedBytes()); err != nil {
 				return nil, err
 			}
+			if result.rows == nil {
+				result.rows = make(map[model.ObjectID]*txn.RowNormalizer)
+			}
+			result.rows[table.ID()] = policy
 			for _, layout := range expansion.Layouts() {
-				policy, err := expansion.ResolveMutation(ctx, layout.Target)
+				indexPolicy, err := expansion.ResolveMutation(ctx, layout.Target)
 				if err != nil {
 					return nil, err
 				}
-				if policy.RetainedBytes() > options.PolicyBytes {
+				if indexPolicy.RetainedBytes() > options.PolicyBytes {
 					return nil, model.ErrValueBudget
 				}
-				if err := transaction.AdmitCreatedTarget(ctx, policy, policy.RetainedBytes()); err != nil {
+				if err := transaction.AdmitCreatedTarget(ctx, indexPolicy, indexPolicy.RetainedBytes()); err != nil {
 					return nil, err
 				}
+				result.rows[layout.Target.ObjectID] = indexPolicy
 			}
 		}
 		var partitionExpressions []txn.ValueExpression

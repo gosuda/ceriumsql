@@ -7,8 +7,11 @@ import (
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	execution "github.com/gosuda/supersql-alpha/internal/query/exec"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
@@ -19,6 +22,28 @@ func (named *sessionNamedObjects) ensureTemporaryMaps() {
 		named.temporary = make(map[model.ObjectID]*model.Descriptor)
 		named.temporaryNames = make(map[model.NamespaceName]model.ObjectID)
 	}
+	if named.temporaryIDs == nil {
+		named.temporaryIDs = make(map[model.ObjectID]struct{})
+	}
+	if named.temporaryTargets == nil {
+		named.temporaryTargets = make(map[model.ObjectID]execution.MutationTarget)
+	}
+	if named.temporaryRows == nil {
+		named.temporaryRows = make(map[model.ObjectID]*txn.RowNormalizer)
+	}
+}
+
+// isTemporary reports whether the object was created as a session-temporary
+// object in this session. It stays true after the object is dropped: a
+// temporary descriptor is never published, so a command that drops one must not
+// declare, read, or require a catalog row for it. Identities are never reused,
+// so a retained id cannot name a later object.
+func (named *sessionNamedObjects) isTemporary(id model.ObjectID) bool {
+	if named == nil {
+		return false
+	}
+	_, exists := named.temporaryIDs[id]
+	return exists
 }
 
 func (named *sessionNamedObjects) temporaryDescriptors() []*model.Descriptor {
@@ -56,6 +81,7 @@ func (named *sessionNamedObjects) setTemporary(descriptor *model.Descriptor) err
 	}
 	named.temporary[descriptor.ID()] = descriptor
 	named.temporaryNames[descriptor.Name()] = descriptor.ID()
+	named.temporaryIDs[descriptor.ID()] = struct{}{}
 	return nil
 }
 
@@ -67,7 +93,65 @@ func (named *sessionNamedObjects) dropTemporary(descriptor *model.Descriptor) er
 	named.temporaryChanges = append(named.temporaryChanges, temporaryCatalogChange{before: before})
 	delete(named.temporary, descriptor.ID())
 	delete(named.temporaryNames, before.Name())
+	delete(named.temporaryTargets, descriptor.ID())
+	delete(named.temporaryRows, descriptor.ID())
 	return nil
+}
+
+// setTemporaryTargets registers the mutation capabilities of the
+// session-temporary relations one declaration produced. A temporary descriptor
+// is never published, so a later statement can reach neither its write policy
+// nor its row normalizer through the catalog.
+func (named *sessionNamedObjects) setTemporaryTargets(admitted *DeclarationResult) {
+	if admitted == nil {
+		return
+	}
+	named.ensureTemporaryMaps()
+	for _, target := range admitted.Targets() {
+		if target.Descriptor == nil {
+			continue
+		}
+		named.temporaryTargets[target.Descriptor.ID()] = target
+	}
+	for id, normalizer := range admitted.rows {
+		named.temporaryRows[id] = normalizer
+	}
+}
+
+// temporaryTarget returns the registered mutation target of one live
+// session-temporary relation.
+func (named *sessionNamedObjects) temporaryTarget(id model.ObjectID) (execution.MutationTarget, bool) {
+	if named == nil {
+		return execution.MutationTarget{}, false
+	}
+	target, ok := named.temporaryTargets[id]
+	return target, ok
+}
+
+// temporaryMutationResolver answers a write to a session-temporary relation
+// before consulting the catalog. Temporary descriptors are never published, so
+// the durable policy chain cannot resolve them; the session registered their
+// normalizers, for the table and for each index over it, when the declaration
+// was admitted.
+type temporaryMutationResolver struct {
+	named *sessionNamedObjects
+	base  txn.MutationResolver
+}
+
+func (resolver temporaryMutationResolver) ResolveMutation(ctx context.Context, target storage.ObjectRef) (*txn.RowNormalizer, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if normalizer := resolver.named.temporaryRows[target.ObjectID]; normalizer != nil {
+		if normalizer.Layout().Target != target {
+			return nil, storage.ErrInvalidTarget
+		}
+		return normalizer, nil
+	}
+	if resolver.base == nil {
+		return nil, storage.ErrInvalidLayout
+	}
+	return resolver.base.ResolveMutation(ctx, target)
 }
 
 func (named *sessionNamedObjects) rollbackTemporary(mark int) {
@@ -458,4 +542,26 @@ func (transactions *Transactions) discardSessionTemporary(ctx context.Context) e
 	}
 	transactions.named.temporaryOptions = nil
 	return nil
+}
+
+// temporaryMutationTargets resolves the write policy of a session-temporary
+// relation before falling back to the catalog. A temporary descriptor is never
+// published, so the catalog cannot rebuild its policy and index layouts; the
+// session retains them when the declaration is admitted.
+type temporaryMutationTargets struct {
+	named    *sessionNamedObjects
+	fallback execution.MutationTargets
+}
+
+func (targets temporaryMutationTargets) ResolveMutationTarget(ctx context.Context, ref storage.ObjectRef) (execution.MutationTarget, error) {
+	if err := ctx.Err(); err != nil {
+		return execution.MutationTarget{}, err
+	}
+	if target, ok := targets.named.temporaryTarget(ref.ObjectID); ok {
+		return target.ResolveMutationTarget(ctx, ref)
+	}
+	if targets.fallback == nil {
+		return execution.MutationTarget{}, storage.ErrInvalidTarget
+	}
+	return targets.fallback.ResolveMutationTarget(ctx, ref)
 }

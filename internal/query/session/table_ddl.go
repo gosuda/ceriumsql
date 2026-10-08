@@ -221,7 +221,12 @@ func executeTableDeclaration(ctx context.Context, t *Transactions, options Table
 			if err := addTemporaryOverlay(snapshot, &t.named); err != nil {
 				return errors.Join(err, snapshot.Close(), view.Close())
 			}
-			result.Mutations, err = admitDeclaration(ctx, t.transaction, snapshot, bound.Descriptors(), declarationOptions)
+			var temporary *DeclarationResult
+			temporary, err = admitDeclaration(ctx, t.transaction, snapshot, bound.Descriptors(), declarationOptions)
+			result.Mutations = temporary
+			if err == nil {
+				t.named.setTemporaryTargets(temporary)
+			}
 			maximum := options.Binding.Descriptors.MaxItems
 			if maximum < 1 {
 				maximum = 1
