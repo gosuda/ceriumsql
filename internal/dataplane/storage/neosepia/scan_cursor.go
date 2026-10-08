@@ -203,6 +203,9 @@ func (cursor *paxScanCursor) Next(ctx context.Context, out *columnar.Batch) (err
 		}
 		out.Columns[i] = vector
 	}
+	// Length is the physical extent of the leased block or owned builder that every
+	// projected vector carries; Selection names the logical lanes, so a predicate
+	// or LIMIT may publish fewer rows than Length.
 	out.Length = cursor.rows()
 	out.Selection = selected
 	if cursor.spec.Limit.Enabled {

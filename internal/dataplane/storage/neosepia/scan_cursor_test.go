@@ -181,3 +181,32 @@ func TestPAXScanStopsBeforeUnrequestedCorruption(t *testing.T) {
 		t.Fatalf("read beyond the requested span: %v", err)
 	}
 }
+
+// TestPAXScanPublishesFullExtentWithShortSelection pins the published batch shape
+// the caller's row request is validated against: the leased block is the physical
+// extent every projected vector carries, while Selection names the surviving
+// lanes. A caller that validates with its own request (the modify path) must
+// accept the result, and lane values must index the physical vectors.
+func TestPAXScanPublishesFullExtentWithShortSelection(t *testing.T) {
+	spec := scanFixtureSpec()
+	predicate, accepted := compilePredKernel(t, []storage.PredicateNode{{Kind: storage.PredicateColumn, ColumnID: 1, Type: spec.Layout[0].Type}, predConstNode(0, spec.Layout[0].Type), predCmpNode(410, 0, 1)}, nil, []model.Value{model.Int64Val(20)}, spec.Layout)
+	if !accepted {
+		t.Fatal("int8 equality was not executable")
+	}
+	spec.Predicate = predicate
+	cursor := scanFixture(t, []*sstFile{multiRowRun(t)}, 10, spec)
+	out := columnar.Batch{MaxRows: 2}
+	if err := cursor.Next(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Length != 4 || out.Rows() != 1 {
+		t.Fatalf("physical extent %d, logical rows %d; want 4 and 1", out.Length, out.Rows())
+	}
+	if err := out.Validate(out.MaxRows); err != nil {
+		t.Fatalf("caller request rejected the filtered batch: %v", err)
+	}
+	value, _, err := columnar.CopyValue(t.Context(), &out.Columns[0], out.Lane(0), 1024)
+	if err != nil || value.IntVal != 20 {
+		t.Fatalf("lane %d selected %v, %v", out.Lane(0), value, err)
+	}
+}

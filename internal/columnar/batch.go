@@ -11,7 +11,10 @@ var ErrInvalidBatch = errors.New("invalid columnar batch")
 // into their budgeted state or obtain an immutable-buffer pin from the producer.
 // A non-nil empty Selection represents an empty filtered batch, not EOF.
 type Batch struct {
-	Columns   []Vector
+	Columns []Vector
+	// Length is the physical extent of every vector in Columns. With a non-nil
+	// Selection only the selected lanes are logical rows, so Rows may be shorter
+	// than Length and lane values index the physical vectors directly.
 	Length    int
 	Selection []uint32
 	// MaxRows caps logical output from a producer. Zero accepts its own bound;
@@ -45,11 +48,17 @@ func (b *Batch) Reset() {
 	b.Selection = nil
 }
 
+// Validate reports whether the batch is internally consistent and within the
+// producing request. maxRows caps the logical row count (Rows), not the physical
+// vector extent: a Selection-filtered producer legitimately publishes full-extent
+// columns with a short selection, so Length is bounded only by the lane bounds
+// below and by the extent of every column. Without a Selection, Rows == Length,
+// so the physical extent stays capped by maxRows.
 func (b *Batch) Validate(maxRows int) error {
 	if maxRows <= 0 || b.Length < 0 || b.MaxRows < 0 {
 		return ErrInvalidBatch
 	}
-	if b.Length > maxRows || b.Rows() > maxRows {
+	if b.Rows() > maxRows {
 		return ErrInvalidBatch
 	}
 	if b.MaxRows > 0 && b.Rows() > b.MaxRows {
