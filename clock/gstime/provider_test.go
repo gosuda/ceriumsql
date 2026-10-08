@@ -325,9 +325,13 @@ func TestInvalidationReacquisitionUsesFreshFence(t *testing.T) {
 		if err != nil || recovered.Status != clock.Synced {
 			t.Fatalf("reacquired reading = %+v, %v", recovered, err)
 		}
-		// Reacquisition keeps the service epoch; it does not make equality a fence.
-		if recovered.Epoch != initial.Epoch {
-			t.Fatalf("reacquisition epoch = %+v, want %+v", recovered.Epoch, initial.Epoch)
+		// Reacquisition happens under the service's new assurance epoch, so the
+		// fence issued before invalidation is rejected instead of silently reused.
+		if recovered.Epoch == initial.Epoch {
+			t.Fatalf("reacquisition reused invalidated epoch %+v", recovered.Epoch)
+		}
+		if err := adapter.WaitUntilAfter(t.Context(), 0, initial.Epoch); !errors.Is(err, clock.ErrClockEpochChanged) {
+			t.Fatalf("reacquisition accepted invalidated epoch: %v", err)
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()

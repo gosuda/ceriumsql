@@ -282,13 +282,18 @@ func TestLeapOffsetOverflow(t *testing.T) {
 }
 
 func TestNewRejectsInvalidHistory(t *testing.T) {
-	for _, second := range []int64{math.MinInt64, math.MaxInt64, 1483228801} {
+	for _, second := range []int64{-62135683200, 253402300800} {
 		history := testHistory(t, gstime.LeapEntry{TransitionUnixSecond: second, Delta: 1})
 		raw := rawclock.NewSimulatedRawClock(1_000_000_000)
 		service := gstime.NewClockService(raw, history, [32]byte{1}, 1_000_000)
 		if _, err := New(service, history); !errors.Is(err, clock.ErrClockRange) {
 			t.Fatalf("transition %d construction = %v", second, err)
 		}
+	}
+	// gstime.NewLeapHistory itself rejects non-midnight transitions, so 1483228801
+	// never reaches the adapter's civil-range check.
+	if _, err := gstime.NewLeapHistory(10, []gstime.LeapEntry{{TransitionUnixSecond: 1483228801, Delta: 1}}); err == nil {
+		t.Fatal("non-midnight leap transition was accepted by gstime")
 	}
 	history := testHistory(t)
 	service, _, _ := testService(t, history)
