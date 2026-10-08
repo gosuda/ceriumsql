@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
+	"math"
 	"slices"
 	"unsafe"
 
@@ -77,14 +78,30 @@ func NewDeclaredTypeResolver(ctx context.Context, definitions []TypeDefinition, 
 	if provider, ok := compiler.(typeRuntimeInformationSchema); ok {
 		resolver.information = provider.InformationSchemaTypeResolver()
 	}
+	// DescriptorLimits.MaxBytes bounds one owned descriptor, not the catalog.
+	// The resolver charges two owned descriptor copies per declared type (the
+	// bounded copy it takes while resolving plus the retained resolved
+	// metadata) and its own maps, so its aggregate allowance is derived from
+	// the population it was handed. A fixed cap of one descriptor's MaxBytes
+	// admitted only a few hundred small enums before every later statement
+	// failed (TestDeclaredTypeResolverAdmitsCatalogSizedPopulation).
+	mapEntryBytes := 6 * uint64(unsafe.Sizeof(uintptr(0)))
+	if limits.MaxBytes > (math.MaxUint64-mapEntryBytes-uint64(unsafe.Sizeof(ResolvedType{})))/2 {
+		return nil, model.ErrDescriptorLimit
+	}
+	perType := 2*limits.MaxBytes + mapEntryBytes + uint64(unsafe.Sizeof(ResolvedType{}))
+	population := max(uint64(len(definitions)), 1)
+	if perType > math.MaxUint64/population {
+		return nil, model.ErrDescriptorLimit
+	}
+	budget := perType * population
 	reserve := func(count, size uint64) error {
-		if size != 0 && count > (limits.MaxBytes-resolver.owned)/size {
+		if size != 0 && count > (budget-resolver.owned)/size {
 			return &model.Error{Code: "54000", Message: "declared type metadata budget exceeded"}
 		}
 		resolver.owned += count * size
 		return nil
 	}
-	mapEntryBytes := 6 * uint64(unsafe.Sizeof(uintptr(0)))
 	if err := reserve(uint64(len(definitions)), mapEntryBytes); err != nil {
 		return nil, err
 	}
@@ -97,11 +114,13 @@ func NewDeclaredTypeResolver(ctx context.Context, definitions []TypeDefinition, 
 		if definition.Descriptor == nil || definition.Descriptor.Kind() != model.ObjectType {
 			return nil, model.ErrInvalidDescriptor
 		}
-		if resolver.owned >= limits.MaxBytes || limits.MaxBytes-resolver.owned < 2 {
+		if resolver.owned >= budget || budget-resolver.owned < 2 {
 			return nil, &model.Error{Code: "54000", Message: "declared type metadata budget exceeded"}
 		}
 		copyLimits := limits
-		copyLimits.MaxBytes = (limits.MaxBytes - resolver.owned) / 2
+		if remaining := (budget - resolver.owned) / 2; remaining < copyLimits.MaxBytes {
+			copyLimits.MaxBytes = remaining
+		}
 		spec, copied, err := definition.Descriptor.SpecWithinBytes(ctx, copyLimits)
 		if err != nil {
 			return nil, err

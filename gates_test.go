@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 )
 
 // sqlStateOf extracts the SQLSTATE from an engine error.
@@ -90,6 +91,10 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		`CREATE TABLE parent (id int PRIMARY KEY)`,
 		`CREATE SEQUENCE s`,
 		`CREATE VIEW vw AS SELECT id FROM t`,
+		// A partitioned table and one partition exercise the write-descriptor
+		// expansion exclusion: direct writes to either are unsupported.
+		`CREATE TABLE part_root (a text, b int) PARTITION BY LIST (a)`,
+		`CREATE TABLE part_leaf PARTITION OF part_root FOR VALUES IN ('a')`,
 	} {
 		requireExec(statement)
 	}
@@ -170,6 +175,11 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		{"aggregate_or_replace", `CREATE OR REPLACE AGGREGATE myavg (numeric) (stype = internal, sfunc = numeric_avg_accum, finalfunc = numeric_avg)`},
 		{"session_state", `DISCARD SEQUENCES`},
 		{"session_state", `DISCARD ALL`},
+		{string(bind.WriteDescriptorExpansion), `INSERT INTO part_leaf VALUES ('a', 1)`},
+		{string(bind.WriteDescriptorExpansion), `UPDATE part_leaf SET b = 1`},
+		{string(bind.DatetimeFields), `SELECT EXTRACT(MICROSECONDS FROM DATE '2020-08-11')`},
+		{string(bind.DatetimeFields), `SELECT EXTRACT(TIMEZONE FROM INTERVAL '2 days')`},
+		{string(bind.EncodingConversion), `SELECT convert_from('\xbcf6c7d0', 'EUC_KR')`},
 	}
 	covered := make(map[string]bool)
 	for _, excludedStatement := range excluded {

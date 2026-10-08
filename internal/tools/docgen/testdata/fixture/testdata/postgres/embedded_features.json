@@ -214,6 +214,39 @@
       ]
     },
     {
+      "id": "write_descriptor_expansion",
+      "disposition": "unsupported",
+      "reason": "Writes needing unsupported descriptor expansion are unavailable.",
+      "sqlstate": "0A000",
+      "ast_match": ["resolved write target requiring unsupported expansion or constraints"],
+      "resolved_objects": [],
+      "regression_statements": [
+        {"file": "testdata/postgres/sql/insert.sql", "line": 205}
+      ]
+    },
+    {
+      "id": "datetime_fields",
+      "disposition": "unsupported",
+      "reason": "Only the supported temporal field units are available.",
+      "sqlstate": "0A000",
+      "ast_match": ["EXTRACT unsupported field unit"],
+      "resolved_objects": [],
+      "regression_statements": [
+        {"file": "testdata/postgres/sql/date.sql", "line": 286}
+      ]
+    },
+    {
+      "id": "encoding_conversion",
+      "disposition": "unsupported",
+      "reason": "Only the builtin encodings can be converted.",
+      "sqlstate": "0A000",
+      "ast_match": ["convert_from unsupported encoding"],
+      "resolved_objects": [],
+      "regression_statements": [
+        {"file": "testdata/postgres/sql/euc_kr.sql", "line": 10}
+      ]
+    },
+    {
       "id": "required_sql",
       "disposition": "required",
       "reason": "All SQL outside the fixed exclusions is required.",

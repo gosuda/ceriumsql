@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -310,5 +311,70 @@ func TestDeclaredRangeCanonicalAndSnapshotIdentity(t *testing.T) {
 	}
 	if resolver.SemanticFingerprint() == newerResolver.SemanticFingerprint() {
 		t.Fatal("type snapshot fingerprint ignored descriptor version")
+	}
+}
+
+// TestDeclaredTypeResolverAdmitsCatalogSizedPopulation pins the resolver's
+// aggregate allowance to the declared-type population. A catalog that
+// accumulates types across sessions retains one resolved entry plus a bounded
+// descriptor copy per type, so the whole catalog legitimately needs more than a
+// single descriptor's MaxBytes. Before the allowance scaled with the
+// population, the 1 MiB cap admitted only a few hundred small enums and every
+// later statement failed with ErrDescriptorLimit ("descriptor exceeds metadata
+// limits") or 54000 "declared type metadata budget exceeded" — the M1 and M2
+// postgres-corpus clusters.
+func TestDeclaredTypeResolverAdmitsCatalogSizedPopulation(t *testing.T) {
+	const population = 1000
+	limits := model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 1024, MaxDepth: 64}
+	definitions := make([]TypeDefinition, 0, population)
+	for i := range population {
+		oid := model.OID(90000 + i)
+		elements := make([]string, 8)
+		elementOIDs := make([]model.OID, 8)
+		for j := range elements {
+			elements[j] = fmt.Sprintf("label_%d", j)
+			elementOIDs[j] = model.OID(900000 + i*8 + j)
+		}
+		definitions = append(definitions, TypeDefinition{
+			Descriptor: declaredTypeTestDescriptor(t, model.ObjectID(90000+i), oid, 1, fmt.Sprintf("enum_%d", i), &model.TypeMetadata{
+				Kind:   model.TypeKindEnum,
+				Layout: model.TypeLayout{Type: model.Type{ID: model.TypeID(oid), Modifier: -1, Storage: model.TypeInt64}},
+				Array:  model.ObjectID(100000 + i), Elements: elements, ElementOIDs: elementOIDs,
+			}),
+			Published: true,
+		})
+	}
+	resolver, err := NewDeclaredTypeResolver(t.Context(), definitions, declaredTypeTestCompiler{}, limits)
+	if err != nil {
+		t.Fatalf("catalog-sized declared type population rejected: %v", err)
+	}
+	if _, ok := resolver.ResolveType(model.TypeID(90000 + population - 1)); !ok {
+		t.Fatal("last declared type is not resolvable")
+	}
+}
+
+// TestDeclaredTypeResolverAdmitsPopulationOverhead pins the second trip point of
+// the same accounting: the per-type map entries and resolver structs alone must
+// fit the aggregate allowance. With the allowance fixed at one descriptor's
+// MaxBytes, a modest population overruns it and reports 54000 "declared type
+// metadata budget exceeded" (postgres corpus cluster M2: CREATE TEMPORARY TABLE
+// and REINDEX after the catalog accumulated types).
+func TestDeclaredTypeResolverAdmitsPopulationOverhead(t *testing.T) {
+	const population = 200
+	limits := model.DescriptorLimits{MaxBytes: 4096, MaxItems: 1024, MaxDepth: 64}
+	definitions := make([]TypeDefinition, 0, population)
+	for i := range population {
+		oid := model.OID(70000 + i)
+		definitions = append(definitions, TypeDefinition{
+			Descriptor: declaredTypeTestDescriptor(t, model.ObjectID(70000+i), oid, 1, fmt.Sprintf("enum_%d", i), &model.TypeMetadata{
+				Kind:   model.TypeKindEnum,
+				Layout: model.TypeLayout{Type: model.Type{ID: model.TypeID(oid), Modifier: -1, Storage: model.TypeInt64}},
+				Array:  model.ObjectID(80000 + i), Elements: []string{"only"}, ElementOIDs: []model.OID{model.OID(800000 + i)},
+			}),
+			Published: true,
+		})
+	}
+	if _, err := NewDeclaredTypeResolver(t.Context(), definitions, declaredTypeTestCompiler{}, limits); err != nil {
+		t.Fatalf("population overhead rejected: %v", err)
 	}
 }

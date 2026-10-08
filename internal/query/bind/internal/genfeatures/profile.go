@@ -10,7 +10,8 @@ func validateFeature(entry feature) error {
 		"foreign_data", "replication", "prepared_transactions", "weaker_isolation",
 		"notifications", "server_io", "xml", "locale_providers", "physical_storage",
 		"non_btree_indexes", "advanced_exclusion", "rewrite_hooks", "physical_maintenance",
-		"server_observability", "aggregate_or_replace", "session_state":
+		"server_observability", "aggregate_or_replace", "session_state",
+		"write_descriptor_expansion", "datetime_fields", "encoding_conversion":
 	case "required_sql":
 		disposition, state = "required", ""
 	case "psql_commands":

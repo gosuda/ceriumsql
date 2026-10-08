@@ -95,6 +95,17 @@ func compileDateFields(signature Signature) scalarKernel {
 	}
 }
 
+// featureDatetimeFields and featureEncodingConversion name the embedded_pg18
+// profile exclusions the builtin runtime kernels raise for temporal field units
+// and character-set conversion. The bind package owns the canonical FeatureID
+// values (bind.DatetimeFields, bind.EncodingConversion) but cannot be imported
+// here: bind imports builtin. gates_test.go's manifest-driven exclusion table
+// fails if these ids drift from testdata/postgres/embedded_features.json.
+const (
+	featureDatetimeFields     = "datetime_fields"
+	featureEncodingConversion = "encoding_conversion"
+)
+
 func temporalFieldError(text, typeName string, supported bool) error {
 	end := min(len(text), nameBytes)
 	if end < len(text) {
@@ -114,11 +125,11 @@ func temporalFieldError(text, typeName string, supported bool) error {
 		}
 		lower[i] = c
 	}
-	code, reason := "22023", "not recognized"
+	unit := "unit \"" + string(lower[:end]) + "\" "
 	if supported {
-		code, reason = "0A000", "not supported"
+		return &model.Error{Code: "0A000", Message: unit + "not supported for type " + typeName, FeatureID: featureDatetimeFields}
 	}
-	return sqlError(code, "unit \""+string(lower[:end])+"\" "+reason+" for type "+typeName)
+	return sqlError("22023", unit+"not recognized for type "+typeName)
 }
 
 func dateIntegralField(unit intervalInputUnit, days int64) int64 {

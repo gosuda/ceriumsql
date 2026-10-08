@@ -36,6 +36,16 @@ const (
 	ServerObservability  FeatureID = "server_observability"
 	AggregateOrReplace   FeatureID = "aggregate_or_replace"
 	SessionState         FeatureID = "session_state"
+	// WriteDescriptorExpansion covers write targets whose descriptor needs a
+	// constraint, index, trigger, or partition expansion the embedded writer
+	// does not implement.
+	WriteDescriptorExpansion FeatureID = "write_descriptor_expansion"
+	// DatetimeFields covers EXTRACT, date_part, and date_trunc field units the
+	// embedded temporal kernels do not implement for the resolved type.
+	DatetimeFields FeatureID = "datetime_fields"
+	// EncodingConversion covers character-set conversion for encodings outside
+	// the builtin conversion kernels (UTF8, LATIN1, WIN1252).
+	EncodingConversion FeatureID = "encoding_conversion"
 )
 
 // UnsupportedMessage names one profile exclusion in the diagnostic of every

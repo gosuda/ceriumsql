@@ -100,6 +100,12 @@ func compileIntervalField(signature Signature) scalarKernel {
 	}
 }
 
+// unsupportedIntervalUnit reports the datetime_fields profile exclusion for an
+// interval field unit the embedded interval kernels do not implement.
+func unsupportedIntervalUnit() error {
+	return &model.Error{Code: "0A000", Message: "unit not supported for type interval", FeatureID: featureDatetimeFields}
+}
+
 func intervalIntegralField(unit intervalInputUnit, value model.Interval) (int64, error) {
 	switch unit {
 	case intervalInputMicrosecond, intervalInputMillisecond, intervalInputSecond:
@@ -129,7 +135,7 @@ func intervalIntegralField(unit intervalInputUnit, value model.Interval) (int64,
 	case intervalInputMillennium:
 		return int64(value.Months / 12000), nil
 	case intervalInputUnsupported:
-		return 0, sqlError("0A000", "unit not supported for type interval")
+		return 0, unsupportedIntervalUnit()
 	default:
 		return 0, sqlError("22023", "unit not recognized for type interval")
 	}
@@ -156,7 +162,7 @@ func intervalInfiniteField(unit intervalInputUnit, sign int, numeric bool, budge
 		}
 		return model.Value{Type: model.TypeNumeric, StrVal: text}, nil
 	case intervalInputUnsupported, intervalFieldReserved:
-		return model.Value{}, sqlError("0A000", "unit not supported for type interval")
+		return model.Value{}, unsupportedIntervalUnit()
 	default:
 		return model.Value{}, sqlError("22023", "unit not recognized for type interval")
 	}
@@ -205,7 +211,7 @@ func truncateInterval(_ context.Context, args []model.Value, callBudget CallBudg
 	switch unit {
 	case intervalInputYear, intervalInputMonth, intervalInputDay, intervalInputHour, intervalInputMinute, intervalInputSecond, intervalInputMillisecond, intervalInputMicrosecond, intervalInputDecade, intervalInputCentury, intervalInputMillennium, intervalFieldQuarter:
 	case intervalInputWeek, intervalInputUnsupported:
-		return model.Value{}, sqlError("0A000", "unit not supported for type interval")
+		return model.Value{}, unsupportedIntervalUnit()
 	default:
 		return model.Value{}, sqlError("22023", "unit not recognized for type interval")
 	}

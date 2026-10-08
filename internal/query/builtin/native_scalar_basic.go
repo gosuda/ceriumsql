@@ -646,6 +646,13 @@ func compileNativeConversion(id model.FunctionID) scalarKernel {
 	}
 }
 
+// unsupportedEncodingConversion reports the encoding_conversion profile
+// exclusion for a source or target encoding the builtin conversion kernels do
+// not implement.
+func unsupportedEncodingConversion() error {
+	return &model.Error{Code: "0A000", Message: "encoding conversion is unavailable", FeatureID: featureEncodingConversion}
+}
+
 func decodeNativeEncoding(input []byte, encoding int32) (string, error) {
 	switch encoding {
 	case 0:
@@ -658,7 +665,7 @@ func decodeNativeEncoding(input []byte, encoding int32) (string, error) {
 	case 24:
 		runes := make([]rune, len(input)); for i, value := range input { if value >= 0x80 && value <= 0x9f { runes[i] = win1252Runes[value-0x80] } else { runes[i] = rune(value) } }; return string(runes), nil
 	default:
-		return "", sqlError("0A000", "encoding conversion is unavailable")
+		return "", unsupportedEncodingConversion()
 	}
 }
 
@@ -672,7 +679,7 @@ func encodeNativeEncoding(text string, encoding int32) ([]byte, error) {
 	case 24:
 		output := make([]byte, 0, len(text)); for _, r := range text { if r <= 255 && (r < 0x80 || r >= 0xa0) { output = append(output, byte(r)); continue }; found := false; for i, candidate := range win1252Runes { if r == candidate { output = append(output, byte(i+0x80)); found = true; break } }; if !found { return nil, sqlError("22P05", "character has no equivalent in WIN1252") } }; return output, nil
 	default:
-		return nil, sqlError("0A000", "encoding conversion is unavailable")
+		return nil, unsupportedEncodingConversion()
 	}
 }
 

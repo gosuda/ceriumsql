@@ -13,6 +13,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	externalsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
@@ -159,7 +160,15 @@ type Options struct {
 	SortMergeFanIn     int
 }
 
-var ErrUnsupported = &model.Error{Code: "0A000", Message: "write descriptor requires unsupported expansion or constraints"}
+// ErrUnsupported reports a write target whose descriptor needs a constraint,
+// index, trigger, or partition expansion the embedded writer does not
+// implement. It carries the write_descriptor_expansion profile exclusion so the
+// regression harness classifies the rejection instead of leaking it.
+var ErrUnsupported = &model.Error{
+	Code:      "0A000",
+	Message:   bind.UnsupportedMessage(bind.WriteDescriptorExpansion),
+	FeatureID: string(bind.WriteDescriptorExpansion),
+}
 
 func resource(message string) error {
 	return &model.Error{Code: "53200", Message: message, Cause: runtime.ErrBudget}

@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 22 |
+| features | 25 |
 
 ## Feature dispositions
 
@@ -40,6 +40,9 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | server_observability | unsupported | 0A000 | 1 | 0 | Server processes and physical statistics are unavailable. |
 | aggregate_or_replace | unsupported | 0A000 | 1 | 0 | Replacing an existing aggregate is unavailable. |
 | session_state | unsupported | 0A000 | 2 | 0 | Session-local sequence state cannot be discarded. |
+| write_descriptor_expansion | unsupported | 0A000 | 1 | 0 | Writes needing unsupported descriptor expansion are unavailable. |
+| datetime_fields | unsupported | 0A000 | 1 | 0 | Only the supported temporal field units are available. |
+| encoding_conversion | unsupported | 0A000 | 1 | 0 | Only the builtin encodings can be converted. |
 | required_sql | required |  | 1 | 0 | All SQL outside the fixed exclusions is required. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input. |
 
@@ -372,6 +375,54 @@ AST match strings:
 
 - `DiscardStmt.target = DISCARD_SEQUENCES`
 - `DiscardStmt.target = DISCARD_ALL sequence reset`
+
+No resolved catalog objects.
+
+### `write_descriptor_expansion`
+
+Writes needing unsupported descriptor expansion are unavailable.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 1 |
+
+AST match strings:
+
+- `resolved write target requiring unsupported expansion or constraints`
+
+No resolved catalog objects.
+
+### `datetime_fields`
+
+Only the supported temporal field units are available.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 1 |
+
+AST match strings:
+
+- `EXTRACT unsupported field unit`
+
+No resolved catalog objects.
+
+### `encoding_conversion`
+
+Only the builtin encodings can be converted.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 1 |
+
+AST match strings:
+
+- `convert_from unsupported encoding`
 
 No resolved catalog objects.
 
