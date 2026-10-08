@@ -42,9 +42,14 @@ func (b *binder) specialize(sig builtin.Signature, args []expression, pos int) (
 	for i := range args {
 		switch sig.Arguments[i] {
 		case 2276:
-			if args[i].typ.Type.ID != 0 {
+			switch {
+			case args[i].typ.Type.ID != 0:
 				sig.Arguments[i] = args[i].typ.Type.ID
-			} else {
+			case args[i].inferred != 0:
+				// An unresolved literal keeps the type its text implies, so
+				// pg_typeof(1.5) reports numeric rather than text.
+				sig.Arguments[i] = args[i].inferred
+			default:
 				sig.Arguments[i] = 25
 			}
 		case 5077, 5079:

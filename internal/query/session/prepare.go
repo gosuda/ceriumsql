@@ -94,6 +94,12 @@ func (p *Prepared) Timestamp() model.Timestamp       { return p.bound.Timestamp(
 func (p *Prepared) Graph() *fragment.FragmentGraph   { return p.graph }
 func (p *Prepared) Warnings() []model.Error          { return p.bound.Warnings() }
 
+// Builtin returns the resolve options this statement planned with, including
+// the declared-type resolver pinned to the statement's snapshot. Result
+// rendering uses it to resolve the output metadata of enum, domain, and other
+// declared-typed columns after execution has released its own pin.
+func (p *Prepared) Builtin() builtin.ResolveOptions { return p.builtins }
+
 var errPreparedSnapshot = &model.Error{Code: "22023", Message: "historical execution snapshot differs from prepared query"}
 
 var errPreparedSemantics = &model.Error{Code: "0A000", Message: "prepared query semantic settings changed; prepare again"}

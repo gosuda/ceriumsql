@@ -151,6 +151,10 @@ type Outcome struct {
 	Committed    bool
 	Columns      []Column
 	Rows         [][]model.Value
+
+	// builtins are the resolve options the producing statement planned with;
+	// value rendering resolves declared-typed columns through them.
+	builtins builtin.ResolveOptions
 }
 
 // Catalog is one opened native database. It owns the backend, workers,
@@ -842,13 +846,19 @@ type rowSource interface {
 	Next(context.Context, *columnar.Batch) error
 }
 
+// rowStream receives one statement's result columns, the resolve options that
+// statement planned with, and its row source. The options carry the
+// declared-type resolver pinned to the statement's snapshot, which result
+// rendering needs for enum and domain columns after execution releases its pin.
+type rowStream func(ctx context.Context, columns []bind.ResultColumn, builtins builtin.ResolveOptions, source rowSource) error
+
 // execStatement resolves one parsed statement's extension sidecars and then
 // routes it: transaction-level temporal clauses to the transaction commands,
 // relation-level temporal clauses to the fixed-snapshot historical path, and
 // everything else to RunStatement with the full command configuration. A nil
 // stream materializes rows into the Outcome; a non-nil stream receives the
 // result columns and callback-scoped row source instead.
-func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, parameters []expr.ParameterValue, maxRows int, stream func(context.Context, []bind.ResultColumn, rowSource) error, streams *qcopy.Streams) (_ Outcome, err error) {
+func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, parameters []expr.ParameterValue, maxRows int, stream rowStream, streams *qcopy.Streams) (_ Outcome, err error) {
 	statement := parsed.ParseResult.Stmts[index]
 	builtins := scope.builtins()
 	systemTime := scope.systemTimeOptions(builtins)
@@ -910,12 +920,15 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 	if streams == nil {
 		consume = func(statementCtx context.Context, prepared *session.Prepared, rows *session.Rows) error {
 			var columns []bind.ResultColumn
+			statementBuiltins := builtins
 			if prepared != nil {
 				columns = prepared.Columns()
+				statementBuiltins = prepared.Builtin()
 			}
 			if stream != nil {
-				return stream(statementCtx, columns, rows)
+				return stream(statementCtx, columns, statementBuiltins, rows)
 			}
+			outcome.builtins = statementBuiltins
 			for _, column := range columns {
 				outcome.Columns = append(outcome.Columns, Column{Name: column.Name, Type: column.Layout.Type, Layout: column.Layout, Nullable: column.Nullable})
 			}
@@ -962,7 +975,7 @@ func declaredParameterLayouts(parameters []expr.ParameterValue) []model.TypeLayo
 
 // execHistorical runs one relation-level AS OF SYSTEM TIME statement over a
 // retained fixed snapshot without a live transaction or fresh certification.
-func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, builtins builtin.ResolveOptions, parameters []expr.ParameterValue, maxRows int, stream func(context.Context, []bind.ResultColumn, rowSource) error) (_ Outcome, err error) {
+func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, builtins builtin.ResolveOptions, parameters []expr.ParameterValue, maxRows int, stream rowStream) (_ Outcome, err error) {
 	historical, err := session.PrepareHistorical(ctx, parsed, index, parameters, session.HistoricalOptions{
 		Snapshots:  database.manager,
 		Catalog:    database.catalog,
@@ -991,12 +1004,15 @@ func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope
 	defer func() { err = errors.Join(err, portal.Close()) }()
 	outcome := Outcome{Rows: make([][]model.Value, 0)}
 	var columns []bind.ResultColumn
+	statementBuiltins := builtins
 	if prepared := historical.Prepared(); prepared != nil {
 		columns = prepared.Columns()
+		statementBuiltins = prepared.Builtin()
 	}
 	if stream != nil {
-		return outcome, stream(ctx, columns, portal)
+		return outcome, stream(ctx, columns, statementBuiltins, portal)
 	}
+	outcome.builtins = statementBuiltins
 	for _, column := range columns {
 		outcome.Columns = append(outcome.Columns, Column{Name: column.Name, Type: column.Layout.Type, Layout: column.Layout, Nullable: column.Nullable})
 	}
@@ -1421,7 +1437,10 @@ func (database *Catalog) executionEnvironment(query *runtime.Query, builtins bui
 		Limits: exec.Limits{
 			Expressions: expr.DefaultLimits(), BatchRows: 2, BatchBytes: 1 << 20, ParameterBytes: 1 << 20, MetadataBytes: 8 << 20,
 		},
-		Spool:     exrowstore.Limits{MemoryBytes: 64 << 10, MaxBytes: 16 << 20, MaxRows: 1024, MaxRecordBytes: 4096, MetadataBytes: 4096, DecodeBytes: 4096, MaxReaders: 8},
+		// The shared spool owns one layout header and one append value header per
+		// column, so its metadata budget admits the widest relation the catalog
+		// accepts (IndexLimits.MaxColumns = 64) with room for reader state.
+		Spool:     exrowstore.Limits{MemoryBytes: 64 << 10, MaxBytes: 16 << 20, MaxRows: 1024, MaxRecordBytes: 4096, MetadataBytes: 16 << 10, DecodeBytes: 4096, MaxReaders: 8},
 		Sort:      exsort.Options{MaxRecordBytes: 4096, RunBytes: 64 << 10, WorkBytes: 8 << 20, MaxRuns: 4, MergeFanIn: 2},
 		Join:      exjoin.Options{MaxRecordBytes: 4096, MemoryBytes: 64 << 10, HashBytes: 128 << 10, WorkBytes: 16 << 20, PartitionBytes: 16 << 20, MaxPartitions: 2, MaxDepth: 2},
 		Aggregate: exaggregate.Options{MaxRecordBytes: 4096, GroupBytes: 1 << 20, WorkBytes: 16 << 20, PartitionMemoryBytes: 64 << 10, MaxPartitions: 4},
@@ -1429,7 +1448,10 @@ func (database *Catalog) executionEnvironment(query *runtime.Query, builtins bui
 		Window:    exwindow.Options{MaxRecordBytes: 4096, PartitionMemoryBytes: 64 << 10, MaxPartitionBytes: 16 << 20, MaxPartitionRows: 10000, WorkBytes: 16 << 20},
 		Apply:     exapply.Options{MaxRowBytes: 4096, WorkBytes: 64 << 10},
 		Modify: exmodify.Options{
-			BatchRows: 2, BatchBytes: 1 << 20, MaxRecordBytes: 1024, MaxSpoolBytes: 8 << 20,
+			// MaxRecordBytes sizes each row's completion workspace as well as the
+			// record itself; a wide relation's normalization needs the same bound
+			// every other operator uses.
+			BatchRows: 2, BatchBytes: 1 << 20, MaxRecordBytes: 4096, MaxSpoolBytes: 8 << 20,
 			MaxRows: 1000, WorkBytes: 64 << 20, SortRunBytes: 1 << 20, SortMaxRuns: 8, SortMergeFanIn: 2,
 		},
 		Recursive: exrecursive.Options{

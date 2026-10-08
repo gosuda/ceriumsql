@@ -239,7 +239,14 @@ func informationNumericScale(id model.TypeID, modifier int32) model.Value {
 	if id != 1700 || modifier == -1 {
 		return model.NullVal(model.TypeInt64)
 	}
-	return model.Int64Val(int64((modifier - 4) & 0xffff))
+	return model.Int64Val(int64(numericTypmodScale(modifier)))
+}
+
+// numericTypmodScale decodes the scale a numeric typmod carries in its low 11
+// bits, sign-extended the way PostgreSQL's numeric_typmod_scale does. Decoding
+// the low 16 bits as int16 instead reports numeric(6,2) as numeric(6,-32766).
+func numericTypmodScale(modifier int32) int32 {
+	return int32(((uint32(modifier-4) & 0x7ff) ^ 1024) - 1024)
 }
 
 func informationTrueType(operation InformationSchemaFunction, arguments []model.Value) (model.Value, error) {

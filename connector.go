@@ -282,7 +282,7 @@ func (c *connection) queryParsed(ctx context.Context, parsed *zpgparse.ExtendedP
 
 // drainRows consumes a non-terminal statement's row source without retaining
 // it, so earlier statements in a multi-statement query commit normally.
-func drainRows(ctx context.Context, _ []bind.ResultColumn, source rowSource) error {
+func drainRows(ctx context.Context, _ []bind.ResultColumn, _ builtin.ResolveOptions, source rowSource) error {
 	if source == nil {
 		return nil
 	}
@@ -460,7 +460,13 @@ func (rows *queryRows) Columns() []string {
 // once, then forwards each batch's copied rows to the driver side. An early
 // Close returns nil so the statement completes normally; only a statement
 // cancellation or connection teardown propagates as an error.
-func (rows *queryRows) stream(ctx context.Context, columns []bind.ResultColumn, source rowSource) error {
+func (rows *queryRows) stream(ctx context.Context, columns []bind.ResultColumn, builtins builtin.ResolveOptions, source rowSource) error {
+	// The statement's own resolve options carry the declared-type resolver, so
+	// driver-side rendering of enum and domain columns stays valid after the
+	// statement releases its snapshot pin.
+	if builtins.Types != nil {
+		rows.builtins.Types = builtins.Types
+	}
 	select {
 	case rows.ready <- columns:
 	default:

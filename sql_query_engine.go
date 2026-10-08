@@ -144,7 +144,11 @@ func (engine *SQLQueryEngine) queryResult(outcome Outcome, scope *sessionScope) 
 	for index, column := range outcome.Columns {
 		columns[index] = bind.ResultColumn{Name: column.Name, Layout: column.Layout, Nullable: column.Nullable}
 	}
-	rows := &queryRows{columns: columns, builtins: scope.builtins()}
+	builtins := scope.builtins()
+	if outcome.builtins.Types != nil {
+		builtins.Types = outcome.builtins.Types
+	}
+	rows := &queryRows{columns: columns, builtins: builtins}
 	result := &QueryResult{
 		Columns:      rows.Columns(),
 		RowsAffected: int(outcome.RowsAffected),

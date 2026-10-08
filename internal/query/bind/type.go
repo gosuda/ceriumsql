@@ -511,6 +511,11 @@ func (b *binder) coerceBase(s *scope, e expression, target model.TypeLayout, con
 		return e, err
 	}
 	if domain {
+		// A domain value is physically its base value, so the relabel to the base
+		// keeps the operand's type modifier: PostgreSQL's RelabelType never
+		// changes exprTypmod, and a domain layout carries no modifier of its own
+		// even when its base is modified, such as a domain over varchar(3).
+		base.Type.Modifier = e.typ.Type.Modifier
 		relabeled, err := b.addScalar(s, expression{typ: base, nullable: e.nullable, position: e.position, collation: b.expressionCollation(e)}, ir.Scalar{Kind: ir.Relabel, CastContext: context}, []expression{e})
 		if err != nil {
 			return e, err

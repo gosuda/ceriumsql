@@ -51,7 +51,10 @@ func TestPG184Differential(t *testing.T) {
 		t.Fatalf("open reference DSN: %v", err)
 	}
 	defer referenceDB.Close()
-	referenceDB.SetMaxOpenConns(1)
+	// The script runs on one pinned connection so both sides see the same
+	// session state; the pool admits a second connection for the deferred
+	// schema drop, which would otherwise wait forever for the pinned slot.
+	referenceDB.SetMaxOpenConns(2)
 	reference, err := referenceDB.Conn(ctx)
 	if err != nil {
 		t.Fatalf("reference connect: %v", err)
@@ -276,7 +279,7 @@ func (o diffOutcome) rowStrings() []string {
 
 var diffScript = []diffStep{
 	{sql: `CREATE TABLE diff_t (id int PRIMARY KEY, v int, t text, vc varchar(12), f float8, b bool, n numeric(12,2), d date, ts timestamptz, j jsonb, r int4range, a int4[])`},
-	{sql: `INSERT INTO diff_t VALUES (1, 10, 'alpha', 'a1', 1.5, true, 12.34, '2024-01-02', '2024-01-02 03:04:05+00', '{"x":1}', '[1,5)', '{1,2}'), (2, 20, 'beta', 'b2', -2.25, false, -0.01, '2024-01-03', '2024-01-03 00:00:00+00', '{"x":[2,3]}', '[3,7)', '{3,4}'), (3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`},
+	{sql: `INSERT INTO diff_t VALUES (1, 10, 'alpha', 'a1', 1.5, true, 12.34, '2024-01-02', '2024-01-02 03:04:05+00', '{"x":1}', '[1,5)', '{1,2}'), (2, 20, 'beta', 'b2', -2.25, false, -0.01, '2024-01-03', '2024-01-03 00:00:00+00', '{"x":[2,3]}', '[3,7)', '{3,4}'), (3, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`},
 	{sql: `SELECT id, v, t, vc, f, b, n::text, d::text, ts, j::text, r::text, a::text FROM diff_t ORDER BY id`, query: true, ordered: true},
 	{sql: `SELECT count(*), sum(v), min(v), max(v), avg(v)::text FROM diff_t`, query: true},
 	{sql: `SELECT v % 3, abs(-v), v * 2, v / 4, 7 / 2, (7.0 / 2)::text, mod(7, 3), power(2, 10)::text, round(2.5)::text, floor(2.7)::text, ceil(2.2)::text FROM diff_t WHERE id = 1`, query: true},

@@ -327,7 +327,7 @@ func formatTypeReference(ctx context.Context, id model.TypeID, modifier int32, b
 				encoded := modifier - 4
 				if encoded >= 0 {
 					precision := uint16(uint32(encoded) >> 16)
-					scale := int16(uint16(encoded))
+					scale := numericTypmodScale(modifier)
 					name += "(" + strconv.FormatUint(uint64(precision), 10) + "," + strconv.FormatInt(int64(scale), 10) + ")"
 				}
 			}
