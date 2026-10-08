@@ -53,6 +53,5 @@ func pgHashStringExtended(ctx context.Context, input string, seed uint64) (uint6
 }
 
 func pgHashStringWord(input string) uint32 {
-	_ = input[3]
 	return uint32(input[0]) | uint32(input[1])<<8 | uint32(input[2])<<16 | uint32(input[3])<<24
 }

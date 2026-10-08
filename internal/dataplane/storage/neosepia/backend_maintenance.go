@@ -102,12 +102,12 @@ func (backend *Backend) ScheduleCompaction(ctx context.Context, request storage.
 	if err := backend.acquireMaintenance(ctx); err != nil {
 		return nil, err
 	}
-	var identity [8]byte
-	if _, err := rand.Read(identity[:]); err != nil {
+	id, err := newCompactionFileID()
+	if err != nil {
 		backend.releaseMaintenance()
 		return nil, err
 	}
-	task := &compactionTask{id: hex.EncodeToString(identity[:]), done: make(chan struct{})}
+	task := &compactionTask{id: id, done: make(chan struct{})}
 	backend.mu.Lock()
 	if backend.closed {
 		backend.mu.Unlock()

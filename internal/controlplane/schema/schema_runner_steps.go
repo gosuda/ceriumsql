@@ -141,7 +141,7 @@ func (r *IndexJobRunner) commitDefinedChunk(ctx context.Context, job Job, policy
 	var next Job
 	err = transaction.Statement(ctx, func(ctx context.Context) error {
 		var err error
-		next, err = definedBackfillChunk(ctx, transaction, r.options.Jobs, job, r.nextAttempt(), policy, definition, keys, complete, r.options.Backfill)
+		next, err = definedBackfillChunk(ctx, transaction, r.options.Jobs, job, r.lease, policy, definition, keys, complete, r.options.Backfill)
 		return err
 	})
 	if err != nil {

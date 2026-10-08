@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"math"
@@ -203,7 +204,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 		return nil, nil
 	}
 	tables := make([]*model.Descriptor, 0)
-	err := scanCatalogDescriptors(ctx, snapshot, maximum, func(descriptor *model.Descriptor) error {
+	err := scanDescriptors(ctx, snapshot, maximum, catalogScanKinds, "type dependency scan limit exceeded", func(descriptor *model.Descriptor) error {
 		if descriptor == nil {
 			return model.ErrInvalidDescriptor
 		}
@@ -328,7 +329,7 @@ func (s *Store) DomainColumnReferences(ctx context.Context, snapshot *CatalogSna
 	}
 	targets := map[model.TypeID]TypeUpdate{domain: {}}
 	var references []DomainColumnReference
-	err := scanCatalogDescriptors(ctx, snapshot, maximum, func(descriptor *model.Descriptor) error {
+	err := scanDescriptors(ctx, snapshot, maximum, catalogScanKinds, "type dependency scan limit exceeded", func(descriptor *model.Descriptor) error {
 		if descriptor == nil || descriptor.Kind() != model.ObjectTable && descriptor.Kind() != model.ObjectMaterializedView {
 			return nil
 		}
@@ -514,7 +515,7 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 	result.Dependencies = dependencies
 	descriptors := make(map[model.ObjectID]*model.Descriptor)
 	var tables []*model.Descriptor
-	if err := scanObjectDescriptors(ctx, snapshot, maximum, func(descriptor *model.Descriptor) error {
+	if err := scanDescriptors(ctx, snapshot, maximum, objectScanKinds, "object dependency scan limit exceeded", func(descriptor *model.Descriptor) error {
 		if descriptor == nil {
 			return model.ErrInvalidDescriptor
 		}
@@ -674,7 +675,7 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 		result.IndexDrops = append(result.IndexDrops, descriptor)
 	}
 	slices.SortFunc(result.IndexDrops, func(left, right *model.Descriptor) int {
-		return cmpObjectID(left.ID(), right.ID())
+		return cmp.Compare(left.ID(), right.ID())
 	})
 	dropTargets := make(map[model.ObjectID]*model.Descriptor)
 	for _, descriptor := range descriptors {
@@ -720,7 +721,7 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 		}
 	}
 	slices.SortFunc(result.DependencyTableUpdates, func(left, right ObjectUpdate) int {
-		return cmpObjectID(left.Base.ID(), right.Base.ID())
+		return cmp.Compare(left.Base.ID(), right.Base.ID())
 	})
 	result.DependencyTableUpdates = slices.DeleteFunc(result.DependencyTableUpdates, func(update ObjectUpdate) bool {
 		return dropTargets[update.Base.ID()] != nil
@@ -787,17 +788,6 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 		return nil, err
 	}
 	return dependencies, nil
-}
-
-func cmpObjectID(left, right model.ObjectID) int {
-	switch {
-	case left < right:
-		return -1
-	case left > right:
-		return 1
-	default:
-		return 0
-	}
 }
 
 func typeCascadeConstraintAffected(constraint model.ConstraintDescriptor, table model.ObjectID, columns map[model.ObjectID]map[model.ColumnID]bool, constraints map[model.ObjectID]bool, indexes map[model.ObjectID]*model.Descriptor) bool {
@@ -1260,108 +1250,10 @@ func (s *Store) TypeDropOrder(ctx context.Context, snapshot *CatalogSnapshot, re
 }
 
 func (s *Store) typeDropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
-	if len(requested) == 0 {
-		return nil, nil
-	}
-	targets := make(map[model.ObjectID]*model.Descriptor, len(requested))
-	for _, descriptor := range requested {
-		if descriptor == nil || (descriptor.Kind() != model.ObjectType && descriptor.Kind() != model.ObjectCompositeRelation) {
-			return nil, model.ErrInvalidDescriptor
-		}
-		targets[descriptor.ID()] = descriptor
-	}
-	for {
-		added := false
-		err := scanCatalogDescriptors(ctx, snapshot, maximum, func(descriptor *model.Descriptor) error {
-			if descriptor == nil || targets[descriptor.ID()] != nil {
-				return nil
-			}
-			spec, err := descriptor.Spec(ctx)
-			if err != nil {
-				return err
-			}
-			depends := slices.ContainsFunc(spec.Dependencies, func(dependency model.Dependency) bool {
-				return targets[dependency.Object] != nil && dependency.Object != descriptor.ID()
-			})
-			if !depends {
-				return nil
-			}
-			if !cascade {
-				return &model.Error{Code: "2BP01", Message: "cannot drop type because other objects depend on it"}
-			}
-			if uint64(len(targets)) >= uint64(maximum) {
-				return &model.Error{Code: "54000", Message: "type cascade descriptor limit exceeded"}
-			}
-			targets[descriptor.ID()] = descriptor
-			added = true
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-		if !added {
-			break
-		}
-	}
-	ordered := make([]*model.Descriptor, 0, len(targets))
-	visiting := make(map[model.ObjectID]bool, len(targets))
-	visited := make(map[model.ObjectID]bool, len(targets))
-	ids := make([]model.ObjectID, 0, len(targets))
-	for id := range targets {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	var visit func(*model.Descriptor) error
-	visit = func(descriptor *model.Descriptor) error {
-		if visited[descriptor.ID()] {
-			return nil
-		}
-		if visiting[descriptor.ID()] {
-			return &model.Error{Code: "2BP01", Message: "type dependency cycle prevents drop"}
-		}
-		visiting[descriptor.ID()] = true
-		for _, candidateID := range ids {
-			if candidateID == descriptor.ID() {
-				continue
-			}
-			candidate := targets[candidateID]
-			spec, err := candidate.Spec(ctx)
-			if err != nil {
-				return err
-			}
-			if slices.ContainsFunc(spec.Dependencies, func(dependency model.Dependency) bool { return dependency.Object == descriptor.ID() }) {
-				if err := visit(candidate); err != nil {
-					return err
-				}
-			}
-		}
-		visiting[descriptor.ID()] = false
-		visited[descriptor.ID()] = true
-		ordered = append(ordered, descriptor)
-		return nil
-	}
-	for _, id := range ids {
-		if err := visit(targets[id]); err != nil {
-			return nil, err
-		}
-	}
-	return ordered, nil
+	allowed := func(kind model.ObjectKind) bool { return kind == model.ObjectType || kind == model.ObjectCompositeRelation }
+	return s.dropOrder(ctx, snapshot, requested, cascade, maximum, catalogScanKinds, "type dependency scan limit exceeded", allowed,
+		"type dependency cycle prevents drop", "cannot drop type because other objects depend on it", "type cascade descriptor limit exceeded")
 }
 
-func scanCatalogDescriptors(ctx context.Context, snapshot *CatalogSnapshot, maximum uint32, visit func(*model.Descriptor) error) error {
-	var count uint32
-	return snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema PublishedDescriptor) error {
-		for _, kind := range []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectCast, model.ObjectOperator} {
-			if err := snapshot.ScanNamespace(ctx, schema.Descriptor.ID(), kind, func(published PublishedDescriptor) error {
-				if count == maximum {
-					return &model.Error{Code: "54000", Message: "type dependency scan limit exceeded"}
-				}
-				count++
-				return visit(published.Descriptor)
-			}); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
+// catalogScanKinds is the descriptor kind inventory used by the type lifecycle.
+var catalogScanKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectCast, model.ObjectOperator}

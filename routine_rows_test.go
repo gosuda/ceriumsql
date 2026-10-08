@@ -192,13 +192,6 @@ func TestRoutineRowsEarlyClose(t *testing.T) {
 		t.Fatalf("early close: %v", err)
 	}
 
-	// A failing mid-stream close still releases the routine invocation: the
-	// first row arrives, then the reader abandons the producer.
-	rows, err = db.Query(`SELECT * FROM badshape()`)
-	if err == nil {
-		rows.Close()
-	}
-
 	// Context cancellation stops the producer between packets: the first row
 	// is delivered, then the call context dies and iteration ends.
 	ctx, cancel := context.WithCancel(context.Background())

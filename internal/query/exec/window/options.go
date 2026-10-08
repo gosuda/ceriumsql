@@ -211,12 +211,8 @@ func (c *cursor) configure(ctx context.Context) error {
 			return err
 		}
 	}
-	maxArguments := 0
-	for _, call := range o.Calls {
-		maxArguments = max(maxArguments, len(call.Arguments))
-	}
 	// Per-row aggregate scratch is allocated once for the widest call in the plan.
-	c.aggregateArguments = make([]model.Value, maxArguments)
+	c.aggregateArguments = make([]model.Value, int(argumentScratch))
 	c.keyValues = make([]model.Value, max(len(c.partitionKeys), len(c.orderKeys)))
 	c.inputValues = make([]model.Value, len(o.InputLayouts))
 	c.current = make([]model.Value, len(o.InputLayouts))

@@ -7,7 +7,7 @@ import (
 )
 
 func timetzInput(ctx context.Context, text string, precision int64, options ResolveOptions, session namedTimeZone, budget CallBudget) (model.Value, error) {
-	fields, err := parseTemporalInput(ctx, text, options)
+	fields, err := parseTemporalInputMode(ctx, text, options, true)
 	if err != nil {
 		return model.Value{}, err
 	}

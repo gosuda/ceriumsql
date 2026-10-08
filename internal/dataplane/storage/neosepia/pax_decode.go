@@ -585,7 +585,7 @@ func borrowPAXInt64(body []byte) ([]int64, bool) {
 	if len(body) == 0 || len(body)%8 != 0 || !paxNativeLE {
 		return nil, false
 	}
-	if uintptr(unsafe.Pointer(&body[0]))%8 != 0 {
+	if uintptrOf(body)%8 != 0 {
 		return nil, false
 	}
 	return unsafe.Slice((*int64)(unsafe.Pointer(&body[0])), len(body)/8), true

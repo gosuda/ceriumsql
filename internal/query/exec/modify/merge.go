@@ -83,7 +83,7 @@ func (c *cursor) configureMerge(ctx context.Context) error {
 		state.columns = make([]int, len(layouts))
 		for j, column := range action.AssignmentColumns {
 			index := slices.Index(c.columnIDs, column)
-			if index < 0 || slices.Contains(action.AssignmentColumns[:j], column) || !sameLayout(layouts[j], c.tableLayouts[index]) {
+			if index < 0 || slices.Contains(action.AssignmentColumns[:j], column) || !model.TypeLayoutsEqual(layouts[j], c.tableLayouts[index]) {
 				return storage.ErrInvalidLayout
 			}
 			state.columns[j] = index
@@ -171,22 +171,19 @@ func (c *cursor) merge(ctx context.Context, frozen []model.Value) (bool, error) 
 		if action.Action == ir.Insert {
 			return c.insert(ctx, frozen, state.assignment, state.columns, action.AssignmentColumns)
 		}
-		operation := storage.MutationInsert
-		if action.Action != ir.Insert {
-			for j, column := range c.keyColumns {
-				c.keyValues[j] = frozen[width+column]
-			}
-			inserted, err := c.mutatedTargets.Insert(ctx, c.keyValues)
-			if err != nil {
-				return false, err
-			}
-			if !inserted {
-				return false, &model.Error{Code: "21000", Message: "MERGE command cannot affect row a second time"}
-			}
-			operation = storage.MutationUpdate
-			if action.Action == ir.Delete {
-				operation = storage.MutationDelete
-			}
+		operation := storage.MutationUpdate
+		for j, column := range c.keyColumns {
+			c.keyValues[j] = frozen[width+column]
+		}
+		inserted, err := c.mutatedTargets.Insert(ctx, c.keyValues)
+		if err != nil {
+			return false, err
+		}
+		if !inserted {
+			return false, &model.Error{Code: "21000", Message: "MERGE command cannot affect row a second time"}
+		}
+		if action.Action == ir.Delete {
+			operation = storage.MutationDelete
 		}
 		mutated, err := c.mutate(ctx, frozen, operation, state.assignment, state.columns, action.AssignmentColumns)
 		if err != nil {

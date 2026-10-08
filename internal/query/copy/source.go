@@ -17,6 +17,8 @@ import (
 
 var binarySignature = [...]byte{'P', 'G', 'C', 'O', 'P', 'Y', '\n', 0xff, '\r', '\n', 0}
 
+const codecOverheadBytes = 64
+
 type inputCodec struct {
 	text   builtin.TypeTextCodec
 	binary builtin.TypeBinaryCodec
@@ -41,7 +43,7 @@ func NewSource(ctx context.Context, plan *Plan, streams *Streams, options builti
 	streamSnapshot := *streams
 	streams = &streamSnapshot
 	codecs := make([]inputCodec, len(plan.columns))
-	owned := plan.OwnedBytes() + uint64(len(codecs))*64
+	owned := plan.OwnedBytes() + uint64(len(codecs))*codecOverheadBytes
 	if owned > maximumMetadata {
 		return nil, sqlError("54000", "COPY codec metadata budget exceeded")
 	}
@@ -487,10 +489,10 @@ func (iterator *sourceIterator) binaryRow(ctx context.Context) (bool, error) {
 	}
 	count := int16(binary.BigEndian.Uint16(countBytes[:]))
 	if count == -1 {
-		value, err := iterator.input.ReadByte()
-		if err == io.EOF { return false, nil }
-		if err != nil { return false, err }
-		_ = value
+		if _, err := iterator.input.ReadByte(); err != nil {
+			if err == io.EOF { return false, nil }
+			return false, err
+		}
 		return false, sqlError("22P04", "trailing data after COPY binary trailer")
 	}
 	if count < 0 || int(count) != len(iterator.plan.plan.columns) {

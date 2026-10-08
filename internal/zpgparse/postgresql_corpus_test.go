@@ -49,7 +49,7 @@ func postgresFixtures(t *testing.T, run func(*testing.T, postgresFixture), inclu
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !include(f) {
+		if include != nil && !include(f) {
 			continue
 		}
 		t.Run(fmt.Sprintf("%s/%d", f.File, f.Line), func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestPostgreSQLCorpusAST(t *testing.T) {
 		if !proto.Equal(want, got) {
 			t.Errorf("SQL: %s\n%s", f.SQL, cmp.Diff(want, got, protocmp.Transform()))
 		}
-	}, func(postgresFixture) bool { return true })
+	}, nil)
 }
 
 func TestPostgreSQLCorpusDeparse(t *testing.T) {

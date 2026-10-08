@@ -50,10 +50,6 @@ func arrayDimensionError(specified bool) error {
 	return arrayTextError("multidimensional arrays must have sub-arrays with matching dimensions")
 }
 
-func arrayTextSpace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
-}
-
 func (scanner *arrayTextScanner) check(ctx context.Context) error {
 	if scanner.position < scanner.nextCheck {
 		return nil
@@ -63,7 +59,7 @@ func (scanner *arrayTextScanner) check(ctx context.Context) error {
 }
 
 func (scanner *arrayTextScanner) space(ctx context.Context) error {
-	for scanner.position < len(scanner.input) && arrayTextSpace(scanner.input[scanner.position]) {
+	for scanner.position < len(scanner.input) && isTSSpace(scanner.input[scanner.position]) {
 		if err := scanner.check(ctx); err != nil {
 			return err
 		}
@@ -243,7 +239,7 @@ func (scanner *arrayTextScanner) element(ctx context.Context, quoted bool) (arra
 		}
 		scanner.position++
 		size++
-		if !arrayTextSpace(c) {
+		if !isTSSpace(c) {
 			end, keptSize = scanner.position, size
 		}
 	}

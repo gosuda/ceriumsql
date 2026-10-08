@@ -145,7 +145,7 @@ func (d *nativeIspellDictionary) validateWordFlags() error {
 		switch d.flagMode {
 		case ispellFlagNum:
 			// FM_NUM flags are decimal, optionally comma separated.
-			for _, flag := range strings.Split(entry.flags, ",") {
+			for _, flag := range splitFlagsByMode(entry.flags, d.flagMode) {
 				if !isDecimal(flag) {
 					return sqlError("F0000", "invalid affix flag \""+entry.flags+"\"")
 				}
@@ -243,12 +243,6 @@ func (d *nativeIspellDictionary) importAffixes(ctx context.Context, data []byte)
 			strings.HasPrefix(trimmed, "COMPOUNDFORBIDFLAG"), strings.HasPrefix(trimmed, "ONLYINCOMPOUND"),
 			strings.HasPrefix(trimmed, "PFX"), strings.HasPrefix(trimmed, "SFX"), strings.HasPrefix(trimmed, "AF "):
 			newFormat = true
-			continue
-		}
-		if oldFormat && !newFormat {
-			continue
-		}
-		if newFormat {
 			continue
 		}
 	}
@@ -376,7 +370,6 @@ func (d *nativeIspellDictionary) importHunspellAffixes(ctx context.Context, line
 			}
 			affix := pendingAffix
 			affix.find = hunspellStrip(strings.ToLower(fields[2]))
-			_ = affix.find
 			// A Hunspell replacement may carry extra flags after '/': the text
 			// before the slash is the affix and the rest are flags the produced
 			// word must also satisfy.
@@ -685,19 +678,6 @@ func (d *nativeIspellDictionary) sortAffixes(ctx context.Context) error {
 	return nil
 }
 
-func compactStrings(in []string) []string {
-	if len(in) < 2 {
-		return in
-	}
-	out := in[:1]
-	for _, value := range in[1:] {
-		if value != out[len(out)-1] {
-			out = append(out, value)
-		}
-	}
-	return out
-}
-
 // LexizeVariants mirrors NINormalizeWord: affix normalization first, then
 // compound splitting when the affix file enables it.
 func (d *nativeIspellDictionary) LexizeVariants(ctx context.Context, token string) ([][]string, error) {
@@ -962,18 +942,13 @@ func (d *nativeIspellDictionary) findWord(word, affixflag string, flag uint8) bo
 	entry := &d.words[index]
 	if flag == 0 {
 		// A compound-only word cannot stand alone.
-		if d.wordHasCompoundOnly(entry) {
+		if d.wordCompoundFlags(entry)&ispellCompoundOnly != 0 {
 			return false
 		}
 	} else if d.wordCompoundFlags(entry)&flag == 0 {
 		return false
 	}
 	return d.affixFlagInUse(entry, affixflag)
-}
-
-// wordHasCompoundOnly reports whether the entry carries ONLYINCOMPOUND.
-func (d *nativeIspellDictionary) wordHasCompoundOnly(entry *ispellWord) bool {
-	return d.wordCompoundFlags(entry)&ispellCompoundOnly != 0
 }
 
 // wordCompoundFlags maps the entry's declared flags onto compound positions.
@@ -992,10 +967,10 @@ func (d *nativeIspellDictionary) wordCompoundFlags(entry *ispellWord) uint8 {
 	return result & ispellCompoundFlagMask
 }
 
-// decodeAliasFlags splits the raw flag text an AF alias expands to. Alias text
-// is always a plain flag run, never another index.
-func (d *nativeIspellDictionary) decodeAliasFlags(flags string) []string {
-	switch d.flagMode {
+// splitFlagsByMode splits raw flag text into individual flags according to the
+// affix file's FLAG mode.
+func splitFlagsByMode(flags string, mode ispellFlagMode) []string {
+	switch mode {
 	case ispellFlagLong:
 		out := make([]string, 0, len(flags)/2+1)
 		for i := 0; i+1 < len(flags); i += 2 {
@@ -1006,11 +981,17 @@ func (d *nativeIspellDictionary) decodeAliasFlags(flags string) []string {
 		return strings.Split(flags, ",")
 	default:
 		out := make([]string, 0, len(flags))
-		for i := 0; i < len(flags); i++ {
+		for i := range len(flags) {
 			out = append(out, flags[i:i+1])
 		}
 		return out
 	}
+}
+
+// decodeAliasFlags splits the raw flag text an AF alias expands to. Alias text
+// is always a plain flag run, never another index.
+func (d *nativeIspellDictionary) decodeAliasFlags(flags string) []string {
+	return splitFlagsByMode(flags, d.flagMode)
 }
 
 // affixFlagInUse mirrors IsAffixFlagInUse: an empty affixflag matches anything,
@@ -1051,22 +1032,7 @@ func (d *nativeIspellDictionary) decodeFlags(flags string) []string {
 		}
 		return d.decodeAliasFlags(d.aliases[index])
 	}
-	switch d.flagMode {
-	case ispellFlagLong:
-		out := make([]string, 0, len(flags)/2+1)
-		for i := 0; i+1 < len(flags); i += 2 {
-			out = append(out, flags[i:i+2])
-		}
-		return out
-	case ispellFlagNum:
-		return strings.Split(flags, ",")
-	default:
-		out := make([]string, 0, len(flags))
-		for i := 0; i < len(flags); i++ {
-			out = append(out, flags[i:i+1])
-		}
-		return out
-	}
+	return splitFlagsByMode(flags, d.flagMode)
 }
 
 var _ model.TextSearchDictionaryKernel = (*nativeIspellDictionary)(nil)

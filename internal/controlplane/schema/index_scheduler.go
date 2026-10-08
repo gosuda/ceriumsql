@@ -367,45 +367,12 @@ func indexSchedulerError(id JobID, err error) error {
 
 // errors.Is alone would also accept cancellation joined with a cleanup failure.
 func indexSchedulerCancellation(err error) bool {
-	if err == nil {
-		return false
-	}
-	if err == context.Canceled || err == context.DeadlineExceeded {
-		return true
-	}
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		causes := joined.Unwrap()
-		if len(causes) == 0 {
-			return false
-		}
-		for _, cause := range causes {
-			if !indexSchedulerCancellation(cause) {
-				return false
-			}
-		}
-		return true
-	}
-	return indexSchedulerCancellation(errors.Unwrap(err))
+	return allCauses(err, func(err error) bool { return err == context.Canceled || err == context.DeadlineExceeded })
 }
 
 func indexSchedulerTerminal(err error, job Job) bool {
-	if terminal, ok := err.(*indexJobTerminalError); ok {
-		return terminal.id == job.ID && terminal.state == job.State && terminal.failure.Code == job.ErrorCode
-	}
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		causes := joined.Unwrap()
-		if len(causes) == 0 {
-			return false
-		}
-		for _, cause := range causes {
-			if !indexSchedulerTerminal(cause, job) {
-				return false
-			}
-		}
-		return true
-	}
-	if cause := errors.Unwrap(err); cause != nil {
-		return indexSchedulerTerminal(cause, job)
-	}
-	return false
+	return allCauses(err, func(err error) bool {
+		terminal, ok := err.(*indexJobTerminalError)
+		return ok && terminal.id == job.ID && terminal.state == job.State && terminal.failure.Code == job.ErrorCode
+	})
 }

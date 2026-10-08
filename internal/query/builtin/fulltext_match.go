@@ -5,6 +5,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strings"
 
 	"z.gfire.dev/supersql/internal/model"
 )
@@ -31,11 +32,9 @@ func findTSLexemes(vector []tsLexeme, value *tsQueryNode) []tsLexeme {
 		return nil
 	}
 	end := index
-	for end < len(vector) && stringsHasPrefixBytes(vector[end].text, value.word) { end++ }
+	for end < len(vector) && strings.HasPrefix(vector[end].text, value.word) { end++ }
 	return vector[index:end]
 }
-
-func stringsHasPrefixBytes(value, prefix string) bool { return len(value) >= len(prefix) && value[:len(prefix)] == prefix }
 
 func matchTSValue(vector []tsLexeme, value *tsQueryNode) bool {
 	for _, lexeme := range findTSLexemes(vector, value) {

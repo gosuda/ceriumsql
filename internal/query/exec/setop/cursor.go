@@ -77,18 +77,6 @@ func (c *cursor) check(ctx context.Context) error {
 	return nil
 }
 
-func matchesLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !matchesLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func (c *cursor) inputRow(ctx context.Context) ([]model.Value, error) {
 	if c.reader != nil {
 		_, row, err := c.reader.NextRow(ctx)
@@ -125,7 +113,7 @@ func (c *cursor) inputRow(ctx context.Context) ([]model.Value, error) {
 			return nil, columnar.ErrValueLayout
 		}
 		for i, layout := range c.options.Layouts {
-			if !matchesLayout(&c.batch.Columns[i], layout) {
+			if !c.batch.Columns[i].MatchesLayout(layout) {
 				return nil, columnar.ErrValueLayout
 			}
 		}

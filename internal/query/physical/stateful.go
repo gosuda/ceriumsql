@@ -146,7 +146,7 @@ func joinDistribution(left, right Distribution, keys []JoinKey) bool {
 	return true
 }
 
-func aggregateCombine(function model.FunctionID) model.FunctionID {
+func AggregateCombine(function model.FunctionID) model.FunctionID {
 	switch function {
 	case 2147, 2803:
 		return 463
@@ -229,7 +229,7 @@ func (p *Plan) validateAggregate(n NodeSpec, g *ir.Graph, logical ir.Rel) error 
 			signature.ArgumentCount == 2 && signature.Arguments[0] == stateType.ID &&
 			signature.Arguments[1] == stateType.ID && signature.Result == stateType.ID
 		modified := call.Distinct || call.Filter != 0 || call.OrderCount() != 0 || call.DirectArgumentCount() != 0
-		if !ok || modified || combine.Aggregate != call.Function || combine.Combine != aggregateCombine(call.Function) || !validSignature {
+		if !ok || modified || combine.Aggregate != call.Function || combine.Combine != AggregateCombine(call.Function) || !validSignature {
 			return invalid("aggregate combine contract is not executable")
 		}
 	}

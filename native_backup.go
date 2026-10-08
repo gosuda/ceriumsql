@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 
 	"z.gfire.dev/supersql/internal/controlplane/maintenance"
 	"z.gfire.dev/supersql/internal/dataplane/storage"
@@ -94,19 +92,15 @@ func RestoreCheckpoint(ctx context.Context, backupDir string, options OpenOption
 }
 
 func readBackupFenceSecret(backupDir string) ([nativeFenceSecretSize]byte, error) {
-	var secret [nativeFenceSecretSize]byte
-	data, err := os.ReadFile(filepath.Join(backupDir, nativeFenceSecretFile))
-	if err != nil {
+	secret, corrupt, err := readFenceSecretFile(backupDir)
+	switch {
+	case corrupt:
+		return secret, fmt.Errorf("%w: %s is corrupt", ErrCorruptBackup, nativeFenceSecretFile)
+	case err != nil:
 		return secret, fmt.Errorf("%w: %s", ErrCorruptBackup, nativeFenceSecretFile)
+	default:
+		return secret, nil
 	}
-	if len(data) != nativeFenceSecretSize {
-		return secret, fmt.Errorf("%w: %s is corrupt", ErrCorruptBackup, nativeFenceSecretFile)
-	}
-	copy(secret[:], data)
-	if secret == ([nativeFenceSecretSize]byte{}) {
-		return secret, fmt.Errorf("%w: %s is corrupt", ErrCorruptBackup, nativeFenceSecretFile)
-	}
-	return secret, nil
 }
 
 // restoreError describes restoration as checkpoint restoration. Corruption,
@@ -115,8 +109,6 @@ func restoreError(err error) error {
 	switch {
 	case errors.Is(err, maintenance.ErrCorrupt), errors.Is(err, neosepia.ErrIncompatibleFormat):
 		return errors.Join(ErrCorruptBackup, err)
-	case errors.Is(err, maintenance.ErrDestinationOccupied):
-		return err
 	default:
 		return err
 	}

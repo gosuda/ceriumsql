@@ -266,9 +266,6 @@ func (p *temporalDecoder) compact(s string, forceTime bool) error {
 	}
 	return p.number(s[len(s)-2:])
 }
-func parseTemporalInput(ctx context.Context, text string, options ResolveOptions) (temporalInputFields, error) {
-	return parseTemporalInputMode(ctx, text, options, true)
-}
 func parseTemporalInputMode(ctx context.Context, text string, options ResolveOptions, timeOnly bool) (temporalInputFields, error) {
 	var tokens [25]temporalToken
 	count, err := temporalLex(ctx, text, &tokens)

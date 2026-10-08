@@ -119,18 +119,6 @@ func exchangeBudget(operation string, cause error) error {
 	return &model.Error{Code: "53200", Message: operation, Cause: errors.Join(runtime.ErrBudget, cause)}
 }
 
-func sourceVectorLayout(v *columnar.Vector, layout model.TypeLayout) bool {
-	if v.Type != layout.Type || len(v.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !sourceVectorLayout(&v.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func copySourceRow(ctx context.Context, batch *columnar.Batch, row int, values []model.Value, limit uint64) error {
 	clear(values)
 	lane := batch.Lane(row)

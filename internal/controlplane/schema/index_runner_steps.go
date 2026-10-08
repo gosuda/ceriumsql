@@ -213,7 +213,7 @@ func (r *IndexJobRunner) backfill(ctx context.Context, job Job, policy IndexWrit
 	var next Job
 	err = transaction.Statement(ctx, func(ctx context.Context) error {
 		var err error
-		next, err = policy.Indexes.backfillChunk(ctx, transaction, r.options.Jobs, job, r.nextAttempt(), r.keys, r.chunkComplete, r.options.Backfill)
+		next, err = policy.Indexes.backfillChunk(ctx, transaction, r.options.Jobs, job, r.lease, r.keys, r.chunkComplete, r.options.Backfill)
 		return err
 	})
 	if err != nil {
@@ -267,35 +267,17 @@ func (r *IndexJobRunner) retryWait(ctx context.Context, retry int) error {
 }
 
 func indexRunnerRetryable(err error) bool {
-	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, storage.ErrCommitIndeterminate) {
-		return false
-	}
-	if joined, ok := err.(interface{ Unwrap() []error }); ok {
-		causes := joined.Unwrap()
-		if len(causes) == 0 {
+	return allCauses(err, func(err error) bool {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, storage.ErrCommitIndeterminate) {
 			return false
 		}
-		for _, cause := range causes {
-			if !indexRunnerRetryable(cause) {
-				return false
-			}
-		}
-		return true
-	}
-	if sqlError, ok := err.(*model.Error); ok {
-		if sqlError.Code != "40001" {
+		sqlError, ok := err.(*model.Error)
+		if !ok || sqlError.Code != "40001" {
 			return false
 		}
 		var nested *model.Error
-		if errors.As(sqlError.Cause, &nested) {
-			return indexRunnerRetryable(sqlError.Cause)
-		}
-		return true
-	}
-	if cause := errors.Unwrap(err); cause != nil {
-		return indexRunnerRetryable(cause)
-	}
-	return false
+		return !errors.As(sqlError.Cause, &nested)
+	})
 }
 
 func indexRunnerPermanentFailure(err error) *indexRunnerFailure {

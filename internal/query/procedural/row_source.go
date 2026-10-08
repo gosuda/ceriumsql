@@ -52,7 +52,7 @@ func (r *Resolver) ResolveRows(function expr.RowSourceFunction) (builtin.RowSour
 	}
 	// Durable layout equality compares the physical shape only: catalog reload
 	// strips FieldNames presentation, and call-site aliases rename OUT fields.
-	if len(function.Arguments) != len(plan.inputs) || !sameDurableLayout(function.Result, result) || function.Strict != plan.metadata.Strict {
+	if len(function.Arguments) != len(plan.inputs) || !model.TypeLayoutsEqual(function.Result, result) || function.Strict != plan.metadata.Strict {
 		return nil, sqlError("42804", "routine row source does not match its compiled signature", nil)
 	}
 	for i, declared := range plan.inputs {

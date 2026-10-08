@@ -5,7 +5,7 @@ import (
 	"z.gfire.dev/supersql/internal/model"
 )
 
-// SQL timestamps use microseconds from2000-01-01, never certified clock units.
+// SQL timestamps use microseconds since 2000-01-01, never wall-clock units.
 const timestampMinimum int64 = -211813488000000000
 const timestampEnd int64 = 9223371331200000000
 

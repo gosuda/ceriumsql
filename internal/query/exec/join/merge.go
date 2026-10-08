@@ -88,7 +88,7 @@ func checkMerge(ctx context.Context, o Options, ordering []MergeOrder) (mergeWor
 		layout, err := semantic.layout(col)
 		leftOnly := o.Kind == ir.SemiJoin || o.Kind == ir.AntiJoin
 		wrongSide := leftOnly && col.Side != Left
-		if err != nil || !sameLayout(layout, o.OutputLayouts[i]) || wrongSide {
+		if err != nil || !model.TypeLayoutsEqual(layout, o.OutputLayouts[i]) || wrongSide {
 			return work, runtime.ErrInvalidConfig
 		}
 	}
@@ -107,7 +107,7 @@ func checkMerge(ctx context.Context, o Options, ordering []MergeOrder) (mergeWor
 	}
 	var numeric uint64
 	for i, key := range o.Keys {
-		if key.Left < 0 || key.Left >= len(o.LeftLayouts) || key.Right < 0 || key.Right >= len(o.RightLayouts) || !sameLayout(o.LeftLayouts[key.Left], o.RightLayouts[key.Right]) {
+		if key.Left < 0 || key.Left >= len(o.LeftLayouts) || key.Right < 0 || key.Right >= len(o.RightLayouts) || !model.TypeLayoutsEqual(o.LeftLayouts[key.Left], o.RightLayouts[key.Right]) {
 			return work, runtime.ErrInvalidConfig
 		}
 		layout := o.LeftLayouts[key.Left]
@@ -222,7 +222,7 @@ func (c *mergeCursor) load(ctx context.Context, side Side) error {
 			return columnar.ErrInvalidBatch
 		}
 		for i, layout := range layouts {
-			if !vectorLayout(&input.batch.Columns[i], layout) {
+			if !input.batch.Columns[i].MatchesLayout(layout) {
 				return columnar.ErrValueLayout
 			}
 		}

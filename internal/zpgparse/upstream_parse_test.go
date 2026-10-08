@@ -1,7 +1,6 @@
 package zpgparse_test
 
 import (
-	"fmt"
 	"reflect"
 	"sync"
 	"testing"
@@ -631,6 +630,18 @@ var parseErrorTests = []struct {
 	},
 }
 
+func requireParserError(t *testing.T, actualErr, expectedErr *parser.Error) {
+	t.Helper()
+	act := actualErr
+	act.Lineno = 0 // Line number is architecture dependent, so we ignore it
+	if !reflect.DeepEqual(act, expectedErr) {
+		t.Errorf(
+			"expected error %s at %d (%s:%d), func: %s, context: %s\nactual error %+v at %d (%s:%d), func: %s, context: %s\n\n",
+			expectedErr.Message, expectedErr.Cursorpos, expectedErr.Filename, expectedErr.Lineno, expectedErr.Funcname, expectedErr.Context,
+			act.Message, act.Cursorpos, act.Filename, act.Lineno, act.Funcname, act.Context)
+	}
+}
+
 func TestParseError(t *testing.T) {
 	for _, test := range parseErrorTests {
 		_, actualErr := pg_query.Parse(test.input)
@@ -638,16 +649,7 @@ func TestParseError(t *testing.T) {
 		if actualErr == nil {
 			t.Errorf("Parse(%s)\nexpected error but none returned\n\n", test.input)
 		} else {
-			exp := test.expectedErr.(*parser.Error)
-			act := actualErr.(*parser.Error)
-			act.Lineno = 0 // Line number is architecture dependent, so we ignore it
-			if !reflect.DeepEqual(act, exp) {
-				t.Errorf(
-					"Parse(%s)\nexpected error %s at %d (%s:%d), func: %s, context: %s\nactual error %+v at %d (%s:%d), func: %s, context: %s\n\n",
-					test.input,
-					exp.Message, exp.Cursorpos, exp.Filename, exp.Lineno, exp.Funcname, exp.Context,
-					act.Message, act.Cursorpos, act.Filename, act.Lineno, act.Funcname, act.Context)
-			}
+			requireParserError(t, actualErr.(*parser.Error), test.expectedErr.(*parser.Error))
 		}
 	}
 }
@@ -666,13 +668,10 @@ func TestParseConcurrency(t *testing.T) {
 			if err != nil {
 				t.Errorf("Concurrency test produced error %s\n\n", err)
 			}
-
-			fmt.Printf(".")
 		}()
 	}
 
 	wg.Wait()
-	fmt.Println()
 }
 
 var parsePlPgSQLTests = []struct {
@@ -705,20 +704,5 @@ func TestParsePlPgSQL(t *testing.T) {
 		} else if actualJSON != test.expectedJSON {
 			t.Errorf("ParsePlPgSqlToJSON(%s)\nexpected %s\nactual %s\n\n", test.input, test.expectedJSON, actualJSON)
 		}
-	}
-}
-
-func TestScan(t *testing.T) {
-	smokeTest := func(input string) {
-		_, err := pg_query.Scan(input)
-		if err != nil {
-			t.Error(err)
-		}
-	}
-	for _, testCase := range parseTests {
-		smokeTest(testCase.input)
-	}
-	for _, testCase := range parsePlPgSQLTests {
-		smokeTest(testCase.input)
 	}
 }

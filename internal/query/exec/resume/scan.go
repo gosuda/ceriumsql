@@ -300,7 +300,7 @@ func (s *Scan) Next(ctx context.Context, out *columnar.Batch) error {
 		}
 		for i, index := range s.layoutColumns {
 			layout := s.request.Layout[index]
-			if !vectorLayout(&s.input.Columns[i], model.TypeLayout{Type: layout.Type, Children: layout.Children}) {
+			if !s.input.Columns[i].MatchesLayout(model.TypeLayout{Type: layout.Type, Children: layout.Children}) {
 				return s.fail(ErrCapability)
 			}
 		}
@@ -309,18 +309,6 @@ func (s *Scan) Next(ctx context.Context, out *columnar.Batch) error {
 		out.Length, out.Selection = s.input.Length, s.input.Selection
 		return nil
 	}
-}
-
-func vectorLayout(v *columnar.Vector, layout model.TypeLayout) bool {
-	if v.Type != layout.Type || len(v.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !vectorLayout(&v.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 // Accept acknowledges an additional prefix of the currently published batch.

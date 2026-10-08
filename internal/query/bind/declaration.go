@@ -591,7 +591,7 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 	if err := state.installInheritedDefaultOIDs(meta, inheritance, localExpressions); err != nil {
 		return nil, err
 	}
-	relationalIndexes, err := state.bindRelationalConstraints(ctx, &spec, relational, columnNames, nulls)
+	relationalIndexes, err := state.bindRelationalConstraints(ctx, &spec, relational, columnNames)
 	if err != nil {
 		return nil, err
 	}

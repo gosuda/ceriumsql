@@ -193,7 +193,7 @@ func parseMoney(ctx context.Context, input string) (int64, error) {
 	}
 	position := 0
 	skipSpace := func() error {
-		for position < len(input) && arrayTextSpace(input[position]) {
+		for position < len(input) && isTSSpace(input[position]) {
 			if position%cancellationChunk == 0 {
 				if err := ctx.Err(); err != nil {
 					return err
@@ -291,7 +291,7 @@ rounded:
 		switch {
 		case c == '-':
 			negative = true
-		case c == '+' || c == '$' || c == ')' || arrayTextSpace(c):
+		case c == '+' || c == '$' || c == ')' || isTSSpace(c):
 		default:
 			return 0, sqlError("22P02", "invalid input syntax for type money")
 		}

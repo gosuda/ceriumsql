@@ -85,7 +85,7 @@ func NewPartitionPlan(ctx context.Context, options PartitionPlanOptions) (*Parti
 	}
 	for i := range root.Columns {
 		left, right := root.Columns[i], inputTable.Columns[i]
-		if left.SystemIdentity != right.SystemIdentity || !sameLayout(left.Layout, right.Layout) ||
+		if left.SystemIdentity != right.SystemIdentity || !model.TypeLayoutsEqual(left.Layout, right.Layout) ||
 			!left.SystemIdentity && left.Name != right.Name {
 			return nil, storage.ErrInvalidLayout
 		}
@@ -144,9 +144,9 @@ func NewInheritancePlan(ctx context.Context, root PartitionChild) (*PartitionPla
 		for i, column := range metadata.Columns {
 			rootIndex := slices.IndexFunc(plan.rootColumns, func(rootColumn model.ColumnDescriptor) bool {
 				if rootColumn.SystemIdentity || column.SystemIdentity {
-					return rootColumn.SystemIdentity && column.SystemIdentity && sameLayout(rootColumn.Layout, column.Layout)
+					return rootColumn.SystemIdentity && column.SystemIdentity && model.TypeLayoutsEqual(rootColumn.Layout, column.Layout)
 				}
-				return rootColumn.Name == column.Name && sameLayout(rootColumn.Layout, column.Layout)
+				return rootColumn.Name == column.Name && model.TypeLayoutsEqual(rootColumn.Layout, column.Layout)
 			})
 			if rootIndex >= 0 {
 				child.rootToChild[rootIndex], child.childToRoot[i] = column.ID, rootIndex
@@ -225,9 +225,9 @@ func (p *PartitionPlan) routingKeys(table model.TableMetadata, expressions []txn
 		column := table.Columns[parentColumn]
 		rootColumn := slices.IndexFunc(p.rootColumns, func(candidate model.ColumnDescriptor) bool {
 			if candidate.SystemIdentity || column.SystemIdentity {
-				return candidate.SystemIdentity && column.SystemIdentity && sameLayout(candidate.Layout, column.Layout)
+				return candidate.SystemIdentity && column.SystemIdentity && model.TypeLayoutsEqual(candidate.Layout, column.Layout)
 			}
-			return candidate.Name == column.Name && sameLayout(candidate.Layout, column.Layout)
+			return candidate.Name == column.Name && model.TypeLayoutsEqual(candidate.Layout, column.Layout)
 		})
 		if rootColumn < 0 {
 			return nil, nil, storage.ErrInvalidLayout
@@ -269,9 +269,9 @@ func (p *PartitionPlan) addLevel(ctx context.Context, parent *model.Descriptor, 
 			child.columnIDs[j] = column.ID
 			rootIndex := slices.IndexFunc(p.rootColumns, func(candidate model.ColumnDescriptor) bool {
 				if candidate.SystemIdentity || column.SystemIdentity {
-					return candidate.SystemIdentity && column.SystemIdentity && sameLayout(candidate.Layout, column.Layout)
+					return candidate.SystemIdentity && column.SystemIdentity && model.TypeLayoutsEqual(candidate.Layout, column.Layout)
 				}
-				return candidate.Name == column.Name && sameLayout(candidate.Layout, column.Layout)
+				return candidate.Name == column.Name && model.TypeLayoutsEqual(candidate.Layout, column.Layout)
 			})
 			if rootIndex < 0 || rootIndex != j {
 				return nil, storage.ErrInvalidLayout

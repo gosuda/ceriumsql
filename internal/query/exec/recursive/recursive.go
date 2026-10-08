@@ -337,7 +337,7 @@ func (c *cursor) readRow(ctx context.Context) error {
 			return columnar.ErrInvalidBatch
 		}
 		for i := range c.options.BaseColumns {
-			if !vectorLayout(&c.batch.Columns[i], c.options.Layouts[i]) {
+			if !c.batch.Columns[i].MatchesLayout(c.options.Layouts[i]) {
 				return columnar.ErrValueLayout
 			}
 		}
@@ -484,18 +484,6 @@ func (c *cursor) pathContains(ctx context.Context, path, record model.Value) (bo
 		}
 	}
 	return false, nil
-}
-
-func vectorLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range vector.Children {
-		if !vectorLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func (c *cursor) finishStep() error {

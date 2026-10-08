@@ -342,7 +342,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		descriptorColumn := descriptorColumns[i]
 		layout := model.TypeLayout{Type: column.Type, Children: column.Children}
 		outOfOrder := i > 0 && o.Layout[i-1].ID >= column.ID
-		changedColumn := column.ID != descriptorColumn.ID || column.Nullable != descriptorColumn.Nullable || !sameLayout(layout, descriptorColumn.Layout)
+		changedColumn := column.ID != descriptorColumn.ID || column.Nullable != descriptorColumn.Nullable || !model.TypeLayoutsEqual(layout, descriptorColumn.Layout)
 		if changedColumn || outOfOrder {
 			return storage.ErrInvalidLayout
 		}
@@ -385,7 +385,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		if column < 0 {
 			return storage.ErrInvalidLayout
 		}
-		changedIdentity := key.ColumnID != pk.Column || key.Type != pk.Type || !sameLayout(model.TypeLayout{Type: key.Type, Children: key.Children}, c.tableLayouts[column])
+		changedIdentity := key.ColumnID != pk.Column || key.Type != pk.Type || !model.TypeLayoutsEqual(model.TypeLayout{Type: key.Type, Children: key.Children}, c.tableLayouts[column])
 		changedOrder := key.Descending != pk.Descending || key.NullsFirst != pk.NullsFirst
 		if changedIdentity || changedOrder {
 			return storage.ErrInvalidLayout
@@ -427,7 +427,7 @@ func (c *cursor) configure(ctx context.Context) error {
 			return storage.ErrInvalidLayout
 		}
 		for i, column := range o.LogicalOldColumns {
-			if column < 0 || column >= len(o.InputLayouts) || !sameLayout(o.InputLayouts[column], c.tableLayouts[i]) {
+			if column < 0 || column >= len(o.InputLayouts) || !model.TypeLayoutsEqual(o.InputLayouts[column], c.tableLayouts[i]) {
 				return storage.ErrInvalidLayout
 			}
 		}
@@ -436,7 +436,7 @@ func (c *cursor) configure(ctx context.Context) error {
 			return storage.ErrInvalidLayout
 		}
 		for i, column := range o.OldKeyColumns {
-			if column < 0 || column >= len(o.InputLayouts) || !sameLayout(o.InputLayouts[column], c.tableLayouts[c.keyColumns[i]]) {
+			if column < 0 || column >= len(o.InputLayouts) || !model.TypeLayoutsEqual(o.InputLayouts[column], c.tableLayouts[c.keyColumns[i]]) {
 				return storage.ErrInvalidLayout
 			}
 		}
@@ -463,7 +463,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		}
 		for i, column := range o.AssignmentColumns {
 			index := slices.Index(c.columnIDs, column)
-			if index < 0 || slices.Contains(o.AssignmentColumns[:i], column) || !sameLayout(layouts[i], c.tableLayouts[index]) {
+			if index < 0 || slices.Contains(o.AssignmentColumns[:i], column) || !model.TypeLayoutsEqual(layouts[i], c.tableLayouts[index]) {
 				return storage.ErrInvalidLayout
 			}
 			c.assignmentColumns[i] = index
@@ -515,7 +515,7 @@ func (c *cursor) configure(ctx context.Context) error {
 				return storage.ErrInvalidLayout
 			}
 			for i, child := range layout.Children {
-				if !sameLayout(child, imageLayouts[i]) {
+				if !model.TypeLayoutsEqual(child, imageLayouts[i]) {
 					return storage.ErrInvalidLayout
 				}
 			}
@@ -534,7 +534,7 @@ func (c *cursor) configure(ctx context.Context) error {
 			if outsideInput || outOfOrder {
 				return storage.ErrInvalidLayout
 			}
-			if !sameLayout(o.ReturningInputLayouts[i+imageCount+o.ReturningTableOIDs], o.InputLayouts[column]) {
+			if !model.TypeLayoutsEqual(o.ReturningInputLayouts[i+imageCount+o.ReturningTableOIDs], o.InputLayouts[column]) {
 				return storage.ErrInvalidLayout
 			}
 		}
@@ -601,18 +601,6 @@ func (c *cursor) configure(ctx context.Context) error {
 		c.input, err = externalsort.New(ctx, input, externalsort.Options{Layouts: o.InputLayouts, Keys: keys, Encoder: o.Encoder, Query: o.Query, BatchRows: o.BatchRows, BatchBytes: o.BatchBytes, MaxRecordBytes: o.MaxRecordBytes, RunBytes: o.SortRunBytes, MaxRuns: o.SortMaxRuns, MergeFanIn: o.SortMergeFanIn, WorkBytes: o.WorkBytes / 2})
 	}
 	return err
-}
-
-func sameLayout(a, b model.TypeLayout) bool {
-	if a.Type != b.Type || len(a.Children) != len(b.Children) {
-		return false
-	}
-	for i, child := range a.Children {
-		if !sameLayout(child, b.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func preflight(spec model.DescriptorSpec, target ir.ModifyTargetKind, operation storage.MutationOp, expandIndexes, relational, triggers, partitioned bool) error {

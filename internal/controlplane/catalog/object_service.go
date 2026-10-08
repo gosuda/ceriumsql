@@ -99,19 +99,27 @@ func ordinaryObjectKind(kind model.ObjectKind) bool {
 }
 
 func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
+	return s.dropOrder(ctx, snapshot, requested, cascade, maximum, objectScanKinds, "object dependency scan limit exceeded", ordinaryObjectKind,
+		"object dependency cycle prevents drop", "cannot drop object because other objects depend on it", "object cascade descriptor limit exceeded")
+}
+
+// dropOrder is the shared closure-expansion plus topological ordering used by
+// the generic object and type drop planners. Callers differ only in the kinds
+// they scan, the kind predicate they accept, and the error text they report.
+func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32, kinds []model.ObjectKind, scanMsg string, allowed func(model.ObjectKind) bool, cycleMsg, depMsg, limitMsg string) ([]*model.Descriptor, error) {
 	if len(requested) == 0 {
 		return nil, nil
 	}
 	targets := make(map[model.ObjectID]*model.Descriptor, len(requested))
 	for _, descriptor := range requested {
-		if descriptor == nil || !ordinaryObjectKind(descriptor.Kind()) {
+		if descriptor == nil || !allowed(descriptor.Kind()) {
 			return nil, model.ErrInvalidDescriptor
 		}
 		targets[descriptor.ID()] = descriptor
 	}
 	for {
 		added := false
-		err := scanObjectDescriptors(ctx, snapshot, maximum, func(descriptor *model.Descriptor) error {
+		err := scanDescriptors(ctx, snapshot, maximum, kinds, scanMsg, func(descriptor *model.Descriptor) error {
 			if descriptor == nil || targets[descriptor.ID()] != nil {
 				return nil
 			}
@@ -126,10 +134,10 @@ func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, 
 				return nil
 			}
 			if !cascade {
-				return &model.Error{Code: "2BP01", Message: "cannot drop object because other objects depend on it"}
+				return &model.Error{Code: "2BP01", Message: depMsg}
 			}
 			if uint64(len(targets)) >= uint64(maximum) {
-				return &model.Error{Code: "54000", Message: "object cascade descriptor limit exceeded"}
+				return &model.Error{Code: "54000", Message: limitMsg}
 			}
 			targets[descriptor.ID()] = descriptor
 			added = true
@@ -156,7 +164,7 @@ func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, 
 			return nil
 		}
 		if visiting[id] {
-			return &model.Error{Code: "2BP01", Message: "object dependency cycle prevents drop"}
+			return &model.Error{Code: "2BP01", Message: cycleMsg}
 		}
 		visiting[id] = true
 		for _, candidateID := range ids {
@@ -187,18 +195,23 @@ func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, 
 	return ordered, nil
 }
 
-func scanObjectDescriptors(ctx context.Context, snapshot *CatalogSnapshot, maximum uint32, visit func(*model.Descriptor) error) error {
+// objectScanKinds is the complete inventory of standalone descriptor kinds.
+// Triggers are nested metadata and aggregates are ObjectRoutine descriptors, so
+// neither is scanned: a nested trigger's routine dependency is recorded on its
+// parent descriptor, which is scanned here, so CASCADE closure still reaches
+// every dependent.
+var objectScanKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator}
+
+// scanDescriptors walks the requested standalone descriptor kinds under every
+// published schema, enforcing the shared scan budget and reporting limitMsg on
+// overflow so each caller keeps its own error text.
+func scanDescriptors(ctx context.Context, snapshot *CatalogSnapshot, maximum uint32, kinds []model.ObjectKind, limitMsg string, visit func(*model.Descriptor) error) error {
 	var count uint32
 	return snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema PublishedDescriptor) error {
-		// This is the complete inventory of standalone descriptor kinds. Triggers
-		// are nested metadata and aggregates are ObjectRoutine descriptors, so
-		// neither is scanned: a nested trigger's routine dependency is recorded
-		// on its parent descriptor, which is scanned here, so CASCADE closure
-		// still reaches every dependent.
-		for _, kind := range []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator} {
+		for _, kind := range kinds {
 			if err := snapshot.ScanNamespace(ctx, schema.Descriptor.ID(), kind, func(published PublishedDescriptor) error {
 				if count == maximum {
-					return &model.Error{Code: "54000", Message: "object dependency scan limit exceeded"}
+					return &model.Error{Code: "54000", Message: limitMsg}
 				}
 				count++
 				return visit(published.Descriptor)

@@ -288,7 +288,6 @@ func compilePredicate(ctx context.Context, predicate storage.Predicate, layout [
 		return nil, false, fmt.Errorf("%w: %d reachable nodes exceed %d", errPredicateBudget, len(reachable), maxNodes)
 	}
 	prog := &predicateProgram{}
-	prog.consts = nil
 	colUsed := make(map[model.ColumnID]bool)
 	// Validate every reachable node before accepting anything.
 	for _, idx := range reachable {
@@ -352,7 +351,6 @@ func compilePredicate(ctx context.Context, predicate storage.Predicate, layout [
 		return nil, false, fmt.Errorf("%w: program needs %d of %d bytes", errPredicateBudget, progBytes, maxBytes)
 	}
 	// Sorted distinct required columns.
-	prog.cols = prog.cols[:0]
 	for id := range colUsed {
 		prog.cols = append(prog.cols, id)
 	}

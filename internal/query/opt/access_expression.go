@@ -646,7 +646,7 @@ func equalAccessExpression(left, right AccessExpression) bool {
 		return false
 	}
 	for i := range left.Parameters {
-		if left.Parameters[i].Column != right.Parameters[i].Column || !equalAccessLayout(left.Parameters[i].Layout, right.Parameters[i].Layout) {
+		if left.Parameters[i].Column != right.Parameters[i].Column || !model.TypeLayoutsEqual(left.Parameters[i].Layout, right.Parameters[i].Layout) {
 			return false
 		}
 	}

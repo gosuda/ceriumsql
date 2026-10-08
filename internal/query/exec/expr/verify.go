@@ -122,7 +122,7 @@ func (p *Program) Verify() error {
 				return invalid("unbalanced single evaluation")
 			}
 			cache, operand := p.registers[in.index], p.registers[in.args[0]]
-			if !sameLayout(cache.layout, operand.layout) || cache.nullable != operand.nullable {
+			if !model.TypeLayoutsEqual(cache.layout, operand.layout) || cache.nullable != operand.nullable {
 				return invalid("single evaluation operand mismatch")
 			}
 			stack = stack[:len(stack)-1]
@@ -132,7 +132,7 @@ func (p *Program) Verify() error {
 				return invalid("single evaluation read without completed mask")
 			}
 			cache, destination := p.registers[in.index], p.registers[in.dst]
-			if !sameLayout(cache.layout, destination.layout) || cache.nullable != destination.nullable {
+			if !model.TypeLayoutsEqual(cache.layout, destination.layout) || cache.nullable != destination.nullable {
 				return invalid("single evaluation result mismatch")
 			}
 		case opInit:
@@ -159,11 +159,11 @@ func (p *Program) Verify() error {
 				return ErrInvalid
 			}
 			capture, destination := p.captures[in.index], p.registers[in.dst]
-			if !capture.used || !sameLayout(capture.layout, destination.layout) || capture.nullable != destination.nullable {
+			if !capture.used || !model.TypeLayoutsEqual(capture.layout, destination.layout) || capture.nullable != destination.nullable {
 				return invalid("capture operand mismatch")
 			}
 		case opParam:
-			if len(in.args) != 0 || in.index < 0 || in.index >= len(p.parameters) || !sameLayout(p.parameters[in.index].Layout, p.registers[in.dst].layout) {
+			if len(in.args) != 0 || in.index < 0 || in.index >= len(p.parameters) || !model.TypeLayoutsEqual(p.parameters[in.index].Layout, p.registers[in.dst].layout) {
 				return ErrInvalid
 			}
 		case opCall:
@@ -199,12 +199,12 @@ func (p *Program) Verify() error {
 				return invalid("min/max lacks a comparison or operands")
 			}
 			for _, r := range in.args {
-				if !sameLayout(p.registers[in.dst].layout, p.registers[r].layout) {
+				if !model.TypeLayoutsEqual(p.registers[in.dst].layout, p.registers[r].layout) {
 					return invalid("min/max operand layout differs from result")
 				}
 			}
 		case opCopy:
-			if len(in.args) != 1 || !sameLayout(p.registers[in.dst].layout, p.registers[in.args[0]].layout) {
+			if len(in.args) != 1 || !model.TypeLayoutsEqual(p.registers[in.dst].layout, p.registers[in.args[0]].layout) {
 				return ErrInvalid
 			}
 		case opCollate, opRelabel:
@@ -222,7 +222,7 @@ func (p *Program) Verify() error {
 				source.layout.Type.ID = destination.layout.Type.ID
 				source.layout.Type.Modifier = modifier
 			}
-			if !sameLayout(source.layout, destination.layout) || source.nullable != destination.nullable {
+			if !model.TypeLayoutsEqual(source.layout, destination.layout) || source.nullable != destination.nullable {
 				return invalid("collation relabel changes physical layout or nullability")
 			}
 		case opNot, opMergeAnd, opMergeOr:
@@ -264,10 +264,10 @@ func (p *Program) Verify() error {
 				return ErrInvalid
 			}
 			if in.op == opField {
-				if !sameLayout(p.registers[in.dst].layout, parent.Children[in.index]) {
+				if !model.TypeLayoutsEqual(p.registers[in.dst].layout, parent.Children[in.index]) {
 					return ErrInvalid
 				}
-			} else if p.registers[in.dst].nullable || !sameLayout(p.registers[in.dst].layout, parent) || !sameLayout(p.registers[in.args[1]].layout, parent.Children[in.index]) {
+			} else if p.registers[in.dst].nullable || !model.TypeLayoutsEqual(p.registers[in.dst].layout, parent) || !model.TypeLayoutsEqual(p.registers[in.args[1]].layout, parent.Children[in.index]) {
 				return invalid("field store layout mismatch")
 			}
 		case opArrayCoerce:
@@ -296,7 +296,7 @@ func (p *Program) Verify() error {
 				return invalid("array stack requires array operands and a nonnull array result")
 			}
 			for _, r := range in.args {
-				if !sameLayout(destination.layout, p.registers[r].layout) {
+				if !model.TypeLayoutsEqual(destination.layout, p.registers[r].layout) {
 					return invalid("array stack operand layout differs from result")
 				}
 			}
@@ -371,7 +371,7 @@ func (p *Program) verifyConstructor(in instruction) error {
 			return ErrInvalid
 		}
 		for i, r := range in.args {
-			if !sameLayout(p.registers[r].layout, l.Children[i]) {
+			if !model.TypeLayoutsEqual(p.registers[r].layout, l.Children[i]) {
 				return ErrInvalid
 			}
 		}
@@ -381,7 +381,7 @@ func (p *Program) verifyConstructor(in instruction) error {
 		return ErrInvalid
 	}
 	for _, r := range in.args {
-		if !sameLayout(p.registers[r].layout, l.Children[0]) {
+		if !model.TypeLayoutsEqual(p.registers[r].layout, l.Children[0]) {
 			return ErrInvalid
 		}
 	}
@@ -397,7 +397,7 @@ func (p *Program) verifyArraySubscript(in instruction) error {
 		return invalid("array fetch source must have one element layout")
 	}
 	if in.op == opArrayIndex {
-		if len(in.args) < 2 || len(in.args) > 7 || !sameLayout(p.registers[in.dst].layout, source.Children[0]) {
+		if len(in.args) < 2 || len(in.args) > 7 || !model.TypeLayoutsEqual(p.registers[in.dst].layout, source.Children[0]) {
 			return invalid("array index requires one to six indexes and the exact element layout")
 		}
 	} else {
@@ -409,7 +409,7 @@ func (p *Program) verifyArraySubscript(in instruction) error {
 		if (subscripts.Upper|subscripts.Lower)&^mask != 0 || len(in.args) != 1+bits.OnesCount8(subscripts.Upper)+bits.OnesCount8(subscripts.Lower) {
 			return invalid("array slice bound masks differ from operands")
 		}
-		if !sameLayout(p.registers[in.dst].layout, source) {
+		if !model.TypeLayoutsEqual(p.registers[in.dst].layout, source) {
 			return invalid("array slice result differs from source layout")
 		}
 	}
@@ -427,7 +427,7 @@ func (p *Program) verifyArrayStore(in instruction) error {
 		return invalid("invalid array store")
 	}
 	source := p.registers[in.args[0]].layout
-	if source.Type.Storage != model.TypeArray || len(source.Children) != 1 || !sameLayout(source, p.registers[in.dst].layout) {
+	if source.Type.Storage != model.TypeArray || len(source.Children) != 1 || !model.TypeLayoutsEqual(source, p.registers[in.dst].layout) {
 		return invalid("array store source and result layout mismatch")
 	}
 	mask := uint8(1<<in.subscripts.Dimensions) - 1
@@ -437,10 +437,10 @@ func (p *Program) verifyArrayStore(in instruction) error {
 	bounds := len(in.args) - 2
 	replacement := p.registers[in.args[len(in.args)-1]].layout
 	if in.sliceAssignment {
-		if bounds != bits.OnesCount8(in.subscripts.Upper)+bits.OnesCount8(in.subscripts.Lower) || !sameLayout(replacement, source) {
+		if bounds != bits.OnesCount8(in.subscripts.Upper)+bits.OnesCount8(in.subscripts.Lower) || !model.TypeLayoutsEqual(replacement, source) {
 			return invalid("array slice store layout mismatch")
 		}
-	} else if in.subscripts.Upper != 0 || in.subscripts.Lower != 0 || bounds != int(in.subscripts.Dimensions) || !sameLayout(replacement, source.Children[0]) {
+	} else if in.subscripts.Upper != 0 || in.subscripts.Lower != 0 || bounds != int(in.subscripts.Dimensions) || !model.TypeLayoutsEqual(replacement, source.Children[0]) {
 		return invalid("array element store layout mismatch")
 	}
 	for _, r := range in.args[1 : len(in.args)-1] {
@@ -458,7 +458,7 @@ func (p *Program) verifyJSONBStore(in instruction) error {
 	}
 	source := p.registers[in.args[0]].layout
 	replacement := p.registers[in.args[len(in.args)-1]].layout
-	if source.Type.ID != 3802 || source.Type.Storage != model.TypeJSONB || !sameLayout(source, p.registers[in.dst].layout) || !sameLayout(source, replacement) {
+	if source.Type.ID != 3802 || source.Type.Storage != model.TypeJSONB || !model.TypeLayoutsEqual(source, p.registers[in.dst].layout) || !model.TypeLayoutsEqual(source, replacement) {
 		return invalid("jsonb store source, replacement, and result layouts differ")
 	}
 	for _, r := range in.args[1 : len(in.args)-1] {

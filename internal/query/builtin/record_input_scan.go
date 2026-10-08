@@ -84,7 +84,7 @@ func scanRecordField(ctx context.Context, input string, start int, output *strin
 }
 
 func recordInputSpace(ctx context.Context, input string, position int) (int, error) {
-	for position < len(input) && arrayTextSpace(input[position]) {
+	for position < len(input) && isTSSpace(input[position]) {
 		if position%cancellationChunk == 0 {
 			if err := ctx.Err(); err != nil {
 				return position, err

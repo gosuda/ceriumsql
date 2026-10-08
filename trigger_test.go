@@ -122,12 +122,6 @@ func TestRoutinePseudotypeReturns(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
-	var s string
-	if err := db.QueryRow("SELECT fvoid() IS NULL").Scan(&s); err != nil {
-		// void functions may surface NULL or error depending on the surface; the
-		// requirement is creation succeeds and execution is not silently wrong.
-		t.Logf("SELECT fvoid(): %v", err)
-	}
 }
 
 // TestRoutinePolymorphicCalls verifies declared polymorphic markers resolve at

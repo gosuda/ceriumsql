@@ -55,7 +55,7 @@ func (p *IndexPolicyProvider) ValidateConstraintWithIndexes(ctx context.Context,
 			return err
 		}
 	}
-	localSet := &IndexSet{table: planning, target: descriptorTargetUnchecked(planning), limits: p.limits}
+	localSet := &IndexSet{table: planning, target: lifecycleTarget(planning), limits: p.limits}
 	if constraint.Index != 0 {
 		localSet, err = p.validationIndexSet(ctx, snapshot, planning, constraint.Index, constraint.Deferrable, encoder, indexExpressions, indexes)
 		if err != nil {
@@ -141,11 +141,6 @@ func (p *IndexPolicyProvider) ValidateConstraintWithIndexes(ctx context.Context,
 			return errRelationalPolicy
 		}
 	})
-}
-
-func descriptorTargetUnchecked(descriptor *model.Descriptor) storage.ObjectRef {
-	physical := descriptor.Physical()
-	return storage.ObjectRef{ObjectID: descriptor.ID(), Generation: physical.Generation, DescriptorVersion: descriptor.Version(), EncodingVersion: physical.EncodingVersion}
 }
 
 func (p *IndexPolicyProvider) validationIndexSet(ctx context.Context, snapshot *catalog.CatalogSnapshot, table *model.Descriptor, indexID model.ObjectID, deferred bool, encoder storage.KeyEncoder, expressions IndexExpressions, candidates []*model.Descriptor) (*IndexSet, error) {

@@ -1,38 +1,8 @@
 package neoparse
 
 import (
-	"errors"
 	pg_query "z.gfire.dev/supersql/internal/zpgparse/internal/pgproto"
 )
-
-var errEmptyStatement = errors.New("empty SQL statement")
-var errMultipleStatements = errors.New("expected single SQL statement, found multiple")
-
-// Parse parses a SQL string and returns a slice of parsed AST Statements.
-func Parse(sql string) ([]Statement, error) {
-	lex := newLexer(sql)
-	yyParse(lex)
-
-	if lex.err != nil {
-		return nil, lex.err
-	}
-	return lex.statements, nil
-}
-
-// ParseOne parses a SQL string containing a single statement.
-func ParseOne(sql string) (Statement, error) {
-	stmts, err := Parse(sql)
-	if err != nil {
-		return nil, err
-	}
-	if len(stmts) == 0 {
-		return nil, errEmptyStatement
-	}
-	if len(stmts) > 1 {
-		return nil, errMultipleStatements
-	}
-	return stmts[0], nil
-}
 
 // ParseMode uses PostgreSQL RawParseMode values without modifying the input.
 func ParseMode(sql string, mode int) (*pg_query.ParseResult, error) {

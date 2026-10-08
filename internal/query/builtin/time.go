@@ -9,7 +9,7 @@ import (
 	"z.gfire.dev/supersql/internal/model"
 )
 
-// SQL time stores microseconds since midnight, including the distinct24:00 end.
+// SQL time stores microseconds since midnight, including the distinct 24:00 end.
 func timeValue(micros int64) model.Value {
 	return model.Value{Type: model.TypeTimestamp, IntVal: micros}
 }

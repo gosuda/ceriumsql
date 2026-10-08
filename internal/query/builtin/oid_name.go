@@ -52,7 +52,7 @@ func parseOID(ctx context.Context, input string) (model.Value, error) {
 		return model.Value{}, err
 	}
 	position := 0
-	for position < len(input) && arrayTextSpace(input[position]) {
+	for position < len(input) && isTSSpace(input[position]) {
 		if position%cancellationChunk == 0 {
 			if err := ctx.Err(); err != nil {
 				return model.Value{}, err
@@ -96,7 +96,7 @@ func parseOID(ctx context.Context, input string) (model.Value, error) {
 	if position == firstDigit {
 		return model.Value{}, invalidInput()
 	}
-	for position < len(input) && arrayTextSpace(input[position]) {
+	for position < len(input) && isTSSpace(input[position]) {
 		if position%cancellationChunk == 0 {
 			if err := ctx.Err(); err != nil {
 				return model.Value{}, err

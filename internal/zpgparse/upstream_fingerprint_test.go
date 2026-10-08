@@ -2,7 +2,6 @@ package zpgparse_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/ioutil"
 	"strconv"
 	"testing"
@@ -11,9 +10,8 @@ import (
 )
 
 type fingerprintTest struct {
-	Input         string
-	ExpectedParts []string
-	ExpectedHash  string
+	Input        string
+	ExpectedHash string
 }
 
 func TestFingerprint(t *testing.T) {
@@ -30,8 +28,6 @@ func TestFingerprint(t *testing.T) {
 	}
 
 	for _, test := range fingerprintTests {
-		fmt.Printf(".")
-
 		fingerprint, err := pg_query.Fingerprint(test.Input)
 		if err != nil {
 			t.Errorf("Fingerprint(%s)\nparse error %s\n\n", test.Input, err)
@@ -52,8 +48,6 @@ func TestFingerprint(t *testing.T) {
 			t.Errorf("FingerprintToUInt64(%s)\nexpected %d\nactual %d\n\n", test.Input, expectedInt, fingerprintInt)
 		}
 	}
-
-	fmt.Printf("\n")
 }
 
 // Expected values match the upstream libpg_query fingerprint option tests
@@ -105,38 +99,6 @@ func TestFingerprintWithOpts(t *testing.T) {
 
 		if fingerprintInt != expectedInt {
 			t.Errorf("FingerprintToUInt64WithOpts(%s, %d)\nexpected %d\nactual %d\n\n", test.input, test.opts, expectedInt, fingerprintInt)
-		}
-	}
-}
-
-var hashTests = []struct {
-	input    string
-	seed     uint64
-	expected uint64
-}{
-	{
-		"TEST",
-		0,
-		11717748491247689214,
-	},
-	{
-		"TEST",
-		42,
-		10412276358662179996,
-	},
-	{
-		"Something else",
-		0,
-		14679351602596009561,
-	},
-}
-
-func TestHashXXH3_64(t *testing.T) {
-	for _, test := range hashTests {
-		actual := pg_query.HashXXH3_64([]byte(test.input), test.seed)
-
-		if actual != test.expected {
-			t.Errorf("HashXXH3_64(%s)\nexpected %d\nactual %d\n\n", test.input, test.expected, actual)
 		}
 	}
 }

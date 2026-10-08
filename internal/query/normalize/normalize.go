@@ -289,8 +289,8 @@ func (n *normalizer) layout(id ir.LayoutID, depth uint32, next *ir.LayoutID) mod
 	return result
 }
 
-// CloneConstant bounds allocation before exposing the datum. Charge its actual
-// owned tree afterward so each shared constant consumes the budget only once.
+// valueBytes charges the datum's actual owned tree against the budget so each
+// shared constant consumes the budget only once.
 func (n *normalizer) valueBytes(v model.Value) {
 	if !n.step(1) {
 		return

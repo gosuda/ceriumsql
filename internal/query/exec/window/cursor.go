@@ -127,18 +127,6 @@ func (c *cursor) check(ctx context.Context) error {
 	return nil
 }
 
-func sameLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !sameLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func (c *cursor) inputRow(ctx context.Context) error {
 	if c.hasInput {
 		return nil
@@ -172,7 +160,7 @@ func (c *cursor) inputRow(ctx context.Context) error {
 			return columnar.ErrValueLayout
 		}
 		for i, layout := range c.options.InputLayouts {
-			if !sameLayout(&c.batch.Columns[i], layout) {
+			if !c.batch.Columns[i].MatchesLayout(layout) {
 				return columnar.ErrValueLayout
 			}
 		}

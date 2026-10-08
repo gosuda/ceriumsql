@@ -316,7 +316,7 @@ func (p *Program) OutputLayoutMatches(index int, layout model.TypeLayout) bool {
 	if p == nil || index < 0 || index >= len(p.outputs) {
 		return false
 	}
-	return sameLayout(p.registers[p.outputs[index]].layout, layout)
+	return model.TypeLayoutsEqual(p.registers[p.outputs[index]].layout, layout)
 }
 
 func (p *Program) OutputLayouts() []model.TypeLayout {
@@ -339,18 +339,6 @@ func cloneLayout(l model.TypeLayout) model.TypeLayout {
 	}
 	return out
 }
-func sameLayout(a, b model.TypeLayout) bool {
-	if a.Type != b.Type || len(a.Children) != len(b.Children) {
-		return false
-	}
-	for i := range a.Children {
-		if !sameLayout(a.Children[i], b.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrInvalid, message) }
 
 type compiler struct {
@@ -611,7 +599,7 @@ func (c *compiler) scalar(ctx context.Context, id ir.ScalarID, depth int) (int, 
 	case ir.Param:
 		in.op, in.index = opParam, -1
 		for i, parameter := range c.p.parameters {
-			if parameter.Number == n.Parameter && sameLayout(parameter.Layout, layout) {
+			if parameter.Number == n.Parameter && model.TypeLayoutsEqual(parameter.Layout, layout) {
 				in.index = i
 				break
 			}

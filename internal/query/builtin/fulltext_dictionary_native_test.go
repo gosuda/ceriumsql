@@ -61,15 +61,10 @@ func TestNativeSynonymDictionaryCaseSensitive(t *testing.T) {
 }
 
 // TestNativeThesaurusDictionaryLexize checks the thesaurus_sample.ths rules
-// against a simple sub-dictionary, mirroring the single-word path ts_lexize
-// exposes when PostgreSQL passes a NULL sub-state.
+// against an accept-all sub-dictionary, mirroring the single-word path
+// ts_lexize exposes when PostgreSQL passes a NULL sub-state.
 func TestNativeThesaurusDictionaryLexize(t *testing.T) {
 	ctx := context.Background()
-	subdict, err := newNativeSynonymDictionary(ctx, "synonym_sample", false)
-	if err != nil {
-		t.Fatalf("newNativeSynonymDictionary: %v", err)
-	}
-	_ = subdict
 	thesaurus, err := newNativeThesaurusDictionary(ctx, "thesaurus_sample", nativeAcceptAllDictionary{})
 	if err != nil {
 		t.Fatalf("newNativeThesaurusDictionary: %v", err)

@@ -157,7 +157,7 @@ func (c *cursor) inputRow(ctx context.Context) ([]model.Value, error) {
 			return nil, columnar.ErrValueLayout
 		}
 		for i := range c.layouts {
-			if !matchesLayout(&c.batch.Columns[i], c.layouts[i]) {
+			if !c.batch.Columns[i].MatchesLayout(c.layouts[i]) {
 				return nil, columnar.ErrValueLayout
 			}
 		}
@@ -173,18 +173,6 @@ func (c *cursor) inputRow(ctx context.Context) ([]model.Value, error) {
 	}
 	c.lane++
 	return c.row[:len(c.layouts)], nil
-}
-
-func matchesLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !matchesLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func (c *cursor) initialize(ctx context.Context) error {

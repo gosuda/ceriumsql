@@ -197,7 +197,7 @@ func catalogVectorToken(ctx context.Context, input string, position int, small b
 	if err := ctx.Err(); err != nil {
 		return 0, position, false, err
 	}
-	for position < len(input) && arrayTextSpace(input[position]) {
+	for position < len(input) && isTSSpace(input[position]) {
 		if position%cancellationChunk == 0 {
 			if err := ctx.Err(); err != nil {
 				return 0, position, false, err

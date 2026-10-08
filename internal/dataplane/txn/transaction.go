@@ -149,7 +149,7 @@ type Transaction struct {
 	scratchUsed                                          uint64
 	resources                                            atomic.Int64
 	views                                                []*transactionView
-	viewSerial, ordinal, markSerial                      uint64
+	viewSerial, ordinal                                  uint64
 	rowIdentitySerial                                    uint64
 	targets                                              []transactionTarget
 	marks                                                []*transactionMark

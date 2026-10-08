@@ -248,7 +248,7 @@ func (c *cursor) initialize(ctx context.Context) error {
 			return columnar.ErrValueLayout
 		}
 		for i := range batch.Columns {
-			if !sameLayout(&batch.Columns[i], c.options.Layouts[i]) {
+			if !batch.Columns[i].MatchesLayout(c.options.Layouts[i]) {
 				return columnar.ErrValueLayout
 			}
 		}
@@ -330,18 +330,6 @@ func (c *cursor) initialize(ctx context.Context) error {
 	}
 	c.merge = m
 	return nil
-}
-
-func sameLayout(v *columnar.Vector, layout model.TypeLayout) bool {
-	if v.Type != layout.Type || len(v.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range v.Children {
-		if !sameLayout(&v.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func (c *cursor) append(ctx context.Context, key []byte, ordinal int64) error {

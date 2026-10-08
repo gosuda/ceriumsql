@@ -43,7 +43,7 @@ func (c *cursor) readMarkLeft(ctx context.Context) error {
 			return columnar.ErrInvalidBatch
 		}
 		for i, layout := range c.options.LeftLayouts {
-			if !vectorLayout(&c.markBatch.Columns[i], layout) {
+			if !c.markBatch.Columns[i].MatchesLayout(layout) {
 				return columnar.ErrValueLayout
 			}
 		}

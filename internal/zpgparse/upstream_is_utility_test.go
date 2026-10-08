@@ -101,16 +101,7 @@ func TestIsUtilityStmtError(t *testing.T) {
 		if actualErr == nil {
 			t.Errorf("IsUtilityStmt(%s)\nexpected error but none returned\n\n", test.input)
 		} else {
-			exp := test.expectedErr.(*parser.Error)
-			act := actualErr.(*parser.Error)
-			act.Lineno = 0 // Line number is architecture dependent, so we ignore it
-			if !reflect.DeepEqual(act, exp) {
-				t.Errorf(
-					"IsUtilityStmt(%s)\nexpected error %s at %d (%s:%d), func: %s, context: %s\nactual error %+v at %d (%s:%d), func: %s, context: %s\n\n",
-					test.input,
-					exp.Message, exp.Cursorpos, exp.Filename, exp.Lineno, exp.Funcname, exp.Context,
-					act.Message, act.Cursorpos, act.Filename, act.Lineno, act.Funcname, act.Context)
-			}
+			requireParserError(t, actualErr.(*parser.Error), test.expectedErr.(*parser.Error))
 		}
 	}
 }

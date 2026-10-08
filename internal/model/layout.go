@@ -18,6 +18,22 @@ type TypeLayout struct {
 
 var ErrInvalidTypeLayout = errors.New("invalid physical type layout")
 
+// TypeLayoutsEqual reports whether two layouts resolve the same physical
+// identities: the same Type at every node and the same children in the same
+// order. FieldNames is presentation metadata restored by binding, so durable
+// layouts omit it and it is deliberately not compared.
+func TypeLayoutsEqual(a, b TypeLayout) bool {
+	if a.Type != b.Type || len(a.Children) != len(b.Children) {
+		return false
+	}
+	for i := range a.Children {
+		if !TypeLayoutsEqual(a.Children[i], b.Children[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 // IsPseudoTypeID reports whether id names a PostgreSQL pseudo-type that a
 // declaration may carry as an unresolved type identity: the polymorphic
 // family, `internal`, and the routine result/handler pseudotypes (void,

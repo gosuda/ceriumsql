@@ -85,7 +85,7 @@ func TestSequencerWaitsStrictlyPastRecoveredReservation(t *testing.T) {
 				var runErr error
 				go func() {
 					defer close(finished)
-					runErr = sequencer.run(ctx, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
+					runErr = sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
 						published <- timestamp
 						return nil
 					})
@@ -134,7 +134,7 @@ func TestSequencerCancellationDoesNotReuseReservation(t *testing.T) {
 			return nil
 		}
 		var firstErr error
-		go func() { defer close(firstDone); firstErr = sequencer.run(ctx, publish) }()
+		go func() { defer close(firstDone); firstErr = sequencer.fence(ctx, 0, publish) }()
 		defer func() { cancel(); <-firstDone }()
 		<-provider.entered
 		cancel()
@@ -145,7 +145,7 @@ func TestSequencerCancellationDoesNotReuseReservation(t *testing.T) {
 		secondCtx, secondCancel := context.WithCancel(t.Context())
 		secondDone := make(chan struct{})
 		var secondErr error
-		go func() { defer close(secondDone); secondErr = sequencer.run(secondCtx, publish) }()
+		go func() { defer close(secondDone); secondErr = sequencer.fence(secondCtx, 0, publish) }()
 		defer func() { secondCancel(); <-secondDone }()
 		if target := <-provider.entered; target != 111 {
 			t.Fatalf("abandoned reservation reused: got %d, want 111", target)
@@ -184,7 +184,7 @@ func TestSequencerRejectsEpochChangeAfterWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	published := false
-	err = sequencer.run(t.Context(), func(context.Context, model.Timestamp, clock.Epoch) error { published = true; return nil })
+	err = sequencer.fence(t.Context(), 0, func(context.Context, model.Timestamp, clock.Epoch) error { published = true; return nil })
 	if !errors.Is(err, clock.ErrClockEpochChanged) || published {
 		t.Fatalf("changed epoch publication: error=%v published=%v", err, published)
 	}

@@ -170,25 +170,6 @@ func (o *optimizer) explore(id ir.RelID) {
 	}
 }
 
-func aggregateCombine(function model.FunctionID) model.FunctionID {
-	switch function {
-	case 2147, 2803:
-		return 463
-	case 2107, 2114:
-		return 1724
-	case 2108, 2109:
-		return 463
-	case 2110:
-		return 204
-	case 2111:
-		return 218
-	case 2113:
-		return 1169
-	default:
-		return 0
-	}
-}
-
 func (o *optimizer) explorePartialAggregate(id ir.RelID, relation ir.Rel, seed *expression, child *expression) {
 	combines := allocate[physical.Combine](o, uint64(relation.AggregateCount()))
 	if o.err != nil {
@@ -196,7 +177,7 @@ func (o *optimizer) explorePartialAggregate(id ir.RelID, relation ir.Rel, seed *
 	}
 	for i := range combines {
 		call, _ := o.graph.Aggregate(id, uint32(i))
-		combine := aggregateCombine(call.Function)
+		combine := physical.AggregateCombine(call.Function)
 		modified := call.Distinct || call.Filter != 0 || call.OrderCount() != 0 || call.DirectArgumentCount() != 0
 		if combine == 0 || modified {
 			return

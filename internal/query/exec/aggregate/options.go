@@ -307,7 +307,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		if column < 0 || column >= len(c.layouts) {
 			return columnar.ErrValueLayout
 		}
-		if !equalLayouts(outputs[i], c.layouts[column]) {
+		if !model.TypeLayoutsEqual(outputs[i], c.layouts[column]) {
 			return columnar.ErrValueLayout
 		}
 		c.groupKey[i] = storage.KeyColumn{ColumnID: model.ColumnID(i + 1), Type: c.layouts[column].Type, Children: c.layouts[column].Children, NullsFirst: c.partitioned != nil}
@@ -486,7 +486,7 @@ func compileFinalCall(call Call, outputLayout model.TypeLayout, layouts []model.
 	if !supported || !validCombine(call.Combine, outputLayout.Type) {
 		return unsupported("combine contract")
 	}
-	if len(call.Arguments) != 1 || call.Arguments[0] < 0 || call.Arguments[0] >= len(layouts) || !equalLayouts(layouts[call.Arguments[0]], outputLayout) {
+	if len(call.Arguments) != 1 || call.Arguments[0] < 0 || call.Arguments[0] >= len(layouts) || !model.TypeLayoutsEqual(layouts[call.Arguments[0]], outputLayout) {
 		return result, columnar.ErrValueLayout
 	}
 	signature, ok := builtin.LookupSignature(call.Function)
@@ -627,7 +627,7 @@ func compileCall(ctx context.Context, call Call, outputLayout model.TypeLayout, 
 		if output.Modifier == -1 {
 			inputLayout.Type.Modifier = -1
 		}
-		if !equalLayouts(inputLayout, outputLayout) {
+		if !model.TypeLayoutsEqual(inputLayout, outputLayout) {
 			return result, columnar.ErrValueLayout
 		}
 	default:
@@ -652,7 +652,7 @@ func compileCall(ctx context.Context, call Call, outputLayout model.TypeLayout, 
 			if recordExtrema {
 				storage = model.TypeComposite
 			}
-			if input.Type.Storage != storage || !equalLayouts(input, outputLayout) {
+			if input.Type.Storage != storage || !model.TypeLayoutsEqual(input, outputLayout) {
 				return result, columnar.ErrValueLayout
 			}
 		}
@@ -798,18 +798,6 @@ func applyAggregateCallModifiers(ctx context.Context, call Call, result *compile
 		}
 	}
 	return nil
-}
-
-func equalLayouts(left, right model.TypeLayout) bool {
-	if left.Type != right.Type || len(left.Children) != len(right.Children) {
-		return false
-	}
-	for i := range left.Children {
-		if !equalLayouts(left.Children[i], right.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func (op operation) arrayAggregation() bool {

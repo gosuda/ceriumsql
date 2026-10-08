@@ -28,7 +28,7 @@ func TestSequencerRejectsStaleWaitAcknowledgment(t *testing.T) {
 		t.Fatal(err)
 	}
 	published := false
-	err = sequencer.run(t.Context(), func(context.Context, model.Timestamp, clock.Epoch) error { published = true; return nil })
+	err = sequencer.fence(t.Context(), 0, func(context.Context, model.Timestamp, clock.Epoch) error { published = true; return nil })
 	if !errors.Is(err, clock.ErrClockUnavailable) || published {
 		t.Fatalf("stale clock proof: error=%v published=%v", err, published)
 	}

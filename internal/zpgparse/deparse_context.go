@@ -72,16 +72,3 @@ func (w *deparseWriter) windowless(node *p.Node) {
 	}
 }
 
-func (w *deparseWriter) setExpr(node *p.Node) {
-	if cast := node.GetTypeCast(); cast != nil && cast.TypeName != nil {
-		names := cast.TypeName.Names
-		value := cast.Arg.GetAConst()
-		if len(names) == 2 && deparseString(names[0]) == "pg_catalog" && deparseString(names[1]) == "interval" && value.GetSval() != nil {
-			w.text("interval ")
-			w.constant(value)
-			w.intervalMods(cast.TypeName.Typmods)
-			return
-		}
-	}
-	w.exprIn(node, deparseExpressionNone)
-}

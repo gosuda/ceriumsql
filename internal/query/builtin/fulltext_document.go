@@ -38,7 +38,7 @@ func parseTSHeadlineOptions(text string)(tsHeadlineOptions,error){
 func textSearchTokenMatches(ctx context.Context,configuration model.TextSearchConfiguration,token tsParsedToken,operands []*tsQueryNode)(bool,error){
 	for _,dictionary:=range textSearchMapping(configuration,token.typ){
 		lexemes,err:=lexizeTextSearch(ctx,dictionary,token.text);if err!=nil{return false,err};if lexemes==nil{continue}
-		for _,lexeme:=range lexemes{value:=&tsQueryNode{kind:tsQueryValue,word:lexeme};for _,operand:=range operands{if operand.prefix&&stringsHasPrefixBytes(value.word,operand.word)||!operand.prefix&&value.word==operand.word{return true,nil}}}
+		for _,lexeme:=range lexemes{value:=&tsQueryNode{kind:tsQueryValue,word:lexeme};for _,operand:=range operands{if operand.prefix&&strings.HasPrefix(value.word,operand.word)||!operand.prefix&&value.word==operand.word{return true,nil}}}
 		return false,nil
 	}
 	return false,nil

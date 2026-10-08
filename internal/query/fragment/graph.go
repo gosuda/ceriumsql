@@ -481,17 +481,7 @@ func shape(meta physical.Metadata, children uint32) error {
 	if meta.Algorithm < physical.TableScan || meta.Algorithm > physical.CatalogScan || children != want {
 		return invalid("source/transform arity")
 	}
-	wantBreak := physical.Streaming
-	switch meta.Algorithm {
-	case physical.HashJoin:
-		wantBreak = physical.BuildRight
-	case physical.HashAggregate, physical.Sort, physical.TopK, physical.HashDistinct, physical.Window, physical.CTEMaterialize, physical.Materialize, physical.Modify:
-		wantBreak = physical.MaterializeInput
-	case physical.RecursiveUnion, physical.HashSetOp:
-		wantBreak = physical.MaterializeBoth
-	case physical.LocalGather, physical.LocalOrderedMerge, physical.LocalHashRepartition:
-		wantBreak = physical.ExchangeBoundary
-	}
+	wantBreak := physical.ExpectedBreak(meta.Algorithm)
 	if meta.Break != wantBreak {
 		return invalid("sink/boundary shape")
 	}

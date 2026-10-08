@@ -46,7 +46,7 @@ func NewResolver(ctx context.Context, definitions []Definition, fallback expr.Re
 		if err != nil {
 			return nil, err
 		}
-		if program.procedure != definition.Metadata.Procedure || program.atomic != definition.Metadata.Atomic || program.returnsSet != definition.Metadata.ReturnsSet || !sameDurableLayout(program.result, definition.Metadata.Result) {
+		if program.procedure != definition.Metadata.Procedure || program.atomic != definition.Metadata.Atomic || program.returnsSet != definition.Metadata.ReturnsSet || !model.TypeLayoutsEqual(program.result, definition.Metadata.Result) {
 			return nil, ErrInvalidProgram
 		}
 		program.settings = slices.Clone(definition.Metadata.Settings)
@@ -90,7 +90,7 @@ func (r *Resolver) Resolve(function expr.Function) (expr.ScalarCall, error) {
 		// resolved result is the inferred actual type.
 		result = function.Result
 	}
-	if plan.metadata.ReturnsSet || len(function.Arguments) != len(plan.inputs) || !sameDurableLayout(function.Result, result) || function.Strict != plan.metadata.Strict {
+	if plan.metadata.ReturnsSet || len(function.Arguments) != len(plan.inputs) || !model.TypeLayoutsEqual(function.Result, result) || function.Strict != plan.metadata.Strict {
 		return nil, sqlError("42804", "routine call does not match its compiled scalar signature", nil)
 	}
 	for i, declared := range plan.inputs {
@@ -149,17 +149,6 @@ func matchRoutineInput(declared, actual model.TypeLayout) bool {
 		// inferred; cross-position consistency was enforced at bind time.
 		return actual.Type.ID != 0
 	}
-	return sameDurableLayout(declared, actual)
+	return model.TypeLayoutsEqual(declared, actual)
 }
 
-func sameDurableLayout(left, right model.TypeLayout) bool {
-	if left.Type != right.Type || len(left.Children) != len(right.Children) {
-		return false
-	}
-	for i := range left.Children {
-		if !sameDurableLayout(left.Children[i], right.Children[i]) {
-			return false
-		}
-	}
-	return true
-}

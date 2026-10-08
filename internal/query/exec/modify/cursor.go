@@ -110,18 +110,6 @@ func (c *cursor) spool(ctx context.Context, layouts []model.TypeLayout) (*rowsto
 	return rowstore.New(ctx, o.Query, layouts, rowstore.Limits{MemoryBytes: o.SpoolMemoryBytes, MaxBytes: o.MaxSpoolBytes, MaxRows: o.MaxRows, MaxRecordBytes: o.MaxRecordBytes, MetadataBytes: c.metadata, DecodeBytes: o.MaxRecordBytes * 8, MaxReaders: 1})
 }
 
-func matchesLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i, child := range layout.Children {
-		if !matchesLayout(&vector.Children[i], child) {
-			return false
-		}
-	}
-	return true
-}
-
 func copyBatchRow(ctx context.Context, batch *columnar.Batch, lane int, values []model.Value, maximum uint64) error {
 	for i := range values {
 		value, used, err := columnar.CopyValue(ctx, &batch.Columns[i], lane, maximum)
@@ -200,7 +188,7 @@ func (c *cursor) freeze(ctx context.Context) error {
 			return columnar.ErrValueLayout
 		}
 		for i, layout := range c.options.InputLayouts {
-			if !matchesLayout(&batch.Columns[i], layout) {
+			if !batch.Columns[i].MatchesLayout(layout) {
 				return columnar.ErrValueLayout
 			}
 		}
@@ -911,7 +899,7 @@ func (c *cursor) stage(ctx context.Context) (err error) {
 		for i, event := range events {
 			updated := []model.ColumnID(nil)
 			if event == model.TriggerUpdate {
-				updated = c.updatedColumns()
+				updated = c.options.UpdatedColumns
 			}
 			if err := c.options.Triggers.BeginStatement(ctx, c.descriptor, event, updated); err != nil {
 				return err
@@ -1004,10 +992,6 @@ func (c *cursor) statementTriggerEvents() []model.TriggerEvent {
 		}
 	}
 	return events
-}
-
-func (c *cursor) updatedColumns() []model.ColumnID {
-	return c.options.UpdatedColumns
 }
 
 // RowsAffected excludes duplicate source matches and failed statements.

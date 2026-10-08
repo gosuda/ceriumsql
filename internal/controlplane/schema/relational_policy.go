@@ -241,13 +241,11 @@ func (s *IndexSet) ExpandDeleteRange(ctx context.Context, transaction txn.Constr
 			err = triggers.FinishStatement(ctx, s.table, model.TriggerDelete)
 		}()
 	}
-	table := relationalTable{descriptor: s.table, table: nil, target: s.target, indexes: s}
 	spec, specErr := s.table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: s.limits.MaxColumns, MaxDepth: 64})
 	if specErr != nil || spec.Table == nil {
 		return errors.Join(errRelationalPolicy, specErr)
 	}
-	table.table = spec.Table
-	table, _, err = newRelationalTable(ctx, s, spec.Table, s.limits.MetadataBytes)
+	table, _, err := newRelationalTable(ctx, s, spec.Table, s.limits.MetadataBytes)
 	if err != nil {
 		return err
 	}
@@ -846,7 +844,7 @@ func newForeignKeyEvent(ctx context.Context, identity txn.ConstraintIdentity, ch
 func (e *foreignKeyEvent) Identity() txn.ConstraintIdentity { return e.identity }
 func (e *foreignKeyEvent) RetainedBytes() uint64            { return e.bytes }
 func (e *foreignKeyEvent) Validate(ctx context.Context, transaction txn.ConstraintTransaction) (err error) {
-	span := storage.KeySpan{Lower: storage.KeyBound{Values: e.prefix(), Inclusive: true}, Upper: storage.KeyBound{Values: e.prefix(), Inclusive: true}}
+	span := storage.KeySpan{Lower: storage.KeyBound{Values: e.expected, Inclusive: true}, Upper: storage.KeyBound{Values: e.expected, Inclusive: true}}
 	dependencies := []txn.ReadDependency{
 		{Target: e.childTarget, KeyLayout: e.childKeyLayout, Spans: []storage.KeySpan{{Lower: storage.KeyBound{Unbounded: true}, Upper: storage.KeyBound{Unbounded: true}}}},
 		{Target: e.parentTarget, KeyLayout: e.parentKeys, Spans: []storage.KeySpan{span}},
@@ -891,7 +889,6 @@ func (e *foreignKeyEvent) Validate(ctx context.Context, transaction txn.Constrai
 	}
 	return ctx.Err()
 }
-func (e *foreignKeyEvent) prefix() []model.Value { return e.expected }
 
 type referencedKeyEvent struct {
 	identity     txn.ConstraintIdentity

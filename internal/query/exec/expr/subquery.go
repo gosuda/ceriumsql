@@ -169,7 +169,7 @@ func (c *compiler) subquery(ctx context.Context, id ir.ScalarID, dst, depth int)
 			return err
 		}
 		metadata.column = register{layout: layout, nullable: slot.Nullable}
-		metadata.nestedArray = layout.Type.Storage == model.TypeArray && sameLayout(layout, metadata.result.layout)
+		metadata.nestedArray = layout.Type.Storage == model.TypeArray && model.TypeLayoutsEqual(layout, metadata.result.layout)
 	} else if n.SubqueryKind == ir.TupleSubquery {
 		for i := range metadata.columns {
 			output, _ := c.graph.Output(n.Relation, uint32(i))
@@ -277,10 +277,10 @@ func (p *Program) verifySubqueries() error {
 				return err
 			}
 			if descriptor.nestedArray {
-				if descriptor.column.layout.Type.Storage != model.TypeArray || !sameLayout(descriptor.column.layout, descriptor.result.layout) {
+				if descriptor.column.layout.Type.Storage != model.TypeArray || !model.TypeLayoutsEqual(descriptor.column.layout, descriptor.result.layout) {
 					return invalid("invalid nested ARRAY subquery layout")
 				}
-			} else if !sameLayout(descriptor.column.layout, descriptor.result.layout.Children[0]) {
+			} else if !model.TypeLayoutsEqual(descriptor.column.layout, descriptor.result.layout.Children[0]) {
 				return invalid("ARRAY subquery element layout mismatch")
 			}
 		case ir.TupleSubquery:
@@ -291,7 +291,7 @@ func (p *Program) verifySubqueries() error {
 				if err := column.layout.Validate(); err != nil {
 					return err
 				}
-				if !sameLayout(column.layout, descriptor.result.layout.Children[i]) {
+				if !model.TypeLayoutsEqual(column.layout, descriptor.result.layout.Children[i]) {
 					return invalid("tuple subquery child layout mismatch")
 				}
 			}
@@ -342,12 +342,12 @@ func (p *Program) verifySubquery(in instruction) error {
 	descriptor := p.subqueries[in.index]
 	result := p.registers[in.dst]
 	arguments := len(descriptor.captures)
-	if len(in.args) != arguments || !sameLayout(result.layout, descriptor.result.layout) || result.nullable != descriptor.result.nullable {
+	if len(in.args) != arguments || !model.TypeLayoutsEqual(result.layout, descriptor.result.layout) || result.nullable != descriptor.result.nullable {
 		return invalid("scalar subquery result or capture mismatch")
 	}
 	for i, operand := range in.args[:len(descriptor.captures)] {
 		actual, expected := p.registers[operand], descriptor.captures[i].value
-		if operand != descriptor.captures[i].operand || !sameLayout(actual.layout, expected.layout) || actual.nullable != expected.nullable {
+		if operand != descriptor.captures[i].operand || !model.TypeLayoutsEqual(actual.layout, expected.layout) || actual.nullable != expected.nullable {
 			return invalid("scalar subquery capture layout mismatch")
 		}
 	}

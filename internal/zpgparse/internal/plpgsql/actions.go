@@ -57,8 +57,7 @@ func (p *parser) declaration(name token) {
 	tokens, term := p.readUntil("collate", "not", "default", ":=", "=", ";")
 	typ := p.datatype(tokens)
 	if term.text == "collate" {
-		coll := p.identifier()
-		_ = coll
+		p.identifier()
 		for p.accept(".") {
 			p.identifier()
 		}

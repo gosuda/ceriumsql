@@ -590,7 +590,7 @@ func validateAccessPath(access Access, path AccessPath, columns []model.ColumnID
 			return fmt.Errorf("%w: access mapping column absent", ErrInvalid)
 		}
 		a, b := access.Layout[source], path.Layout[target]
-		if a.Nullable != b.Nullable || !equalAccessLayout(model.TypeLayout{Type: a.Type, Children: a.Children}, model.TypeLayout{Type: b.Type, Children: b.Children}) {
+		if a.Nullable != b.Nullable || !model.TypeLayoutsEqual(model.TypeLayout{Type: a.Type, Children: a.Children}, model.TypeLayout{Type: b.Type, Children: b.Children}) {
 			return fmt.Errorf("%w: access mapping layout mismatch", ErrInvalid)
 		}
 	}
@@ -639,7 +639,7 @@ func validateAccessExpression(layout []storage.ColumnLayout, expression AccessEx
 			}
 		}
 		column := slices.IndexFunc(layout, func(column storage.ColumnLayout) bool { return column.ID == parameter.Column })
-		if column < 0 || !equalAccessLayout(parameter.Layout, model.TypeLayout{Type: layout[column].Type, Children: layout[column].Children}) {
+		if column < 0 || !model.TypeLayoutsEqual(parameter.Layout, model.TypeLayout{Type: layout[column].Type, Children: layout[column].Children}) {
 			return fmt.Errorf("%w: access expression parameter layout", ErrInvalid)
 		}
 	}
@@ -685,7 +685,7 @@ func validateLookupAccess(access Access, path AccessPath) error {
 	}
 	for i, key := range lookup.Keys {
 		column := slices.IndexFunc(lookup.Layout, func(column storage.ColumnLayout) bool { return column.ID == key.ColumnID })
-		if column < 0 || !equalAccessLayout(model.TypeLayout{Type: lookup.Layout[column].Type, Children: lookup.Layout[column].Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
+		if column < 0 || !model.TypeLayoutsEqual(model.TypeLayout{Type: lookup.Layout[column].Type, Children: lookup.Layout[column].Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
 			return fmt.Errorf("%w: lookup access key layout", ErrInvalid)
 		}
 		for _, previous := range lookup.Keys[:i] {
@@ -743,19 +743,7 @@ func equalAccessColumns(a, b []storage.ColumnLayout) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].ID != b[i].ID || a[i].Nullable != b[i].Nullable || !equalAccessLayout(model.TypeLayout{Type: a[i].Type, Children: a[i].Children}, model.TypeLayout{Type: b[i].Type, Children: b[i].Children}) {
-			return false
-		}
-	}
-	return true
-}
-
-func equalAccessLayout(a, b model.TypeLayout) bool {
-	if a.Type != b.Type || len(a.Children) != len(b.Children) {
-		return false
-	}
-	for i := range a.Children {
-		if !equalAccessLayout(a.Children[i], b.Children[i]) {
+		if a[i].ID != b[i].ID || a[i].Nullable != b[i].Nullable || !model.TypeLayoutsEqual(model.TypeLayout{Type: a[i].Type, Children: a[i].Children}, model.TypeLayout{Type: b[i].Type, Children: b[i].Children}) {
 			return false
 		}
 	}
@@ -850,7 +838,7 @@ func (o *optimizer) validatePathStatistic(path AccessPath, table *statistics.Tab
 			return false
 		}
 		key := path.Keys[ordinal]
-		if !equalAccessLayout(column.Layout, model.TypeLayout{Type: key.Type, Children: key.Children}) {
+		if !model.TypeLayoutsEqual(column.Layout, model.TypeLayout{Type: key.Type, Children: key.Children}) {
 			o.err = ErrInvalid
 			return false
 		}

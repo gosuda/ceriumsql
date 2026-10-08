@@ -112,7 +112,7 @@ func (w *deparseWriter) utilityStmt(node *p.Node) bool {
 				w.invalid("invalid ALTER FUNCTION action")
 				return true
 			}
-			w.funcOptItem(d, false)
+			w.funcOptItem(d)
 		}
 		w.trimSpace()
 	case *p.Node_AlterObjectDependsStmt:
@@ -749,11 +749,11 @@ func (w *deparseWriter) utilityStmt(node *p.Node) bool {
 		switch n.ImportForeignSchemaStmt.ListType.String() {
 		case "FDW_IMPORT_SCHEMA_LIMIT_TO":
 			w.text("LIMIT TO (")
-			w.relationExprList(n.ImportForeignSchemaStmt.TableList)
+			w.qualifiedNameList(n.ImportForeignSchemaStmt.TableList)
 			w.text(") ")
 		case "FDW_IMPORT_SCHEMA_EXCEPT":
 			w.text("EXCEPT (")
-			w.relationExprList(n.ImportForeignSchemaStmt.TableList)
+			w.qualifiedNameList(n.ImportForeignSchemaStmt.TableList)
 			w.text(") ")
 		}
 		w.text("FROM SERVER ")
@@ -784,7 +784,7 @@ func (w *deparseWriter) utilityStmt(node *p.Node) bool {
 		w.literal(n.LoadStmt.Filename)
 	case *p.Node_LockStmt:
 		w.text("LOCK TABLE ")
-		w.relationExprList(n.LockStmt.Relations)
+		w.qualifiedNameList(n.LockStmt.Relations)
 		w.text(" ")
 		switch n.LockStmt.Mode {
 		case 8:
@@ -866,7 +866,7 @@ func (w *deparseWriter) utilityStmt(node *p.Node) bool {
 		w.transaction(n.TransactionStmt)
 	case *p.Node_TruncateStmt:
 		w.text("TRUNCATE ")
-		w.relationExprList(n.TruncateStmt.Relations)
+		w.qualifiedNameList(n.TruncateStmt.Relations)
 		w.text(" ")
 		if n.TruncateStmt.RestartSeqs {
 			w.text("RESTART IDENTITY ")

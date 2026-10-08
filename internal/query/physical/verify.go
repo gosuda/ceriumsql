@@ -59,7 +59,7 @@ func (p *Plan) validateNode(ctx context.Context, id NodeID) error {
 	if err := metadata(n); err != nil {
 		return err
 	}
-	if n.Break != expectedBreak(n.Algorithm) {
+	if n.Break != ExpectedBreak(n.Algorithm) {
 		return invalid("pipeline breaker mismatch")
 	}
 	if n.Break != Streaming && n.Memory.PeakBytes == 0 {

@@ -127,12 +127,9 @@ func (transaction *Transaction) prepareRow(ctx context.Context, preparation Inse
 	if budget <= header || transaction.statementDepth >= 64 {
 		return nil, errTransactionBudget
 	}
-	var claim columnar.Allocation
-	if preparation.Allocator != nil {
-		claim, err = preparation.Allocator.Reserve(budget)
-		if err != nil {
-			return nil, err
-		}
+	claim, err := preparation.Allocator.Reserve(budget)
+	if err != nil {
+		return nil, err
 	}
 	defer func() {
 		if claim != nil {

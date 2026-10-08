@@ -22,15 +22,11 @@ func pointLock(target storage.ObjectRef, key []byte) lockRequest {
 	return lockRequest{ObjectID: target.ObjectID, Generation: target.Generation, Lower: bound, Upper: bound}
 }
 func (transaction *Transaction) lockIntent(ctx context.Context, target storage.ObjectRef) error {
-	acquired, err := transaction.lockIntentWithPolicy(ctx, target, lockWait)
+	acquired, err := transaction.lockTableIntentWithPolicy(ctx, target, lockIntent, lockWait)
 	if err == nil && !acquired {
 		return errTransactionOptions
 	}
 	return err
-}
-
-func (transaction *Transaction) lockIntentWithPolicy(ctx context.Context, target storage.ObjectRef, policy lockWaitPolicy) (bool, error) {
-	return transaction.lockTableIntentWithPolicy(ctx, target, lockIntent, policy)
 }
 
 func (transaction *Transaction) lockWriteIntent(ctx context.Context, target storage.ObjectRef) error {
@@ -320,7 +316,7 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 
 func (transaction *Transaction) lockDependencies(ctx context.Context, dependencies []transactionDependency, policy lockWaitPolicy) (bool, error) {
 	for _, dependency := range dependencies {
-		acquired, err := transaction.lockIntentWithPolicy(ctx, dependency.target, policy)
+		acquired, err := transaction.lockTableIntentWithPolicy(ctx, dependency.target, lockIntent, policy)
 		if err != nil || !acquired {
 			return false, err
 		}

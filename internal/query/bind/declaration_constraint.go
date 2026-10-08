@@ -76,7 +76,7 @@ func foreignKeyMatch(code string) (string, error) {
 	}
 }
 
-func (s *declarationState) bindRelationalConstraints(ctx context.Context, spec *model.DescriptorSpec, raw []tableConstraint, columnNames map[string]model.ColumnID, nulls map[model.ColumnID]bool) ([]*model.Descriptor, error) {
+func (s *declarationState) bindRelationalConstraints(ctx context.Context, spec *model.DescriptorSpec, raw []tableConstraint, columnNames map[string]model.ColumnID) ([]*model.Descriptor, error) {
 	var indexes []*model.Descriptor
 	for _, item := range raw {
 		if err := ctx.Err(); err != nil {
@@ -92,7 +92,7 @@ func (s *declarationState) bindRelationalConstraints(ctx context.Context, spec *
 			constraint, descriptor, err = s.bindForeignKey(ctx, spec, item, columnNames)
 			label = "fkey"
 		case zpgparse.ConstrType_CONSTR_EXCLUSION:
-			constraint, index, err = s.bindExclusion(ctx, spec, item, columnNames, nulls)
+			constraint, index, err = s.bindExclusion(ctx, spec, item, columnNames)
 			label = "excl"
 		default:
 			return nil, bindError("42601", "invalid relational constraint kind", int(item.raw.Location)+1)
@@ -350,7 +350,7 @@ func declarationColumnsOptional(raw []*zpgparse.Node, columns map[string]model.C
 	return declarationColumns(raw, 0, columns)
 }
 
-func (s *declarationState) bindExclusion(ctx context.Context, spec *model.DescriptorSpec, item tableConstraint, columnNames map[string]model.ColumnID, nulls map[model.ColumnID]bool) (model.ConstraintDescriptor, *model.IndexMetadata, error) {
+func (s *declarationState) bindExclusion(ctx context.Context, spec *model.DescriptorSpec, item tableConstraint, columnNames map[string]model.ColumnID) (model.ConstraintDescriptor, *model.IndexMetadata, error) {
 	c := item.raw
 	constraint, err := declarationConstraintAttributes(c, model.ConstraintExclude)
 	if err != nil {
@@ -430,7 +430,6 @@ func (s *declarationState) bindExclusion(ctx context.Context, spec *model.Descri
 		constraint.Columns = append(constraint.Columns, columnID)
 		constraint.ExcludeOperators = append(constraint.ExcludeOperators, resolved.operator)
 		index.Keys = append(index.Keys, key)
-		_ = nulls
 	}
 	if len(c.Including) != 0 {
 		index.Include, err = declarationColumns(c.Including, 0, columnNames)

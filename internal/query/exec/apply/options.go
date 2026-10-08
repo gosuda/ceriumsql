@@ -136,7 +136,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		default:
 			return columnar.ErrValueLayout
 		}
-		if !sameLayout(layout, o.OutputLayouts[i]) {
+		if !model.TypeLayoutsEqual(layout, o.OutputLayouts[i]) {
 			return columnar.ErrValueLayout
 		}
 	}
@@ -153,28 +153,4 @@ func (c *cursor) configure(ctx context.Context) error {
 	c.ctx, c.cancel = context.WithCancel(ctx)
 	c.stopQuery = context.AfterFunc(o.Query.Context(), c.cancel)
 	return nil
-}
-
-func sameLayout(left, right model.TypeLayout) bool {
-	if left.Type != right.Type || len(left.Children) != len(right.Children) {
-		return false
-	}
-	for i := range left.Children {
-		if !sameLayout(left.Children[i], right.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func vectorLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range vector.Children {
-		if !vectorLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }

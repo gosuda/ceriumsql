@@ -144,11 +144,7 @@ func bindOnlineAddConstraint(ctx context.Context, b *binder, snapshot CatalogSna
 }
 
 func bindOnlineExclusionWithNewIndex(ctx context.Context, b *binder, options CreateDeclarationOptions, table *model.Descriptor, spec model.DescriptorSpec, state *declarationState, raw *zpgparse.Constraint, columns map[string]model.ColumnID) (*BoundSchemaDDL, error) {
-	nulls := make(map[model.ColumnID]bool, len(spec.Table.Columns))
-	for _, column := range spec.Table.Columns {
-		nulls[column.ID] = column.Nullable
-	}
-	constraint, metadata, err := state.bindExclusion(ctx, &spec, tableConstraint{raw: raw}, columns, nulls)
+	constraint, metadata, err := state.bindExclusion(ctx, &spec, tableConstraint{raw: raw}, columns)
 	if err != nil {
 		return nil, err
 	}
@@ -669,7 +665,7 @@ func bindAddedColumnConstraints(ctx context.Context, b *binder, snapshot Catalog
 				constraint.ReferencedObject = referenced.ID()
 			}
 		case zpgparse.ConstrType_CONSTR_EXCLUSION:
-			constraint, index, err = state.bindExclusion(ctx, spec, tableConstraint{raw: declaration, column: columnID}, columns, nulls)
+			constraint, index, err = state.bindExclusion(ctx, spec, tableConstraint{raw: declaration, column: columnID}, columns)
 			label = "excl"
 			if err == nil && (len(constraint.Columns) != 1 || constraint.Columns[0] != columnID) {
 				return nil, nil, bindError("42601", "inline exclusion constraint must constrain its column", int(declaration.Location)+1)

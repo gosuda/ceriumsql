@@ -59,13 +59,13 @@ type jobTransformWire struct {
 	Expression *model.ExpressionDefinition `json:"expression"`
 }
 
+func definitionDescriptorLimits(maximum uint64) model.DescriptorLimits {
+	return model.DescriptorLimits{MaxBytes: maximum, MaxItems: int(min(maximum, uint64(math.MaxInt))), MaxDepth: 64}
+}
+
 func definitionCatalogLimits(maximum, keyBytes uint64, batchRows int) catalog.Limits {
-	items := maximum
-	if items > uint64(math.MaxInt) {
-		items = uint64(math.MaxInt)
-	}
 	return catalog.Limits{
-		Descriptor:      model.DescriptorLimits{MaxBytes: maximum, MaxItems: int(items), MaxDepth: 64},
+		Descriptor:      definitionDescriptorLimits(maximum),
 		MaxEncodedBytes: maximum,
 		MaxKeyBytes:     keyBytes,
 		ScanBatchRows:   batchRows,
@@ -111,7 +111,7 @@ func validateJobDefinition(ctx context.Context, job Job, definition JobDefinitio
 	if definition.Operation == SchemaDropIndex && (len(definition.SourceIndexes) != 1 || len(definition.TargetIndexes) != 0 || definition.SourceIndexes[0].ID() != job.MutationID) {
 		return errJobDefinition
 	}
-	sourceSpec, err := definition.SourceTable.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: maximum, MaxItems: int(min(maximum, uint64(math.MaxInt))), MaxDepth: 64})
+	sourceSpec, err := definition.SourceTable.SpecWithin(ctx, definitionDescriptorLimits(maximum))
 	if err != nil || sourceSpec.Table == nil {
 		return errors.Join(errJobDefinition, err)
 	}
@@ -148,7 +148,7 @@ func validateJobDefinition(ctx context.Context, job Job, definition JobDefinitio
 		}
 	}
 	sourceSpec.Version = definition.TargetTable.Version() - 1
-	prior, err := model.NewDescriptor(ctx, sourceSpec, model.DescriptorLimits{MaxBytes: maximum, MaxItems: int(min(maximum, uint64(math.MaxInt))), MaxDepth: 64})
+	prior, err := model.NewDescriptor(ctx, sourceSpec, definitionDescriptorLimits(maximum))
 	if err != nil {
 		return errors.Join(errJobDefinition, err)
 	}
@@ -161,7 +161,7 @@ func validateJobDefinition(ctx context.Context, job Job, definition JobDefinitio
 	if err := validateDefinitionIndexes(ctx, job.TableID, definition.SourceIndexes, definition.TargetIndexes); err != nil {
 		return err
 	}
-	targetSpec, err := definition.TargetTable.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: maximum, MaxItems: int(min(maximum, uint64(math.MaxInt))), MaxDepth: 64})
+	targetSpec, err := definition.TargetTable.SpecWithin(ctx, definitionDescriptorLimits(maximum))
 	if err != nil || targetSpec.Table == nil {
 		return errors.Join(errJobDefinition, err)
 	}

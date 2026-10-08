@@ -199,7 +199,6 @@ func (c *scopeClone) relation(id ir.RelID, depth uint32) ir.RelID {
 	spec.SourceObject = c.slot(spec.SourceObject)
 	spec.OldTableOID, spec.NewTableOID = c.slot(spec.OldTableOID), c.slot(spec.NewTableOID)
 	spec.MergeTableOID = c.slot(spec.MergeTableOID)
-	spec.MarkSlot = c.slot(spec.MarkSlot)
 	spec.MergeResultRow, spec.MergeActionSlot = c.slot(spec.MergeResultRow), c.slot(spec.MergeActionSlot)
 	spec.MergeSourcePresent, spec.MergeTargetPresent = c.slot(spec.MergeSourcePresent), c.slot(spec.MergeTargetPresent)
 	for i := range spec.TargetKeys {

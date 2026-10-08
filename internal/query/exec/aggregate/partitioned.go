@@ -100,7 +100,7 @@ func partitionedWork(ctx context.Context, partitioning Partitioning, o Options) 
 		if err := context.Cause(ctx); err != nil {
 			return 0, err
 		}
-		if column < 0 || column >= len(o.InputLayouts) || !equalLayouts(o.OutputLayouts[i], o.InputLayouts[column]) {
+		if column < 0 || column >= len(o.InputLayouts) || !model.TypeLayoutsEqual(o.OutputLayouts[i], o.InputLayouts[column]) {
 			return 0, columnar.ErrValueLayout
 		}
 		if o.InputLayouts[column].Type.Storage == model.TypeNumeric && !admit(1, 1<<20) {
@@ -311,7 +311,7 @@ func (p *partitionedInput) Next(ctx context.Context, out *columnar.Batch) error 
 		return columnar.ErrInvalidBatch
 	}
 	for i, layout := range c.options.InputLayouts {
-		if !matchesLayout(&out.Columns[i], layout) {
+		if !out.Columns[i].MatchesLayout(layout) {
 			return columnar.ErrValueLayout
 		}
 	}

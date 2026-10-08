@@ -103,7 +103,7 @@ func (p *Program) validateCaptures(batch *columnar.Batch) error {
 		return err
 	}
 	for _, capture := range p.captures {
-		if capture.Column >= len(batch.Columns) || !vectorLayout(&batch.Columns[capture.Column], capture.layout) {
+		if capture.Column >= len(batch.Columns) || !batch.Columns[capture.Column].MatchesLayout(capture.layout) {
 			return invalid("capture slot layout mismatch")
 		}
 	}
@@ -238,7 +238,7 @@ func (s *State) evaluate(ctx context.Context, input *columnar.Batch, parameters 
 		return nil, invalid("parameter count mismatch")
 	}
 	for i, expected := range p.parameters {
-		if parameters[i].Number != expected.Number || !sameLayout(parameters[i].Layout, expected.Layout) {
+		if parameters[i].Number != expected.Number || !model.TypeLayoutsEqual(parameters[i].Layout, expected.Layout) {
 			return nil, invalid("parameter identity or layout mismatch")
 		}
 		if err := validateValue(ctx, parameters[i].Value, expected.Layout, 0); err != nil {
@@ -250,7 +250,7 @@ func (s *State) evaluate(ctx context.Context, input *columnar.Batch, parameters 
 			continue
 		}
 		mapping := p.inputs[in.index]
-		if mapping.Column >= len(input.Columns) || !vectorLayout(&input.Columns[mapping.Column], p.registers[in.dst].layout) {
+		if mapping.Column >= len(input.Columns) || !input.Columns[mapping.Column].MatchesLayout(p.registers[in.dst].layout) {
 			return nil, invalid("input slot layout mismatch")
 		}
 	}
@@ -391,18 +391,6 @@ func (r *laneRegister) put(lane int, value model.Value) {
 	}
 }
 
-func vectorLayout(v *columnar.Vector, l model.TypeLayout) bool {
-	if v.Type != l.Type || len(v.Children) != len(l.Children) {
-		return false
-	}
-	for i := range l.Children {
-		if !vectorLayout(&v.Children[i], l.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-
 func integerFits(value int64, id model.TypeID) bool {
 	switch id {
 	case 21:
@@ -503,7 +491,7 @@ func Retain(ctx context.Context, input *columnar.Batch, layouts []model.TypeLayo
 		return nil, err
 	}
 	for i := range layouts {
-		if !vectorLayout(&input.Columns[i], layouts[i]) {
+		if !input.Columns[i].MatchesLayout(layouts[i]) {
 			return nil, ErrInvalid
 		}
 	}

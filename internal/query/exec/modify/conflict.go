@@ -82,7 +82,7 @@ func (c *cursor) configureConflict(ctx context.Context, table *model.TableMetada
 		c.conflictState.columns = make([]int, len(layouts))
 		for i, column := range plan.AssignmentColumns {
 			position := slices.Index(c.columnIDs, column)
-			if position < 0 || slices.Contains(plan.AssignmentColumns[:i], column) || !sameLayout(layouts[i], c.tableLayouts[position]) {
+			if position < 0 || slices.Contains(plan.AssignmentColumns[:i], column) || !model.TypeLayoutsEqual(layouts[i], c.tableLayouts[position]) {
 				return storage.ErrInvalidLayout
 			}
 			c.conflictState.columns[i] = position
@@ -169,11 +169,8 @@ func (c *cursor) conflictOwner(ctx context.Context, proposed *model.Row, route *
 		return primaryOwner, nil
 	}
 	maximum := o.WorkBytes
-	for _, expansion := range []Expansion{o.Expansion} {
-		if expansion == nil {
-			continue
-		}
-		bytes := expansion.WorkspaceBytes()
+	if o.Expansion != nil {
+		bytes := o.Expansion.WorkspaceBytes()
 		if maximum > ^uint64(0)-bytes {
 			return nil, resource("admit conflict lookup workspace")
 		}

@@ -392,11 +392,6 @@ func (b *binder) defaultType(s *scope, e expression) (expression, error) {
 	return b.resolveUnknown(s, e, b.primitive(25))
 }
 
-// defaultCollationOID is pg_catalog.default, the placeholder PostgreSQL stores
-// for a collatable type that has no specific collation. It yields to any
-// implicit collation supplied by an argument.
-const defaultCollationOID model.CollationID = 100
-
 // isInformationDomain reports whether a target is a registered
 // information_schema domain. Such a target keeps the collation its domain
 // declares instead of adopting the argument's: sql_identifier is a domain over

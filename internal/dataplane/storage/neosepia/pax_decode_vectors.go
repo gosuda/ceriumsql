@@ -116,9 +116,7 @@ func (b *paxBlock) decFloat64s(ctx context.Context, desc *decDescriptor, base *c
 		return columnar.Vector{}, paxCorrupt("float64 body %d bytes, want %d", len(body), rows*8)
 	}
 	var vals []float64
-	if paxNativeLE && len(body) > 0 && uintptrOf(body)%8 == 0 {
-		vals = borrowPAXFloat64(body, rows)
-	}
+	vals = borrowPAXFloat64(body, rows)
 	if vals == nil {
 		if err := b.chargeLocked(uint64(rows) * 8); err != nil {
 			return columnar.Vector{}, err
@@ -330,9 +328,7 @@ func (b *paxBlock) decVectorF32(ctx context.Context, desc *decDescriptor, base *
 		}
 	}
 	var flat []float32
-	if paxNativeLE && len(elems) > 0 && uintptrOf(elems)%4 == 0 {
-		flat = borrowPAXFloat32(elems, int(elemCount))
-	}
+	flat = borrowPAXFloat32(elems, int(elemCount))
 	if flat == nil {
 		if err := b.chargeLocked(elemCount * 4); err != nil {
 			return columnar.Vector{}, err

@@ -49,7 +49,10 @@ func TestAdvisoryContentionDeadlockAndCleanup(t *testing.T) {
 
 func TestAdvisoryCancellationAndKeySpaces(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		manager := NewAdvisoryLockManager()
+		manager, err := NewAdvisoryLockManagerWithLimits(DefaultAdvisoryLimits())
+		if err != nil {
+			t.Fatal(err)
+		}
 		first := AdvisoryOwner{SessionID: 1}
 		second := AdvisoryOwner{SessionID: 2}
 		bigint := KeyFromBigInt(1)

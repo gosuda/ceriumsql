@@ -127,7 +127,7 @@ func (s *Sources) pull(ctx context.Context, input *source, demand int) error {
 			return columnar.ErrInvalidBatch
 		}
 		for i, layout := range s.options.Layouts {
-			if !sourceVectorLayout(&input.input.Columns[i], layout) {
+			if !input.input.Columns[i].MatchesLayout(layout) {
 				return columnar.ErrValueLayout
 			}
 		}

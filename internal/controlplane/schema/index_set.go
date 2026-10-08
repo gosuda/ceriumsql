@@ -367,25 +367,35 @@ func (b *indexBinding) readOwner(ctx context.Context, transaction txn.MutationAp
 	return value.BytesVal, nil
 }
 
-func indexRowAbsent(err error) bool {
-	if err == storage.ErrRowNotFound {
-		return true
+// allCauses reports whether err and every error joined into or wrapped by it
+// satisfies pred. Joined errors require every cause to satisfy pred; a
+// non-joined error is unwrapped and its cause visited. Nil and empty join sets
+// fail.
+func allCauses(err error, pred func(error) bool) bool {
+	if err == nil {
+		return false
 	}
-	switch wrapped := err.(type) {
-	case interface{ Unwrap() []error }:
-		causes := wrapped.Unwrap()
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		causes := joined.Unwrap()
 		if len(causes) == 0 {
 			return false
 		}
 		for _, cause := range causes {
-			if !indexRowAbsent(cause) {
+			if !allCauses(cause, pred) {
 				return false
 			}
 		}
 		return true
-	case interface{ Unwrap() error }:
-		return indexRowAbsent(wrapped.Unwrap())
-	default:
-		return false
 	}
+	if pred(err) {
+		return true
+	}
+	if cause := errors.Unwrap(err); cause != nil {
+		return allCauses(cause, pred)
+	}
+	return false
+}
+
+func indexRowAbsent(err error) bool {
+	return allCauses(err, func(err error) bool { return err == storage.ErrRowNotFound })
 }

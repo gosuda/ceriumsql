@@ -265,9 +265,6 @@ func resolveEnum(domain, value string, values map[string]int32) int32 {
 	panic("invalid enum semantic value: " + value)
 }
 
-func toPgObjectType(value string) ObjectType   { return enumObjectType(value) }
-func toPgOverride(value string) OverridingKind { return enumOverridingKind(value) }
-
 func toPgDropBehavior(cascade bool) DropBehavior {
 	if cascade {
 		return pg_query.DropBehavior_DROP_CASCADE

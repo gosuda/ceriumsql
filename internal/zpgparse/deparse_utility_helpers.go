@@ -50,7 +50,7 @@ func (w *deparseWriter) funcAs(nodes []*p.Node) {
 	}
 }
 
-func (w *deparseWriter) funcOptItem(d *p.DefElem, create bool) {
+func (w *deparseWriter) funcOptItem(d *p.DefElem) {
 	if d == nil {
 		w.invalid("nil function option")
 		return
@@ -235,14 +235,8 @@ func (w *deparseWriter) explainable(node *p.Node) {
 		return
 	}
 	switch n := node.Node.(type) {
-	case *p.Node_SelectStmt:
-		w.selectStmt(n.SelectStmt, false)
-	case *p.Node_InsertStmt:
-		w.insert(n.InsertStmt)
-	case *p.Node_UpdateStmt:
-		w.update(n.UpdateStmt)
-	case *p.Node_DeleteStmt:
-		w.delete(n.DeleteStmt)
+	case *p.Node_SelectStmt, *p.Node_InsertStmt, *p.Node_UpdateStmt, *p.Node_DeleteStmt, *p.Node_MergeStmt:
+		w.preparable(node)
 	case *p.Node_DeclareCursorStmt:
 		w.utilityStmt(node)
 	case *p.Node_CreateTableAsStmt:
@@ -251,8 +245,6 @@ func (w *deparseWriter) explainable(node *p.Node) {
 		w.utilityStmt(node)
 	case *p.Node_ExecuteStmt:
 		w.utilityStmt(node)
-	case *p.Node_MergeStmt:
-		w.merge(n.MergeStmt)
 	default:
 		w.invalid("unpermitted explainable statement %T", node.Node)
 	}

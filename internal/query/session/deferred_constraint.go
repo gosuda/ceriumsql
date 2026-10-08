@@ -67,7 +67,7 @@ func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Conte
 	keptBefore := make([]int, originalCount+1)
 	for i, pending := range transactions.deferredConstraints[:originalCount] {
 		identity := pending.event.Identity()
-		match := constraintModeSelected(names, constraintModeID{Object: identity.Object, Constraint: identity.Constraint})
+		_, match := names[constraintModeID{Object: identity.Object, Constraint: identity.Constraint}]
 		if all || match {
 			selected = append(selected, pending)
 		} else {

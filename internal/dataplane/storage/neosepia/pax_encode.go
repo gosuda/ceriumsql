@@ -514,9 +514,6 @@ func encEncodeVarBytes(ctx context.Context, vec *columnar.Vector, rows int, n *e
 			return nil, fmt.Errorf("pax encode: variable body exceeds uint32 range: %w", columnar.ErrBatchBudget)
 		}
 	}
-	if plainSize > math.MaxUint32 {
-		return nil, fmt.Errorf("pax encode: variable body exceeds uint32 range: %w", columnar.ErrBatchBudget)
-	}
 	if rows == 0 {
 		return nil, nil
 	}

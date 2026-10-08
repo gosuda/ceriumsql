@@ -3,7 +3,6 @@
 package snowball
 
 import (
-	"log"
 	"strings"
 	"unicode/utf8"
 )
@@ -389,17 +388,4 @@ func (env *Env) FindAmongB(amongs []*Among, ctx interface{}) int32 {
 			return 0
 		}
 	}
-}
-
-func (env *Env) Debug(count, lineNumber int) {
-	log.Printf("snowball debug, count: %d, line: %d", count, lineNumber)
-}
-
-func (env *Env) Clone() *Env {
-	clone := *env
-	return &clone
-}
-
-func (env *Env) AssignTo() string {
-	return env.Current()
 }

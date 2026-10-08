@@ -48,26 +48,12 @@ func (o *optimizer) newExpression(node physical.NodeSpec, children []*expression
 			e.node.Delivered.Ordering = outputOrder(children[0].node.Delivered.Ordering, node.Output)
 		}
 	}
-	e.node.Break = pipelineBreak(node.Algorithm)
+	e.node.Break = physical.ExpectedBreak(node.Algorithm)
 	if node.Algorithm < physical.TableScan || node.Algorithm > physical.SecondaryScan {
 		e.node.Estimate = o.estimate(r, e)
 	}
 	o.cost(e)
 	return e
-}
-func pipelineBreak(a physical.Algorithm) physical.PipelineBreak {
-	switch a {
-	case physical.HashJoin:
-		return physical.BuildRight
-	case physical.HashAggregate, physical.Sort, physical.TopK, physical.HashDistinct, physical.Window, physical.CTEMaterialize, physical.Materialize, physical.Modify:
-		return physical.MaterializeInput
-	case physical.RecursiveUnion, physical.HashSetOp:
-		return physical.MaterializeBoth
-	case physical.LocalGather, physical.LocalOrderedMerge, physical.LocalHashRepartition:
-		return physical.ExchangeBoundary
-	default:
-		return physical.Streaming
-	}
 }
 func (o *optimizer) estimate(r ir.Rel, e *expression) physical.Estimate {
 	width := float64(len(e.node.Output)) * 16

@@ -213,7 +213,6 @@ func (s *Set) Contains(ctx context.Context, row []model.Value) (found bool, err 
 
 func (s *Set) finishOperation(err error) error {
 	if err != nil && !s.closed {
-		s.failed = err
 		err = errors.Join(err, s.Close())
 		s.failed = err
 	}

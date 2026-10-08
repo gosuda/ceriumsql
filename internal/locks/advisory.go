@@ -121,14 +121,6 @@ const (
 	advisoryWaiterBytes      uint64 = 64
 )
 
-func NewAdvisoryLockManager() *AdvisoryLockManager {
-	manager, err := NewAdvisoryLockManagerWithLimits(DefaultAdvisoryLimits())
-	if err != nil {
-		panic(err)
-	}
-	return manager
-}
-
 func NewAdvisoryLockManagerWithLimits(limits AdvisoryLimits) (*AdvisoryLockManager, error) {
 	minimum := advisoryOwnerBytes + advisoryItemBytes + advisoryHolderBytes
 	if limits.MaxKeys <= 0 || limits.MaxOwners <= 0 || limits.MaxWaiters <= 0 || limits.MaxHolds <= 0 || limits.MaxBytes < minimum {

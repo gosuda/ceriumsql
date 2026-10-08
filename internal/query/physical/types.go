@@ -134,8 +134,6 @@ type Cost struct {
 	Startup, Total                                              float64
 	CPURows, CPUBatches, DecodeBytes, IndexProbes, VersionMerge float64
 	SpillReadBytes, SpillWriteBytes, ExchangeBytes              float64
-	// Embedded plans never charge remote transfer or remote startup.
-	NetworkBytes, NetworkLatency float64
 }
 type Estimate struct {
 	Rows, LowerRows, UpperRows, RowBytes float64
@@ -213,7 +211,6 @@ type Combine struct {
 	Combine                              model.FunctionID
 	StateGraph                           GraphID
 	StateLayout                          ir.LayoutID
-	PreservesDistinct, PreservesOrdering bool
 }
 type AggregateSpec struct {
 	Phase     AggregatePhase

@@ -132,28 +132,6 @@ func New(ctx context.Context, left, right storage.BatchCursor, options Options) 
 	return c, nil
 }
 
-func sameLayout(a, b model.TypeLayout) bool {
-	if a.Type != b.Type || len(a.Children) != len(b.Children) {
-		return false
-	}
-	for i := range a.Children {
-		if !sameLayout(a.Children[i], b.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
-func vectorLayout(v *columnar.Vector, l model.TypeLayout) bool {
-	if v.Type != l.Type || len(v.Children) != len(l.Children) {
-		return false
-	}
-	for i := range v.Children {
-		if !vectorLayout(&v.Children[i], l.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
 func (c *cursor) layout(col Column) (model.TypeLayout, error) {
 	var layouts []model.TypeLayout
 	switch col.Side {
@@ -281,7 +259,7 @@ func (c *cursor) configureSchema(ctx context.Context, base uint64) error {
 		if e != nil {
 			return e
 		}
-		if !sameLayout(l, o.OutputLayouts[i]) {
+		if !model.TypeLayoutsEqual(l, o.OutputLayouts[i]) {
 			return runtime.ErrInvalidConfig
 		}
 		if (o.Kind == ir.SemiJoin || o.Kind == ir.AntiJoin) && col.Side != Left {
@@ -294,7 +272,7 @@ func (c *cursor) configureSchema(ctx context.Context, base uint64) error {
 	c.keyLayout = make([]storage.KeyColumn, len(o.Keys))
 	c.keyValues = make([]model.Value, len(o.Keys))
 	for i, k := range o.Keys {
-		if k.Left < 0 || k.Left >= len(o.LeftLayouts) || k.Right < 0 || k.Right >= len(o.RightLayouts) || !sameLayout(o.LeftLayouts[k.Left], o.RightLayouts[k.Right]) {
+		if k.Left < 0 || k.Left >= len(o.LeftLayouts) || k.Right < 0 || k.Right >= len(o.RightLayouts) || !model.TypeLayoutsEqual(o.LeftLayouts[k.Left], o.RightLayouts[k.Right]) {
 			return runtime.ErrInvalidConfig
 		}
 		c.keyLayout[i] = storage.KeyColumn{ColumnID: model.ColumnID(i + 1), Type: o.LeftLayouts[k.Left].Type, Children: o.LeftLayouts[k.Left].Children, NullsFirst: true}

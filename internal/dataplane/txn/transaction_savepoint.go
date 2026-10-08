@@ -19,7 +19,6 @@ type transactionCheckpoint struct {
 type transactionMark struct {
 	transaction *Transaction
 	checkpoint  transactionCheckpoint
-	serial      uint64
 	valid       bool
 }
 
@@ -98,15 +97,14 @@ func (transaction *Transaction) Savepoint(ctx context.Context) (Savepoint, error
 		return Savepoint{}, err
 	}
 	charge := uint64(unsafe.Sizeof(transactionMark{})) + 2*uint64(unsafe.Sizeof((*transactionMark)(nil)))
-	if charge > transaction.metadataLimit-transaction.metadataUsed || transaction.markSerial == ^uint64(0) {
+	if charge > transaction.metadataLimit-transaction.metadataUsed {
 		return Savepoint{}, errTransactionBudget
 	}
 	position, err := transaction.checkpoint()
 	if err != nil {
 		return Savepoint{}, transactionError(err)
 	}
-	transaction.markSerial++
-	mark := &transactionMark{transaction: transaction, checkpoint: position, serial: transaction.markSerial, valid: true}
+	mark := &transactionMark{transaction: transaction, checkpoint: position, valid: true}
 	transaction.marks = append(transaction.marks, mark)
 	mark.checkpoint.marks = len(transaction.marks)
 	transaction.metadataUsed += charge

@@ -79,6 +79,21 @@ func (v *Vector) ValueIndex(row int) int {
 
 func (v *Vector) Validate() error { return v.validate(0) }
 
+// MatchesLayout reports whether the vector resolves the same physical
+// identities as layout: the same Type at every node and the same children in
+// the same order. Encodings and lengths are irrelevant to the comparison.
+func (v *Vector) MatchesLayout(layout model.TypeLayout) bool {
+	if v.Type != layout.Type || len(v.Children) != len(layout.Children) {
+		return false
+	}
+	for i := range v.Children {
+		if !v.Children[i].MatchesLayout(layout.Children[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 func (v *Vector) validate(depth int) error {
 	if depth > 512 || v.Type.ID == 0 {
 		return ErrInvalidVector

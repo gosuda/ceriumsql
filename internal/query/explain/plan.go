@@ -50,27 +50,10 @@ type Options struct {
 // MaxNodeBytes bounds each owned node copy. Strings and datums stream in bounded
 // chunks; no document-sized buffer, reader, worker or snapshot is created.
 func WriteJSON(ctx context.Context, output io.Writer, graph *fragment.FragmentGraph, options Options) error {
-	if ctx == nil || output == nil || graph == nil || graph.Plan() == nil {
-		return ErrInvalid
+	w, err := documentWriter(ctx, output, graph, options)
+	if err != nil {
+		return err
 	}
-	limits := options.Limits
-	if limits.MaxOutputBytes == 0 || limits.MaxNodeBytes == 0 || limits.MaxValueDepth == 0 || limits.MaxValueDepth > 64 {
-		return ErrInvalid
-	}
-	if options.Planning != nil && options.Planning.Duration < 0 {
-		return ErrInvalid
-	}
-	if options.Analysis != nil {
-		if len(options.Analysis.Nodes) != int(graph.Plan().NodeCount()) {
-			return ErrInvalid
-		}
-		for index, observation := range options.Analysis.Nodes {
-			if observation.Node != physical.NodeID(index+1) {
-				return ErrInvalid
-			}
-		}
-	}
-	w := jsonWriter{ctx: ctx, output: output, remaining: limits.MaxOutputBytes, depth: limits.MaxValueDepth}
 	w.raw(`{"Format":"supersql.plan.v1","Root":`)
 	w.fixed(graph.Plan().Root())
 	if options.Planning != nil {
@@ -127,7 +110,7 @@ func WriteJSON(ctx context.Context, output io.Writer, graph *fragment.FragmentGr
 	w.raw(`,"Nodes":`)
 	w.list(int(graph.Plan().NodeCount()), func(index int) {
 		id := physical.NodeID(index + 1)
-		node, err := graph.Plan().CloneNode(ctx, id, limits.MaxNodeBytes)
+		node, err := graph.Plan().CloneNode(ctx, id, options.Limits.MaxNodeBytes)
 		if err != nil {
 			w.err = err
 			return

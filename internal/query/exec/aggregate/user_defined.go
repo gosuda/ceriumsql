@@ -320,7 +320,7 @@ func compileUserAggregate(ctx context.Context, function model.FunctionID, call C
 	// no single declared layout, so the planner's concrete output is authoritative
 	// and only storage compatibility is required.
 	if !polymorphicResult(plan.resultLayout) {
-		if !equalLayouts(outputLayout, plan.resultLayout) {
+		if !model.TypeLayoutsEqual(outputLayout, plan.resultLayout) {
 			return compiledCall{}, columnar.ErrValueLayout
 		}
 	} else if outputLayout.Type.Storage != plan.resultLayout.Type.Storage {

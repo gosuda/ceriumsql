@@ -58,7 +58,7 @@ func (p *Plan) validateScan(n NodeSpec, logical ir.Rel) error {
 	}
 	for i, key := range r.KeyLayout {
 		column, ok := scanColumn(r.Layout, key.ColumnID)
-		if !ok || !scanTypeLayoutEqual(model.TypeLayout{Type: column.Type, Children: column.Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
+		if !ok || !model.TypeLayoutsEqual(model.TypeLayout{Type: column.Type, Children: column.Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
 			return invalid("scan key type mismatch")
 		}
 		for _, previous := range r.KeyLayout[:i] {
@@ -293,7 +293,7 @@ func validateLookupScan(scan ScanSpec, algorithm Algorithm) error {
 	}
 	for i, key := range request.KeyLayout {
 		column, ok := scanColumn(request.Layout, key.ColumnID)
-		if !ok || !scanTypeLayoutEqual(model.TypeLayout{Type: column.Type, Children: column.Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
+		if !ok || !model.TypeLayoutsEqual(model.TypeLayout{Type: column.Type, Children: column.Children}, model.TypeLayout{Type: key.Type, Children: key.Children}) {
 			return invalid("secondary lookup base key layout")
 		}
 		for _, previous := range request.KeyLayout[:i] {
@@ -312,18 +312,6 @@ func emptyLookupScan(s LookupScanSpec) bool {
 		len(r.KeyLayout) == 0 && len(r.ColumnIDs) == 0 && len(r.Spans) == 0 &&
 		r.Direction == storage.ScanForward && r.Predicate.Empty() && r.SafeLimit == (storage.ScanLimit{}) &&
 		s.BaseAccepted.Empty() && s.BaseResidual.Empty() && len(s.BaseProjection) == 0
-}
-
-func scanTypeLayoutEqual(left, right model.TypeLayout) bool {
-	if left.Type != right.Type || len(left.Children) != len(right.Children) {
-		return false
-	}
-	for i := range left.Children {
-		if !scanTypeLayoutEqual(left.Children[i], right.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func scanColumn(layout []storage.ColumnLayout, id model.ColumnID) (storage.ColumnLayout, bool) {

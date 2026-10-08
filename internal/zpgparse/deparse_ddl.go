@@ -723,7 +723,7 @@ func (w *deparseWriter) createFunction(n *p.CreateFunctionStmt) {
 			w.invalid("invalid function option")
 			return
 		}
-		w.funcOptItem(d, true)
+		w.funcOptItem(d)
 		w.text(" ")
 	}
 	w.functionSQLBody(n.SqlBody)

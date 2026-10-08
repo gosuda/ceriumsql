@@ -1461,12 +1461,31 @@ func clockUnavailable(value clock.Clock) bool {
 	}
 }
 
+// readFenceSecretFile reads and validates the fence secret file in directory.
+// It returns the raw read error (including os.ErrNotExist), reports corrupt when
+// the file exists but fails its size or all-zero check, and returns the secret
+// otherwise.
+func readFenceSecretFile(directory string) ([nativeFenceSecretSize]byte, bool, error) {
+	var secret [nativeFenceSecretSize]byte
+	data, err := os.ReadFile(filepath.Join(directory, nativeFenceSecretFile))
+	if err != nil {
+		return secret, false, err
+	}
+	if len(data) != nativeFenceSecretSize {
+		return secret, true, nil
+	}
+	copy(secret[:], data)
+	if secret == ([nativeFenceSecretSize]byte{}) {
+		return secret, true, nil
+	}
+	return secret, false, nil
+}
+
 // readFenceSecret returns the persisted closed-read fence secret. A directory
 // without one is a database this composition has never bootstrapped, so a fresh
 // secret is generated and persisted after the backend has published its state.
 func readFenceSecret(directory string) ([nativeFenceSecretSize]byte, bool, error) {
-	var secret [nativeFenceSecretSize]byte
-	data, err := os.ReadFile(filepath.Join(directory, nativeFenceSecretFile))
+	secret, corrupt, err := readFenceSecretFile(directory)
 	if errors.Is(err, os.ErrNotExist) {
 		if _, err := rand.Read(secret[:]); err != nil {
 			return secret, false, err
@@ -1476,11 +1495,7 @@ func readFenceSecret(directory string) ([nativeFenceSecretSize]byte, bool, error
 	if err != nil {
 		return secret, false, err
 	}
-	if len(data) != nativeFenceSecretSize {
-		return secret, false, fmt.Errorf("supersql: %s is corrupt", nativeFenceSecretFile)
-	}
-	copy(secret[:], data)
-	if secret == ([nativeFenceSecretSize]byte{}) {
+	if corrupt {
 		return secret, false, fmt.Errorf("supersql: %s is corrupt", nativeFenceSecretFile)
 	}
 	return secret, false, nil

@@ -28,12 +28,8 @@ func TestDeparsePreservesOperatorGrouping(t *testing.T) {
 	product := p.MakeAExprNode(p.A_Expr_Kind_AEXPR_OP, []*p.Node{p.MakeStrNode("*")}, p.MakeAConstIntNode(2, -1), p.MakeAConstIntNode(3, -1), -1)
 	sum := p.MakeAExprNode(p.A_Expr_Kind_AEXPR_OP, []*p.Node{p.MakeStrNode("+")}, p.MakeAConstIntNode(1, -1), product, -1)
 	requireDeparsedSQL(t, deparseSelectTree(sum), "SELECT 1 + (2 * 3)")
-}
 
-func TestDeparseExpressionUsesScalarExpressionGrammar(t *testing.T) {
-	product := p.MakeAExprNode(p.A_Expr_Kind_AEXPR_OP, []*p.Node{p.MakeStrNode("*")}, p.MakeAConstIntNode(2, -1), p.MakeAConstIntNode(3, -1), -1)
-	expression := p.MakeAExprNode(p.A_Expr_Kind_AEXPR_OP, []*p.Node{p.MakeStrNode("+")}, p.MakeAConstIntNode(1, -1), product, -1)
-	got, err := DeparseExpression(expression)
+	got, err := DeparseExpression(sum)
 	if err != nil {
 		t.Fatal(err)
 	}

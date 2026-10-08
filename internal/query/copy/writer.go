@@ -45,7 +45,7 @@ func NewWriter(ctx context.Context, plan *Plan, streams *Streams, options builti
 	codecs := make([]inputCodec, len(plan.columns))
 	streamSnapshot := *streams
 	streams = &streamSnapshot
-	used := plan.OwnedBytes() + uint64(len(codecs))*64
+	used := plan.OwnedBytes() + uint64(len(codecs))*codecOverheadBytes
 	if used > maximumMetadata {
 		return nil, sqlError("54000", "COPY codec metadata budget exceeded")
 	}

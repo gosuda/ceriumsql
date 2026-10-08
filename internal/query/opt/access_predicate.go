@@ -39,7 +39,6 @@ func (o *optimizer) scanPredicate(relation ir.RelID, outputs []physical.Slot, ma
 	if !supported || builder.nodeCount == 0 || o.err != nil {
 		return storage.Predicate{}
 	}
-	clear(builder.constants[builder.constantCount:])
 	predicate, err := storage.NewPredicate(builder.nodes[:builder.nodeCount], nil, builder.constants[:builder.constantCount])
 	if err != nil {
 		o.err = err

@@ -1,7 +1,6 @@
 package exec
 
 import (
-	"errors"
 	"unsafe"
 
 	"z.gfire.dev/supersql/internal/dataplane/storage"
@@ -129,9 +128,6 @@ func (c *invocation) join(node physical.NodeSpec, layouts []model.TypeLayout, ch
 		return nil, nil
 	}
 	cursor, err := exjoin.New(c.portal.ctx, children[0], children[1], options)
-	if err != nil && cursor != nil {
-		return nil, errors.Join(err, cursor.Close())
-	}
 	return cursor, err
 }
 

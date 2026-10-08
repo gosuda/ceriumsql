@@ -144,7 +144,7 @@ func validateKeys(keys []KeyElement, columns []ColumnDescriptor) error {
 			found := false
 			for _, c := range columns {
 				if c.ID == key.Column {
-					found = equalTypeLayouts(c.Layout, layout)
+					found = TypeLayoutsEqual(c.Layout, layout)
 					break
 				}
 			}
@@ -881,7 +881,7 @@ func validatePartitionBound(bound *PartitionBound) error {
 		return nil
 	}
 	sameDatumLayout := func(left, right PartitionDatum) bool {
-		return equalTypeLayouts(left.Layout, right.Layout)
+		return TypeLayoutsEqual(left.Layout, right.Layout)
 	}
 	switch bound.Strategy {
 	case 'h':
@@ -1387,7 +1387,7 @@ func validateTypeMetadata(metadata *TypeMetadata) error {
 			return ErrInvalidDescriptor
 		}
 		for i := range metadata.Fields {
-			if !equalTypeLayouts(metadata.Fields[i].Layout, metadata.Layout.Children[i]) {
+			if !TypeLayoutsEqual(metadata.Fields[i].Layout, metadata.Layout.Children[i]) {
 				return ErrInvalidDescriptor
 			}
 			if metadata.FieldIDHighWatermark != 0 && metadata.Fields[i].ID > metadata.FieldIDHighWatermark {
@@ -1395,7 +1395,7 @@ func validateTypeMetadata(metadata *TypeMetadata) error {
 			}
 		}
 	case TypeKindArray:
-		if metadata.Layout.Type.Storage != TypeArray || metadata.Base == 0 || metadata.BaseLayout.Type.ID == 0 || metadata.Array != 0 || len(metadata.Layout.Children) != 1 || !equalTypeLayouts(metadata.Layout.Children[0], metadata.BaseLayout) || len(metadata.Elements) != 0 || len(metadata.Fields) != 0 || metadata.Range != nil || metadata.Default != nil || metadata.NotNull || len(metadata.Constraints) != 0 {
+		if metadata.Layout.Type.Storage != TypeArray || metadata.Base == 0 || metadata.BaseLayout.Type.ID == 0 || metadata.Array != 0 || len(metadata.Layout.Children) != 1 || !TypeLayoutsEqual(metadata.Layout.Children[0], metadata.BaseLayout) || len(metadata.Elements) != 0 || len(metadata.Fields) != 0 || metadata.Range != nil || metadata.Default != nil || metadata.NotNull || len(metadata.Constraints) != 0 {
 			return ErrInvalidDescriptor
 		}
 	case TypeKindShell:

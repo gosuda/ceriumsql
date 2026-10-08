@@ -219,12 +219,10 @@ func TestPAXEncodeHeaderVisibility(t *testing.T) {
 		}
 		ko := binary.LittleEndian.Uint32(rec[24:])
 		kl := binary.LittleEndian.Uint32(rec[28:])
-		eo := binary.LittleEndian.Uint32(rec[32:])
 		el := binary.LittleEndian.Uint32(rec[36:])
 		if el != 0 {
 			t.Fatalf("row %d end length = %d", r, el)
 		}
-		_ = eo
 		region := out[vbase : vbase+uint64(visLen)]
 		if got := string(region[ko : ko+kl]); got != want.key {
 			t.Fatalf("row %d key = %q", r, got)
@@ -583,8 +581,6 @@ func TestPAXEncodeNestedAlignment(t *testing.T) {
 	alen := binary.LittleEndian.Uint64(adesc[40:])
 	apay := out[aoff : aoff+alen]
 	// value ranges (3*8) + shape ranges (3*8) + dim count (4) + 1 dim (8) = 60.
-	fixed := apay[1:61]
-	_ = fixed
 	if got := binary.LittleEndian.Uint32(apay[1+48:]); got != 1 {
 		t.Fatalf("array dim count = %d", got)
 	}

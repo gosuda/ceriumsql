@@ -38,7 +38,7 @@ type IndexKeyScan struct {
 	closeErr error
 }
 
-func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotReader, decoder storage.KeyDecoder, job Job, limits BackfillScanLimits) (_ *IndexKeyScan, err error) {
+func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotReader, decoder storage.KeyDecoder, job Job, limits BackfillScanLimits) (*IndexKeyScan, error) {
 	if s == nil || reader == nil || decoder == nil {
 		return nil, ErrJobRecord
 	}
@@ -46,12 +46,6 @@ func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotRead
 	invalidProtection := job.SnapshotTS <= 0 || job.ProtectedTimestamp != job.SnapshotTS
 	if wrongJob || invalidProtection {
 		return nil, ErrJobRecord
-	}
-	if limits.BatchRows <= 0 || limits.MaxKeyBytes == 0 || limits.WorkBytes == 0 || limits.MaxKeyBytes > uint64(math.MaxInt)/16 {
-		return nil, ErrJobLimit
-	}
-	if uint64(len(job.ResumeKey)) > limits.MaxKeyBytes {
-		return nil, ErrJobLimit
 	}
 	index := slices.IndexFunc(s.indexes, func(binding indexBinding) bool { return binding.target.ObjectID == job.MutationID })
 	if index < 0 {
@@ -61,13 +55,31 @@ func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotRead
 	if plan.State() != model.StateWriteOnly && plan.State() != model.StatePublic {
 		return nil, ErrJobTransition
 	}
-	width := uint64(len(plan.baseKeyLayout))
-	fixed := uint64(unsafe.Sizeof(IndexKeyScan{})) + uint64(unsafe.Sizeof(storage.PushdownPlan{})) + 4096
-	if width > (math.MaxUint64-fixed)/(uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(model.ColumnID(0)))) {
+	columns := make([]model.ColumnID, len(plan.baseKeyLayout))
+	for i, key := range plan.baseKeyLayout {
+		columns[i] = key.ColumnID
+	}
+	return newKeyScan(ctx, reader, decoder, plan.encoder, job, s.target, plan.baseColumns, plan.baseKeyLayout, columns, limits)
+}
+
+// newKeyScan builds the shared bounded key-scan state used by both the index
+// backfill and table rewrite entry points. The caller resolves its target,
+// column layout, key layout and key column projection during its prologue.
+func newKeyScan(ctx context.Context, reader storage.SnapshotReader, decoder storage.KeyDecoder, encoder storage.KeyEncoder, job Job, target storage.ObjectRef, layout []storage.ColumnLayout, keyLayout []storage.KeyColumn, columns []model.ColumnID, limits BackfillScanLimits) (_ *IndexKeyScan, err error) {
+	if limits.BatchRows <= 0 || limits.MaxKeyBytes == 0 || limits.WorkBytes == 0 || limits.MaxKeyBytes > uint64(math.MaxInt)/16 || len(keyLayout) == 0 {
 		return nil, ErrJobLimit
 	}
-	fixed += width * (uint64(unsafe.Sizeof(model.Value{})) + uint64(unsafe.Sizeof(columnar.Vector{})) + uint64(unsafe.Sizeof(model.ColumnID(0))))
-	for _, key := range plan.baseKeyLayout {
+	if uint64(len(job.ResumeKey)) > limits.MaxKeyBytes {
+		return nil, ErrJobLimit
+	}
+	width := uint64(len(keyLayout))
+	fixed := uint64(unsafe.Sizeof(IndexKeyScan{})) + uint64(unsafe.Sizeof(storage.PushdownPlan{})) + 4096
+	unit := uint64(unsafe.Sizeof(model.Value{})) + uint64(unsafe.Sizeof(columnar.Vector{})) + uint64(unsafe.Sizeof(model.ColumnID(0)))
+	if width > (math.MaxUint64-fixed)/unit {
+		return nil, ErrJobLimit
+	}
+	fixed += width * unit
+	for _, key := range keyLayout {
 		if key.Type.ID == 1700 {
 			if fixed > math.MaxUint64-(1<<20) {
 				return nil, ErrJobLimit
@@ -86,18 +98,14 @@ func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotRead
 	}
 	bound := storage.KeyBound{Unbounded: true}
 	if len(job.ResumeKey) != 0 {
-		values, err := decoder.DecodeKey(ctx, plan.baseKeyLayout, job.ResumeKey, limits.WorkBytes-fixed+4*limits.MaxKeyBytes)
+		values, err := decoder.DecodeKey(ctx, keyLayout, job.ResumeKey, limits.WorkBytes-fixed+4*limits.MaxKeyBytes)
 		if err != nil {
 			return nil, err
 		}
 		bound = storage.KeyBound{Values: values, Inclusive: false}
 	}
-	columns := make([]model.ColumnID, len(plan.baseKeyLayout))
-	for i, key := range plan.baseKeyLayout {
-		columns[i] = key.ColumnID
-	}
-	request := storage.PushdownRequest{Target: s.target, Layout: plan.baseColumns, KeyLayout: plan.baseKeyLayout, ColumnIDs: columns, Spans: []storage.KeySpan{{Lower: bound, Upper: storage.KeyBound{Unbounded: true}}}}
-	scan := &IndexKeyScan{reader: reader, encoder: plan.encoder, layout: plan.baseKeyLayout, values: make([]model.Value, len(columns)), last: bytes.Clone(job.ResumeKey), maximum: limits.MaxKeyBytes, rows: int(rows), batch: columnar.Batch{Columns: make([]columnar.Vector, 0, len(columns))}}
+	request := storage.PushdownRequest{Target: target, Layout: layout, KeyLayout: keyLayout, ColumnIDs: columns, Spans: []storage.KeySpan{{Lower: bound, Upper: storage.KeyBound{Unbounded: true}}}}
+	scan := &IndexKeyScan{reader: reader, encoder: encoder, layout: keyLayout, values: make([]model.Value, len(columns)), last: bytes.Clone(job.ResumeKey), maximum: limits.MaxKeyBytes, rows: int(rows), batch: columnar.Batch{Columns: make([]columnar.Vector, 0, len(columns))}}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, scan.Close())
@@ -107,15 +115,15 @@ func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotRead
 	if err != nil {
 		return nil, err
 	}
-	p := scan.plan
-	wrongSnapshot := p.SnapshotTS != job.SnapshotTS || p.Request.Target != request.Target
-	filtered := !p.Accepted.Empty() || !p.Residual.Empty() || p.AppliedLimit.Enabled
-	wrongOutput := !slices.Equal(p.Projection, columns) || len(p.Ordering) != len(plan.baseKeyLayout)
+	plan := scan.plan
+	wrongSnapshot := plan.SnapshotTS != job.SnapshotTS || plan.Request.Target != request.Target
+	filtered := !plan.Accepted.Empty() || !plan.Residual.Empty() || plan.AppliedLimit.Enabled
+	wrongOutput := !slices.Equal(plan.Projection, columns) || len(plan.Ordering) != len(keyLayout)
 	if wrongSnapshot || filtered || wrongOutput {
 		return nil, storage.ErrInvalidScanPlan
 	}
-	for i, key := range plan.baseKeyLayout {
-		if p.Ordering[i] != (storage.ScanOrdering{KeyOrdinal: uint32(i), Type: key.Type, Descending: key.Descending, NullsFirst: key.NullsFirst}) {
+	for i, key := range keyLayout {
+		if plan.Ordering[i] != (storage.ScanOrdering{KeyOrdinal: uint32(i), Type: key.Type, Descending: key.Descending, NullsFirst: key.NullsFirst}) {
 			return nil, storage.ErrInvalidScanPlan
 		}
 	}
@@ -123,17 +131,14 @@ func (s *IndexSet) BackfillKeys(ctx context.Context, reader storage.SnapshotRead
 	if err != nil {
 		return nil, err
 	}
-	actual, err := storage.HashPushdownPlan(ctx, storage.PushdownPlan{Request: p.Request, SnapshotTS: p.SnapshotTS}, limits.WorkBytes)
+	actual, err := storage.HashPushdownPlan(ctx, storage.PushdownPlan{Request: plan.Request, SnapshotTS: plan.SnapshotTS}, limits.WorkBytes)
 	if err != nil {
 		return nil, err
 	}
-	if expected != actual {
+	if expected != actual || plan.Binding == ([32]byte{}) {
 		return nil, storage.ErrInvalidScanPlan
 	}
-	if p.Binding == ([32]byte{}) {
-		return nil, storage.ErrInvalidScanPlan
-	}
-	scan.cursor, err = reader.VectorizedScan(ctx, p)
+	scan.cursor, err = reader.VectorizedScan(ctx, plan)
 	if err != nil {
 		return nil, err
 	}

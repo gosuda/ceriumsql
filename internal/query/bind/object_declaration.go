@@ -923,12 +923,10 @@ func bindRenameObject(ctx context.Context, statement *zpgparse.RenameStmt, snaps
 		return nil, err
 	}
 	if base.Kind() == model.ObjectSchema {
-		if published, conflictErr := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: statement.Newname}); conflictErr == nil {
+		if _, conflictErr := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: statement.Newname}); conflictErr == nil {
 			return nil, bindError("42P06", "schema already exists", 0)
 		} else if !isMissingObject(conflictErr) {
 			return nil, conflictErr
-		} else {
-			_ = published
 		}
 	} else if conflict, conflictErr := relationNameConflict(ctx, snapshot, base.Name().Parent, statement.Newname); conflictErr != nil {
 		return nil, conflictErr

@@ -156,12 +156,12 @@ func (p *Program) verifyArrayCoerce(in instruction) error {
 		return invalid("array coercion source or result mismatch")
 	}
 	previous := plan.element
-	if !previous.nullable || !sameLayout(previous.layout, source.layout.Children[0]) {
+	if !previous.nullable || !model.TypeLayoutsEqual(previous.layout, source.layout.Children[0]) {
 		return invalid("array coercion element mismatch")
 	}
 	maxArgs := 0
 	for _, step := range plan.steps {
-		if len(step.arguments) == 0 || len(step.arguments) > 8 || len(step.constants) != len(step.arguments)-1 || !sameLayout(step.arguments[0].layout, previous.layout) || step.arguments[0].nullable != previous.nullable {
+		if len(step.arguments) == 0 || len(step.arguments) > 8 || len(step.constants) != len(step.arguments)-1 || !model.TypeLayoutsEqual(step.arguments[0].layout, previous.layout) || step.arguments[0].nullable != previous.nullable {
 			return invalid("array conversion chain mismatch")
 		}
 		if err := step.result.layout.Validate(); err != nil {
@@ -193,7 +193,7 @@ func (p *Program) verifyArrayCoerce(in instruction) error {
 				}
 				layout.Type.ID, layout.Type.Modifier = step.result.layout.Type.ID, modifier
 			}
-			if !sameLayout(layout, step.result.layout) {
+			if !model.TypeLayoutsEqual(layout, step.result.layout) {
 				return invalid("array conversion relabel changes physical layout")
 			}
 		default:
@@ -201,7 +201,7 @@ func (p *Program) verifyArrayCoerce(in instruction) error {
 		}
 		previous = step.result
 	}
-	if plan.maxArgs != maxArgs || !sameLayout(previous.layout, destination.layout.Children[0]) {
+	if plan.maxArgs != maxArgs || !model.TypeLayoutsEqual(previous.layout, destination.layout.Children[0]) {
 		return invalid("array conversion result mismatch")
 	}
 	return nil

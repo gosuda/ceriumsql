@@ -27,7 +27,7 @@ func TestSequencerHoldsGateThroughPublication(t *testing.T) {
 		published := make(chan model.Timestamp, 2)
 		go func() {
 			defer close(firstDone)
-			firstErr = sequencer.run(ctx, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
+			firstErr = sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
 				close(publishing)
 				<-release
 				published <- timestamp
@@ -52,7 +52,7 @@ func TestSequencerHoldsGateThroughPublication(t *testing.T) {
 		secondDone = make(chan struct{})
 		go func() {
 			defer close(secondDone)
-			secondErr = sequencer.run(ctx, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
+			secondErr = sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
 				published <- timestamp
 				return nil
 			})

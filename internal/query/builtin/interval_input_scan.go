@@ -82,7 +82,7 @@ func (fields *intervalInputFields) scan(ctx context.Context, text string) (inter
 	scanner := intervalInputScanner{intervalInputCursor: intervalInputCursor{text: text}, valid: true}
 	for scanner.peek() != 0 {
 		c := scanner.peek()
-		if arrayTextSpace(c) {
+		if isTSSpace(c) {
 			scanner.advance(ctx)
 			continue
 		}
@@ -151,7 +151,7 @@ func (scanner *intervalInputScanner) field(ctx context.Context) intervalInputFie
 		if !scanner.take(ctx) {
 			return field
 		}
-		for arrayTextSpace(scanner.peek()) {
+		for isTSSpace(scanner.peek()) {
 			scanner.advance(ctx)
 		}
 		start = scanner.position

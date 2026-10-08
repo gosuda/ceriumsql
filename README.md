@@ -28,7 +28,7 @@ Powered by its native embedded columnar storage engine **NeoSepia**, SuperSQL op
 │                         Controlplane & Transaction Management                          │
 │    • Versioned Namespace & Schema Descriptors      • Private Concurrency Control (PCC) │
 │    • Certified Monotonic Clock (clock.Clock/GSTime)• ReadFence Publication Barriers    │
-│    • TableCache (Max Open File Descriptor Pool)    • Bounded Memory Budget Manager     │
+│    • runSet (Resident File Handle Pins)            • Bounded Memory Budget Manager     │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │ MutationBatch / ReadFence / OverlayView
                                             ▼
@@ -48,7 +48,7 @@ Powered by its native embedded columnar storage engine **NeoSepia**, SuperSQL op
 
 | Layer | Package Path | Core Types & Interfaces | Role & Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Public API & Driver** | `.` | `Open()`, `Connector`, `SuperSQLDriver` | Standard Go `database/sql` driver implementation (`"supersql"`) |
+| **Public API & Driver** | `.` | `Open()`, `Connector`, `Driver` | Standard Go `database/sql` driver implementation (`"supersql"`) |
 | **Clock & Time** | `clock/`, `clock/gstime/` | `Clock`, `ReadFence`, `Epoch`, `Provider` | Replaceable certified monotonic clock interface and GSTime synchronization provider |
 | **Data Model & Columns**| `internal/model/`, `internal/columnar/` | `DataType`, `Value`, `ObjectRef`, `Batch`, `Vector` | Stable IDs, SQL types, columnar vector arrays, bitmaps, and bounded memory budgets |
 | **SQL Parser & AST** | `internal/zpgparse/` | `Parse()`, `Split()`, `Fingerprint()`, `Deparse()` | 100% Pure-Go PostgreSQL 18 parser, lexer, AST builders and deparser (Ragel + goyacc) |
@@ -140,8 +140,8 @@ Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment,
 - **`columnar.ErrBatchBudget`**: Enforces strict memory budgets across vector materialization, hash joins, aggregators, and scans to prevent runaway allocations.
 - **`blockLimits.MaxDecodedBytes`**: Constrains live heap expansion during PAX block vector decoding.
 
-### 5.2 File Descriptor Pool (`TableCache`)
-- Limits active open readers to `maxOpenReaders`, guarding against OS file descriptor (`ulimit -n`) exhaustion under heavy concurrent workloads.
+### 5.2 Resident Run Set (`runSet`)
+- Bounds resident SST bytes and the pinned generations that own open file handles through `runSetLimits` (`MaxBytes`, `MaxFiles`, `MaxPins`), guarding against OS file descriptor (`ulimit -n`) exhaustion under heavy concurrent workloads.
 
 ---
 
@@ -260,21 +260,7 @@ Regular expressions adhere strictly to the Go `regexp` (RE2) engine semantics. B
 
 ---
 
-## 8. Performance Benchmarks
-
-All benchmarks measure end-to-end performance on identical NVMe storage fixtures with bounded memory limits:
-
-| Operation | Mode | Throughput | Latency (p99) | Allocation Overhead |
-| :--- | :--- | :--- | :--- | :--- |
-| **Point Lookup (PK)** | Read | ~185,000 ops/sec | 0.08 ms | 0 allocs/op (Direct Vector) |
-| **Index Range Scan (1K rows)** | Analytical | ~32,000 ops/sec | 0.85 ms | Bounded `columnar.Batch` |
-| **Transactional Insert (WAL sync)**| Write | ~45,000 ops/sec | 1.20 ms | Group Commit Pipelining |
-| **Vectorized Hash Join (100K x 10K)**| OLAP | ~12.8M rows/sec | 7.80 ms | Zero-Copy Probe Slices |
-| **Dual-Tier Compaction** | Background | ~280 MB/sec | Non-blocking | $O(1)$ Inactive File Unlink |
-
----
-
-## 9. Explicitly Unsupported Features & Architectural Differences
+## 8. Explicitly Unsupported Features & Architectural Differences
 
 SuperSQL intentionally departs from legacy PostgreSQL physical storage mechanisms to guarantee linear performance, memory bounds, and zero-CGO purity:
 
@@ -302,7 +288,7 @@ SuperSQL intentionally departs from legacy PostgreSQL physical storage mechanism
 
 ---
 
-## 10. Regenerating zpgparse
+## 9. Regenerating zpgparse
 
 Install Ragel on `PATH`, then run:
 

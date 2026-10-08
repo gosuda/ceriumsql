@@ -53,7 +53,7 @@ func (d *Descriptor) ValidateSuccessor(ctx context.Context, next *Descriptor) er
 			if prior.SystemIdentity != column.SystemIdentity {
 				return ErrInvalidDescriptor
 			}
-			if sameGeneration && !equalTypeLayouts(prior.Layout, column.Layout) {
+			if sameGeneration && !TypeLayoutsEqual(prior.Layout, column.Layout) {
 				return ErrInvalidDescriptor
 			}
 		}
@@ -97,7 +97,7 @@ func (d *Descriptor) ValidateSuccessor(ctx context.Context, next *Descriptor) er
 			nextKind = new.Type.DeclaredKind()
 		}
 		shellCompletion := kind == TypeKindShell && nextKind == TypeKindRange && old.Type.Layout.Type == new.Type.Layout.Type
-		if new.Type == nil || !shellCompletion && (kind != nextKind || old.Type.Layout.Type != new.Type.Layout.Type || old.Type.Array != new.Type.Array || old.Type.Relation != new.Type.Relation || old.Type.Base != new.Type.Base || kind != TypeKindArray && !equalTypeLayouts(old.Type.BaseLayout, new.Type.BaseLayout) || !equalRangeTypeMetadata(old.Type.Range, new.Type.Range) || new.Type.FieldIDHighWatermark < old.Type.FieldIDHighWatermark) {
+		if new.Type == nil || !shellCompletion && (kind != nextKind || old.Type.Layout.Type != new.Type.Layout.Type || old.Type.Array != new.Type.Array || old.Type.Relation != new.Type.Relation || old.Type.Base != new.Type.Base || kind != TypeKindArray && !TypeLayoutsEqual(old.Type.BaseLayout, new.Type.BaseLayout) || !equalRangeTypeMetadata(old.Type.Range, new.Type.Range) || new.Type.FieldIDHighWatermark < old.Type.FieldIDHighWatermark) {
 			return ErrInvalidDescriptor
 		}
 		if kind == TypeKindEnum {
@@ -126,22 +126,11 @@ func (d *Descriptor) ValidateSuccessor(ctx context.Context, next *Descriptor) er
 	}
 	return nil
 }
-func equalTypeLayouts(a, b TypeLayout) bool {
-	if a.Type != b.Type || len(a.Children) != len(b.Children) {
-		return false
-	}
-	for i := range a.Children {
-		if !equalTypeLayouts(a.Children[i], b.Children[i]) {
-			return false
-		}
-	}
-	return true
-}
 func equalRangeTypeMetadata(a, b *RangeTypeMetadata) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	return a.OperatorClass == b.OperatorClass && a.Collation == b.Collation && a.Canonical == b.Canonical && a.Difference == b.Difference && a.CanonicalFunction == b.CanonicalFunction && a.DifferenceFunction == b.DifferenceFunction && a.Range == b.Range && a.Multirange == b.Multirange && equalTypeLayouts(a.Subtype, b.Subtype)
+	return a.OperatorClass == b.OperatorClass && a.Collation == b.Collation && a.Canonical == b.Canonical && a.Difference == b.Difference && a.CanonicalFunction == b.CanonicalFunction && a.DifferenceFunction == b.DifferenceFunction && a.Range == b.Range && a.Multirange == b.Multirange && TypeLayoutsEqual(a.Subtype, b.Subtype)
 }
 func equalKeys(a, b []KeyElement) bool {
 	if len(a) != len(b) {
@@ -149,7 +138,7 @@ func equalKeys(a, b []KeyElement) bool {
 	}
 	for i, key := range a {
 		other := b[i]
-		sameIdentity := key.Column == other.Column && key.ExpressionName == other.ExpressionName && equalTypeLayouts(TypeLayout{Type: key.Type, Children: key.Children}, TypeLayout{Type: other.Type, Children: other.Children})
+		sameIdentity := key.Column == other.Column && key.ExpressionName == other.ExpressionName && TypeLayoutsEqual(TypeLayout{Type: key.Type, Children: key.Children}, TypeLayout{Type: other.Type, Children: other.Children})
 		sameOrdering := key.OperatorClass == other.OperatorClass && key.Collation == other.Collation && key.Descending == other.Descending && key.NullsFirst == other.NullsFirst
 		if !sameIdentity || !sameOrdering || !equalDefinitions(key.Expression, other.Expression) {
 			return false

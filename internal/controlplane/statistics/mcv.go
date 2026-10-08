@@ -182,10 +182,10 @@ func DecodeMCVList(ctx context.Context, data []byte, limits Limits) (*MCVList, e
 	check := canonicalWriter{remaining: data}
 	writer := wireWriter{ctx: ctx, limit: limits.MaxBytes, destination: &check}
 	writeMCVList(&writer, list)
-	if writer.err != nil || len(check.remaining) != 0 {
-		if writer.err != nil {
-			return nil, writer.err
-		}
+	if writer.err != nil {
+		return nil, writer.err
+	}
+	if len(check.remaining) != 0 {
 		return nil, ErrInvalid
 	}
 	return list, ctx.Err()

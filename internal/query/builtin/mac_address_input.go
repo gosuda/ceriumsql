@@ -58,7 +58,7 @@ func parseMACAddress8(ctx context.Context, text string) ([8]byte, error) {
 			}
 		}
 		completeWidth := count == 6 || count == 8
-		if completeWidth && position < len(text) && arrayTextSpace(text[position]) {
+		if completeWidth && position < len(text) && isTSSpace(text[position]) {
 			position, err = recordInputSpace(ctx, text, position)
 			if err != nil {
 				return address, err

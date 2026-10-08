@@ -2,6 +2,7 @@ package schema
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -31,22 +32,12 @@ func normalizeRetirements(retired []storage.ObjectGeneration) ([]storage.ObjectG
 	}
 	slices.SortFunc(result, func(left, right storage.ObjectGeneration) int {
 		if left.ObjectID != right.ObjectID {
-			return intCompare(uint64(left.ObjectID), uint64(right.ObjectID))
+			return cmp.Compare(uint64(left.ObjectID), uint64(right.ObjectID))
 		}
-		return intCompare(left.Generation, right.Generation)
+		return cmp.Compare(left.Generation, right.Generation)
 	})
 	result = slices.Compact(result)
 	return result, nil
-}
-
-func intCompare(left, right uint64) int {
-	if left < right {
-		return -1
-	}
-	if left > right {
-		return 1
-	}
-	return 0
 }
 
 func encodeRetirements(ctx context.Context, retired []storage.ObjectGeneration, limit uint64) ([]byte, error) {

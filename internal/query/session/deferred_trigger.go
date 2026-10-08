@@ -25,7 +25,7 @@ func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context,
 	remaining := make([]deferredRoutineTrigger, 0, originalCount)
 	keptBefore := make([]int, originalCount+1)
 	for i, pending := range transactions.deferredTriggers[:originalCount] {
-		match := constraintModeSelected(names, constraintModeID{Object: pending.trigger.Context.ConstraintTable, Constraint: pending.trigger.Context.ConstraintID})
+		_, match := names[constraintModeID{Object: pending.trigger.Context.ConstraintTable, Constraint: pending.trigger.Context.ConstraintID}]
 		if all || match {
 			selected = append(selected, pending)
 		} else {
@@ -152,11 +152,6 @@ func (transactions *Transactions) currentDeferredTrigger(ctx context.Context, vi
 	return model.TriggerDescriptor{}, false, nil
 }
 
-func constraintModeSelected(names map[constraintModeID]struct{}, id constraintModeID) bool {
-	_, selected := names[id]
-	return selected
-}
-
 func namedConstraintMode(modes map[constraintModeID]bool, id constraintModeID) (bool, bool) {
 	mode, found := modes[id]
 	return mode, found
@@ -197,12 +192,12 @@ func (transactions *Transactions) selectedDeferredEvents(names map[constraintMod
 	}
 	for _, pending := range transactions.deferredConstraints {
 		identity := pending.event.Identity()
-		if constraintModeSelected(names, constraintModeID{Object: identity.Object, Constraint: identity.Constraint}) {
+		if _, selected := names[constraintModeID{Object: identity.Object, Constraint: identity.Constraint}]; selected {
 			return true
 		}
 	}
 	for _, pending := range transactions.deferredTriggers {
-		if constraintModeSelected(names, constraintModeID{Object: pending.trigger.Context.ConstraintTable, Constraint: pending.trigger.Context.ConstraintID}) {
+		if _, selected := names[constraintModeID{Object: pending.trigger.Context.ConstraintTable, Constraint: pending.trigger.Context.ConstraintID}]; selected {
 			return true
 		}
 	}

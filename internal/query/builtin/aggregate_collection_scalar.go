@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"slices"
 
 	"z.gfire.dev/supersql/internal/dataplane/storage"
 	"z.gfire.dev/supersql/internal/model"
@@ -70,12 +71,10 @@ func compileArrayAggregateFinal(tag byte) scalarKernel {
 		if len(decoded)==0 { return model.NullVal(model.TypeArray), nil }
 		base:=decoded[0];if base.Type!=model.TypeArray||len(base.Dimensions)==0{return model.Value{},sqlError("2202E","cannot accumulate empty arrays")}
 		result:=model.Value{Type:model.TypeArray,Dimensions:make([]model.ArrayDimension,1,len(base.Dimensions)+1)};result.Dimensions[0]=model.ArrayDimension{LowerBound:1,Length:int32(len(decoded))};result.Dimensions=append(result.Dimensions,base.Dimensions...)
-		for _,array:=range decoded{if array.Type!=model.TypeArray||!equalArrayDimensions(array.Dimensions,base.Dimensions){return model.Value{},sqlError("2202E","cannot accumulate arrays of different dimensionality")};result.ArrayVal=append(result.ArrayVal,array.ArrayVal...)}
+		for _,array:=range decoded{if array.Type!=model.TypeArray||!slices.Equal(array.Dimensions,base.Dimensions){return model.Value{},sqlError("2202E","cannot accumulate arrays of different dimensionality")};result.ArrayVal=append(result.ArrayVal,array.ArrayVal...)}
 		if _,err:=model.ValueBytes(ctx,result,uint64(max(budget.OutputBytes,0)));err!=nil{return model.Value{},&model.Error{Code:"54000",Message:"array aggregate result exceeds output budget",Cause:err}};return result,nil
 	}
 }
-
-func equalArrayDimensions(left,right []model.ArrayDimension)bool{if len(left)!=len(right){return false};for index:=range left{if left[index]!=right[index]{return false}};return true}
 
 func compileJSONArrayTransition(encoder *JSONValueEncoder, tag byte, strict bool) scalarKernel {
 	return func(ctx context.Context, values []model.Value, budget CallBudget) (model.Value,error) {

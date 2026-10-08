@@ -293,15 +293,6 @@ func (w *deparseWriter) qualifiedNameList(nodes []*p.Node) {
 	}
 }
 
-func (w *deparseWriter) relationExprList(nodes []*p.Node) {
-	for i, node := range nodes {
-		if i > 0 {
-			w.text(", ")
-		}
-		w.relation(node.GetRangeVar(), deparseRelationNormal)
-	}
-}
-
 func (w *deparseWriter) optBooleanOrString(s string) {
 	switch s {
 	case "true":

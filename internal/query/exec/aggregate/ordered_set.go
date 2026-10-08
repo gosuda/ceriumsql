@@ -98,7 +98,7 @@ func compileOrderedSetCall(ctx context.Context, call Call, outputLayout model.Ty
 		if column < 0 || column >= len(layouts) || call.OrderBy[i].Column != column {
 			return result, true, columnar.ErrValueLayout
 		}
-		if op.hypotheticalSet() && !equalLayouts(call.DirectLayouts[i], layouts[column]) {
+		if op.hypotheticalSet() && !model.TypeLayoutsEqual(call.DirectLayouts[i], layouts[column]) {
 			return result, true, columnar.ErrValueLayout
 		}
 	}
@@ -118,7 +118,7 @@ func compileOrderedSetCall(ctx context.Context, call Call, outputLayout model.Ty
 	}
 	sameElement := func(left, right model.TypeLayout) bool {
 		left.Type.Modifier, right.Type.Modifier = -1, -1
-		return equalLayouts(left, right)
+		return model.TypeLayoutsEqual(left, right)
 	}
 	switch call.Function {
 	case 3972, 3984:

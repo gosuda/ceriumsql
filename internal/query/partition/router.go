@@ -263,25 +263,13 @@ func (router *Router) compileChild(ctx context.Context, parent, descriptor *mode
 }
 
 func datumMatches(datum model.PartitionDatum, key storage.KeyColumn, sentinel bool) bool {
-	if datum.Layout.Type != key.Type || !sameLayouts(datum.Layout.Children, key.Children) {
+	if !model.TypeLayoutsEqual(datum.Layout, model.TypeLayout{Type: key.Type, Children: key.Children}) {
 		return false
 	}
 	if datum.Kind == model.PartitionDatumValue {
 		return datum.Value.Type == key.Type.Storage
 	}
 	return sentinel && (datum.Kind == model.PartitionDatumMin || datum.Kind == model.PartitionDatumMax)
-}
-
-func sameLayouts(left, right []model.TypeLayout) bool {
-	if len(left) != len(right) {
-		return false
-	}
-	for i := range left {
-		if left[i].Type != right[i].Type || !sameLayouts(left[i].Children, right[i].Children) {
-			return false
-		}
-	}
-	return true
 }
 
 func (router *Router) compileEndpoint(ctx context.Context, values []model.PartitionDatum, maximum uint64) (encodedCut, error) {
@@ -319,9 +307,6 @@ func (router *Router) compileEndpoint(ctx context.Context, values []model.Partit
 	cut := encodedCut{prefix: prefix}
 	if sentinel == model.PartitionDatumMax {
 		cut.after = true
-	}
-	if sentinel == 0 {
-		cut.after = false
 	}
 	return cut, nil
 }

@@ -194,7 +194,7 @@ func (c *cursor) authenticatePartition(ctx context.Context) error {
 		return columnar.ErrInvalidBatch
 	}
 	for i, layout := range a.InputLayouts {
-		if !matchesLayout(&c.batch.Columns[i], layout) {
+		if !c.batch.Columns[i].MatchesLayout(layout) {
 			return columnar.ErrValueLayout
 		}
 	}
@@ -228,16 +228,4 @@ func (c *cursor) authenticatePartition(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-func matchesLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !matchesLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }

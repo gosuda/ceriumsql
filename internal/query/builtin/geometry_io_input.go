@@ -20,9 +20,6 @@ type geoTextParser struct {
 	budget    CallBudget
 }
 
-func geoTextSpace(c byte) bool {
-	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
-}
 func (p *geoTextParser) peek() byte {
 	if p.pos >= len(p.text) || p.err != nil {
 		return 0
@@ -36,7 +33,7 @@ func (p *geoTextParser) advance() {
 	}
 }
 func (p *geoTextParser) space() {
-	for geoTextSpace(p.peek()) {
+	for isTSSpace(p.peek()) {
 		p.advance()
 	}
 }

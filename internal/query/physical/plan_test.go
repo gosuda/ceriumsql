@@ -151,7 +151,6 @@ func TestScanRejectsStaleIdentityAndTypeClaims(t *testing.T) {
 		{"output nullability", func(n *NodeSpec) { n.Output[0].Nullable = true }},
 		{"projection", func(n *NodeSpec) { n.Scan.Projection = nil }},
 		{"key type", func(n *NodeSpec) { n.Scan.Request.KeyLayout[0].Type.ID = 23 }},
-		{"network", func(n *NodeSpec) { n.Cost.NetworkLatency = 1 }},
 		{"NaN estimate", func(n *NodeSpec) { n.Estimate.Rows = math.NaN() }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -183,9 +184,9 @@ func (c *RetentionCoordinator) collectRetirements(ctx context.Context, reader st
 	slices.SortFunc(retired, func(left, right storage.ObjectRetirement) int {
 		a, b := left.Target(), right.Target()
 		if a.ObjectID != b.ObjectID {
-			return intCompare(uint64(a.ObjectID), uint64(b.ObjectID))
+			return cmp.Compare(uint64(a.ObjectID), uint64(b.ObjectID))
 		}
-		return intCompare(a.Generation, b.Generation)
+		return cmp.Compare(a.Generation, b.Generation)
 	})
 	for i := 1; i < len(retired); i++ {
 		if retired[i-1].Target() == retired[i].Target() {

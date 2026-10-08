@@ -25,7 +25,7 @@ func validateArrayAggregateLayouts(op operation, input, output model.TypeLayout)
 	}
 	if op == arrayAggregateArrays {
 		input.Type.Modifier = -1
-		if input.Type.Storage != model.TypeArray || !equalLayouts(input, output) {
+		if input.Type.Storage != model.TypeArray || !model.TypeLayoutsEqual(input, output) {
 			return columnar.ErrValueLayout
 		}
 		return nil
@@ -35,7 +35,7 @@ func validateArrayAggregateLayouts(op operation, input, output model.TypeLayout)
 		return columnar.ErrValueLayout
 	}
 	wrongIdentity := output.Type.ID != typ.Array || output.Type.Collation != input.Type.Collation
-	if wrongIdentity || !equalLayouts(input, output.Children[0]) {
+	if wrongIdentity || !model.TypeLayoutsEqual(input, output.Children[0]) {
 		return columnar.ErrValueLayout
 	}
 	return nil

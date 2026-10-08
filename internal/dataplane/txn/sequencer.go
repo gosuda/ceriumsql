@@ -37,10 +37,6 @@ func newCommitSequencer(provider sequencingClock, recovered model.Timestamp, his
 	return result, nil
 }
 
-func (sequencer *commitSequencer) run(ctx context.Context, publish func(context.Context, model.Timestamp, clock.Epoch) error) error {
-	return sequencer.fence(ctx, 0, publish)
-}
-
 // closeAt closes an exact historical instant without reserving a newer snapshot.
 // Zero is reserved for a new strong barrier, never an exact historical request.
 func (sequencer *commitSequencer) closeAt(ctx context.Context, timestamp model.Timestamp, publish func(context.Context, model.Timestamp, clock.Epoch) error) error {

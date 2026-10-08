@@ -271,8 +271,8 @@ func TestManagedSuccessfulStatementsDoNotRetainSavepoints(t *testing.T) {
 			t.Fatalf("empty statement exhausted transaction resources: %v", err)
 		}
 	}
-	if len(transaction.marks) != 0 || transaction.markSerial != 0 {
-		t.Fatalf("statements retained savepoints: count=%d serial=%d", len(transaction.marks), transaction.markSerial)
+	if len(transaction.marks) != 0 {
+		t.Fatalf("statements retained savepoints: count=%d", len(transaction.marks))
 	}
 	if err := transaction.Statement(t.Context(), func(ctx context.Context) error {
 		return transaction.ApplyMutations(ctx, []storage.Mutation{statementBalance(fixture, 80)})

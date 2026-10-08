@@ -6,6 +6,7 @@ import (
 
 	"z.gfire.dev/supersql/internal/controlplane/schema"
 	"z.gfire.dev/supersql/internal/dataplane/storage"
+	"z.gfire.dev/supersql/internal/dataplane/txn"
 	"z.gfire.dev/supersql/internal/model"
 )
 
@@ -47,21 +48,20 @@ func (transactions *Transactions) indexAutocommit() error {
 	return nil
 }
 
-func (transactions *Transactions) submitIndex(ctx context.Context, lifecycle *schema.IndexLifecycle, options schema.IndexSubmissionOptions) (schema.JobID, error) {
-	options.Manager = transactions.manager
-	options.Transaction = transactions.options
+func (transactions *Transactions) submitIndexIntent(ctx context.Context, noMemoryMessage string, submit func(txn.TransactionOptions) (*schema.IndexSubmission, error)) (schema.JobID, error) {
 	resources := transactions.settings.Resources()
 	if resources.EffectiveMaintenanceMemoryBytes <= 0 {
-		return 0, settingError("53200", "concurrent index build has no maintenance memory")
+		return 0, settingError("53200", noMemoryMessage)
 	}
-	options.Transaction.MemoryBytes = min(options.Transaction.MemoryBytes, uint64(resources.EffectiveMaintenanceMemoryBytes))
+	options := transactions.options
+	options.MemoryBytes = min(options.MemoryBytes, uint64(resources.EffectiveMaintenanceMemoryBytes))
 	if resources.EffectiveTempFileBytes <= 0 {
-		options.Transaction.SpillBytes = 0
-		options.Transaction.DisableSpill = true
+		options.SpillBytes = 0
+		options.DisableSpill = true
 	} else {
-		options.Transaction.SpillBytes = min(options.Transaction.SpillBytes, uint64(resources.EffectiveTempFileBytes))
+		options.SpillBytes = min(options.SpillBytes, uint64(resources.EffectiveTempFileBytes))
 	}
-	submission, err := lifecycle.SubmitIntent(ctx, options)
+	submission, err := submit(options)
 	if submission == nil {
 		return 0, sessionTransactionError(err)
 	}
@@ -71,28 +71,20 @@ func (transactions *Transactions) submitIndex(ctx context.Context, lifecycle *sc
 	return id, sessionTransactionError(err)
 }
 
+func (transactions *Transactions) submitIndex(ctx context.Context, lifecycle *schema.IndexLifecycle, options schema.IndexSubmissionOptions) (schema.JobID, error) {
+	options.Manager = transactions.manager
+	return transactions.submitIndexIntent(ctx, "concurrent index build has no maintenance memory", func(transactionOptions txn.TransactionOptions) (*schema.IndexSubmission, error) {
+		options.Transaction = transactionOptions
+		return lifecycle.SubmitIntent(ctx, options)
+	})
+}
+
 func (transactions *Transactions) submitDefined(ctx context.Context, lifecycle *schema.IndexLifecycle, options schema.DefinedSubmissionOptions) (schema.JobID, error) {
 	options.Manager = transactions.manager
-	options.Transaction = transactions.options
-	resources := transactions.settings.Resources()
-	if resources.EffectiveMaintenanceMemoryBytes <= 0 {
-		return 0, settingError("53200", "online schema change has no maintenance memory")
-	}
-	options.Transaction.MemoryBytes = min(options.Transaction.MemoryBytes, uint64(resources.EffectiveMaintenanceMemoryBytes))
-	if resources.EffectiveTempFileBytes <= 0 {
-		options.Transaction.SpillBytes = 0
-		options.Transaction.DisableSpill = true
-	} else {
-		options.Transaction.SpillBytes = min(options.Transaction.SpillBytes, uint64(resources.EffectiveTempFileBytes))
-	}
-	submission, err := lifecycle.SubmitDefinedIntent(ctx, options)
-	if submission == nil {
-		return 0, sessionTransactionError(err)
-	}
-	transactions.indexSubmission = submission
-	id := submission.ID()
-	err = errors.Join(err, transactions.closeIndex(context.WithoutCancel(ctx)))
-	return id, sessionTransactionError(err)
+	return transactions.submitIndexIntent(ctx, "online schema change has no maintenance memory", func(transactionOptions txn.TransactionOptions) (*schema.IndexSubmission, error) {
+		options.Transaction = transactionOptions
+		return lifecycle.SubmitDefinedIntent(ctx, options)
+	})
 }
 
 func (transactions *Transactions) resolveIndex(ctx context.Context) (storage.CommitResolution, error) {

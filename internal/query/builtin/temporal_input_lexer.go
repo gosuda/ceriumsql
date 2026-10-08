@@ -53,7 +53,7 @@ func temporalLex(ctx context.Context, text string, tokens *[25]temporalToken) (i
 		if err := ctx.Err(); err != nil {
 			return 0, err
 		}
-		if arrayTextSpace(text[position]) {
+		if isTSSpace(text[position]) {
 			position++
 			continue
 		}
@@ -188,7 +188,7 @@ func scanTemporalWord(text string, start, limit int) (int, byte) {
 
 func scanTemporalSign(ctx context.Context, text string, start int) (temporalToken, int, error) {
 	position := start + 1
-	for position < len(text) && arrayTextSpace(text[position]) {
+	for position < len(text) && isTSSpace(text[position]) {
 		if position%1024 == 0 {
 			if err := ctx.Err(); err != nil {
 				return temporalToken{}, position, err

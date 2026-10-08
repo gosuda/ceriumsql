@@ -38,8 +38,6 @@ func (w *deparseWriter) xmlAttributes(nodes []*p.Node, namespaces bool) {
 	}
 }
 
-func (w *deparseWriter) xmlExpr(n *p.XmlExpr) { w.xmlExprIn(n, deparseExpressionA) }
-
 func (w *deparseWriter) xmlExprIn(n *p.XmlExpr, context deparseExpressionContext) {
 	switch n.Op.String() {
 	case "IS_XMLCONCAT":

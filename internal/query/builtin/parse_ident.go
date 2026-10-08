@@ -74,7 +74,7 @@ func (parts *identifierParts) advance(ctx context.Context) {
 	}
 }
 func (parts *identifierParts) space(ctx context.Context) {
-	for arrayTextSpace(parts.peek()) {
+	for isTSSpace(parts.peek()) {
 		parts.advance(ctx)
 	}
 }

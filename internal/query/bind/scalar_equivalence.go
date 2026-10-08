@@ -1,6 +1,8 @@
 package bind
 
 import (
+	"bytes"
+
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"z.gfire.dev/supersql/internal/zpgparse"
 )
@@ -60,7 +62,7 @@ func equivalentValue(field protoreflect.FieldDescriptor, a, b protoreflect.Value
 		return equivalentScopedAST(a.Message(), b.Message(), scope)
 	}
 	if field.Kind() == protoreflect.BytesKind {
-		return string(a.Bytes()) == string(b.Bytes())
+		return bytes.Equal(a.Bytes(), b.Bytes())
 	}
 	return a.Interface() == b.Interface()
 }

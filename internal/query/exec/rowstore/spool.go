@@ -222,7 +222,7 @@ func (s *Spool) AppendBatch(ctx context.Context, batch *columnar.Batch) (int, er
 		return 0, err
 	}
 	for i := range batch.Columns {
-		if !vectorLayout(&batch.Columns[i], s.layouts[i]) {
+		if !batch.Columns[i].MatchesLayout(s.layouts[i]) {
 			return 0, columnar.ErrValueLayout
 		}
 	}
@@ -243,18 +243,6 @@ func (s *Spool) AppendBatch(ctx context.Context, batch *columnar.Batch) (int, er
 		}
 	}
 	return batch.Rows(), nil
-}
-
-func vectorLayout(vector *columnar.Vector, layout model.TypeLayout) bool {
-	if vector.Type != layout.Type || len(vector.Children) != len(layout.Children) {
-		return false
-	}
-	for i := range layout.Children {
-		if !vectorLayout(&vector.Children[i], layout.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 func (s *Spool) Seal(ctx context.Context) error {

@@ -281,8 +281,6 @@ func (r *IndexJobRunner) readJob(ctx context.Context) (job Job, err error) {
 	return job, err
 }
 
-func (r *IndexJobRunner) nextAttempt() uint64 { return r.lease }
-
 func (r *IndexJobRunner) cleanup(err error) error {
 	if err != nil {
 		r.cleanupErr = errors.Join(r.cleanupErr, err)

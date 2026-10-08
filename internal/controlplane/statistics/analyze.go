@@ -340,7 +340,7 @@ func AnalyzeBundle(ctx context.Context, reader storage.SnapshotReader, encoder s
 				r.values[start+col] = v
 			}
 			r.ordinals[slot] = live
-			r.rows = min(o.SampleRows, int(min(live, uint64(o.SampleRows))))
+			r.rows = int(min(live, uint64(o.SampleRows)))
 		}
 	}
 	for i, index := range o.Indexes {

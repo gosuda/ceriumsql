@@ -64,7 +64,7 @@ func readRow(ctx context.Context, source storage.BatchCursor, batch *columnar.Ba
 			return 0, columnar.ErrInvalidBatch
 		}
 		for i := range layouts {
-			if !vectorLayout(&batch.Columns[i], layouts[i]) {
+			if !batch.Columns[i].MatchesLayout(layouts[i]) {
 				return 0, columnar.ErrValueLayout
 			}
 		}

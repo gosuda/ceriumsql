@@ -235,23 +235,11 @@ func inspect(ctx context.Context, options Options) (admission, error) {
 		return admission{}, err
 	}
 	for i, column := range a.GroupColumns {
-		if !sameLayout(a.InputLayouts[column], a.OutputLayouts[i]) {
+		if !model.TypeLayoutsEqual(a.InputLayouts[column], a.OutputLayouts[i]) {
 			return admission{}, columnar.ErrValueLayout
 		}
 	}
 	return admission{owned: a.WorkBytes - spoolPeak - remaining, child: remaining}, nil
-}
-
-func sameLayout(left, right model.TypeLayout) bool {
-	if left.Type != right.Type || len(left.Children) != len(right.Children) {
-		return false
-	}
-	for i := range left.Children {
-		if !sameLayout(left.Children[i], right.Children[i]) {
-			return false
-		}
-	}
-	return true
 }
 
 // CheckSupport validates the executable shape and replay admission without

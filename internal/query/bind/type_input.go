@@ -61,9 +61,6 @@ func (b *binder) inputValue(s *scope, text expression, target model.TypeLayout) 
 	types := []model.TypeLayout{text.typ}
 	if sig.ArgumentCount >= 2 {
 		value := int64(info.Parameter)
-		if sig.ArgumentCount == 3 {
-			value = int64(info.Parameter)
-		}
 		typ := b.primitive(sig.Arguments[1])
 		if typ.Type.Storage != model.TypeInt64 {
 			return text, missing("type input metadata arguments", text.position)

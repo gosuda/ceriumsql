@@ -67,7 +67,7 @@ func (c *cursor) consume(ctx context.Context, side Side) error {
 			return columnar.ErrInvalidBatch
 		}
 		for i := range layouts {
-			if !vectorLayout(&batch.Columns[i], layouts[i]) {
+			if !batch.Columns[i].MatchesLayout(layouts[i]) {
 				return columnar.ErrInvalidBatch
 			}
 		}

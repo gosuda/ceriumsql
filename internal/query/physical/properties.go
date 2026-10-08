@@ -102,11 +102,8 @@ func finite(values ...float64) bool {
 }
 func metadata(n NodeSpec) error {
 	c, e, m := n.Cost, n.Estimate, n.Memory
-	if !finite(c.Startup, c.Total, c.CPURows, c.CPUBatches, c.DecodeBytes, c.IndexProbes, c.VersionMerge, c.SpillReadBytes, c.SpillWriteBytes, c.ExchangeBytes, c.NetworkBytes, c.NetworkLatency) || c.Total < c.Startup {
+	if !finite(c.Startup, c.Total, c.CPURows, c.CPUBatches, c.DecodeBytes, c.IndexProbes, c.VersionMerge, c.SpillReadBytes, c.SpillWriteBytes, c.ExchangeBytes) || c.Total < c.Startup {
 		return invalid("invalid cost")
-	}
-	if c.NetworkBytes != 0 || c.NetworkLatency != 0 {
-		return invalid("local plan cannot charge remote network costs")
 	}
 	if !finite(e.Rows, e.LowerRows, e.UpperRows, e.RowBytes, e.Confidence) || e.LowerRows > e.Rows || e.UpperRows < e.Rows || e.Confidence > 1 {
 		return invalid("invalid cardinality interval")
@@ -122,7 +119,7 @@ func metadata(n NodeSpec) error {
 	return nil
 }
 
-func expectedBreak(a Algorithm) PipelineBreak {
+func ExpectedBreak(a Algorithm) PipelineBreak {
 	switch a {
 	case HashJoin:
 		return BuildRight

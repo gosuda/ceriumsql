@@ -47,7 +47,7 @@ func TestExactHistoricalFenceWaitsPastRequestedInstant(t *testing.T) {
 		}
 		// Subsequent writes cannot receive the historical barrier's timestamp.
 		go func() {
-			done <- sequencer.run(ctx, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
+			done <- sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
 				published <- timestamp
 				return nil
 			})

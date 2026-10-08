@@ -68,7 +68,7 @@ func compileTextSearch(signature Signature, options ResolveOptions) scalarKernel
 	}
 }
 
-// Rabin-Karp bounds indexing scratch independently of both operand sizes.
+// searchSubstring returns the first index >= start, or -1.
 func searchSubstring[T ~string | ~[]byte](ctx context.Context, input, needle T, start int) (int, error) {
 	width := len(needle)
 	if width == 0 {

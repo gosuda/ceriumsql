@@ -293,9 +293,6 @@ func (e *expressionCursor) Next(ctx context.Context, out *columnar.Batch) error 
 			e.selection = append(e.selection, uint32(input.Lane(row)))
 		}
 	}
-	if e.selection == nil {
-		e.selection = make([]uint32, 0)
-	}
 	publishView(out, input)
 	out.Selection = e.selection
 	return nil
