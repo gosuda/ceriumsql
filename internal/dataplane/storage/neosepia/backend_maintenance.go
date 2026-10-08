@@ -26,7 +26,14 @@ type maintenancePlan struct {
 
 type maintenancePoint uint8
 
-const maintenanceAfterCapture maintenancePoint = 1
+// Maintenance fault points name the durable publication boundaries of one
+// collection: the captured plan, the base manifest, and the state record.
+const (
+	maintenanceAfterCapture maintenancePoint = 1
+	maintenanceBeforeBase   maintenancePoint = 2
+	maintenanceAfterBase    maintenancePoint = 3
+	maintenanceAfterState   maintenancePoint = 4
+)
 
 type compactionTask struct {
 	id   string
@@ -176,10 +183,8 @@ func (backend *Backend) runMaintenance(ctx context.Context, requested *storage.O
 			err = errors.Join(err, plan.pin.Close())
 		}
 	}()
-	if backend.maintenanceFault != nil {
-		if err := backend.maintenanceFault(ctx, maintenanceAfterCapture); err != nil {
-			return err
-		}
+	if err := backend.maintenanceBoundary(ctx, maintenanceAfterCapture); err != nil {
+		return err
 	}
 	if plan.pin == nil {
 		return backend.publishEmptyCollection(ctx, watermark)
@@ -385,6 +390,15 @@ func (backend *Backend) publishEmptyCollection(ctx context.Context, boundary mod
 	return nil
 }
 
+// maintenanceBoundary reports the configured fault hook at one publication
+// boundary. A backend without a hook publishes unconditionally.
+func (backend *Backend) maintenanceBoundary(ctx context.Context, point maintenancePoint) error {
+	if backend.maintenanceFault == nil {
+		return nil
+	}
+	return backend.maintenanceFault(ctx, point)
+}
+
 func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenancePlan, compacted map[string]struct{}, replacements []preparedRun, fragments map[string]*sstFile, boundary model.Timestamp) (transferred bool, err error) {
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
@@ -412,6 +426,9 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 		Generation: generation, Position: backend.frontier.LogPosition, CommitTS: backend.frontier.CommitTS,
 		Floor: boundary, Epoch: backend.publishedEpoch, Files: descriptors, Transactions: backend.transactions,
 	}
+	if err := backend.maintenanceBoundary(ctx, maintenanceBeforeBase); err != nil {
+		return false, err
+	}
 	if err := writeRunBase(ctx, backend.directory.runs, base, backend.limits.MetadataBytes, backend.limits.IdentityBytes, backend.limits.MaxFiles); err != nil {
 		return false, err
 	}
@@ -432,6 +449,9 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 	if err := backend.runs.checkReplacement(ctx, base.Position, base.CommitTS, opened); err != nil {
 		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
 	}
+	if err := backend.maintenanceBoundary(ctx, maintenanceAfterBase); err != nil {
+		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
+	}
 	next.HistoryFloor = boundary
 	uncertain, stateErr := writeDatabaseState(ctx, backend.directory.root, next, backend.limits.MetadataBytes, backend.stateFault)
 	if stateErr != nil {
@@ -440,6 +460,13 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 			return true, errors.Join(storage.ErrCommitIndeterminate, stateErr)
 		}
 		return false, errors.Join(stateErr, backend.removeUnpublishedBase(generation))
+	}
+	if err := backend.maintenanceBoundary(ctx, maintenanceAfterState); err != nil {
+		// The durable state already names the new base while the run set still
+		// holds the previous generation, so the collection is indeterminate
+		// until a later reconcile installs the published base.
+		backend.metadataUncertain = true
+		return true, errors.Join(storage.ErrCommitIndeterminate, err)
 	}
 	publicationCtx := context.WithoutCancel(ctx)
 	openedOwned = false
@@ -513,6 +540,55 @@ func (backend *Backend) retireRecoveredWAL(ctx context.Context) error {
 		return err
 	}
 	return retireCoveredWAL(ctx, backend.directory.commits, base.Position)
+}
+
+// MaintenanceBacklog reports reclaimable work from one lock-consistent view:
+// published commit segments in commits/ and live run files. It never waits on
+// the maintenance gate.
+func (backend *Backend) MaintenanceBacklog(ctx context.Context) (walSegments, runFiles uint64, err error) {
+	backend.mu.Lock()
+	defer backend.mu.Unlock()
+	if backend.closed {
+		return 0, 0, storage.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
+	set := backend.runs
+	set.mu.Lock()
+	if set.closed {
+		set.mu.Unlock()
+		return 0, 0, storage.ErrClosed
+	}
+	runFiles = set.files
+	set.mu.Unlock()
+	directory, err := backend.directory.commits.Open(".")
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { err = errors.Join(err, directory.Close()) }()
+	for {
+		if err := ctx.Err(); err != nil {
+			return 0, 0, err
+		}
+		entries, readErr := directory.ReadDir(256)
+		for _, entry := range entries {
+			_, pending, err := commitFilePosition(entry.Name())
+			if err != nil {
+				return 0, 0, err
+			}
+			if pending {
+				continue
+			}
+			walSegments++
+		}
+		if errors.Is(readErr, io.EOF) {
+			return walSegments, runFiles, nil
+		}
+		if readErr != nil {
+			return 0, 0, readErr
+		}
+	}
 }
 
 // A durable base owns the covered decisions and transaction identities. Captured

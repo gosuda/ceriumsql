@@ -124,6 +124,9 @@ type OpenOptions struct {
 	Compaction CompactionConfig
 	// Clock is the certified time source borrowed by the database.
 	Clock clock.Clock
+	// Maintenance bounds the background reclamation loop Open starts. The zero
+	// value selects the defaults; Maintenance.Disabled stops the loop.
+	Maintenance MaintenanceConfig
 	// HistoricalReadOnly opens the database without requiring fresh certified
 	// readiness: no writes and no latest reads are accepted, only retained
 	// historical snapshots are served. The clock may be unsynchronized.
@@ -170,6 +173,7 @@ type Catalog struct {
 	policies    *schema.IndexPolicyProvider
 	lifecycle   *schema.IndexLifecycle
 	protections *schema.JobProtections
+	retention   *schema.RetentionCoordinator
 	scheduler   *schema.IndexJobScheduler
 	advisory    *locks.AdvisoryLockManager
 	native      *session.NativeCatalog
@@ -184,6 +188,11 @@ type Catalog struct {
 	workerCtx    context.Context
 	workerStop   context.CancelFunc
 	schedulerErr chan error
+
+	maintenance        MaintenanceConfig
+	maintenanceErr     chan error
+	maintenanceStarted bool
+	maintenanceLast    atomic.Pointer[error]
 
 	mu       sync.Mutex
 	closed   bool
@@ -203,6 +212,10 @@ func Open(ctx context.Context, options OpenOptions) (*Catalog, error) {
 	}
 	if clockUnavailable(options.Clock) {
 		return nil, ErrClockRequired
+	}
+	maintenance, err := normalizedMaintenance(options.Maintenance)
+	if err != nil {
+		return nil, err
 	}
 	secret, fresh, err := readFenceSecret(options.Directory)
 	if err != nil {
@@ -235,12 +248,14 @@ func Open(ctx context.Context, options OpenOptions) (*Catalog, error) {
 	}
 	database := &Catalog{
 		directory: options.Directory, clock: options.Clock, keys: keys, authority: authority, backend: backend,
-		limits:   model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 1024, MaxDepth: 64},
-		spill:    filepath.Join(options.Directory, nativeSpoolDirectory),
-		readOnly: options.HistoricalReadOnly,
+		limits:      model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 1024, MaxDepth: 64},
+		spill:       filepath.Join(options.Directory, nativeSpoolDirectory),
+		readOnly:    options.HistoricalReadOnly,
+		maintenance: maintenance,
 	}
 	database.workerCtx, database.workerStop = context.WithCancel(context.Background())
 	database.schedulerErr = make(chan error, 1)
+	database.maintenanceErr = make(chan error, 1)
 	if err := database.compose(ctx); err != nil {
 		return nil, errors.Join(err, database.closeAll())
 	}
@@ -393,6 +408,15 @@ func (database *Catalog) compose(ctx context.Context) error {
 			return err
 		}
 	}
+	// The coordinator borrows protections and the job store and starts no work
+	// of its own; the maintenance loop below is its only caller.
+	if database.retention, err = schema.NewRetentionCoordinator(schema.RetentionOptions{
+		Clock: database.clock, Backend: database.backend, Protections: database.protections,
+		Jobs: database.indexJobs, Manager: database.manager, Transaction: database.transactionOptions(),
+		MaxRetiredTargets: database.maintenance.MaxRetiredTargets,
+	}); err != nil {
+		return err
+	}
 	if database.scheduler, err = schema.NewIndexJobScheduler(ctx, schema.IndexJobSchedulerOptions{
 		Runner: schema.IndexJobRunnerOptions{
 			Manager: database.manager, Policies: database.policies, Jobs: database.indexJobs,
@@ -420,7 +444,49 @@ func (database *Catalog) compose(ctx context.Context) error {
 			database.schedulerErr <- database.scheduler.Run(database.workerCtx)
 		}()
 	}
-	return database.openCatalog(ctx)
+	if err := database.openCatalog(ctx); err != nil {
+		return err
+	}
+	if database.readOnly {
+		return nil
+	}
+	// The retention coordinator refuses to run without the durable policy, so the
+	// policy is installed before the loop starts and one code path serves both a
+	// fresh directory and a pre-existing one that predates the policy.
+	if err := database.ensureHistoryPolicy(ctx); err != nil {
+		return err
+	}
+	if !database.maintenance.Disabled {
+		database.maintenanceStarted = true
+		go func() {
+			// Close joins this loop through maintenanceErr before it releases
+			// protections, the manager and the backend.
+			database.maintenanceErr <- database.maintenanceLoop(database.workerCtx)
+		}()
+	}
+	return nil
+}
+
+// ensureHistoryPolicy installs the default durable retention policy when the
+// database has none. It commits once, so a database without a policy gains one
+// extra commit on its first Open under this version.
+func (database *Catalog) ensureHistoryPolicy(ctx context.Context) error {
+	transaction, err := database.manager.Begin(ctx, database.resolvedTransactionOptions())
+	if err != nil {
+		return err
+	}
+	err = transaction.Statement(ctx, func(statement context.Context) error {
+		if _, err := database.indexJobs.HistoryPolicy(statement, transaction); err == nil {
+			return nil
+		} else if !errors.Is(err, storage.ErrRowNotFound) {
+			return err
+		}
+		return database.indexJobs.CreateHistoryPolicy(statement, transaction, 0)
+	})
+	if err == nil {
+		_, err = transaction.Commit(ctx)
+	}
+	return errors.Join(err, transaction.Close(context.Background()))
 }
 
 // openCatalog loads the durable native catalog, bootstrapping a fresh database,
@@ -1410,6 +1476,19 @@ func (database *Catalog) closeAll() error {
 	var err error
 	if database.workerStop != nil {
 		database.workerStop()
+	}
+	if database.maintenanceStarted {
+		// The blocking receive is what guarantees no Advance or Collect is in
+		// flight when protections, the manager and the backend close.
+		runErr := <-database.maintenanceErr
+		if !errors.Is(runErr, context.Canceled) {
+			err = errors.Join(err, runErr)
+		}
+		// A fatal exit already delivered its error; only an earlier transient
+		// failure the loop recorded and continued past is still outstanding.
+		if last := database.maintenanceLast.Load(); last != nil && !errors.Is(runErr, *last) {
+			err = errors.Join(err, *last)
+		}
 	}
 	if database.scheduler != nil {
 		if database.schedulerErr != nil {
