@@ -34,10 +34,18 @@ const (
 	RewriteHooks         FeatureID = "rewrite_hooks"
 	PhysicalMaintenance  FeatureID = "physical_maintenance"
 	ServerObservability  FeatureID = "server_observability"
+	AggregateOrReplace   FeatureID = "aggregate_or_replace"
+	SessionState         FeatureID = "session_state"
 )
 
+// UnsupportedMessage names one profile exclusion in the diagnostic of every
+// rejected statement, so the manifest id and the error text cannot drift apart.
+func UnsupportedMessage(feature FeatureID) string {
+	return "feature is outside " + Profile + ": " + string(feature)
+}
+
 func unsupported(feature FeatureID, position int) error {
-	return &model.Error{Code: "0A000", Message: "feature is outside " + Profile + ": " + string(feature), FeatureID: string(feature), Position: position}
+	return &model.Error{Code: "0A000", Message: UnsupportedMessage(feature), FeatureID: string(feature), Position: position}
 }
 
 // ValidateStatementFeatures rejects syntactic exclusions before any evaluation.

@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 20 |
+| features | 22 |
 
 ## Feature dispositions
 
@@ -38,6 +38,8 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | rewrite_hooks | unsupported | 0A000 | 1 | 0 | User rewrite rules are unavailable. |
 | physical_maintenance | unsupported | 0A000 | 1 | 0 | Heap and cluster maintenance is not embedded maintenance. |
 | server_observability | unsupported | 0A000 | 1 | 0 | Server processes and physical statistics are unavailable. |
+| aggregate_or_replace | unsupported | 0A000 | 1 | 0 | Replacing an existing aggregate is unavailable. |
+| session_state | unsupported | 0A000 | 2 | 0 | Session-local sequence state cannot be discarded. |
 | required_sql | required |  | 1 | 0 | All SQL outside the fixed exclusions is required. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input. |
 
@@ -337,6 +339,39 @@ Server processes and physical statistics are unavailable.
 AST match strings:
 
 - `EXPLAIN (BUFFERS)`
+
+No resolved catalog objects.
+
+### `aggregate_or_replace`
+
+Replacing an existing aggregate is unavailable.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 2 |
+
+AST match strings:
+
+- `DefineStmt.kind = OBJECT_AGGREGATE with replace = true`
+
+No resolved catalog objects.
+
+### `session_state`
+
+Session-local sequence state cannot be discarded.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 3 |
+
+AST match strings:
+
+- `DiscardStmt.target = DISCARD_SEQUENCES`
+- `DiscardStmt.target = DISCARD_ALL sequence reset`
 
 No resolved catalog objects.
 

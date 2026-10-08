@@ -7,6 +7,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 )
 
 // SequenceCatalog borrows a pinned invocation snapshot. The owner must protect
@@ -119,9 +120,16 @@ type sequenceDiscardRuntime interface {
 	Discard(context.Context) error
 }
 
-// errSequenceDiscardUnavailable reports a missing required capability instead of
-// treating an absent session sequence provider as a successful discard.
-var errSequenceDiscardUnavailable = &model.Error{Code: "0A000", Message: "sequence session state cannot be discarded"}
+// errSequenceDiscardUnavailable reports the session_state profile exclusion when
+// the environment carries no discarding session sequence provider, instead of
+// treating an absent provider as a successful discard. The session package owns
+// the rejection because it happens after binding, and it carries the same
+// profile message and feature id as every binder-side exclusion.
+var errSequenceDiscardUnavailable = &model.Error{
+	Code:      "0A000",
+	Message:   bind.UnsupportedMessage(bind.SessionState),
+	FeatureID: string(bind.SessionState),
+}
 
 // Discard forwards to the wrapped provider so a read-only transaction keeps the
 // capability it was constructed with; the read-only wrapper never hides it.

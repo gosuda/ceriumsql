@@ -1252,7 +1252,7 @@ func bindCreateAggregate(ctx context.Context, statement *zpgparse.DefineStmt, sn
 		// CREATE OR REPLACE AGGREGATE is not a PostgreSQL CREATE AGGREGATE form;
 		// the grammar admits it for the ordered-set syntax only via CREATE
 		// AGGREGATE, so an explicit replace is a distinct operation.
-		return nil, bindError("0A000", "CREATE OR REPLACE AGGREGATE is not supported", 0)
+		return nil, unsupported(AggregateOrReplace, 0)
 	}
 	schema, err := definitionSchema(ctx, b, snapshot, parts, definitionAggregate)
 	if err != nil {

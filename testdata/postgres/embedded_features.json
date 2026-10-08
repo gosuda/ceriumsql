@@ -16675,6 +16675,51 @@
       "regression_statements": []
     },
     {
+      "id": "aggregate_or_replace",
+      "disposition": "unsupported",
+      "reason": "Replacing an existing aggregate with CREATE OR REPLACE AGGREGATE is not implemented; only the CREATE AGGREGATE form is admitted.",
+      "ast_match": [
+        "DefineStmt.kind = OBJECT_AGGREGATE with replace = true"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres/sql/create_aggregate.sql",
+          "line": 217
+        },
+        {
+          "file": "testdata/postgres/sql/create_aggregate.sql",
+          "line": 235
+        }
+      ]
+    },
+    {
+      "id": "session_state",
+      "disposition": "unsupported",
+      "reason": "Session-local sequence state cannot be discarded, so DISCARD SEQUENCES and the sequence reset of DISCARD ALL are unavailable.",
+      "ast_match": [
+        "DiscardStmt.target = DISCARD_SEQUENCES",
+        "DiscardStmt.target = DISCARD_ALL sequence reset"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres/sql/guc.sql",
+          "line": 204
+        },
+        {
+          "file": "testdata/postgres/sql/sequence.sql",
+          "line": 127
+        },
+        {
+          "file": "testdata/postgres/sql/sequence.sql",
+          "line": 263
+        }
+      ]
+    },
+    {
       "id": "required_sql",
       "disposition": "required",
       "reason": "All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations.",

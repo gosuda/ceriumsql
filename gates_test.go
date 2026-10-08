@@ -167,6 +167,9 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		{"server_observability", `SELECT current_query()`},
 		{"server_observability", `SHOW archive_mode`},
 		{"server_observability", `SET archive_mode = 'on'`},
+		{"aggregate_or_replace", `CREATE OR REPLACE AGGREGATE myavg (numeric) (stype = internal, sfunc = numeric_avg_accum, finalfunc = numeric_avg)`},
+		{"session_state", `DISCARD SEQUENCES`},
+		{"session_state", `DISCARD ALL`},
 	}
 	covered := make(map[string]bool)
 	for _, excludedStatement := range excluded {

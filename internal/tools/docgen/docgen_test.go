@@ -204,9 +204,21 @@ func TestUndocumentedSymbolFails(t *testing.T) {
 }
 
 // TestReadmeRegionSkippedWithoutMarkers documents the graceful degradation: a
-// README without the markers leaves the file untouched.
+// README without the markers leaves the file untouched. The repository README
+// carries the markers, so the case is pinned on a fixture copy with the markers
+// removed.
 func TestReadmeRegionSkippedWithoutMarkers(t *testing.T) {
-	readme, ok, err := renderReadme(repositoryGenerator(t))
+	root, _ := copyFixture(t)
+	path := filepath.Join(root, readmeName)
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read fixture README: %v", err)
+	}
+	stripped := strings.ReplaceAll(strings.ReplaceAll(string(text), readmeBegin, ""), readmeEnd, "")
+	if err := os.WriteFile(path, []byte(stripped), 0o644); err != nil {
+		t.Fatalf("strip markers: %v", err)
+	}
+	readme, ok, err := renderReadme(newGenerator(root))
 	if err != nil {
 		t.Fatalf("readme: %v", err)
 	}
