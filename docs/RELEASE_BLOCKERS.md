@@ -53,6 +53,11 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: review https://github.com/gosuda/supersql-alpha/security/dependabot; bump or dismiss each alert with a reason.
   - Verify: zero open critical/high alerts.
 
+- [ ] **Module path `z.gfire.dev/supersql` is not resolvable.**
+  - Evidence: `GOPROXY=direct go list -m z.gfire.dev/supersql@latest` fails with `lookup z.gfire.dev: no such host`; the code lives at `github.com/gosuda/supersql-alpha`. Consumers cannot `go get` the module.
+  - Fix: serve `go-import` meta for `z.gfire.dev/supersql` pointing at the release repository, or change the module path (and every import) to the hosting path.
+  - Verify: `GOPROXY=direct go list -m z.gfire.dev/supersql@<tag>` succeeds from a clean machine.
+
 ## P2
 
 - [ ] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
