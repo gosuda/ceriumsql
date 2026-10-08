@@ -5,14 +5,16 @@ import (
 	"errors"
 	"slices"
 
-	"google.golang.org/protobuf/proto"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	execution "github.com/gosuda/supersql-alpha/internal/query/exec"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"google.golang.org/protobuf/proto"
 )
 
 type ObjectCommandOptions struct {
@@ -24,7 +26,7 @@ type ObjectCommandOptions struct {
 	PolicyBytes    uint64
 	MaxDescriptors uint32
 	Constraints    *schema.IndexPolicyProvider
-	populate       func(context.Context, *bind.BoundObjectCommand) (uint64, error)
+	populate       func(context.Context, *bind.BoundObjectCommand, *DeclarationResult) (uint64, error)
 }
 
 type ObjectCommandResult struct {
@@ -165,9 +167,9 @@ func (transactions *Transactions) runObjectCommand(ctx context.Context, statemen
 		if invocation.Execution.Environment.Query == nil || invocation.Planning == nil || invocation.Execution.Catalog == nil {
 			return ExecutionResult{}, true, errors.Join(errPreparedInvocation, rejectPreparedEnvironment(invocation.Execution.Environment, nil))
 		}
-		options.populate = func(statementContext context.Context, bound *bind.BoundObjectCommand) (uint64, error) {
+		options.populate = func(statementContext context.Context, bound *bind.BoundObjectCommand, admission *DeclarationResult) (uint64, error) {
 			populationInvoked = true
-			return transactions.populateObjectCommand(statementContext, bound, node, invocation)
+			return transactions.populateObjectCommand(statementContext, bound, node, invocation, admission)
 		}
 	} else if err := rejectPreparedEnvironment(invocation.Execution.Environment, nil); err != nil {
 		return ExecutionResult{}, true, err
@@ -453,7 +455,7 @@ func objectCommandRequiresPopulation(node *zpgparse.Node) bool {
 	return false
 }
 
-func (transactions *Transactions) populateObjectCommand(ctx context.Context, bound *bind.BoundObjectCommand, node *zpgparse.Node, invocation StatementExecution) (affected uint64, err error) {
+func (transactions *Transactions) populateObjectCommand(ctx context.Context, bound *bind.BoundObjectCommand, node *zpgparse.Node, invocation StatementExecution, admission *DeclarationResult) (affected uint64, err error) {
 	environment := &invocation.Execution.Environment
 	transferred := false
 	defer func() {
@@ -486,23 +488,74 @@ func (transactions *Transactions) populateObjectCommand(ctx context.Context, bou
 	if err != nil {
 		return 0, err
 	}
-	view, err := transactions.transaction.ReadView(ctx, invocation.Execution.Dependencies)
-	if err != nil {
-		return 0, err
+	// The population insert writes a relation this statement created, which the
+	// committed catalog has not published yet. Admission already admitted that
+	// relation's mutation target, so resolve through the admission result first
+	// and fall back to the stack resolver for the committed relations a refresh
+	// rewrites.
+	if admission != nil && len(admission.targets) != 0 {
+		environment.MutationTargets = populationMutationTargets{declared: admission, fallback: environment.MutationTargets}
 	}
-	snapshot, planning, err := transactions.statementPlanning(ctx, view, environment.Builtin, invocation)
-	if err != nil {
-		return 0, errors.Join(err, view.Close())
+	// Population runs a nested INSERT ... SELECT as a statement of its own: its
+	// binding resolves the view query's relations, types, operators and routines
+	// by name through the catalog, and its planning reads the descriptors and
+	// index metadata of every relation it may scan. The public path leaves the
+	// invocation's own dependency list empty, so the object command's declared
+	// catalog read set — the same set the enclosing declaration binds against —
+	// covers the binding view, and the execution view adds the scan set the
+	// bound statement's access paths negotiate.
+	bindingDependencies := invocation.Execution.Dependencies
+	if len(bindingDependencies) == 0 && invocation.Execution.ObjectDDL != nil {
+		bindingDependencies = invocation.Execution.ObjectDDL.Dependencies
 	}
-	planning.Bind.MaterializedViewTarget = target.ID()
-	prepared, err := Prepare(ctx, statement, snapshot, planning, nil)
-	err = errors.Join(err, snapshot.Close(), view.Close())
-	if err != nil {
-		return 0, err
+	options := invocation.Execution
+	options.planningOptions = func(statementContext context.Context, view txn.ReadView, builtins builtin.ResolveOptions) (*catalog.CatalogSnapshot, PrepareOptions, error) {
+		return transactions.statementPlanning(statementContext, view, builtins, invocation)
+	}
+	execution := statementExecution{
+		bind: func(statementContext context.Context, view txn.ReadView, builtins builtin.ResolveOptions) (*bind.BoundStatement, error) {
+			snapshot, planning, err := options.planningOptions(statementContext, view, builtins)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { err = errors.Join(err, snapshot.Close()) }()
+			planning.Bind.Builtin = planning.Normalize.Builtin
+			planning.Bind.MaterializedViewTarget = target.ID()
+			return bind.Bind(statementContext, statement, snapshot, planning.Bind, nil)
+		},
+		prepareBound: func(statementContext context.Context, view txn.ReadView, builtins builtin.ResolveOptions, bound *bind.BoundStatement) (*Prepared, error) {
+			snapshot, planning, err := options.planningOptions(statementContext, view, builtins)
+			if err != nil {
+				return nil, err
+			}
+			defer func() { err = errors.Join(err, snapshot.Close()) }()
+			planning.Bind.MaterializedViewTarget = target.ID()
+			return prepareBound(statementContext, bound, planning)
+		},
+		bindingDependencies: bindingDependencies,
 	}
 	consume := func(context.Context, *Prepared, *Rows) error { return nil }
 	transferred = true
-	return runPreparedStatement(ctx, transactions, transactions.transaction, statementExecution{prepared: prepared}, invocation.Execution, consume, false)
+	return runPreparedStatement(ctx, transactions, transactions.transaction, execution, options, consume, false)
+}
+
+// populationMutationTargets resolves the mutation target of a nested population
+// statement. The declaration admitted by the enclosing object command owns the
+// relations that statement created; every other relation is committed and comes
+// from the stack resolver.
+type populationMutationTargets struct {
+	declared *DeclarationResult
+	fallback execution.MutationTargets
+}
+
+func (targets populationMutationTargets) ResolveMutationTarget(ctx context.Context, ref storage.ObjectRef) (execution.MutationTarget, error) {
+	if target, err := targets.declared.ResolveMutationTarget(ctx, ref); err == nil {
+		return target, nil
+	}
+	if targets.fallback == nil {
+		return execution.MutationTarget{}, storage.ErrInvalidTarget
+	}
+	return targets.fallback.ResolveMutationTarget(ctx, ref)
 }
 
 func objectPopulationStatement(ctx context.Context, bound *bind.BoundObjectCommand, node *zpgparse.Node, limits model.DescriptorLimits) (*model.Descriptor, *zpgparse.RawStmt, error) {
@@ -722,6 +775,7 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 				return err
 			}
 		}
+		var admission *DeclarationResult
 		var stageErr error
 		if temporaryCommand {
 			transactions.named.temporaryOptions = &options
@@ -735,7 +789,7 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 					return err
 				}
 			}
-			stageErr = transactions.stageObjectCommand(ctx, bound, options)
+			admission, stageErr = transactions.stageObjectCommandAdmission(ctx, bound, options)
 		}
 		if stageErr != nil {
 			return stageErr
@@ -744,7 +798,7 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 			if options.populate == nil {
 				return errPreparedInvocation
 			}
-			result.RowsAffected, stageErr = options.populate(ctx, bound)
+			result.RowsAffected, stageErr = options.populate(ctx, bound, admission)
 			return stageErr
 		}
 		return nil
@@ -972,22 +1026,27 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 }
 
 func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound *bind.BoundObjectCommand, options ObjectCommandOptions) error {
+	_, err := transactions.stageObjectCommandAdmission(ctx, bound, options)
+	return err
+}
+
+// stageObjectCommandAdmission stages one object command and reports the
+// declaration admission result, which owns the mutation targets of the
+// relations the command created.
+func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Context, bound *bind.BoundObjectCommand, options ObjectCommandOptions) (*DeclarationResult, error) {
 	if bound == nil {
-		return errPreparedInvocation
+		return nil, errPreparedInvocation
 	}
 	store := transactions.sequences.config.Catalog
 	if declaration, ok := bound.Declaration(); ok && objectDeclarationNeedsAdmission(bound) {
 		retired := objectUpdateRetirements(bound.Updates())
 		if err := transactions.acquireObjectRetirement(ctx, retired); err != nil {
-			return err
+			return nil, err
 		}
 		columns := options.Columns
 		columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
 		columns.Temporal = transactions.temporal
-		if _, err := StageDeclaration(ctx, transactions.transaction, declaration, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}); err != nil {
-			return err
-		}
-		return nil
+		return StageDeclaration(ctx, transactions.transaction, declaration, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
 	}
 	dependencies := slicesCloneReadDependencies(options.Dependencies)
 	for _, dependency := range bound.Dependencies() {
@@ -996,7 +1055,7 @@ func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound 
 	for _, descriptor := range bound.Creates() {
 		reads, err := store.CreateDependencies(ctx, descriptor)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		dependencies = append(dependencies, reads...)
 	}
@@ -1008,17 +1067,17 @@ func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound 
 	}
 	plannedDrops, err := transactions.planObjectDrops(ctx, dependencies, bound, options.MaxDescriptors)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	retired := append(objectUpdateRetirements(bound.Updates()), objectDescriptorRetirements(plannedDrops)...)
 	retirementID, err := transactions.prepareObjectRetirement(ctx, retired)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if retirementID != 0 {
 		dependency, err := transactions.sequences.config.Identities.RetirementDependency(retirementID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		dependencies = append(dependencies, dependency)
 	}
@@ -1027,12 +1086,13 @@ func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound 
 	}
 	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
 	if err != nil {
-		return errors.Join(err, view.Close())
+		return nil, errors.Join(err, view.Close())
 	}
+	var admission *DeclarationResult
 	err = func() error {
 		for _, dependency := range bound.Dependencies() {
 			published, err := snapshot.Descriptor(ctx, dependency.Object)
@@ -1072,16 +1132,18 @@ func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound 
 			columns := options.Columns
 			columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
 			columns.Temporal = transactions.temporal
-			if _, err := admitDeclaration(ctx, transactions.transaction, snapshot, overlay, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}); err != nil {
+			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, overlay, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+			if err != nil {
 				return err
 			}
+			admission = admitted
 		}
 		if retirementID != 0 {
 			return transactions.sequences.config.Identities.StageRetirements(ctx, transactions.transaction, retirementID, retired)
 		}
 		return nil
 	}()
-	return errors.Join(err, snapshot.Close(), view.Close())
+	return admission, errors.Join(err, snapshot.Close(), view.Close())
 }
 
 func objectDeclarationNeedsAdmission(bound *bind.BoundObjectCommand) bool {

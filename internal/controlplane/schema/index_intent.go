@@ -85,7 +85,7 @@ func (l *IndexLifecycle) CreateIntent(ctx context.Context, transaction *txn.Tran
 		descriptor := base.Descriptor
 		identity := descriptor.Physical()
 		current := storage.ObjectRef{ObjectID: descriptor.ID(), Generation: identity.Generation, DescriptorVersion: descriptor.Version(), EncodingVersion: identity.EncodingVersion}
-		if descriptor.Kind() != model.ObjectTable || descriptor.State() != model.StatePublic || current != table || job.SourceVersion != descriptor.Version() {
+		if !tableShapedKind(descriptor.Kind()) || descriptor.State() != model.StatePublic || current != table || job.SourceVersion != descriptor.Version() {
 			return catalog.ErrDescriptorChanged
 		}
 		change, err := l.catalog.Create(operation, snapshot, index)

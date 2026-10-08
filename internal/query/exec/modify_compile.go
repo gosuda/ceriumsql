@@ -99,7 +99,7 @@ func (c *invocation) modify(id physical.NodeID, node physical.NodeSpec, children
 	var primaryKey []model.KeyElement
 	switch relation.ModifyTarget {
 	case ir.PhysicalModifyTarget, ir.AutomaticViewModifyTarget:
-		if spec.Name.Kind != model.ObjectTable || spec.Table == nil {
+		if spec.Name.Kind != model.ObjectTable && spec.Name.Kind != model.ObjectMaterializedView || spec.Table == nil {
 			return nil, ErrInvalid
 		}
 		columns, primaryKey = spec.Table.Columns, spec.Table.PrimaryKey

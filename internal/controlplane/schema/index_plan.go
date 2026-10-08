@@ -111,7 +111,7 @@ func NewIndexPlan(ctx context.Context, table, index *model.Descriptor, encoder s
 	if table == nil || index == nil {
 		return nil, invalidIndexPlan()
 	}
-	wrongKinds := table.Kind() != model.ObjectTable || index.Kind() != model.ObjectIndex
+	wrongKinds := !tableShapedKind(table.Kind()) || index.Kind() != model.ObjectIndex
 	if wrongKinds || table.State() != model.StatePublic || index.ID() == table.ID() {
 		return nil, invalidIndexPlan()
 	}

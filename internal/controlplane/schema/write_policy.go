@@ -99,7 +99,7 @@ func validateMutationDescriptor(descriptor *model.Descriptor, target storage.Obj
 		return errMutationDescriptorChanged
 	}
 	switch descriptor.Kind() {
-	case model.ObjectTable:
+	case model.ObjectTable, model.ObjectMaterializedView:
 		if descriptor.State() != model.StatePublic {
 			return errMutationDescriptorChanged
 		}

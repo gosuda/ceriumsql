@@ -39,6 +39,13 @@ type indexBinding struct {
 	ownerIDs    [1]model.ColumnID
 }
 
+// tableShapedKind reports whether a descriptor kind owns a table-shaped
+// physical relation whose rows index maintenance can bind to: an ordinary
+// table, or the backing table of a materialized view.
+func tableShapedKind(kind model.ObjectKind) bool {
+	return kind == model.ObjectTable || kind == model.ObjectMaterializedView
+}
+
 func NewIndexSet(ctx context.Context, table *model.Descriptor, plans []*IndexPlan, limits IndexLimits) (*IndexSet, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -46,7 +53,7 @@ func NewIndexSet(ctx context.Context, table *model.Descriptor, plans []*IndexPla
 	if limits.MetadataBytes == 0 || limits.EntryBytes == 0 || limits.MaxColumns <= 0 {
 		return nil, errIndexSetLimit
 	}
-	if table == nil || table.Kind() != model.ObjectTable || table.State() != model.StatePublic {
+	if table == nil || !tableShapedKind(table.Kind()) || table.State() != model.StatePublic {
 		return nil, errIndexSetDescriptor
 	}
 	physical := table.Physical()
@@ -217,7 +224,7 @@ func (s *IndexSet) ValidateDescriptor(ctx context.Context, table *model.Descript
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if s == nil || table == nil || table.Kind() != model.ObjectTable || table.State() != model.StatePublic {
+	if s == nil || table == nil || !tableShapedKind(table.Kind()) || table.State() != model.StatePublic {
 		return errIndexSetDescriptor
 	}
 	physical := table.Physical()

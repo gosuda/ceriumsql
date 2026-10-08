@@ -248,7 +248,7 @@ func (l *IndexLifecycle) catalogChanges(ctx context.Context, transaction *txn.Tr
 	if err != nil {
 		return changes, errors.Join(catalog.ErrDescriptorChanged, err)
 	}
-	if table.Descriptor.Kind() != model.ObjectTable || table.Descriptor.State() != model.StatePublic || index.Descriptor.Kind() != model.ObjectIndex || lifecycleTarget(table.Descriptor) != change.Table {
+	if !tableShapedKind(table.Descriptor.Kind()) || table.Descriptor.State() != model.StatePublic || index.Descriptor.Kind() != model.ObjectIndex || lifecycleTarget(table.Descriptor) != change.Table {
 		return changes, catalog.ErrDescriptorChanged
 	}
 	if change.Next.State == JobPublic && lifecycleTarget(index.Descriptor) != change.Validation.index {

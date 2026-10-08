@@ -60,7 +60,7 @@ func (s *IndexSet) backfillChunk(ctx context.Context, transaction txn.MutationAp
 	}
 	physical := s.table.Physical()
 	target := storage.ObjectRef{ObjectID: s.table.ID(), Generation: physical.Generation, DescriptorVersion: s.table.Version(), EncodingVersion: physical.EncodingVersion}
-	invalidTable := s.table.Kind() != model.ObjectTable || s.table.State() != model.StatePublic
+	invalidTable := !tableShapedKind(s.table.Kind()) || s.table.State() != model.StatePublic
 	wrongTarget := s.target != target || s.target.ObjectID != current.TableID
 	wrongPlan := binding.plan.tableID != current.TableID || binding.plan.tableVersion != s.target.DescriptorVersion
 	if invalidTable || wrongTarget || wrongPlan {

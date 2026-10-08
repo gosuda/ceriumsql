@@ -294,7 +294,7 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 	if err != nil {
 		return IndexWritePolicy{}, err
 	}
-	if table.Descriptor == nil || table.Descriptor.Kind() != model.ObjectTable || table.Descriptor.State() != model.StatePublic {
+	if table.Descriptor == nil || !tableShapedKind(table.Descriptor.Kind()) || table.Descriptor.State() != model.StatePublic {
 		return IndexWritePolicy{}, errMutationDescriptorChanged
 	}
 	physical := table.Descriptor.Physical()

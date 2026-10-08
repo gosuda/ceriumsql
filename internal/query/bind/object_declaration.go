@@ -37,11 +37,11 @@ func (c *BoundObjectCommand) Dependencies() []model.Dependency {
 	return slices.Clone(c.dependencies)
 }
 func (c *BoundObjectCommand) Validations() []model.ObjectID { return slices.Clone(c.validations) }
-func (c *BoundObjectCommand) Warnings() []model.Error { return slices.Clone(c.warnings) }
-func (c *BoundObjectCommand) CommandTag() string      { return c.tag }
-func (c *BoundObjectCommand) Cascade() bool           { return c.cascade }
-func (c *BoundObjectCommand) Query() *BoundStatement  { return c.query }
-func (c *BoundObjectCommand) Populate() bool           { return c.populate }
+func (c *BoundObjectCommand) Warnings() []model.Error       { return slices.Clone(c.warnings) }
+func (c *BoundObjectCommand) CommandTag() string            { return c.tag }
+func (c *BoundObjectCommand) Cascade() bool                 { return c.cascade }
+func (c *BoundObjectCommand) Query() *BoundStatement        { return c.query }
+func (c *BoundObjectCommand) Populate() bool                { return c.populate }
 func (c *BoundObjectCommand) Declaration() (*BoundDeclaration, bool) {
 	if c == nil || len(c.drops) != 0 {
 		return nil, false
@@ -483,6 +483,11 @@ func bindCreateTableAs(ctx context.Context, statement *zpgparse.CreateTableAsStm
 		view.Persistence = persistence
 		view.Populated = !into.SkipData
 		view.RowType = rowTypeID
+		// A materialized view stores rows in its own backing table, so it is
+		// never automatically updatable: the automatic-update mapping bound for
+		// the view definition (and rejected by descriptor validation on a
+		// materialized view) is dropped here.
+		view.Automatic = nil
 		definition = view
 	}
 	descriptor, err := model.NewDescriptor(ctx, model.DescriptorSpec{ID: id, OID: oid, Name: model.NamespaceName{Parent: parent.ID(), Kind: kind, Name: name}, Version: 1, State: model.StatePublic, Physical: options.Physical, Dependencies: b.dependencies, Table: table, View: definition}, options.Descriptors)
@@ -734,17 +739,17 @@ func objectKinds(kind zpgparse.ObjectType) []model.ObjectKind {
 
 func objectCommandTag(prefix string, kind zpgparse.ObjectType) string {
 	name := map[zpgparse.ObjectType]string{
-		zpgparse.ObjectType_OBJECT_SCHEMA: "SCHEMA",
-		zpgparse.ObjectType_OBJECT_TABLE: "TABLE",
-		zpgparse.ObjectType_OBJECT_INDEX: "INDEX",
-		zpgparse.ObjectType_OBJECT_SEQUENCE: "SEQUENCE",
-		zpgparse.ObjectType_OBJECT_VIEW: "VIEW",
-		zpgparse.ObjectType_OBJECT_MATVIEW: "MATERIALIZED VIEW",
-		zpgparse.ObjectType_OBJECT_COLUMN: "TABLE",
-		zpgparse.ObjectType_OBJECT_FUNCTION: "FUNCTION",
+		zpgparse.ObjectType_OBJECT_SCHEMA:    "SCHEMA",
+		zpgparse.ObjectType_OBJECT_TABLE:     "TABLE",
+		zpgparse.ObjectType_OBJECT_INDEX:     "INDEX",
+		zpgparse.ObjectType_OBJECT_SEQUENCE:  "SEQUENCE",
+		zpgparse.ObjectType_OBJECT_VIEW:      "VIEW",
+		zpgparse.ObjectType_OBJECT_MATVIEW:   "MATERIALIZED VIEW",
+		zpgparse.ObjectType_OBJECT_COLUMN:    "TABLE",
+		zpgparse.ObjectType_OBJECT_FUNCTION:  "FUNCTION",
 		zpgparse.ObjectType_OBJECT_PROCEDURE: "PROCEDURE",
-		zpgparse.ObjectType_OBJECT_ROUTINE: "ROUTINE",
-		zpgparse.ObjectType_OBJECT_TRIGGER: "TRIGGER",
+		zpgparse.ObjectType_OBJECT_ROUTINE:   "ROUTINE",
+		zpgparse.ObjectType_OBJECT_TRIGGER:   "TRIGGER",
 	}[kind]
 	return prefix + " " + name
 }
@@ -1015,7 +1020,9 @@ func bindRenameColumn(ctx context.Context, b *binder, statement *zpgparse.Rename
 	}
 	next, err := nextObjectDescriptor(ctx, base, options, func(spec *model.DescriptorSpec) error {
 		rename := func(columns []model.ColumnDescriptor) error {
-			index := slices.IndexFunc(columns, func(column model.ColumnDescriptor) bool { return column.Name == statement.Subname && !column.SystemIdentity })
+			index := slices.IndexFunc(columns, func(column model.ColumnDescriptor) bool {
+				return column.Name == statement.Subname && !column.SystemIdentity
+			})
 			if index < 0 {
 				return bindError("42703", "column does not exist", 0)
 			}

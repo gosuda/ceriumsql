@@ -115,6 +115,25 @@ func (b *binder) resolveTableRange(node *zpgparse.RangeVar) (*model.Descriptor, 
 	return descriptor, err
 }
 
+// resolveIndexRoot resolves a CREATE INDEX target. A materialized view is a
+// valid index root, so it resolves here and the ordinary CREATE INDEX path
+// applies the relation-kind gate; the partition planner declines a root that is
+// not a partitioned table.
+func (b *binder) resolveIndexRoot(node *zpgparse.RangeVar) (*model.Descriptor, error) {
+	if node == nil || node.Catalogname != "" || node.Relname == "" {
+		return nil, bindError("42601", "invalid table reference", 0)
+	}
+	parts := []string{node.Relname}
+	if node.Schemaname != "" {
+		parts = []string{node.Schemaname, node.Relname}
+	}
+	descriptor, _, err := resolveNamespaceObject(b.ctx, b.catalog, b.options.SearchPath, parts, []model.ObjectKind{model.ObjectTable, model.ObjectMaterializedView}, "42P01", int(node.Location)+1)
+	if err == nil {
+		b.dependency(descriptor, 0)
+	}
+	return descriptor, err
+}
+
 func (b *binder) bindAttachInheritance(ctx context.Context, child, parent *model.Descriptor, rawBound *zpgparse.PartitionBoundSpec, snapshot CatalogSnapshot, options CreateDeclarationOptions, tag string) (*BoundObjectCommand, error) {
 	if child.ID() == parent.ID() {
 		return nil, bindError("42P17", "table cannot inherit from itself", 0)

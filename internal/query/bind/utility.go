@@ -150,7 +150,10 @@ func (b *binder) modificationTarget(n *zpgparse.RangeVar) (mutationTarget, error
 		return mutationTarget{}, err
 	}
 	var table *model.TableMetadata
-	view := spec.View != nil
+	// A materialized view stores its rows in its own backing table, so it is a
+	// physical modification target like a table: only a plain view routes
+	// through the automatic-update mapping or INSTEAD OF triggers.
+	view := spec.Table == nil && spec.View != nil
 	switch {
 	case spec.Table != nil:
 		table = spec.Table

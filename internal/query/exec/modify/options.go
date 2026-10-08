@@ -623,7 +623,7 @@ func preflight(spec model.DescriptorSpec, target ir.ModifyTargetKind, operation 
 		}
 		return nil
 	}
-	if !physicalMutationTarget(target) || spec.Name.Kind != model.ObjectTable || spec.Table == nil {
+	if !physicalMutationTarget(target) || spec.Name.Kind != model.ObjectTable && spec.Name.Kind != model.ObjectMaterializedView || spec.Table == nil {
 		return ErrUnsupported
 	}
 	table := spec.Table

@@ -281,9 +281,15 @@ func BindCreatePartitionIndex(ctx context.Context, statement *zpgparse.IndexStmt
 	if err != nil {
 		return nil, true, err
 	}
-	root, err := b.resolveTableRange(statement.Relation)
+	root, err := b.resolveIndexRoot(statement.Relation)
 	if err != nil {
 		return nil, true, err
+	}
+	// Only a partitioned table has index partitions to plan. A materialized
+	// view resolves here so that the ordinary CREATE INDEX path decides
+	// whether it can be indexed; it has no partition strategy.
+	if root.Kind() != model.ObjectTable {
+		return nil, false, nil
 	}
 	rootTable, ok := root.Table()
 	if !ok {

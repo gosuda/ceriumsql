@@ -83,7 +83,7 @@ func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storag
 	if err := validateMutationDescriptor(descriptor, target); err != nil {
 		return nil, err
 	}
-	if descriptor.Kind() == model.ObjectTable {
+	if tableShapedKind(descriptor.Kind()) {
 		return p.tableNormalizer(ctx, snapshot, descriptor)
 	}
 	spec, err := descriptor.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: p.limits.MaxColumns, MaxDepth: 64})

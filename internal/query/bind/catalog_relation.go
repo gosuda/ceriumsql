@@ -158,6 +158,14 @@ func (b *binder) descriptorRelation(descriptor, namespace *model.Descriptor, nod
 		named.lockTargets = slices.Clone(named.namespaces)
 		return named, nil
 	}
+	if descriptor.Kind() == model.ObjectMaterializedView {
+		if spec.View == nil || spec.Table == nil {
+			return relation{}, model.ErrInvalidDescriptor
+		}
+		if !spec.View.Populated {
+			return relation{}, &model.Error{Code: "55000", Message: `materialized view "` + node.Relname + `" has not been populated`, Hint: "Use the REFRESH MATERIALIZED VIEW command.", Position: position}
+		}
+	}
 	if spec.Table == nil {
 		return relation{}, missing("materialized-view scan", position)
 	}

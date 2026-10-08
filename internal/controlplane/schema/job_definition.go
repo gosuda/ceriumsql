@@ -79,7 +79,7 @@ func validateJobDefinition(ctx context.Context, job Job, definition JobDefinitio
 	if definition.JobID != job.ID || definition.SourceTable == nil || definition.TargetTable == nil {
 		return errJobDefinition
 	}
-	if definition.SourceTable.ID() != job.TableID || definition.TargetTable.ID() != job.TableID || definition.SourceTable.Kind() != model.ObjectTable || definition.TargetTable.Kind() != model.ObjectTable {
+	if definition.SourceTable.ID() != job.TableID || definition.TargetTable.ID() != job.TableID || !tableShapedKind(definition.SourceTable.Kind()) || !tableShapedKind(definition.TargetTable.Kind()) {
 		return errJobDefinition
 	}
 	if definition.SourceTable.Version() != job.SourceVersion || definition.TargetTable.Version() != job.TargetVersion || definition.SourceTable.State() != model.StatePublic || definition.TargetTable.State() != model.StatePublic {
