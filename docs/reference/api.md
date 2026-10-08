@@ -404,6 +404,7 @@ type Outcome struct {
 	Committed	bool
 	Columns		[]Column
 	Rows		[][]model.Value
+	// contains filtered or unexported fields
 }
 ```
 

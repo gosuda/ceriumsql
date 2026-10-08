@@ -73,7 +73,7 @@ A database directory contains:
 
 | Magic | Location |
 | --- | --- |
-| `NSBASE02` | internal/dataplane/storage/neosepia/base_manifest.go:479 |
+| `NSBASE02` | internal/dataplane/storage/neosepia/base_manifest.go:475 |
 | `NSSST002` | internal/dataplane/storage/neosepia/sst_read.go:72 |
 
 ## Recovery order

@@ -598,8 +598,8 @@ No resolved catalog objects.
 | Location | Message |
 | --- | --- |
 | connector.go:188 | `model.Error{Code: "0A000"}` |
-| connector.go:653 | `model.Error{Code: "0A000"}` |
-| internal/controlplane/catalog/type_service.go:1002 | `model.Error{Code: "0A000"}` |
+| connector.go:659 | `model.Error{Code: "0A000"}` |
+| internal/controlplane/catalog/type_service.go:1003 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:27 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/aggregate_invocation.go:205 | `ordered-set aggregates cannot be used as window functions` |
@@ -628,36 +628,36 @@ No resolved catalog objects.
 | internal/query/bind/function_window.go:413 | `` |
 | internal/query/bind/function_window.go:417 | `` |
 | internal/query/bind/index.go:71 | `cross-database reference is not supported` |
-| internal/query/bind/index_expression.go:344 | `domain CHECK type identity changed` |
-| internal/query/bind/index_expression.go:347 | `row expression relation identity changed` |
-| internal/query/bind/index_expression.go:401 | `index expression dependency resolution changed` |
-| internal/query/bind/index_expression.go:405 | `index expression dependency resolution changed` |
-| internal/query/bind/index_expression.go:413 | `index expression semantic resolution changed` |
-| internal/query/bind/index_expression.go:630 | `domain CHECK type identity changed` |
-| internal/query/bind/index_expression.go:635 | `row expression relation identity changed` |
-| internal/query/bind/index_expression.go:674 | `index expression column type dependency changed` |
+| internal/query/bind/index_expression.go:345 | `domain CHECK type identity changed` |
+| internal/query/bind/index_expression.go:348 | `row expression relation identity changed` |
+| internal/query/bind/index_expression.go:402 | `index expression dependency resolution changed` |
+| internal/query/bind/index_expression.go:406 | `index expression dependency resolution changed` |
+| internal/query/bind/index_expression.go:414 | `index expression semantic resolution changed` |
+| internal/query/bind/index_expression.go:631 | `domain CHECK type identity changed` |
+| internal/query/bind/index_expression.go:636 | `row expression relation identity changed` |
+| internal/query/bind/index_expression.go:675 | `index expression column type dependency changed` |
 | internal/query/bind/index_expression_encoding.go:82 | `index expression uses a different timezone data revision` |
 | internal/query/bind/indirection.go:14 | `row expansion via * is not supported here` |
 | internal/query/bind/native_rows.go:247 | `could not determine row type for set-returning function` |
 | internal/query/bind/object_declaration.go:198 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/object_declaration.go:352 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/ordinary_alter.go:531 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/ordinary_alter.go:589 | `statistics target can only be set for an index expression` |
+| internal/query/bind/ordinary_alter.go:534 | `WITH CHECK OPTION is supported only on automatically updatable views` |
+| internal/query/bind/ordinary_alter.go:592 | `statistics target can only be set for an index expression` |
 | internal/query/bind/ordinary_reindex.go:220 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
-| internal/query/bind/partition_alter.go:146 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
-| internal/query/bind/partition_alter.go:157 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
-| internal/query/bind/partition_alter.go:656 | `CONCURRENTLY requires DETACH PARTITION` |
+| internal/query/bind/partition_alter.go:165 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
+| internal/query/bind/partition_alter.go:176 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
+| internal/query/bind/partition_alter.go:671 | `CONCURRENTLY requires DETACH PARTITION` |
 | internal/query/bind/partition_declaration.go:115 | `HASH partitioning does not support a default partition` |
 | internal/query/bind/partition_declaration.go:361 | `unique constraint on partitioned table must include all partitioning columns` |
 | internal/query/bind/partition_declaration.go:38 | `LIST partitioning requires exactly one key` |
-| internal/query/bind/partition_index.go:448 | `unique index on partitioned table must include every partition key column` |
+| internal/query/bind/partition_index.go:454 | `unique index on partitioned table must include every partition key column` |
 | internal/query/bind/partition_reindex.go:87 | `concurrent partition reindex does not support exclusion indexes` |
 | internal/query/bind/project_set.go:40 | `aggregate function calls cannot contain set-returning function calls` |
 | internal/query/bind/project_set.go:43 | `window function calls cannot contain set-returning function calls` |
 | internal/query/bind/project_set.go:46 | `` |
 | internal/query/bind/project_set.go:49 | `set-returning functions are not allowed in this context` |
-| internal/query/bind/relation.go:164 | `` |
-| internal/query/bind/relation.go:197 | `view dependency version changed` |
+| internal/query/bind/relation.go:165 | `` |
+| internal/query/bind/relation.go:198 | `view dependency version changed` |
 | internal/query/bind/routine.go:96 | `routine body dependency changed during binding` |
 | internal/query/bind/routine_default_reference.go:115 | `routine default requires its catalog snapshot` |
 | internal/query/bind/routine_default_reference.go:122 | `routine default dependency is not public` |
@@ -674,13 +674,13 @@ No resolved catalog objects.
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |
-| internal/query/bind/select_recursive.go:31 | `with a SEARCH or CYCLE clause, the left side of the UNION must be a SELECT` |
+| internal/query/bind/select_recursive.go:32 | `with a SEARCH or CYCLE clause, the left side of the UNION must be a SELECT` |
 | internal/query/bind/select_set.go:127 | `WITH clause containing a data-modifying statement must be at the top level` |
 | internal/query/bind/sequence_identity_owner.go:22 | `cannot change ownership of identity sequence` |
-| internal/query/bind/sqljson.go:500 | `JSON FORMAT ENCODING requires bytea input` |
+| internal/query/bind/sqljson.go:501 | `JSON FORMAT ENCODING requires bytea input` |
 | internal/query/bind/statistics_declaration.go:255 | `unsupported statistics kind` |
-| internal/query/bind/statistics_declaration.go:522 | `DROP STATISTICS CONCURRENTLY is not supported` |
-| internal/query/bind/statistics_declaration.go:659 | `unsupported ANALYZE option` |
+| internal/query/bind/statistics_declaration.go:523 | `DROP STATISTICS CONCURRENTLY is not supported` |
+| internal/query/bind/statistics_declaration.go:660 | `unsupported ANALYZE option` |
 | internal/query/bind/statistics_declaration.go:71 | `CREATE STATISTICS requires one ordinary table` |
 | internal/query/bind/subquery_compare.go:45 | `cannot compare rows of zero length` |
 | internal/query/bind/subquery_compare.go:80 | `row comparison operators must belong to compatible btree families` |
@@ -689,12 +689,12 @@ No resolved catalog objects.
 | internal/query/bind/text_search_declaration.go:487 | `external text search stop-word files are unavailable` |
 | internal/query/bind/text_search_declaration.go:502 | `external text search stop-word files are unavailable` |
 | internal/query/bind/text_search_declaration.go:542 | `unsupported native text search dictionary template` |
-| internal/query/bind/text_search_declaration.go:700 | `only the native default text search parser is supported` |
-| internal/query/bind/text_search_declaration.go:820 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
-| internal/query/bind/trigger.go:476 | `trigger WHEN condition cannot contain a subquery` |
-| internal/query/bind/type_declaration.go:1321 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1358 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1370 | `unsupported ALTER TYPE attribute command` |
+| internal/query/bind/text_search_declaration.go:702 | `only the native default text search parser is supported` |
+| internal/query/bind/text_search_declaration.go:822 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
+| internal/query/bind/trigger.go:441 | `trigger WHEN condition cannot contain a subquery` |
+| internal/query/bind/type_declaration.go:1325 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1362 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1374 | `unsupported ALTER TYPE attribute command` |
 | internal/query/bind/type_declaration.go:260 | `only shell CREATE TYPE declarations are supported` |
 | internal/query/bind/type_declaration.go:370 | `serial is not valid for a composite attribute` |
 | internal/query/bind/type_declaration.go:575 | `domain constraints cannot be DEFERRABLE` |
@@ -711,9 +711,9 @@ No resolved catalog objects.
 | internal/query/exec/modify/options.go:162 | `model.Error{Code: "0A000"}` |
 | internal/query/session/execute_prepared.go:31 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:341 | `model.Error{Code: "0A000"}` |
-| internal/query/session/prepare.go:101 | `model.Error{Code: "0A000"}` |
-| internal/query/session/prepare.go:99 | `model.Error{Code: "0A000"}` |
+| internal/query/session/prepare.go:105 | `model.Error{Code: "0A000"}` |
+| internal/query/session/prepare.go:107 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:124 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
-| open.go:875 | `model.Error{Code: "0A000"}` |
+| open.go:885 | `model.Error{Code: "0A000"}` |
 

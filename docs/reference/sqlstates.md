@@ -17,7 +17,7 @@
 | 22000 | 22 | data exception | 8 | internal/query/builtin/array_push.go:17 | sqlError call |
 | 22001 | 22 | data exception | 4 | internal/query/builtin/bit_string.go:183 | sqlError call |
 | 22003 | 22 | data exception | 112 | internal/controlplane/schema/identity.go:132 | bindError call, model.Error Code field, sqlError call |
-| 22004 | 22 | data exception | 26 | internal/query/builtin/aggregate_collection_scalar.go:164 | model.Error Code field, sqlError call |
+| 22004 | 22 | data exception | 26 | internal/query/builtin/aggregate_collection_scalar.go:89 | model.Error Code field, sqlError call |
 | 22005 | 22 | data exception | 1 | internal/query/procedural/execute.go:1487 | sqlError call |
 | 22007 | 22 | data exception | 4 | internal/query/builtin/interval_input.go:51 | sqlError call |
 | 22008 | 22 | data exception | 93 | internal/query/builtin/date.go:105 | sqlError call |
@@ -28,7 +28,7 @@
 | 22012 | 22 | data exception | 7 | internal/query/builtin/float.go:57 | sqlError call |
 | 22013 | 22 | data exception | 10 | internal/query/builtin/in_range.go:129 | model.Error Code field, sqlError call |
 | 22014 | 22 | data exception | 1 | internal/query/exec/window/functions.go:82 | model.Error Code field |
-| 22015 | 22 | data exception | 5 | internal/query/builtin/aggregate_internal_scalar.go:370 | sqlError call |
+| 22015 | 22 | data exception | 5 | internal/query/builtin/aggregate_internal_scalar.go:200 | sqlError call |
 | 22016 | 22 | data exception | 1 | internal/query/exec/window/functions.go:148 | model.Error Code field |
 | 2201B | 22 | data exception | 1 | internal/query/builtin/regexp_engine.go:1131 | sqlError call |
 | 2201E | 22 | data exception | 4 | internal/query/builtin/float_math.go:147 | sqlError call |
@@ -38,22 +38,22 @@
 | 22023 | 22 | data exception | 498 | internal/controlplane/catalog/object_service.go:29 | bindError call, model.Error Code field, sqlError call |
 | 22025 | 22 | data exception | 5 | internal/query/builtin/like.go:135 | sqlError call |
 | 22026 | 22 | data exception | 3 | internal/query/builtin/bit_string.go:185 | sqlError call |
-| 2202E | 22 | data exception | 65 | internal/query/builtin/aggregate_collection_scalar.go:127 | model.Error Code field, sqlError call |
+| 2202E | 22 | data exception | 65 | internal/query/builtin/aggregate_collection_scalar.go:72 | model.Error Code field, sqlError call |
 | 2202H | 22 | data exception | 2 | internal/query/exec/sample.go:104 | model.Error Code field |
-| 22030 | 22 | data exception | 3 | internal/query/builtin/aggregate_collection_scalar.go:188 | model.Error Code field, sqlError call |
-| 22031 | 22 | data exception | 9 | internal/query/builtin/jsonpath_execute.go:1137 | sqlError call |
-| 22033 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:450 | sqlError call |
+| 22030 | 22 | data exception | 3 | internal/query/builtin/aggregate_collection_scalar.go:92 | model.Error Code field, sqlError call |
+| 22031 | 22 | data exception | 9 | internal/query/builtin/jsonpath_execute.go:735 | sqlError call |
+| 22033 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:364 | sqlError call |
 | 22035 | 22 | data exception | 2 | internal/query/builtin/sqljson.go:520 | sqlError call |
-| 22036 | 22 | data exception | 4 | internal/query/builtin/jsonpath_execute.go:1001 | sqlError call |
+| 22036 | 22 | data exception | 4 | internal/query/builtin/jsonpath_execute.go:602 | sqlError call |
 | 22037 | 22 | data exception | 2 | internal/query/builtin/sqljson.go:387 | sqlError call |
-| 22038 | 22 | data exception | 11 | internal/query/builtin/jsonpath_execute.go:578 | sqlError call |
-| 22039 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:347 | sqlError call |
-| 2203A | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:318 | sqlError call |
-| 2203C | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:1397 | sqlError call |
-| 2203F | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:1128 | sqlError call |
-| 22P02 | 22 | data exception | 33 | internal/query/bind/type_declaration.go:1040 | bindError call, model.Error Code field, sqlError call |
+| 22038 | 22 | data exception | 11 | internal/query/builtin/jsonpath_execute.go:430 | sqlError call |
+| 22039 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:308 | sqlError call |
+| 2203A | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:287 | sqlError call |
+| 2203C | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:279 | sqlError call |
+| 2203F | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:729 | sqlError call |
+| 22P02 | 22 | data exception | 33 | internal/query/bind/type_declaration.go:1044 | bindError call, model.Error Code field, sqlError call |
 | 22P03 | 22 | data exception | 55 | internal/query/builtin/bit_string_value.go:24 | sqlError call |
-| 22P04 | 22 | data exception | 12 | internal/query/copy/source.go:188 | sqlError call |
+| 22P04 | 22 | data exception | 12 | internal/query/copy/source.go:189 | sqlError call |
 | 22P05 | 22 | data exception | 3 | internal/query/builtin/json_string.go:124 | sqlError call |
 | 23502 | 23 | integrity constraint violation | 13 | internal/controlplane/schema/index_encoding.go:194 | bindError call, model.Error Code field, sqlError call |
 | 23503 | 23 | integrity constraint violation | 4 | internal/controlplane/schema/relational_policy.go:384 | model.Error Code field |
@@ -64,7 +64,7 @@
 | 25P01 | 25 | invalid transaction state | 3 | internal/query/session/deferred_trigger.go:222 | model.Error Code field |
 | 25P02 | 25 | invalid transaction state | 4 | internal/dataplane/txn/transaction.go:88 | model.Error Code field |
 | 26000 | 26 | invalid SQL statement name | 2 | internal/query/session/named_commands.go:269 | model.Error Code field |
-| 2BP01 | 2B | dependent privilege descriptors still exist | 20 | internal/controlplane/catalog/object_service.go:136 | bindError call, model.Error Code field |
+| 2BP01 | 2B | dependent privilege descriptors still exist | 20 | internal/controlplane/catalog/object_service.go:137 | bindError call, model.Error Code field |
 | 2D000 | 2D | invalid transaction termination | 1 | internal/query/procedural/compile.go:614 | sqlError call |
 | 2F005 | 2F | SQL routine exception | 1 | internal/query/procedural/execute.go:280 | sqlError call |
 | 34000 | 34 | invalid cursor name | 6 | internal/query/procedural/execute.go:1025 | model.Error Code field, sqlError call |
@@ -73,7 +73,7 @@
 | 40001 | 40 | transaction rollback | 6 | internal/controlplane/catalog/store.go:24 | model.Error Code field |
 | 40P01 | 40 | transaction rollback | 1 | internal/locks/wait_graph.go:13 | model.Error Code field |
 | 42501 | 42 | syntax error or access rule violation | 11 | internal/query/bind/statistics_declaration.go:102 | bindError call |
-| 42601 | 42 | syntax error or access rule violation | 583 | connector.go:132 | bindError call, model.Error Code field, sqlError call |
+| 42601 | 42 | syntax error or access rule violation | 584 | connector.go:132 | bindError call, model.Error Code field, sqlError call |
 | 42602 | 42 | syntax error or access rule violation | 3 | internal/query/bind/regclass.go:23 | bindError call, model.Error Code field |
 | 42622 | 42 | syntax error or access rule violation | 4 | internal/query/bind/declaration.go:103 | bindError call |
 | 42701 | 42 | syntax error or access rule violation | 36 | internal/query/bind/copy.go:239 | bindError call, model.Error Code field |
@@ -105,17 +105,17 @@
 | 42P16 | 42 | syntax error or access rule violation | 29 | internal/query/bind/constraint_rename.go:118 | bindError call, model.Error Code field |
 | 42P17 | 42 | syntax error or access rule violation | 39 | internal/query/bind/definition_declaration.go:680 | bindError call, model.Error Code field |
 | 42P18 | 42 | syntax error or access rule violation | 4 | internal/query/bind/array.go:50 | bindError call, sqlError call |
-| 42P19 | 42 | syntax error or access rule violation | 3 | internal/query/bind/select_recursive.go:20 | bindError call |
+| 42P19 | 42 | syntax error or access rule violation | 3 | internal/query/bind/select_recursive.go:21 | bindError call |
 | 42P20 | 42 | syntax error or access rule violation | 8 | internal/query/bind/function.go:224 | bindError call |
 | 42P21 | 42 | syntax error or access rule violation | 2 | internal/query/bind/collation.go:168 | bindError call |
 | 42P22 | 42 | syntax error or access rule violation | 12 | internal/query/builtin/btree_compare.go:52 | sqlError call |
 | 44000 | 44 | with check option violation | 1 | internal/query/exec/modify/view.go:129 | model.Error Code field |
 | 53200 | 53 | insufficient resources | 22 | internal/controlplane/schema/jobs.go:59 | model.Error Code field |
 | 53300 | 53 | insufficient resources | 3 | internal/dataplane/txn/locks.go:24 | model.Error Code field |
-| 54000 | 54 | program limit exceeded | 432 | internal/controlplane/catalog/object_service.go:139 | bindError call, model.Error Code field, sqlError call |
+| 54000 | 54 | program limit exceeded | 432 | internal/controlplane/catalog/object_service.go:140 | bindError call, model.Error Code field, sqlError call |
 | 54001 | 54 | program limit exceeded | 9 | internal/query/bind/view_mutation.go:240 | bindError call, sqlError call |
 | 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:12 | bindError call |
-| 55000 | 55 | object not in prerequisite state | 169 | internal/controlplane/catalog/descriptor_lock.go:25 | bindError call, model.Error Code field, sqlError call |
+| 55000 | 55 | object not in prerequisite state | 169 | internal/controlplane/catalog/descriptor_lock.go:26 | bindError call, model.Error Code field, sqlError call |
 | 55006 | 55 | object not in prerequisite state | 3 | internal/controlplane/schema/index_scheduler.go:26 | model.Error Code field |
 | 55P03 | 55 | object not in prerequisite state | 4 | internal/dataplane/txn/locks.go:27 | model.Error Code field |
 | 55P04 | 55 | object not in prerequisite state | 1 | internal/query/builtin/declared_type.go:723 | model.Error Code field |

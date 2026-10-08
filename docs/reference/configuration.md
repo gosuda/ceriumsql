@@ -93,8 +93,8 @@ The root package fixes its own envelope when it opens a database; the table list
 | internal/controlplane/schema/relational_policy.go:203 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=max(s.limits.MaxColumns, len(s.indexes)) |
 | internal/controlplane/schema/relational_policy.go:244 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=s.limits.MaxColumns |
 | internal/controlplane/schema/relational_policy.go:68 | MaxBytes=maxBytes - fixed MaxDepth=64 MaxItems=max(set.limits.MaxColumns, len(set.indexes)) |
-| internal/query/bind/bind_limits.go:81 | MaxBytes=limits.MaxBytes MaxDepth=int(min(limits.MaxDepth, 64)) MaxItems=int(limits.MaxOperands) |
-| internal/query/catalogrel/rows.go:312 | MaxBytes=options.MaxDescriptorBytes MaxDepth=options.MaxDescriptorDepth MaxItems=options.MaxDescriptorItems |
+| internal/query/bind/bind_limits.go:80 | MaxBytes=limits.MaxBytes MaxDepth=int(min(limits.MaxDepth, 64)) MaxItems=int(limits.MaxOperands) |
+| internal/query/catalogrel/rows.go:311 | MaxBytes=options.MaxDescriptorBytes MaxDepth=options.MaxDescriptorDepth MaxItems=options.MaxDescriptorItems |
 | internal/query/exec/modify/options.go:288 | MaxBytes=c.metadata / 2 MaxDepth=64 MaxItems=int(c.metadata / 64) |
 | internal/query/exec/modify_compile.go:53 | MaxBytes=c.portal.env.Limits.MetadataBytes MaxDepth=64 MaxItems=c.portal.env.Limits.Expressions.MaxRegisters |
 | internal/query/procedural/compile.go:439 | MaxBytes=c.options.Bind.Limits.MaxBytes MaxDepth=int(min(c.options.Bind.Limits.MaxDepth, 64)) MaxItems=int(c.options.Bind.Limits.MaxOperands) |
@@ -103,7 +103,7 @@ The root package fixes its own envelope when it opens a database; the table list
 | internal/query/session/catalog_access.go:112 | MaxBytes=budget.remaining MaxDepth=64 MaxItems=int(budget.remaining) |
 | internal/query/session/declaration.go:881 | MaxBytes=options.Limits.MetadataBytes MaxDepth=64 MaxItems=options.Limits.MaxColumns |
 | internal/query/session/native_catalog.go:452 | MaxBytes=1 << 16 MaxDepth=8 MaxItems=8 |
-| open.go:252 | MaxBytes=1 << 20 MaxDepth=64 MaxItems=1024 |
+| open.go:256 | MaxBytes=1 << 20 MaxDepth=64 MaxItems=1024 |
 
 ## `ir.Limits`
 
@@ -125,7 +125,7 @@ The root package's `Catalog.irLimits` supplies the default envelope for statemen
 | internal/query/exec/aggregate_project.go:69 | MaxBytes=p.env.Limits.MetadataBytes MaxDepth=512 MaxNodes=handles MaxOperands=handles MaxSlots=handles SourceBytes=math.MaxUint32 |
 | internal/query/exec/residual.go:108 | MaxBytes=limits.MaxBytes MaxDepth=uint32(limits.MaxDepth) MaxNodes=uint32(limits.MaxInstructions) MaxOperands=uint32(limits.MaxInstructions) MaxSlots=uint32(limits.MaxInstructions) SourceBytes=1 |
 | internal/query/session/setting_command.go:19 | MaxBytes=bytes MaxDepth=64 MaxNodes=4096 MaxOperands=4096 MaxSlots=4096 |
-| open.go:732 | MaxBytes=16 << 20 MaxDepth=100 MaxNodes=10000 MaxOperands=20000 MaxSlots=10000 SourceBytes=1 << 20 |
+| open.go:736 | MaxBytes=16 << 20 MaxDepth=100 MaxNodes=10000 MaxOperands=20000 MaxSlots=10000 SourceBytes=1 << 20 |
 
 ## `supersql.CopyOptions`
 
