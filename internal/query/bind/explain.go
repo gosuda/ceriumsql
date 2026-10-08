@@ -30,11 +30,8 @@ type ExplainOptions struct {
 	Verbose     bool
 	Costs       bool
 	Settings    bool
-	Buffers     bool
-	WAL         bool
 	Timing      bool
 	Summary     bool
-	Memory      bool
 	GenericPlan bool
 	Format      ExplainFormat
 	Serialize   ExplainSerialize
@@ -54,6 +51,10 @@ func bindExplain(statement *zpgparse.ExplainStmt, textLayout ResultColumn) (Expl
 	}
 	seen := make(map[string]bool, len(statement.Options))
 	timingSet, summarySet, serializeSet := false, false, false
+	// buffers, wal and memory parse like every other option but are rejected
+	// after the option-consistency checks: the embedded profile has no server
+	// instrumentation to report them from.
+	buffers, wal, memory := false, false, false
 	for _, node := range statement.Options {
 		option := node.GetDefElem()
 		if option == nil || option.Defnamespace != "" || option.Defaction != zpgparse.DefElemAction_DEFELEM_UNSPEC {
@@ -76,9 +77,9 @@ func bindExplain(statement *zpgparse.ExplainStmt, textLayout ResultColumn) (Expl
 		case "settings":
 			command.Options.Settings, err = explainBooleanOption(option)
 		case "buffers":
-			command.Options.Buffers, err = explainBooleanOption(option)
+			buffers, err = explainBooleanOption(option)
 		case "wal":
-			command.Options.WAL, err = explainBooleanOption(option)
+			wal, err = explainBooleanOption(option)
 		case "timing":
 			timingSet = true
 			command.Options.Timing, err = explainBooleanOption(option)
@@ -86,7 +87,7 @@ func bindExplain(statement *zpgparse.ExplainStmt, textLayout ResultColumn) (Expl
 			summarySet = true
 			command.Options.Summary, err = explainBooleanOption(option)
 		case "memory":
-			command.Options.Memory, err = explainBooleanOption(option)
+			memory, err = explainBooleanOption(option)
 		case "generic_plan":
 			command.Options.GenericPlan, err = explainBooleanOption(option)
 		case "format":
@@ -110,10 +111,10 @@ func bindExplain(statement *zpgparse.ExplainStmt, textLayout ResultColumn) (Expl
 	if command.Options.Timing && !command.Options.Analyze {
 		return command, nil, bindError("22023", "EXPLAIN TIMING requires ANALYZE", 0)
 	}
-	if command.Options.Buffers && !command.Options.Analyze {
+	if buffers && !command.Options.Analyze {
 		return command, nil, bindError("22023", "EXPLAIN BUFFERS requires ANALYZE", 0)
 	}
-	if command.Options.WAL && !command.Options.Analyze {
+	if wal && !command.Options.Analyze {
 		return command, nil, bindError("22023", "EXPLAIN WAL requires ANALYZE", 0)
 	}
 	if serializeSet && !command.Options.Analyze {
@@ -121,6 +122,9 @@ func bindExplain(statement *zpgparse.ExplainStmt, textLayout ResultColumn) (Expl
 	}
 	if command.Options.GenericPlan && command.Options.Analyze {
 		return command, nil, bindError("22023", "EXPLAIN GENERIC_PLAN cannot be used with ANALYZE", 0)
+	}
+	if buffers || wal || memory {
+		return command, nil, unsupported(ServerObservability, 0)
 	}
 	command.Query = proto.Clone(statement.Query).(*zpgparse.Node)
 	return command, []ResultColumn{textLayout}, nil

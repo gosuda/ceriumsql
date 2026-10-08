@@ -38,9 +38,6 @@ type Options struct {
 	Verbose       bool
 	Costs         bool
 	Summary       bool
-	Memory        bool
-	Buffers       bool
-	WAL           bool
 	Serialization string
 	SerializedBytes *uint64
 }

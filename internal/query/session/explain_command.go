@@ -129,9 +129,6 @@ func (invocation *explainInvocation) publish(ctx context.Context, prepared *Prep
 		Verbose:         invocation.command.Options.Verbose,
 		Costs:           invocation.command.Options.Costs,
 		Summary:         invocation.command.Options.Summary,
-		Memory:          invocation.command.Options.Memory,
-		Buffers:         invocation.command.Options.Buffers,
-		WAL:             invocation.command.Options.WAL,
 		SerializedBytes: invocation.serializedBytes,
 	}
 	if invocation.instrumentation != nil {
