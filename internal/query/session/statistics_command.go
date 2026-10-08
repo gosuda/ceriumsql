@@ -749,7 +749,11 @@ func analyzeTableLayout(ctx context.Context, descriptor *model.Descriptor, limit
 	layout := make([]storage.ColumnLayout, 0, len(spec.Table.Columns))
 	for _, column := range spec.Table.Columns {
 		if column.State == model.StatePublic {
-			layout = append(layout, storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: slices.Clone(column.Layout.Children)})
+			stored := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: slices.Clone(column.Layout.Children), Nullable: column.Nullable}
+			if column.ConstantDefault != nil {
+				stored.HasMissingValue, stored.MissingValue = true, *column.ConstantDefault
+			}
+			layout = append(layout, stored)
 		}
 	}
 	keyLayout := make([]storage.KeyColumn, len(spec.Table.PrimaryKey))

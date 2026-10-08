@@ -211,6 +211,18 @@ func AnalyzeBundle(ctx context.Context, reader storage.SnapshotReader, encoder s
 	if uint64(o.SampleRows) > uint64(math.MaxInt)/uint64(len(ids)) {
 		return nil, ErrLimit
 	}
+	// A reservoir row costs len(ids)*sizeof(model.Value) fixed bytes plus 16
+	// bytes of ordinals/sizes bookkeeping, and an unbounded variable payload.
+	// Cap the fixed cost at half of MaxReservoirBytes so a wide table samples
+	// fewer rows instead of failing, while the other half stays available for
+	// variable-length values. The clamp never grows the requested sample.
+	fixedPerRow := uint64(len(ids))*uint64(unsafe.Sizeof(model.Value{})) + 16
+	if maxRows := o.MaxReservoirBytes / 2 / fixedPerRow; uint64(o.SampleRows) > maxRows {
+		o.SampleRows = int(maxRows)
+	}
+	if o.SampleRows <= 0 {
+		return nil, ErrLimit
+	}
 	cells := o.SampleRows * len(ids)
 	for _, a := range [...]struct{ n, size uint64 }{
 		{uint64(cells), uint64(unsafe.Sizeof(model.Value{}))},

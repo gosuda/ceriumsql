@@ -361,6 +361,37 @@ func TestAnalyzeRejectsReservoirAndLiveAllocationLimits(t *testing.T) {
 var errScan = errors.New("scan failure")
 var errClose = errors.New("close failure")
 
+// TestAnalyzeClampsReservoirForWideLayout pins that a table too wide for the
+// requested SampleRows still samples: the effective sample shrinks to fit
+// MaxReservoirBytes instead of failing with ErrLimit, while the other half of
+// the reservoir stays available for variable-length payload.
+func TestAnalyzeClampsReservoirForWideLayout(t *testing.T) {
+	const columns = 12
+	o := options()
+	o.Layout = make([]storage.ColumnLayout, columns)
+	for i := range o.Layout {
+		o.Layout[i] = storage.ColumnLayout{ID: model.ColumnID(i + 1), Type: integerLayout().Type, Nullable: true}
+	}
+	o.KeyLayout = []storage.KeyColumn{{ColumnID: 1, Type: integerLayout().Type}}
+	o.SampleRows, o.MostCommon, o.HistogramBins = 30000, 100, 100
+	o.MaxLiveBytes, o.MaxReservoirBytes = 64<<20, 16<<20
+	rows := make([][]model.Value, 3)
+	for i := range rows {
+		rows[i] = make([]model.Value, columns)
+		for c := range rows[i] {
+			rows[i][c] = model.Int64Val(int64(i*100 + c + 1))
+		}
+	}
+	r := &scanReader{rows: rows, snapshot: o.Snapshot}
+	table, err := statistics.Analyze(t.Context(), r, encoder(t), o)
+	if err != nil {
+		t.Fatalf("wide ANALYZE: %v", err)
+	}
+	if table.LiveRows != (statistics.Count{Value: 3, Known: true}) || table.SampleRows != 3 || len(table.Columns) != columns {
+		t.Fatalf("wide sample: %+v", table)
+	}
+}
+
 func TestAnalyzeCancellationAndErrorsCloseCursor(t *testing.T) {
 	for _, scenario := range []string{"cancel", "next", "close", "plan", "snapshot"} {
 		t.Run(scenario, func(t *testing.T) {

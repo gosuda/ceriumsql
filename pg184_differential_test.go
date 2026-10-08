@@ -229,15 +229,23 @@ func normalizeDiffValue(value any) string {
 }
 
 func diffSQLState(err error) string {
+	if err == nil {
+		return ""
+	}
 	var ours *model.Error
 	if errors.As(err, &ours) {
-		return ours.SQLState()
+		if code := ours.SQLState(); code != "" {
+			return code
+		}
 	}
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		return pg.Code
 	}
-	return ""
+	// An error with no SQLSTATE is an internal failure, never a successful
+	// step: mapping it to XX000 keeps a bare regression from matching the
+	// reference's success.
+	return "XX000"
 }
 
 func compareDiffOutcome(reference, ours diffOutcome, ordered bool) string {
