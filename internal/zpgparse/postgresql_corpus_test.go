@@ -107,8 +107,31 @@ func TestPostgreSQLCorpusDeparse(t *testing.T) {
 	}, func(f postgresFixture) bool { return f.ParseError == "" })
 }
 
+// plpgsqlSuperset lists corpus statements this engine accepts that upstream
+// libpg_query rejects with a parse error. The only divergence today is %TYPE
+// resolved in routine parameter/return positions: upstream's
+// LookupTypeName(%TYPE) hits elog("Not implemented"), while this engine
+// resolves the column type deliberately (TestPLpgSQLPercentType covers it).
+// Keyed by "<file>/<line>"; add an entry only for an intentional superset.
+var plpgsqlSuperset = map[string]bool{
+	"src/test/regress/sql/plpgsql.sql/4742": true,
+	"src/test/regress/sql/plpgsql.sql/4755": true,
+}
+
 func TestPostgreSQLCorpusPLpgSQL(t *testing.T) {
 	postgresFixtures(t, func(t *testing.T, f postgresFixture) {
+		if f.PLError != "" && plpgsqlSuperset[fmt.Sprintf("%s/%d", f.File, f.Line)] {
+			// An intentional superset: assert only that we parse without a crash
+			// and produce a non-empty result.
+			got, err := pg.ParsePlPgSqlToJSON(string(f.SQL))
+			if err != nil {
+				t.Fatalf("superset parse failed: %v", err)
+			}
+			if len(got) == 0 {
+				t.Fatalf("superset parse returned empty result")
+			}
+			return
+		}
 		got, err := pg.ParsePlPgSqlToJSON(string(f.SQL))
 		if f.PLError != "" {
 			if err == nil {

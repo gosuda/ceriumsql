@@ -273,9 +273,11 @@ func (p *parser) addDatum(name, typ string, line int) *Datum {
 		p.fail("variable cannot have pseudo-type " + typ)
 	}
 	d := &Datum{Number: len(p.function.Datums), Name: name, Type: typ, Line: line}
-	// A %rowtype declaration is a row variable by construction; %TYPE stays
-	// scalar-kind because its resolved type is unknown until compilation.
-	if typ == "record" || typ == "pg_type" || typ == "pg_class" || typ == "pg_attribute" || typ == "pg_proc" || strings.HasSuffix(typ, "%rowtype") {
+	// Only the record pseudo-types are record datums. A %rowtype declaration
+	// stays a scalar variable that carries its "%rowtype" type name: upstream
+	// resolves the relation lazily at execution, and a scalar target makes the
+	// INTO/FOR machinery build the unnamed row that references it.
+	if typ == "record" || typ == "pg_type" || typ == "pg_class" || typ == "pg_attribute" || typ == "pg_proc" {
 		d.Kind = Record
 	}
 	p.function.Datums = append(p.function.Datums, d)
@@ -290,10 +292,11 @@ func (p *parser) makeRow(datums []*Datum, line int) *Datum {
 	p.function.Datums = append(p.function.Datums, d)
 	return d
 }
-func (p *parser) resolve(parts []string) *Datum {
-	if len(parts) == 0 {
-		return nil
-	}
+
+// head resolves the leading name of a dotted reference: either a plain
+// variable, or a block label followed by one of its variables. It reports how
+// many parts the name consumed.
+func (p *parser) head(parts []string) (*Datum, int) {
 	d := p.lookup(parts[0])
 	consumed := 1
 	if len(parts) > 1 {
@@ -307,6 +310,28 @@ func (p *parser) resolve(parts []string) *Datum {
 			}
 		}
 	}
+	return d, consumed
+}
+
+// recordField returns the record-field datum for one field of a record
+// variable, creating it on first use: every field reference is a datum the
+// compiled program reads or writes by number.
+func (p *parser) recordField(parent *Datum, name string) *Datum {
+	for _, v := range p.function.Datums {
+		if v.Kind == RecordField && v.Parent == parent.Number && v.Name == name {
+			return v
+		}
+	}
+	v := &Datum{Kind: RecordField, Number: len(p.function.Datums), Parent: parent.Number, Name: name}
+	p.function.Datums = append(p.function.Datums, v)
+	return v
+}
+
+func (p *parser) resolve(parts []string) *Datum {
+	if len(parts) == 0 {
+		return nil
+	}
+	d, consumed := p.head(parts)
 	if d == nil {
 		return nil
 	}
@@ -316,16 +341,25 @@ func (p *parser) resolve(parts []string) *Datum {
 	if d.Kind != Record {
 		return nil
 	}
-	field := parts[consumed]
-	for _, v := range p.function.Datums {
-		if v.Kind == RecordField && v.Parent == d.Number && v.Name == field {
-			return v
-		}
-	}
-	v := &Datum{Kind: RecordField, Number: len(p.function.Datums), Parent: d.Number, Name: field}
-	p.function.Datums = append(p.function.Datums, v)
-	return v
+	return p.recordField(d, parts[consumed])
 }
+
+// rowtypeField resolves a field reference into a %rowtype variable. Upstream
+// keeps such a variable scalar: the declaration is a PLpgSQL_var carrying the
+// "%rowtype" type name, and the field access stays in the SQL expression, where
+// the variable's composite value supplies the field. It reports the variable
+// and how many parts of the reference name it.
+func (p *parser) rowtypeField(parts []string) (*Datum, int) {
+	if len(parts) < 2 {
+		return nil, 0
+	}
+	d, consumed := p.head(parts)
+	if d == nil || consumed >= len(parts) || d.Kind != Scalar || !strings.HasSuffix(d.Type, "%rowtype") {
+		return nil, 0
+	}
+	return d, consumed
+}
+
 func (p *parser) variable() (*Datum, token, int) {
 	t := p.next()
 	parts := []string{t.text}
@@ -336,6 +370,14 @@ func (p *parser) variable() (*Datum, token, int) {
 		}
 	}
 	d := p.resolve(parts)
+	if d == nil {
+		// A field of a %rowtype variable is assignable even though the variable
+		// itself stays scalar: the target needs a datum of its own, so it is
+		// materialized here and only here.
+		if rowtype, consumed := p.rowtypeField(parts); rowtype != nil {
+			d = p.recordField(rowtype, parts[consumed])
+		}
+	}
 	if d == nil {
 		p.fail(fmt.Sprintf("%q is not a known variable", strings.Join(parts, ".")))
 	}
@@ -445,6 +487,13 @@ func (p *parser) bindVariables(message protoreflect.Message) {
 				node.Node = &pg_query.Node_ParamRef{ParamRef: &pg_query.ParamRef{Number: int32(datum.Number + 1), Location: ref.Location}}
 				return
 			}
+			// A field of a %rowtype variable is read through the variable's
+			// composite value: the declaration has no record-field datum, so
+			// the reference becomes an indirection on the variable.
+			if rowtype, consumed := p.rowtypeField(parts); rowtype != nil {
+				node.Node = &pg_query.Node_AIndirection{AIndirection: rowtypeIndirection(rowtype, parts[consumed:], ref.Location)}
+				return
+			}
 		}
 	}
 	fields := message.Descriptor().Fields()
@@ -461,6 +510,23 @@ func (p *parser) bindVariables(message protoreflect.Message) {
 		} else if message.Has(field) {
 			p.bindVariables(message.Get(field).Message())
 		}
+	}
+}
+
+// rowtypeIndirection builds the field access on a %rowtype variable: the
+// variable becomes a parameter reference and every remaining name a field
+// selector on its composite value.
+func rowtypeIndirection(variable *Datum, fields []string, location int32) *pg_query.A_Indirection {
+	indirection := make([]*pg_query.Node, len(fields))
+	for i, name := range fields {
+		indirection[i] = &pg_query.Node{Node: &pg_query.Node_String_{String_: &pg_query.String{Sval: name}}}
+	}
+	return &pg_query.A_Indirection{
+		Arg: &pg_query.Node{Node: &pg_query.Node_ParamRef{ParamRef: &pg_query.ParamRef{
+			Number:   int32(variable.Number + 1),
+			Location: location,
+		}}},
+		Indirection: indirection,
 	}
 }
 func (p *parser) expression(mode int, until string) *Expression {

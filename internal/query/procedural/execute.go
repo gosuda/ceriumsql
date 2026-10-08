@@ -1512,6 +1512,16 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 			// A row target groups earlier datums (SELECT ... INTO a, b; FOR
 			// a, b IN). Each element is assigned to the datum it names, not
 			// just to the anonymous row.
+			if len(d.Fields) == 1 && f.layouts[d.Fields[0]].Type.Storage == model.TypeComposite {
+				// A %ROWTYPE target is a single-field row whose field is the
+				// composite variable itself: assign the whole result row as one
+				// record, whatever its width.
+				fields := make([]model.Value, len(row))
+				for i := range row {
+					fields[i] = row[i].Clone()
+				}
+				return f.assign(d.Fields[0], model.Value{Type: model.TypeComposite, ArrayVal: fields}, nil)
+			}
 			if len(row) != len(d.Fields) {
 				return sqlError("42804", "query result does not match row target fields", nil)
 			}
