@@ -48,6 +48,11 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: compose a retention coordinator and a compaction scheduler in `Open` (background loop bounded by `CompactionConfig`), or expose an explicit maintenance API and document that embedders must call it.
   - Verify: a long-running test (N commits) shows bounded `commits/` file count and bounded reopen time.
 
+- [ ] **Triage open Dependabot alerts.**
+  - Evidence: GitHub reports 18 alerts on the default branch (9 critical, 2 high, 6 moderate, 1 low) on push. Local `govulncheck ./...` and `govulncheck -scan module` report no vulnerabilities, so the alerts may be unreachable or outside the Go vuln DB. They have not been inspected.
+  - Fix: review https://github.com/gosuda/supersql-alpha/security/dependabot; bump or dismiss each alert with a reason.
+  - Verify: zero open critical/high alerts.
+
 ## P2
 
 - [ ] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
