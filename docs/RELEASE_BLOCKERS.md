@@ -15,7 +15,7 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 - [ ] **Documented `database/sql` entry point does not exist.**
   - Location: `README.md` §7.1 (`sql.Open("supersql", "./data_dir")`), `connector.go`.
-  - Evidence: no `sql.Register` anywhere in the repo, so `sql.Open("supersql", …)` fails with `unknown driver "supersql"`.
+  - Evidence: no `sql.Register` anywhere in the repo, so `sql.Open("supersql", …)` fails with `unknown driver "supersql"`. `Driver.Open` always returns `ErrClockRequired` (`connector.go` ~L35-36), so even a registered driver could not open a database.
   - Fix: register a driver that accepts a DSN, **or** rewrite §7.1 to use `OpenConnector` + `sql.OpenDB`.
   - Verify: compile and run the README §7.1 snippet unmodified as an example test.
 
@@ -42,6 +42,12 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: re-check `commitUnresolved()` inside the gate, mirroring `openStrongSnapshot`.
   - Verify: add a regression test that interleaves an indeterminate commit with `CheckpointSpec`, then run `go test -race ./internal/dataplane/txn/...`.
 
+- [ ] **Compaction and garbage collection never run in production.**
+  - Location: `internal/dataplane/storage/api.go` `ScheduleCompaction`, `internal/controlplane/schema/retention.go` `NewRetentionCoordinator` / `Backend.Collect`.
+  - Evidence: no non-test caller of `ScheduleCompaction(` or `NewRetentionCoordinator(` exists; `Open` does not compose a retention coordinator and the public API exposes no maintenance entry point. WAL segments are retired only when a base manifest covers them (`neosepia/backend_maintenance.go` `retireCoveredWAL`), so `commits/` and `runs/` grow without bound, and every `Open` SHA-256s every run file (`neosepia/publish_runs.go` ~L104), making startup cost proportional to the full history.
+  - Fix: compose a retention coordinator and a compaction scheduler in `Open` (background loop bounded by `CompactionConfig`), or expose an explicit maintenance API and document that embedders must call it.
+  - Verify: a long-running test (N commits) shows bounded `commits/` file count and bounded reopen time.
+
 ## P2
 
 - [ ] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
@@ -66,6 +72,14 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 - [ ] **`go vet` lostcancel warnings (possible context leak).**
   - Location: `internal/dataplane/txn/locks.go` (~L296), `internal/locks/advisory.go` (~L237).
   - Verify: `go vet ./...` reports no `lostcancel` findings.
+
+- [ ] **README storage description drifts from the implementation.**
+  - Evidence: README describes a single `wal.log` redo log and VACUUM mapping to compaction; the code writes per-position `commits/<pos>.wal` segments and rejects VACUUM with 0A000 (`internal/query/bind/features.go` ~L132-136).
+  - Fix: update README to the actual on-disk layout and supported maintenance commands.
+
+- [ ] **Materialized views can be created and refreshed but not read.**
+  - Evidence: DDL/REFRESH implemented (`internal/query/bind/object_declaration.go` ~L514), but `internal/query/bind/catalog_relation.go` ~L162 still returns `missing("materialized-view scan")`; no test reads a materialized view.
+  - Fix: implement the scan, or reject `CREATE MATERIALIZED VIEW` with 0A000 until it exists.
 
 ## Verified non-blockers
 
