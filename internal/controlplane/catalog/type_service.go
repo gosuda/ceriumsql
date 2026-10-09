@@ -60,7 +60,7 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 	}
 	dependencies := make([]txn.ReadDependency, 0, count*3)
 	if len(set.Drops) != 0 || len(set.Updates) != 0 || (set.Cascade && len(set.TypedTableUpdates) != 0) {
-		scanDependencies, err := s.TypeCascadeScanDependencies(ctx, snapshot, set.MaxDescriptors)
+		scanDependencies, err := s.TypeCascadeScanDependencies(ctx, snapshot)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -508,7 +508,7 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 	if len(affectedColumns) == 0 && len(droppedIndexes) == 0 && len(targetVersions) == 0 {
 		return result, nil
 	}
-	dependencies, err := s.TypeCascadeScanDependencies(ctx, snapshot, maximum)
+	dependencies, err := s.TypeCascadeScanDependencies(ctx, snapshot)
 	if err != nil {
 		return result, err
 	}
@@ -745,31 +745,45 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 	return result, ctx.Err()
 }
 
-func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *CatalogSnapshot, maximum uint32) ([]txn.ReadDependency, error) {
+// TypeCascadeScanDependencies returns one read dependency per distinct
+// namespace object reachable from the schema root, plus the namespace scan
+// spans that protect the walk.
+//
+// The walk is bounded by the population it enumerates. A counting pre-pass
+// over the same scans runs first and streams rows without retaining them; its
+// row count is the largest number of distinct ids the walk can admit, so it
+// is the derived allowance. That allowance is checked against the store's
+// configured descriptor item ceiling (Limits.Descriptor.MaxItems, the same
+// limit that bounds every descriptor collection and that NewDeclaredTypeResolver
+// uses to bound its population). A catalog larger than that ceiling fails with
+// 54000 before any dependency is retained, so a pathological namespace cannot
+// exhaust memory. The caller's per-statement descriptor budget is deliberately
+// not charged: it bounds the statement's mutations, not the catalog it must scan.
+func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *CatalogSnapshot) ([]txn.ReadDependency, error) {
+	kinds := typeCascadeKinds
+	population, err := s.typeCascadePopulation(ctx, snapshot, kinds)
+	if err != nil {
+		return nil, err
+	}
+	if population > uint64(s.limits.Descriptor.MaxItems) {
+		return nil, &model.Error{Code: "54000", Message: "type dependency namespace limit exceeded"}
+	}
 	root, err := s.NamespaceScanDependency(ctx, 0, model.ObjectSchema)
 	if err != nil {
 		return nil, err
 	}
-	dependencies := []txn.ReadDependency{root}
-	kinds := []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator}
-	seen := make(map[model.ObjectID]bool)
-	var count uint32
-	addDescriptor := func(id model.ObjectID) error {
+	dependencies := make([]txn.ReadDependency, 0, 1+population)
+	dependencies = append(dependencies, root)
+	seen := make(map[model.ObjectID]bool, population)
+	addDescriptor := func(id model.ObjectID) {
 		if seen[id] {
-			return nil
+			return
 		}
-		if count == maximum {
-			return &model.Error{Code: "54000", Message: "type dependency namespace limit exceeded"}
-		}
-		count++
 		seen[id] = true
 		dependencies = append(dependencies, s.DescriptorDependency(id))
-		return nil
 	}
 	err = snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(reference NamespaceReference) error {
-		if err := addDescriptor(reference.ID); err != nil {
-			return err
-		}
+		addDescriptor(reference.ID)
 		for _, kind := range kinds {
 			dependency, dependencyErr := s.NamespaceScanDependency(ctx, reference.ID, kind)
 			if dependencyErr != nil {
@@ -777,7 +791,8 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 			}
 			dependencies = append(dependencies, dependency)
 			if err := snapshot.ScanNamespaceReferences(ctx, reference.ID, kind, func(object NamespaceReference) error {
-				return addDescriptor(object.ID)
+				addDescriptor(object.ID)
+				return nil
 			}); err != nil {
 				return err
 			}
@@ -788,6 +803,39 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 		return nil, err
 	}
 	return dependencies, nil
+}
+
+// typeCascadeKinds is the per-schema namespace kind inventory the cascade walk
+// scans. It is shared by the population pre-pass and the walk so both count the
+// same rows.
+var typeCascadeKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator}
+
+// typeCascadePopulation counts, without retaining, the namespace rows the
+// cascade walk will visit: the schema rows plus every child row under each
+// schema for each kind. Each row is counted once per scan and the count is
+// overflow-checked, so the result is a safe upper bound on the distinct ids the
+// walk can admit.
+func (s *Store) typeCascadePopulation(ctx context.Context, snapshot *CatalogSnapshot, kinds []model.ObjectKind) (uint64, error) {
+	var count uint64
+	add := func() error {
+		if count == math.MaxUint64 {
+			return &model.Error{Code: "54000", Message: "type dependency namespace limit exceeded"}
+		}
+		count++
+		return nil
+	}
+	err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(schema NamespaceReference) error {
+		if err := add(); err != nil {
+			return err
+		}
+		for _, kind := range kinds {
+			if err := snapshot.ScanNamespaceReferences(ctx, schema.ID, kind, func(NamespaceReference) error { return add() }); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return count, err
 }
 
 func typeCascadeConstraintAffected(constraint model.ConstraintDescriptor, table model.ObjectID, columns map[model.ObjectID]map[model.ColumnID]bool, constraints map[model.ObjectID]bool, indexes map[model.ObjectID]*model.Descriptor) bool {

@@ -21,22 +21,25 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Verify: `go test -count=1 -run '^TestDeclaredTypeRuntimeIsNotRebuiltPerStatement$' -v .` (guards rebuilds == 0 and bounds reads at 4096; lower the bound when the walk is fixed); probe `SELECT` with 40 tables + 100 enums within ~2x of the empty-catalog latency.
 
 - [ ] **`Close()` returns `storage corruption` after a longer session.**
-  - Location: retention path, `internal/controlplane/schema/retention.go` `RetentionCoordinator.advance` (`ErrCorruptStorage` from `invalidFrontier`/`invalidPin`) / `retentionCutoff`.
-  - Evidence (clean HEAD 9dc2ab4, reproduced with a worktree and no cache changes): `OpenConnector`, 100× `CREATE TYPE … AS ENUM`, 40× `SELECT`, then `connector.Close()` → `sql.DB close: storage corruption`. With the default test clock (`now: 1000`) the same run returns `timestamp outside positive SI nanosecond range` instead (`retentionCutoff` rejects `Earliest - retention <= 0`), which is a test-clock artifact; with a realistic clock (`now: 1.7e18`) the error becomes `storage corruption`, which is not.
-  - Fix: determine whether the retention state check is wrong or storage is actually inconsistent; either way `Close()` must not fail on a healthy database.
-  - Verify: `TestDeclaredTypeRuntimeIsNotRebuiltPerStatement` currently logs the close error as a known defect; once fixed, assert `connector.Close()` returns nil in that test and in a new long-session test.
-  - Not yet diagnosed. Severity P1: dogfooding runs long-lived sessions.
+  - Location: not yet located. The error surfaces in `database.Close()` (`connector_test.go:22` cleanup). A background worker traced `retention.Advance` → `Backend.Collect` → `runGeneration.validateLevels` (`internal/dataplane/storage/neosepia/run_tiers.go:86`) rejecting two overlapping level-1 files of one target; that path is a candidate, not a confirmed cause (see below).
+  - Evidence (clean HEAD 9dc2ab4, no cache changes): 150× `CREATE TYPE … AS ENUM` + `ALTER TYPE` (or 100 enums + 40× `SELECT`), then close → `sql.DB close: storage corruption`. Deterministic with a realistic clock (`now: 1.7e18`): 3/3 runs on `TestTypeAlterAdmitsCatalogSizedNamespace` via `openTestDB`. With the default test clock (`now: 1000`) the error is instead `timestamp outside positive SI nanosecond range` (`retentionCutoff` rejects `Earliest - retention <= 0`), a test-clock artifact that hides the real error.
+  - Data: after a failed `retention.Advance`, reopening the directory read back all 200 rows and every enum (4 attempts), so no data loss was observed; the corruption is detected on an in-memory replacement generation before any durable state write.
+  - Disproved fix: a patch making the level-N output decision also check the same work item's retained fragments (`fragmentOccupancy`) built, passed the existing compaction tests and 6/6 of a scratch loop, but did NOT fix the deterministic case: with it applied the same test still failed 3/3 with `storage corruption`. That is not the cause of this failure; the patch was not committed (saved at `/tmp/compaction.patch` only).
+  - Fix: find which compaction/retention step actually produces the overlapping level-1 pair on this workload (storage-level reproduction, not a root-package teardown), then fix it; or determine the validator's assumption is wrong. `Close()` must not fail on a healthy database.
+  - Verify: `TestDeclaredTypeRuntimeIsNotRebuiltPerStatement` and `TestTypeAlterAdmitsCatalogSizedNamespace` log the close error as a known defect today; once fixed, assert `connector.Close()` returns nil in both and add a long-session close test (it must fail on the unfixed code).
+  - Severity P1: dogfooding runs long-lived sessions.
 
-- [ ] **`DROP TYPE` is rejected for every name form.**
-  - Evidence (clean HEAD 9dc2ab4): `CREATE TYPE d AS ENUM ('a')` then `DROP TYPE d`, `DROP TYPE public.d`, `DROP TYPE IF EXISTS d`, `DROP TYPE d CASCADE` each → `invalid DROP TYPE name`.
-  - Also seen in the regression corpus: `invalid DROP TYPE name` ×88 (`float4.sql:360`, `enum.sql:203`).
-  - Fix: find the binder check that rejects the name; DROP TYPE is core DDL.
-  - Verify: the four statements above succeed and the type is gone; `TestDeclaredTypeRuntimeDropAfterCachedState` then exercises drop invalidation (it logs a known gap today).
+- [x] **`DROP TYPE` is rejected for every name form.**
+  - Location: `internal/query/bind/type_declaration.go` `bindDropTypes`.
+  - Evidence (clean HEAD 9dc2ab4): `CREATE TYPE d AS ENUM ('a')` then `DROP TYPE d`, `DROP TYPE public.d`, `DROP TYPE IF EXISTS d`, `DROP TYPE d CASCADE` each → `invalid DROP TYPE name` (corpus ×88).
+  - Fix: the parser emits one `TypeName` node per object (not a `List`); `bindDropTypes` required `GetList()`. It now reads each object through `typeNameFromNode`. `IF EXISTS`, `CASCADE`/`RESTRICT`, multiple names and `2BP01` under RESTRICT already existed downstream and became reachable.
+  - Verify: `go test -count=1 -run 'TestDropType|TestDeclaredTypeRuntimeDropAfterCachedState' -v . ./internal/query/bind` — all pass; on clean HEAD the same tests fail (`invalid DROP TYPE name`; RESTRICT case returns 42601, want 2BP01).
 
-- [ ] **`ALTER TYPE … ADD VALUE` fails with `type dependency namespace limit exceeded` once ~100 user enums exist.**
-  - Evidence (clean HEAD 9dc2ab4): 100 enums, then any `ALTER TYPE e0 ADD VALUE 'z'` → `54000 type dependency namespace limit exceeded` (corpus: ×37, `enum.sql:37`). Same budget-family as the `63b091f` / `aa86ee1` fixes (a fixed allowance that does not scale with catalog size).
-  - Fix: size the type-dependency walk's limit from the population, as `NewDeclaredTypeResolver` now does.
-  - Verify: create 150 enums, `ALTER TYPE` one of them, `SELECT` the new value.
+- [x] **`ALTER TYPE … ADD VALUE` fails with `type dependency namespace limit exceeded` once ~100 user enums exist.**
+  - Location: `internal/controlplane/catalog/type_service.go` `TypeCascadeScanDependencies`.
+  - Evidence (clean HEAD 9dc2ab4): 100 enums, then `ALTER TYPE e0 ADD VALUE 'z'` → `54000 type dependency namespace limit exceeded` (corpus ×37). The walk charged every namespace row against the statement's 64-descriptor mutation allowance (`open.go`).
+  - Fix: the walk counts its population first (a no-retention pre-pass over the same spans) and fails with 54000 only if that exceeds the store's configured `Limits.Descriptor.MaxItems` (1024, the same field `NewDeclaredTypeResolver` bounds its population with). The per-statement `maximum` parameter was removed from `TypeCascadeScanDependencies` and its callers.
+  - Verify: `go test -count=1 -run 'TestTypeAlterAdmitsCatalogSizedNamespace' -v .` (150 enums; fails on clean HEAD with the 54000 error) and `go test -count=1 -run TestTypeCascadeCeilingRejectsOverPopulation ./internal/controlplane/catalog` (the ceiling still rejects; disabling the check makes it fail). The root test also logs the close defect above.
 
 - [ ] **A second session's read blocks indefinitely on another session's open DDL transaction.**
   - Evidence (clean HEAD 9dc2ab4): session A `BEGIN; CREATE TYPE t AS ENUM ('s')`; session B `SELECT 's'::t::text` never returns (goroutine dump: `lockRegistry.acquireWithConflict` ← `Transaction.lockDependencies` ← `ReadView`). `lock_timeout` defaults to unbounded, as in PostgreSQL, but PostgreSQL's MVCC lets B fail immediately with `42704`, not wait.

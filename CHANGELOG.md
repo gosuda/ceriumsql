@@ -104,6 +104,14 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   rows. A per-statement dependency-discovery walk still reads the whole
   catalog; see the release blockers and "Known limitations".
 
+- `DROP TYPE` no longer fails `invalid DROP TYPE name` for every name form; the
+  binder now reads the parser's per-object `TypeName` nodes. `IF EXISTS`,
+  `CASCADE`/`RESTRICT`, multiple names and `2BP01` under RESTRICT work.
+- `ALTER TYPE … ADD VALUE` no longer fails `type dependency namespace limit
+  exceeded` once a schema holds more than 64 objects: the dependency walk is
+  bounded by its counted population and the configured descriptor item limit
+  instead of a statement's 64-descriptor mutation allowance.
+
 ### Deprecated
 
 - N/A

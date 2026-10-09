@@ -2,8 +2,11 @@ package supersql
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 // declaredTypeTestSession opens one database and one pinned connection, so every
@@ -189,8 +192,10 @@ func TestDeclaredTypeRuntimeIsPerSession(t *testing.T) {
 	}
 }
 
-// TestDeclaredTypeRuntimeDropAfterCachedState proves ALTER TYPE ADD VALUE after
-// cached state is visible immediately. DROP TYPE is a known gap in this build.
+// TestDeclaredTypeRuntimeDropAfterCachedState proves a cached definition set
+// never outlives the catalog change that invalidates it: ALTER TYPE ADD VALUE
+// and DROP TYPE issued after the definitions were cached are visible to the
+// very next statement.
 func TestDeclaredTypeRuntimeDropAfterCachedState(t *testing.T) {
 	ctx := t.Context()
 	_, _, conn := declaredTypeTestSession(t)
@@ -214,8 +219,13 @@ func TestDeclaredTypeRuntimeDropAfterCachedState(t *testing.T) {
 	mustExec("ALTER TYPE mutable_enum ADD VALUE 'two'")
 	mustExec("SELECT 'two'::mutable_enum::text")
 
-	// DROP TYPE is rejected by this build for every name form ("invalid DROP TYPE
-	// name", also on base HEAD), so the drop half is recorded as a known gap and
-	// not asserted here.
-	t.Log("known gap: DROP TYPE is rejected by this build for every name form; drop invalidation is not exercised")
+	mustExec("DROP TYPE mutable_enum")
+	err := exec("SELECT 'one'::mutable_enum::text")
+	if err == nil {
+		t.Fatal("dropped type still resolves from cached definitions")
+	}
+	var typed *model.Error
+	if !errors.As(err, &typed) || typed.Code != "42704" {
+		t.Fatalf("reference to dropped type: got %v, want SQLSTATE 42704", err)
+	}
 }

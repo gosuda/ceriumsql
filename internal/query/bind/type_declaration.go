@@ -1412,11 +1412,7 @@ func bindDropTypes(ctx context.Context, statement *zpgparse.DropStmt, snapshot C
 	}
 	seen := make(map[model.ObjectID]bool)
 	for _, node := range statement.Objects {
-		list := node.GetList()
-		if list == nil {
-			return nil, bindError("42601", "invalid DROP TYPE name", 0)
-		}
-		parts, err := names(list.Items)
+		parts, err := typeNameFromNode(node)
 		if err != nil {
 			return nil, err
 		}

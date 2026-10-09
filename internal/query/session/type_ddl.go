@@ -218,7 +218,7 @@ func (transactions *Transactions) lockTypeNamespaceScans(ctx context.Context, bo
 	if err != nil {
 		return errors.Join(err, view.Close())
 	}
-	dependencies, err := store.TypeCascadeScanDependencies(ctx, snapshot, options.MaxDescriptors)
+	dependencies, err := store.TypeCascadeScanDependencies(ctx, snapshot)
 	err = errors.Join(err, snapshot.Close(), view.Close())
 	if err != nil {
 		return err
@@ -255,7 +255,7 @@ func (transactions *Transactions) typeCommandLocks(ctx context.Context, bound *b
 			return nil, nil, nil, errors.Join(openErr, view.Close())
 		}
 		defer func() { err = errors.Join(err, snapshot.Close(), view.Close()) }()
-		rangeLocks, openErr = store.TypeCascadeScanDependencies(ctx, snapshot, options.MaxDescriptors)
+		rangeLocks, openErr = store.TypeCascadeScanDependencies(ctx, snapshot)
 		if openErr != nil {
 			return nil, nil, nil, openErr
 		}
@@ -449,7 +449,7 @@ func (transactions *Transactions) stageTypeCommand(ctx context.Context, bound *b
 			return err
 		}
 		if bound.Cascade() || bound.DomainValidationID() != 0 || len(bound.Drops()) != 0 || len(bound.Updates()) != 0 {
-			scanDependencies, err := store.TypeCascadeScanDependencies(ctx, snapshot, options.MaxDescriptors)
+			scanDependencies, err := store.TypeCascadeScanDependencies(ctx, snapshot)
 			if err != nil {
 				return err
 			}
