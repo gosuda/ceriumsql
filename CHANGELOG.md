@@ -102,7 +102,8 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   5516 → 2969 and `SELECT` latency 388 → 215 ms with 40 tables + 100 enums).
   `Manager.catalogVersion` now advances only for commits that staged catalog
   rows. A per-statement dependency-discovery walk still reads the whole
-  catalog; see the release blockers and "Known limitations".
+  catalog (a defect, not a documented limitation); it blocks the release and is
+  tracked in `docs/RELEASE_BLOCKERS.md`.
 
 - `DROP TYPE` no longer fails `invalid DROP TYPE name` for every name form; the
   binder now reads the parser's per-object `TypeName` nodes. `IF EXISTS`,
