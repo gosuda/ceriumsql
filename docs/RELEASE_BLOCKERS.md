@@ -13,6 +13,13 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 ## P1
 
+- [ ] **Every statement rebuilds the declared-type runtime: latency grows with catalog size.**
+  - Location: `internal/query/session/type_runtime.go` `newDeclaredTypeRuntime` (called per statement from `execute_statement.go:350`), `builtin.NewDeclaredTypeResolver`.
+  - Evidence: probe (Open + `db.Exec` loop): `SELECT 1` 57 ms on an empty catalog → 388 ms after 40 tables + 100 enums; `INSERT` 259 → 799 ms. CPU profile: ~48% in `ScanNamespace → CatalogSnapshot.row → Store.read → readPAXPoint → pread`. Regression corpus ran 0.55 s/statement (8448 statements in 77 min).
+  - Fix: `FixTypeRuntimeCache` in flight (cache keyed by snapshot/overlay; in-txn DDL, temp types and rollback must stay exact).
+  - Verify: regression test counting catalog reads for a no-DDL statement after N type creations; probe `SELECT 1` within ~2x of empty-catalog latency.
+
+
 - [x] **Documented `database/sql` entry point does not exist.**
   - Location: `README.md` §7.1 (`sql.Open("supersql", "./data_dir")`), `connector.go`.
   - Evidence: no `sql.Register` anywhere in the repo, so `sql.Open("supersql", …)` fails with `unknown driver "supersql"`. `Driver.Open` always returns `ErrClockRequired`, so even a registered driver could not open a database.
