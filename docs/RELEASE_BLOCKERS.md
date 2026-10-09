@@ -13,11 +13,34 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 ## P1
 
-- [ ] **Every statement rebuilds the declared-type runtime: latency grows with catalog size.**
-  - Location: `internal/query/session/type_runtime.go` `newDeclaredTypeRuntime` (called per statement from `execute_statement.go:350`), `builtin.NewDeclaredTypeResolver`.
-  - Evidence: probe (Open + `db.Exec` loop): `SELECT 1` 57 ms on an empty catalog → 388 ms after 40 tables + 100 enums; `INSERT` 259 → 799 ms. CPU profile: ~48% in `ScanNamespace → CatalogSnapshot.row → Store.read → readPAXPoint → pread`. Regression corpus ran 0.55 s/statement (8448 statements in 77 min).
-  - Fix: `FixTypeRuntimeCache` in flight (cache keyed by snapshot/overlay; in-txn DDL, temp types and rollback must stay exact).
-  - Verify: regression test counting catalog reads for a no-DDL statement after N type creations; probe `SELECT 1` within ~2x of empty-catalog latency.
+- [ ] **Per-statement latency grows with catalog size (declared-type rebuild fixed; catalog discovery walk remains).**
+  - Location: `internal/query/session/type_runtime.go` (declared-type definitions, now cached); `internal/query/session/routine_reentry.go` `catalogDiscoveryDependencies` → `inspectDeclarationCatalog`, called per statement from `execute_prepared.go:496` (remaining cost).
+  - Evidence (HEAD 9dc2ab4, probe = Open + `db.Exec` loop): `SELECT` 57 ms empty catalog → 388 ms after 40 tables + 100 enums; `INSERT` 259 → 799 ms. Catalog reads per no-DDL statement: 24 empty → 5516 with 40 tables + 100 enums. CPU profile: ~48% in `ScanNamespace → Store.read → readPAXPoint → pread`.
+  - Fixed so far: declared-type definitions are cached per session by `{catalog read identity, session overlay version, descriptor limits}`; `Manager.catalogVersion` now advances only for commits that staged catalog rows (was: every commit, because `batchTouchesCatalog` read layouts). Declared-type rebuilds per no-DDL statement 3 → 0; catalog reads 5516 → 2969; `SELECT` 388 → 215 ms. Cache hits were instrumented against a fresh scan on every hit: zero divergence.
+  - Remaining: `catalogDiscoveryDependencies` builds the statement's lock-declaration set by walking every schema × kind (2969 reads/stmt with 40 tables + 100 enums vs 24 empty). It is a lock set, not a cacheable value; fixing it needs a lock-set design change. `SELECT` is still ~4x the empty-catalog latency.
+  - Verify: `go test -count=1 -run '^TestDeclaredTypeRuntimeIsNotRebuiltPerStatement$' -v .` (guards rebuilds == 0 and bounds reads at 4096; lower the bound when the walk is fixed); probe `SELECT` with 40 tables + 100 enums within ~2x of the empty-catalog latency.
+
+- [ ] **`Close()` returns `storage corruption` after a longer session.**
+  - Location: retention path, `internal/controlplane/schema/retention.go` `RetentionCoordinator.advance` (`ErrCorruptStorage` from `invalidFrontier`/`invalidPin`) / `retentionCutoff`.
+  - Evidence (clean HEAD 9dc2ab4, reproduced with a worktree and no cache changes): `OpenConnector`, 100× `CREATE TYPE … AS ENUM`, 40× `SELECT`, then `connector.Close()` → `sql.DB close: storage corruption`. With the default test clock (`now: 1000`) the same run returns `timestamp outside positive SI nanosecond range` instead (`retentionCutoff` rejects `Earliest - retention <= 0`), which is a test-clock artifact; with a realistic clock (`now: 1.7e18`) the error becomes `storage corruption`, which is not.
+  - Fix: determine whether the retention state check is wrong or storage is actually inconsistent; either way `Close()` must not fail on a healthy database.
+  - Verify: `TestDeclaredTypeRuntimeIsNotRebuiltPerStatement` currently logs the close error as a known defect; once fixed, assert `connector.Close()` returns nil in that test and in a new long-session test.
+  - Not yet diagnosed. Severity P1: dogfooding runs long-lived sessions.
+
+- [ ] **`DROP TYPE` is rejected for every name form.**
+  - Evidence (clean HEAD 9dc2ab4): `CREATE TYPE d AS ENUM ('a')` then `DROP TYPE d`, `DROP TYPE public.d`, `DROP TYPE IF EXISTS d`, `DROP TYPE d CASCADE` each → `invalid DROP TYPE name`.
+  - Also seen in the regression corpus: `invalid DROP TYPE name` ×88 (`float4.sql:360`, `enum.sql:203`).
+  - Fix: find the binder check that rejects the name; DROP TYPE is core DDL.
+  - Verify: the four statements above succeed and the type is gone; `TestDeclaredTypeRuntimeDropAfterCachedState` then exercises drop invalidation (it logs a known gap today).
+
+- [ ] **`ALTER TYPE … ADD VALUE` fails with `type dependency namespace limit exceeded` once ~100 user enums exist.**
+  - Evidence (clean HEAD 9dc2ab4): 100 enums, then any `ALTER TYPE e0 ADD VALUE 'z'` → `54000 type dependency namespace limit exceeded` (corpus: ×37, `enum.sql:37`). Same budget-family as the `63b091f` / `aa86ee1` fixes (a fixed allowance that does not scale with catalog size).
+  - Fix: size the type-dependency walk's limit from the population, as `NewDeclaredTypeResolver` now does.
+  - Verify: create 150 enums, `ALTER TYPE` one of them, `SELECT` the new value.
+
+- [ ] **A second session's read blocks indefinitely on another session's open DDL transaction.**
+  - Evidence (clean HEAD 9dc2ab4): session A `BEGIN; CREATE TYPE t AS ENUM ('s')`; session B `SELECT 's'::t::text` never returns (goroutine dump: `lockRegistry.acquireWithConflict` ← `Transaction.lockDependencies` ← `ReadView`). `lock_timeout` defaults to unbounded, as in PostgreSQL, but PostgreSQL's MVCC lets B fail immediately with `42704`, not wait.
+  - Status: observation, not yet classified. Needs a decision: serializable-embedded semantics (document it) or non-blocking catalog reads.
 
 
 - [x] **Documented `database/sql` entry point does not exist.**

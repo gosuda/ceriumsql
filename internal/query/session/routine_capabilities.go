@@ -104,7 +104,7 @@ func (executor *routineExecutor) buildCapabilityFrame(ctx context.Context, view 
 	typeOptions.Expressions.Builtin = builtins
 	typeOptions.Expressions.Functions = executor.baseFunctions
 	typeOptions.Routines = executor.options.Limits
-	types, err := NewDeclaredTypeRuntime(ctx, snapshot, typeOptions)
+	types, err := executor.transactions.declaredTypeRuntime(ctx, snapshot, typeOptions)
 	if err != nil {
 		return nil, err
 	}

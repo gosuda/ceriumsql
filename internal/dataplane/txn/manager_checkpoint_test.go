@@ -32,7 +32,7 @@ func TestCheckpointSpecRejectsQueuedCommitResolution(t *testing.T) {
 		injected.cancel = cancel
 		submitted := make(chan error, 1)
 		go func() {
-			_, err := fixture.manager.submit(ctx, fixture.batch(2, 90))
+			_, err := fixture.manager.submit(ctx, fixture.batch(2, 90), false)
 			submitted <- err
 		}()
 		target := <-fixture.clock.entered

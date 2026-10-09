@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -12,10 +13,12 @@ import (
 
 // The top three uint64 ObjectIDs are reserved for catalog collections. User and
 // legacy object IDs occupy [1, NamespaceObjectID); no IDs are remapped.
+// model.CatalogCollectionObjectID is the shared floor the transaction manager
+// uses to recognize a commit that rewrites catalog rows.
 const (
-	NamespaceObjectID  model.ObjectID = ^model.ObjectID(0) - 2
-	DescriptorObjectID model.ObjectID = ^model.ObjectID(0) - 1
-	OIDObjectID        model.ObjectID = ^model.ObjectID(0)
+	NamespaceObjectID  model.ObjectID = model.CatalogCollectionObjectID
+	DescriptorObjectID model.ObjectID = model.CatalogCollectionObjectID + 1
+	OIDObjectID        model.ObjectID = model.CatalogCollectionObjectID + 2
 )
 
 var (
@@ -27,6 +30,32 @@ var (
 type Store struct {
 	encoder storage.KeyEncoder
 	limits  Limits
+	// reads counts catalog rows read through this store, including every row a
+	// snapshot namespace scan visits. It lets a caller prove that a repeated
+	// statement re-reads no catalog metadata.
+	reads atomic.Uint64
+	// typeScans counts namespace scans over a schema's ObjectType children. The
+	// declared-type runtime performs exactly this scan, so a caller can prove a
+	// repeated statement does not rebuild it.
+	typeScans atomic.Uint64
+}
+
+// TypeNamespaceScans reports how many ObjectType namespace scans this store has
+// served since it was created.
+func (s *Store) TypeNamespaceScans() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.typeScans.Load()
+}
+
+// ReadCount reports how many catalog rows this store has read since it was
+// created.
+func (s *Store) ReadCount() uint64 {
+	if s == nil {
+		return 0
+	}
+	return s.reads.Load()
 }
 
 func New(encoder storage.KeyEncoder, limits Limits) (*Store, error) {
@@ -261,6 +290,7 @@ func (s *Store) checkSnapshot(snapshot *CatalogSnapshot) error {
 	return nil
 }
 func (s *Store) read(ctx context.Context, reader storage.SnapshotReader, id model.ObjectID, key []byte) (model.Row, error) {
+	s.reads.Add(1)
 	encoded, err := s.encoded(ctx, key)
 	if err != nil {
 		return model.Row{}, err

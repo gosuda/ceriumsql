@@ -46,6 +46,17 @@ func (named *sessionNamedObjects) isTemporary(id model.ObjectID) bool {
 	return exists
 }
 
+// overlayVersion names the exact session-temporary descriptor set
+// addTemporaryOverlay attaches to a snapshot. It advances on every change to
+// that set, so a cache keyed by it never reuses metadata built from a different
+// overlay.
+func (named *sessionNamedObjects) overlayVersion() uint64 {
+	if named == nil {
+		return 0
+	}
+	return named.temporaryVersion
+}
+
 func (named *sessionNamedObjects) temporaryDescriptors() []*model.Descriptor {
 	if len(named.temporary) == 0 {
 		return nil
@@ -82,6 +93,7 @@ func (named *sessionNamedObjects) setTemporary(descriptor *model.Descriptor) err
 	named.temporary[descriptor.ID()] = descriptor
 	named.temporaryNames[descriptor.Name()] = descriptor.ID()
 	named.temporaryIDs[descriptor.ID()] = struct{}{}
+	named.temporaryVersion++
 	return nil
 }
 
@@ -95,6 +107,7 @@ func (named *sessionNamedObjects) dropTemporary(descriptor *model.Descriptor) er
 	delete(named.temporaryNames, before.Name())
 	delete(named.temporaryTargets, descriptor.ID())
 	delete(named.temporaryRows, descriptor.ID())
+	named.temporaryVersion++
 	return nil
 }
 
@@ -158,6 +171,10 @@ func (named *sessionNamedObjects) rollbackTemporary(mark int) {
 	if mark < 0 || mark > len(named.temporaryChanges) {
 		return
 	}
+	if len(named.temporaryChanges) == mark {
+		return
+	}
+	named.temporaryVersion++
 	for i := len(named.temporaryChanges) - 1; i >= mark; i-- {
 		change := named.temporaryChanges[i]
 		if change.after != nil {

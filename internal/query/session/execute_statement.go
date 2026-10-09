@@ -332,28 +332,37 @@ func (transactions *Transactions) statementPlanning(ctx context.Context, view tx
 	if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
 		return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
 	}
-	planning, err := options.Planning(ctx, snapshot, view)
-	if err != nil {
-		return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
-	}
-	builtins.InformationSchemaFunctions = planning.Bind.CatalogRelations
-	builtins.InformationSchemaTypes = planning.Bind.CatalogRelations
+	// The declared-type runtime is pinned before the planning factory runs, so
+	// the factory reuses this statement's runtime for its key encoder instead of
+	// building a second one from the same snapshot.
 	if options.Execution.TypeRuntime != nil {
 		runtimeOptions := *options.Execution.TypeRuntime
 		runtimeOptions.Expressions.Builtin = builtins
+		if runtimeOptions.Expressions.Builtin.InformationSchemaTypes == nil {
+			runtimeOptions.Expressions.Builtin.InformationSchemaTypes = options.Execution.TypeRuntime.Expressions.Builtin.InformationSchemaTypes
+		}
+		if runtimeOptions.Expressions.Builtin.InformationSchemaFunctions == nil {
+			runtimeOptions.Expressions.Builtin.InformationSchemaFunctions = options.Execution.TypeRuntime.Expressions.Builtin.InformationSchemaFunctions
+		}
 		if runtimeOptions.Expressions.Functions == nil {
 			runtimeOptions.Expressions.Functions = options.Execution.Environment.Functions
 		}
 		if options.Execution.Routines != nil {
 			runtimeOptions.Routines = options.Execution.Routines.Limits
 		}
-		types, resolveErr := NewDeclaredTypeRuntime(ctx, snapshot, runtimeOptions)
+		types, resolveErr := transactions.declaredTypeRuntime(ctx, snapshot, runtimeOptions)
 		if resolveErr != nil {
 			return nil, PrepareOptions{}, errors.Join(resolveErr, snapshot.Close())
 		}
 		builtins.Types = types
 		transactions.statementTypes = types
 	}
+	planning, err := options.Planning(ctx, snapshot, view)
+	if err != nil {
+		return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
+	}
+	builtins.InformationSchemaFunctions = planning.Bind.CatalogRelations
+	builtins.InformationSchemaTypes = planning.Bind.CatalogRelations
 	planning.Normalize.Builtin = builtins
 	planning.Bind.Temporal = transactions.temporal
 	planning.Bind.SearchPath = transactions.searchPath()

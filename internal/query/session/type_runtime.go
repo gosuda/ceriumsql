@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"slices"
+	"sync"
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
@@ -69,7 +71,7 @@ func (transactions *Transactions) activateDeclaredTypes(ctx context.Context, sna
 	if options.Expressions.Builtin.InformationSchemaFunctions == nil {
 		options.Expressions.Builtin.InformationSchemaFunctions = transactions.typeRuntime.Expressions.Builtin.InformationSchemaFunctions
 	}
-	types, err := NewDeclaredTypeRuntime(ctx, snapshot, options)
+	types, err := transactions.declaredTypeRuntime(ctx, snapshot, options)
 	if err != nil {
 		return err
 	}
@@ -96,6 +98,100 @@ func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options Declared
 	}, nil
 }
 
+// declaredTypeDefinitionsKey names every input that determines the declared-type
+// definition set a statement scans: the catalog content the statement reads, the
+// session's temporary-object overlay, and the descriptor limit that bounds the
+// scan. Nothing else affects which definitions exist, so the compiled runtimes
+// stay per-statement while the scan result is shared.
+type declaredTypeDefinitionsKey struct {
+	identity    txn.CatalogReadIdentity
+	temporary   uint64
+	descriptors model.DescriptorLimits
+}
+
+// declaredTypeDefinitionsCache retains the most recently scanned definition sets.
+// The bound is a constant, so retained metadata is bounded and no unbounded
+// growth is possible. The mutex admits a nested statement that scans while its
+// enclosing statement is still running.
+type declaredTypeDefinitionsCache struct {
+	mu      sync.Mutex
+	entries []declaredTypeDefinitionsCacheEntry
+	// scans counts definition sets scanned because no cached set matched. It is
+	// the observable measure of declared-type rebuilds.
+	scans uint64
+}
+
+type declaredTypeDefinitionsCacheEntry struct {
+	key         declaredTypeDefinitionsKey
+	definitions []builtin.TypeDefinition
+}
+
+// declaredTypeDefinitionsCacheEntries bounds retained definition sets. A
+// statement scans with at most a couple of distinct keys (the session overlay
+// and the statement's own additions to it); the allowance leaves room for a
+// nested statement without evicting the common pair.
+const declaredTypeDefinitionsCacheEntries = 4
+
+// load returns the cached definitions for key, or scans them with build and
+// caches the result. Definitions own their metadata and outlive the snapshot
+// that produced them, which is what makes retention safe.
+func (cache *declaredTypeDefinitionsCache) load(key declaredTypeDefinitionsKey, build func() ([]builtin.TypeDefinition, error)) ([]builtin.TypeDefinition, error) {
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	for index := range cache.entries {
+		if cache.entries[index].key != key {
+			continue
+		}
+		entry := cache.entries[index]
+		copy(cache.entries[1:index+1], cache.entries[:index])
+		cache.entries[0] = entry
+		return entry.definitions, nil
+	}
+	cache.scans++
+	definitions, err := build()
+	if err != nil {
+		return nil, err
+	}
+	if len(cache.entries) < declaredTypeDefinitionsCacheEntries {
+		cache.entries = append(cache.entries, declaredTypeDefinitionsCacheEntry{})
+	}
+	copy(cache.entries[1:], cache.entries[:len(cache.entries)-1])
+	cache.entries[0] = declaredTypeDefinitionsCacheEntry{key: key, definitions: definitions}
+	return definitions, nil
+}
+
+// declaredTypeDefinitions returns the declared-type definitions one statement
+// scans. The scan is the only O(catalog) I/O in building a declared-type
+// runtime, and it is a pure function of the catalog content the statement reads,
+// the session overlay, and the descriptor limit, so a cached set is
+// indistinguishable from a fresh scan. A snapshot whose reader cannot name its
+// catalog content is never cached.
+func (transactions *Transactions) declaredTypeDefinitions(ctx context.Context, snapshot *catalog.CatalogSnapshot, limits model.DescriptorLimits) ([]builtin.TypeDefinition, error) {
+	identity := snapshot.CatalogIdentity()
+	if identity == (txn.CatalogReadIdentity{}) {
+		return scanDeclaredTypeDefinitions(ctx, snapshot, limits, nil)
+	}
+	key := declaredTypeDefinitionsKey{identity: identity, temporary: transactions.named.overlayVersion(), descriptors: limits}
+	return transactions.declaredTypes.load(key, func() ([]builtin.TypeDefinition, error) {
+		return scanDeclaredTypeDefinitions(ctx, snapshot, limits, nil)
+	})
+}
+
+// declaredTypeRuntime returns the statement's declared-type runtime. The scanned
+// definitions are shared with any statement reading the same catalog content,
+// while the runtime itself is always compiled for this statement's options, so
+// the result is indistinguishable from building it from a fresh scan.
+func (transactions *Transactions) declaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
+	if err := options.Descriptors.Validate(); err != nil {
+		return nil, err
+	}
+	definitions, err := transactions.declaredTypeDefinitions(ctx, snapshot, options.Descriptors)
+	if err != nil {
+		return nil, err
+	}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options)
+}
+
 func NewDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
 	return newDeclaredTypeRuntime(ctx, snapshot, options, nil)
 }
@@ -120,13 +216,23 @@ func newDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapsh
 	if err := options.Descriptors.Validate(); err != nil {
 		return nil, err
 	}
-	definitions := make([]builtin.TypeDefinition, 0, min(options.Descriptors.MaxItems, 64))
+	definitions, err := scanDeclaredTypeDefinitions(ctx, snapshot, options.Descriptors, replacements)
+	if err != nil {
+		return nil, err
+	}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options)
+}
+
+// scanDeclaredTypeDefinitions reads every published declared type through one
+// namespace walk. It is the only O(catalog) I/O a declared-type runtime costs,
+// so it is the part worth sharing between statements that read the same catalog
+// content. A non-nil replacements overlay makes the result statement-specific,
+// and such callers never share it.
+func scanDeclaredTypeDefinitions(ctx context.Context, snapshot *catalog.CatalogSnapshot, limits model.DescriptorLimits, replacements map[model.ObjectID]*model.Descriptor) ([]builtin.TypeDefinition, error) {
+	definitions := make([]builtin.TypeDefinition, 0, min(limits.MaxItems, 64))
 	if err := snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema catalog.PublishedDescriptor) error {
-		_ = snapshot.ScanNamespaceReferences(ctx, schema.Descriptor.ID(), model.ObjectType, func(reference catalog.NamespaceReference) error {
-			return nil
-		})
 		return snapshot.ScanNamespace(ctx, schema.Descriptor.ID(), model.ObjectType, func(published catalog.PublishedDescriptor) error {
-			if len(definitions) == options.Descriptors.MaxItems {
+			if len(definitions) == limits.MaxItems {
 				return &model.Error{Code: "54000", Message: "declared type descriptor limit exceeded"}
 			}
 			descriptor := published.Descriptor
@@ -141,16 +247,20 @@ func newDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapsh
 	}); err != nil {
 		return nil, err
 	}
+	return definitions, nil
+}
+
+// buildDeclaredTypeRuntime compiles one runtime from already scanned definitions.
+// It reads no catalog rows of its own beyond the routine descriptors the
+// definitions depend on, and it retains no snapshot once it returns.
+func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, definitions []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
 	routines, err := declaredTypeRoutineResolver(ctx, snapshot, definitions, options)
 	if err != nil {
 		return nil, err
 	}
 	options.Expressions.Functions = routines
 	compiler := &declaredTypeCompiler{snapshot: snapshot, options: options}
-	resolver, err := builtin.NewDeclaredTypeResolver(ctx, definitions, compiler, options.Descriptors)
-	if err != nil {
-	}
-	return resolver, err
+	return builtin.NewDeclaredTypeResolver(ctx, definitions, compiler, options.Descriptors)
 }
 
 func declaredTypeRoutineResolver(ctx context.Context, snapshot *catalog.CatalogSnapshot, types []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions) (expr.Resolver, error) {
@@ -287,4 +397,16 @@ func (c *declaredTypeCompiler) ResolveTypeFunction(ctx context.Context, types bu
 		return nil, err
 	}
 	return builtin.TypeScalarCall(call), nil
+}
+
+// DeclaredTypeScans reports how many declared-type definition sets this session
+// has scanned because no cached set matched. A no-DDL statement must not advance
+// it once the set is warm.
+func (transactions *Transactions) DeclaredTypeScans() uint64 {
+	if transactions == nil {
+		return 0
+	}
+	transactions.declaredTypes.mu.Lock()
+	defer transactions.declaredTypes.mu.Unlock()
+	return transactions.declaredTypes.scans
 }

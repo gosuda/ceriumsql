@@ -10,6 +10,7 @@ import (
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
@@ -45,6 +46,8 @@ type CatalogSnapshot struct {
 	store            *Store
 	reader           storage.SnapshotReader
 	timestamp        model.Timestamp
+	identity         txn.CatalogReadIdentity
+	overlayVersion   uint64
 	ownership        ReaderOwnership
 	closed           bool
 	allowUnpublished bool
@@ -61,7 +64,27 @@ func (s *Store) Snapshot(reader storage.SnapshotReader, timestamp model.Timestam
 	if exact, ok := reader.(interface{ Timestamp() model.Timestamp }); ok && exact.Timestamp() != timestamp {
 		return nil, storage.ErrSnapshotNotClosed
 	}
-	return &CatalogSnapshot{store: s, reader: reader, timestamp: timestamp, ownership: ownership}, nil
+	snapshot := &CatalogSnapshot{store: s, reader: reader, timestamp: timestamp, ownership: ownership}
+	if source, ok := reader.(interface {
+		CatalogIdentity() txn.CatalogReadIdentity
+	}); ok {
+		snapshot.identity = source.CatalogIdentity()
+	}
+	return snapshot, nil
+}
+
+// CatalogIdentity names the exact catalog content this snapshot exposes. A zero
+// identity means the snapshot's reader cannot name it, so callers must not key
+// derived metadata by it. The snapshot's own overlay generation is folded in, so
+// a statement that adds descriptors to this snapshot invalidates anything keyed
+// by the identity it reported before the addition.
+func (s *CatalogSnapshot) CatalogIdentity() txn.CatalogReadIdentity {
+	if s == nil {
+		return txn.CatalogReadIdentity{}
+	}
+	identity := s.identity
+	identity.SnapshotOverlay = s.overlayVersion
+	return identity
 }
 
 // TransactionReadView is a frozen overlay and its exact committed base snapshot.
@@ -97,6 +120,7 @@ func (s *CatalogSnapshot) AddSessionOverlay(descriptors []*model.Descriptor) err
 		s.overlayByName = make(map[model.NamespaceName]*model.Descriptor, len(descriptors))
 		s.overlayByOID = make(map[model.OID]*model.Descriptor, len(descriptors))
 	}
+	s.overlayVersion++
 	for _, descriptor := range descriptors {
 		if descriptor == nil {
 			return model.ErrInvalidDescriptor
@@ -287,6 +311,9 @@ func (s *CatalogSnapshot) ScanNamespaceReferences(ctx context.Context, parent mo
 	if err != nil {
 		return err
 	}
+	if kind == model.ObjectType {
+		s.store.typeScans.Add(1)
+	}
 	lower := span.Lower.Values[0].BytesVal
 	request := storage.PushdownRequest{Target: target(NamespaceObjectID), Layout: columns(), KeyLayout: keyLayout(), ColumnIDs: []model.ColumnID{1, 2}, Spans: []storage.KeySpan{span}}
 	plan, err := s.reader.PlanScan(ctx, request)
@@ -351,6 +378,7 @@ func (s *CatalogSnapshot) ScanNamespaceReferences(ctx context.Context, parent mo
 			if err != nil {
 				return err
 			}
+			s.store.reads.Add(1)
 			if err := visit(NamespaceReference{Name: name, ID: id, Version: version}); err != nil {
 				return err
 			}

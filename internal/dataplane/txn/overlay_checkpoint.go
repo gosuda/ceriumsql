@@ -34,6 +34,12 @@ func (overlay *Overlay) restore(checkpoint overlayCheckpoint) error {
 	if checkpoint.owner != overlay {
 		return errOverlayCheckpoint
 	}
+	// Ordinals only advance while staging, so an unchanged ordinal means the
+	// checkpoint still describes the staged state and the restore cannot change
+	// the catalog rows a frozen view exposes.
+	if overlay.lastOrdinal != checkpoint.ordinal {
+		overlay.catalogVersion++
+	}
 	overlay.state, overlay.lastOrdinal = checkpoint.state, checkpoint.ordinal
 	// Discarded nodes can still belong to frozen views; retain the conservative
 	// allocation charge until the overlay closes rather than undercount live data.

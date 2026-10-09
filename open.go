@@ -1096,9 +1096,16 @@ func (scope *sessionScope) prepareOptions(ctx context.Context, snapshot *catalog
 		},
 		Fragment: fragment.Limits{MaxNodes: 1024, MaxEdges: 4096, MaxDepth: 128, MaxWork: 100000, MaxBytes: 4 << 20},
 	}
-	types, err := session.NewDeclaredTypeRuntime(ctx, snapshot, *database.typeRuntimeOptions(builtins))
-	if err != nil {
-		return options, err
+	// The statement's declared-type runtime is pinned before this factory runs,
+	// so the key encoder shares it. Only a caller that supplies no runtime, such
+	// as a direct Open path, builds one here.
+	types := builtins.Types
+	if types == nil {
+		var err error
+		types, err = session.NewDeclaredTypeRuntime(ctx, snapshot, *database.typeRuntimeOptions(builtins))
+		if err != nil {
+			return options, err
+		}
 	}
 	resolvers := builtins
 	resolvers.Types = types

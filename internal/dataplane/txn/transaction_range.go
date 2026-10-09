@@ -26,10 +26,11 @@ func (transaction *Transaction) enumerateRange(ctx context.Context, target trans
 		return errTransactionBudget
 	}
 	defer transaction.resources.Add(-1)
-	reader, _, err := transaction.snapshot(ctx)
+	result, err := transaction.snapshot(ctx)
 	if err != nil {
 		return err
 	}
+	reader := result.reader
 	defer func() { err = errors.Join(err, reader.Close()) }()
 	used, err := mutationMemory(mutation, budget)
 	if err != nil {

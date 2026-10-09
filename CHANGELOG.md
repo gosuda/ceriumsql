@@ -88,6 +88,21 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   - `CREATE OR REPLACE AGGREGATE` and `DISCARD ALL`/`DISCARD SEQUENCES`
     rejections now carry `aggregate_or_replace`/`session_state` FeatureIDs so
     the conformance manifest classifies them as intentional exclusions.
+  - 38 further `0A000` rejections (`write_descriptor_expansion`,
+    `datetime_fields`, `encoding_conversion`) carry FeatureIDs; the profile now
+    lists 25 features.
+  - The declared-type metadata allowance scales with the number of declared
+    types instead of being a single descriptor's `MaxBytes`; with a few hundred
+    user types every statement used to fail `descriptor exceeds metadata limits`
+    or `54000 declared type metadata budget exceeded`.
+
+- Per-statement catalog work: declared-type definitions are cached per session
+  by catalog content, session overlay and descriptor limits, so a no-DDL
+  statement no longer rebuilds them (rebuilds per statement 3 → 0; catalog reads
+  5516 → 2969 and `SELECT` latency 388 → 215 ms with 40 tables + 100 enums).
+  `Manager.catalogVersion` now advances only for commits that staged catalog
+  rows. A per-statement dependency-discovery walk still reads the whole
+  catalog; see the release blockers and "Known limitations".
 
 ### Deprecated
 

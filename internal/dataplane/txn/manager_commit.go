@@ -18,6 +18,9 @@ type managerCommit struct {
 	id       model.TxnID
 	epoch    clock.Epoch
 	expected storage.ApplyResult
+	// catalog marks a commit whose batch rewrote catalog rows, so publishing it
+	// advances the manager's catalog content version.
+	catalog bool
 }
 
 type managerSubmission struct {
@@ -33,8 +36,10 @@ func (manager *Manager) commitUnresolved() bool {
 
 // submit is the transaction owner's only durable write path. The caller retains
 // its immutable normalized buffers until return; asynchronous backends must own
-// any references still required after an indeterminate return.
-func (manager *Manager) submit(ctx context.Context, batch storage.MutationBatch) (managerSubmission, error) {
+// any references still required after an indeterminate return. catalogScope
+// reports whether the submitting transaction staged any change to the catalog
+// collections; only such a commit can change a snapshot-derived catalog result.
+func (manager *Manager) submit(ctx context.Context, batch storage.MutationBatch, catalogScope bool) (managerSubmission, error) {
 	outcome := managerSubmission{State: storage.CommitNotCommitted}
 	operation, finish, err := manager.operation(ctx)
 	if err != nil {
@@ -74,7 +79,7 @@ func (manager *Manager) submit(ctx context.Context, batch storage.MutationBatch)
 		if err := manager.sequencer.checkFence(ctx, timestamp, epoch); err != nil {
 			return err
 		}
-		pending := &managerCommit{id: batch.TxID, epoch: epoch, expected: storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: timestamp, ChecksumCRC: checksum, LogPosition: position + 1}}
+		pending := &managerCommit{id: batch.TxID, epoch: epoch, expected: storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: timestamp, ChecksumCRC: checksum, LogPosition: position + 1}, catalog: catalogScope}
 		manager.mu.Lock()
 		manager.pending = pending
 		manager.mu.Unlock()
@@ -163,6 +168,32 @@ func (manager *Manager) clearPending(pending *managerCommit) {
 	}
 }
 
+// publishResolved advances the durable frontier for one resolved commit.
+//
+// catalogVersion is the content identity every live snapshot-derived catalog
+// result is keyed by, so it MUST advance for every commit that changed catalog
+// rows and MUST NOT advance for one that did not. The rule is decided from the
+// transaction's own staged mutations (see Overlay.CatalogVersion), never from
+// the commit's declared layouts: a statement declares read dependencies over
+// the catalog collections for ordinary queries, so layouts cannot distinguish a
+// read from a write.
+//
+// Every path that rewrites catalog rows funnels through
+// Transaction.ApplyMutations -> applyOne -> Overlay.StageOwned, so the staged
+// counter is complete: foreground DDL (CREATE/ALTER/DROP TYPE, table and index
+// declarations), REFRESH/populate descriptor updates, statistics and
+// index-job descriptor publications, native-catalog bootstrap, sequence and
+// identity records, and retention policy rows all stage through it. The
+// background maintenance loop publishes base manifests and retires WAL without
+// touching catalog rows, so it correctly does not bump. Recovery and replay run
+// before any Manager serves a statement, and only one live Manager may own a
+// directory (the storage lock), so no second writer can change catalog rows
+// behind this counter. An aborted transaction never reaches this call.
+//
+// When the classification is ever in doubt the counter over-invalidates rather
+// than under-invalidates: a savepoint restore that discards catalog changes
+// still leaves the overlay reporting that it staged one, so the version
+// advances and the next statement rebuilds.
 func (manager *Manager) publishResolved(pending *managerCommit, result storage.ApplyResult) error {
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
@@ -173,6 +204,9 @@ func (manager *Manager) publishResolved(pending *managerCommit, result storage.A
 	manager.frontier.CommitTS = result.CommitTS
 	manager.frontier.ClosedTS = max(manager.frontier.ClosedTS, result.CommitTS)
 	manager.frontier.Epoch = pending.epoch
+	if pending.catalog {
+		manager.catalogVersion++
+	}
 	manager.pending = nil
 	return nil
 }

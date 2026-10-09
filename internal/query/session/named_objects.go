@@ -82,6 +82,10 @@ type sessionNamedObjects struct {
 	temporaryChanges []temporaryCatalogChange
 	temporaryMarks   []int
 	temporaryOptions *ObjectCommandOptions
+	// temporaryVersion counts every change to the session's temporary object
+	// set. Metadata derived from a snapshot's session overlay is keyed by it,
+	// because the overlay is the only part of that snapshot the session owns.
+	temporaryVersion uint64
 }
 
 var errNamedObjectsDisabled = &model.Error{Code: "55000", Message: "session named objects are not configured"}

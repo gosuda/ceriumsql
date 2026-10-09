@@ -144,10 +144,11 @@ func (transaction *Transaction) previous(ctx context.Context, target transaction
 		return nil, errTransactionBudget
 	}
 	defer transaction.resources.Add(-1)
-	reader, _, err := transaction.snapshot(ctx)
+	result, err := transaction.snapshot(ctx)
 	if err != nil {
 		return nil, err
 	}
+	reader := result.reader
 	columns := make([]model.ColumnID, len(target.layout.Columns))
 	for i, column := range target.layout.Columns {
 		columns[i] = column.ID

@@ -62,7 +62,7 @@ func (transaction *Transaction) commitLocked(ctx context.Context) (storage.Apply
 	slices.SortFunc(layouts, func(a, b storage.ObjectLayout) int {
 		return (overlayKey{target: a.Target}).Compare(overlayKey{target: b.Target})
 	})
-	submission, err := transaction.manager.submit(ctx, storage.MutationBatch{TxID: transaction.id, Layouts: layouts, Sequence: sequence, EncodingVersion: storage.MutationEncodingVersion})
+	submission, err := transaction.manager.submit(ctx, storage.MutationBatch{TxID: transaction.id, Layouts: layouts, Sequence: sequence, EncodingVersion: storage.MutationEncodingVersion}, transaction.overlay.CatalogVersion() != 0)
 	if err != nil {
 		if submission.State == storage.CommitUnknown {
 			transaction.setState(Indeterminate)

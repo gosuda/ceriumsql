@@ -130,13 +130,16 @@ type Transactions struct {
 	constraintSavepoints    []constraintModeState
 	typeRuntime             *DeclaredTypeRuntimeOptions
 	statementTypes          builtin.TypeResolver
-	named                   sessionNamedObjects
-	cursorSavepoints        []uint64
-	introspecting           atomic.Bool
-	chain                   bool
-	chainModes              transactionCharacteristics
-	transactionTimer        *sessionTimeout
-	idleTimer               *sessionTimeout
+	// declaredTypes reuses the declared-type definitions scanned for a statement
+	// that reads exactly the same catalog content and overlay.
+	declaredTypes    declaredTypeDefinitionsCache
+	named            sessionNamedObjects
+	cursorSavepoints []uint64
+	introspecting    atomic.Bool
+	chain            bool
+	chainModes       transactionCharacteristics
+	transactionTimer *sessionTimeout
+	idleTimer        *sessionTimeout
 }
 
 var (

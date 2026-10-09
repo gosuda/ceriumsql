@@ -505,7 +505,7 @@ func (transactions *Transactions) executeAnalyze(ctx context.Context, bound *bin
 			if options.TypeRuntime != nil {
 				runtimeOptions := *options.TypeRuntime
 				runtimeOptions.Expressions.Builtin = resolve
-				types, err := NewDeclaredTypeRuntime(ctx, snapshot, runtimeOptions)
+				types, err := transactions.declaredTypeRuntime(ctx, snapshot, runtimeOptions)
 				if err != nil {
 					return err
 				}

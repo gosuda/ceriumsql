@@ -37,42 +37,54 @@ func (transaction *Transaction) lockWriteIntent(ctx context.Context, target stor
 	return err
 }
 
-func (transaction *Transaction) snapshot(ctx context.Context) (storage.SnapshotReader, model.Timestamp, error) {
+// snapshotResult is one opened reader together with the identity of the catalog
+// content it exposes.
+type snapshotResult struct {
+	reader    storage.SnapshotReader
+	timestamp model.Timestamp
+	identity  CatalogReadIdentity
+}
+
+func (transaction *Transaction) snapshot(ctx context.Context) (snapshotResult, error) {
 	if transaction.mode == ReadWrite {
-		overlay, err := transaction.overlay.Freeze(ctx)
+		overlay, overlayVersion, err := transaction.overlay.FreezeVersion(ctx)
 		if err != nil {
-			return nil, 0, err
+			return snapshotResult{}, err
 		}
-		reader, timestamp, openErr := transaction.manager.openStrongSnapshot(ctx, overlay)
-		if openErr == nil && reader != nil {
+		opened, openErr := transaction.manager.openStrongSnapshot(ctx, overlay, overlayVersion)
+		if openErr == nil && opened.reader != nil {
 			transaction.dataAccessed.Store(true)
 		}
 		err = errors.Join(openErr, overlay.Close())
 		if err != nil {
-			if reader != nil {
-				err = errors.Join(err, reader.Close())
+			if opened.reader != nil {
+				err = errors.Join(err, opened.reader.Close())
 			}
-			return nil, 0, err
+			return snapshotResult{}, err
 		}
-		return reader, timestamp, nil
+		return snapshotResult{reader: opened.reader, timestamp: opened.timestamp, identity: opened.identity}, nil
 	}
 	if transaction.base == nil {
-		var err error
 		if transaction.mode == HistoricalReadOnly {
-			transaction.base, err = transaction.manager.HistoricalSnapshot(ctx, transaction.timestamp)
+			base, err := transaction.manager.HistoricalSnapshot(ctx, transaction.timestamp)
+			if err != nil {
+				return snapshotResult{}, err
+			}
+			transaction.base = base
 		} else {
-			transaction.base, transaction.timestamp, err = transaction.manager.openStrongSnapshot(ctx, nil)
-		}
-		if err != nil {
-			return nil, 0, err
+			opened, err := transaction.manager.openStrongSnapshot(ctx, nil, 0)
+			if err != nil {
+				return snapshotResult{}, err
+			}
+			transaction.base, transaction.timestamp = opened.reader, opened.timestamp
 		}
 		transaction.dataAccessed.Store(true)
 	}
-	reader, err := transaction.manager.HistoricalSnapshot(ctx, transaction.timestamp)
+	opened, err := transaction.manager.historicalSnapshot(ctx, transaction.timestamp)
 	if err != nil {
-		return nil, 0, err
+		return snapshotResult{}, err
 	}
-	return reader, transaction.timestamp, nil
+	return snapshotResult{reader: opened.reader, timestamp: transaction.timestamp, identity: opened.identity}, nil
 }
 
 func (transaction *Transaction) Get(ctx context.Context, request storage.ReadRequest) (model.Row, error) {
@@ -107,13 +119,14 @@ func (transaction *Transaction) Get(ctx context.Context, request storage.ReadReq
 			}
 		}
 	}
-	reader, _, err := transaction.snapshot(operation)
+	result, err := transaction.snapshot(operation)
 	if err != nil {
 		if position.owner != nil {
 			err = errors.Join(err, transaction.manager.locks.rollback(transaction.owner, position))
 		}
 		return model.Row{}, transactionError(err)
 	}
+	reader := result.reader
 	row, getErr := reader.Get(operation, request)
 	closeErr := reader.Close()
 	err = errors.Join(getErr, closeErr)
@@ -302,7 +315,7 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 		}
 		return nil, false, err
 	}
-	reader, timestamp, err := transaction.snapshot(operation)
+	result, err := transaction.snapshot(operation)
 	if err != nil {
 		transaction.resources.Add(-1)
 		transaction.viewSpace.release(used)
@@ -311,6 +324,7 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 		}
 		return nil, false, transactionError(err)
 	}
+	reader, timestamp := result.reader, result.timestamp
 	if transaction.viewSerial == ^uint64(0) {
 		transaction.resources.Add(-1)
 		transaction.viewSpace.release(used)
@@ -321,7 +335,7 @@ func (transaction *Transaction) readView(ctx context.Context, dependencies []Rea
 	}
 	transaction.viewSerial++
 	life, cancel := context.WithCancelCause(transaction.life)
-	view := &transactionView{transaction: transaction, reader: reader, timestamp: timestamp, life: life, cancel: cancel, dependencies: owned, scopedOccurrences: len(rowPolicies) != 0, serial: transaction.viewSerial, used: used}
+	view := &transactionView{transaction: transaction, reader: reader, timestamp: timestamp, identity: result.identity, life: life, cancel: cancel, dependencies: owned, scopedOccurrences: len(rowPolicies) != 0, serial: transaction.viewSerial, used: used}
 	view.publicationOwner = transaction.PublicationOwner()
 	transaction.views = append(transaction.views, view)
 	return view, true, nil

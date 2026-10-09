@@ -26,6 +26,7 @@ type transactionView struct {
 	publicationOwner  *model.PublicationOwner
 	reader            storage.SnapshotReader
 	timestamp         model.Timestamp
+	identity          CatalogReadIdentity
 	life              context.Context
 	cancel            context.CancelCauseFunc
 	closed            atomic.Bool
@@ -90,6 +91,11 @@ type transactionPlan struct {
 }
 
 func (view *transactionView) Timestamp() model.Timestamp { return view.timestamp }
+
+// CatalogIdentity names the catalog rows this view exposes. The value is
+// captured when the view's snapshot is opened, so it stays stable for the whole
+// view and names exactly the content every read through the view sees.
+func (view *transactionView) CatalogIdentity() CatalogReadIdentity { return view.identity }
 
 // ObserveSnapshot forwards optional same-snapshot physical observations through
 // the transaction wrapper without exposing its borrowed backend reader.

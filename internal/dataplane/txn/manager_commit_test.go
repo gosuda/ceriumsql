@@ -203,7 +203,7 @@ func TestManagerCommitWaitsForClockBeforeWAL(t *testing.T) {
 		var submission managerSubmission
 		go func() {
 			var err error
-			submission, err = fixture.manager.submit(t.Context(), fixture.batch(2, 90))
+			submission, err = fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
 			done <- err
 		}()
 		target := <-fixture.clock.entered
@@ -234,7 +234,11 @@ func TestManagerCommitWaitsForClockBeforeWAL(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		var canceled managerSubmission
-		go func() { var err error; canceled, err = fixture.manager.submit(ctx, fixture.batch(3, 80)); done <- err }()
+		go func() {
+			var err error
+			canceled, err = fixture.manager.submit(ctx, fixture.batch(3, 80), false)
+			done <- err
+		}()
 		<-fixture.clock.entered
 		cancel()
 		if err := <-done; !errors.Is(err, context.Canceled) || errors.Is(err, storage.ErrCommitIndeterminate) {
@@ -254,7 +258,7 @@ func TestRecoveredCommitFrontierRequiresFreshStrictFence(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fixture := newCommitFixture(t, nil)
 		fixture.clock.advance(190, 200)
-		prior, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90))
+		prior, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
 		if err != nil || prior.State != storage.CommitCommitted || prior.Result.CommitTS != 200 {
 			t.Fatalf("prior commit=%+v error=%v", prior, err)
 		}
@@ -275,7 +279,7 @@ func TestRecoveredCommitFrontierRequiresFreshStrictFence(t *testing.T) {
 		var commitErr error
 		go func() {
 			defer close(finished)
-			outcome, commitErr = fixture.manager.submit(ctx, fixture.batch(3, 80))
+			outcome, commitErr = fixture.manager.submit(ctx, fixture.batch(3, 80), false)
 		}()
 		defer func() { cancel(); <-finished }()
 		select {
@@ -337,7 +341,7 @@ func (provider *clockLostAfterFence) WaitUntilAfter(ctx context.Context, timesta
 func TestFreshClockFailureAfterWaitCannotSubmitWAL(t *testing.T) {
 	fixture := newCommitFixture(t, nil)
 	fixture.manager.sequencer.provider = &clockLostAfterFence{sequencingClock: fixture.clock}
-	outcome, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90))
+	outcome, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
 	if !errors.Is(err, clock.ErrClockUnavailable) || errors.Is(err, storage.ErrCommitIndeterminate) || outcome.State != storage.CommitNotCommitted {
 		t.Fatalf("fresh clock failure outcome=%+v error=%v", outcome, err)
 	}
@@ -389,7 +393,7 @@ func TestManagerResolvesDurabilityWithoutClockAndFencesNewWork(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	injected.cancel = cancel
-	submission, err := fixture.manager.submit(ctx, fixture.batch(2, 90))
+	submission, err := fixture.manager.submit(ctx, fixture.batch(2, 90), false)
 	if !errors.Is(err, context.Canceled) || !errors.Is(err, storage.ErrCommitIndeterminate) {
 		t.Fatalf("post-durability cancellation: %v", err)
 	}
@@ -399,7 +403,7 @@ func TestManagerResolvesDurabilityWithoutClockAndFencesNewWork(t *testing.T) {
 	fixture.clock.mu.Lock()
 	fixture.clock.reading.Status = 0
 	fixture.clock.mu.Unlock()
-	if blocked, err := fixture.manager.submit(t.Context(), fixture.batch(3, 80)); !errors.Is(err, storage.ErrCommitIndeterminate) || blocked.State != storage.CommitNotCommitted {
+	if blocked, err := fixture.manager.submit(t.Context(), fixture.batch(3, 80), false); !errors.Is(err, storage.ErrCommitIndeterminate) || blocked.State != storage.CommitNotCommitted {
 		t.Fatalf("write bypassed unresolved decision: %v", err)
 	}
 	blocked, err := fixture.manager.StrongSnapshot(t.Context())
@@ -475,7 +479,7 @@ func TestManagerRevalidatesEpochAfterSpilledBatchHashing(t *testing.T) {
 	sequence := mutationLogTestSeal(t, log)
 	batch.Mutations = nil
 	batch.Sequence = epochOnSequenceOpen{MutationSequence: sequence, provider: fixture.clock}
-	if _, err := fixture.manager.submit(t.Context(), batch); !errors.Is(err, clock.ErrClockEpochChanged) || errors.Is(err, storage.ErrCommitIndeterminate) {
+	if _, err := fixture.manager.submit(t.Context(), batch, false); !errors.Is(err, clock.ErrClockEpochChanged) || errors.Is(err, storage.ErrCommitIndeterminate) {
 		t.Fatalf("encoding crossed assurance epochs: %v", err)
 	}
 	resolution, err := fixture.backend.ResolveCommit(t.Context(), batch.TxID)

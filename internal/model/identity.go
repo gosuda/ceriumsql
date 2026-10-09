@@ -7,6 +7,13 @@ import (
 )
 
 type ObjectID uint64
+
+// CatalogCollectionObjectID is the lowest ObjectID reserved for catalog
+// collections; user and legacy objects occupy [1, CatalogCollectionObjectID).
+// The catalog store owns the three collection identities at and above it, so a
+// mutation whose target is at least this floor rewrites catalog rows.
+const CatalogCollectionObjectID ObjectID = ^ObjectID(0) - 2
+
 type ColumnID uint32
 type IndexID uint64
 type TypeID uint32

@@ -40,12 +40,16 @@ type ManagerConfig struct {
 // Manager borrows Backend and Clock. Close cancels and joins manager operations;
 // the composition owner closes the backend afterward. Returned readers own pins.
 type Manager struct {
-	mu                    sync.Mutex
-	backend               storage.Backend
-	authority             *FenceAuthority
-	sequencer             *commitSequencer
-	frontier              RecoveredState
-	pending               *managerCommit
+	mu        sync.Mutex
+	backend   storage.Backend
+	authority *FenceAuthority
+	sequencer *commitSequencer
+	frontier  RecoveredState
+	pending   *managerCommit
+	// catalogVersion counts published commits that rewrote catalog rows. It is
+	// monotonic for the life of the manager and is read under the sequencer gate
+	// together with the snapshot it identifies.
+	catalogVersion        uint64
 	historicalOnly        bool
 	closed                bool
 	active, maximum       int
@@ -155,8 +159,8 @@ func (manager *Manager) operation(ctx context.Context) (context.Context, func(),
 }
 
 func (manager *Manager) StrongSnapshot(ctx context.Context) (storage.SnapshotReader, error) {
-	reader, _, err := manager.openStrongSnapshot(ctx, nil)
-	return reader, err
+	opened, err := manager.openStrongSnapshot(ctx, nil, 0)
+	return opened.reader, err
 }
 
 // CheckpointSpec issues a certified fence for an external Checkpointer (backup
@@ -215,89 +219,118 @@ func (manager *Manager) CheckpointSpec(ctx context.Context) (spec storage.Snapsh
 	return spec, nil
 }
 
-func (manager *Manager) openStrongSnapshot(ctx context.Context, overlay storage.OverlayView) (storage.SnapshotReader, model.Timestamp, error) {
+func (manager *Manager) openStrongSnapshot(ctx context.Context, overlay storage.OverlayView, overlayVersion uint64) (openedCatalogSnapshot, error) {
+	var opened openedCatalogSnapshot
 	operation, finish, err := manager.operation(ctx)
 	if err != nil {
-		return nil, 0, err
+		return opened, err
 	}
 	defer finish()
 	if manager.historicalOnly {
-		return nil, 0, clock.ErrClockUnavailable
+		return opened, clock.ErrClockUnavailable
 	}
 	if err := manager.sequencer.lock(operation); err != nil {
-		return nil, 0, err
+		return opened, err
 	}
 	defer manager.sequencer.unlock()
 	if manager.commitUnresolved() {
-		return nil, 0, storage.ErrCommitIndeterminate
+		return opened, storage.ErrCommitIndeterminate
 	}
-	var reader storage.SnapshotReader
-	var selected model.Timestamp
 	err = manager.sequencer.fenceLocked(operation, 0, func(ctx context.Context, timestamp model.Timestamp, epoch clock.Epoch) error {
-		var err error
-		reader, err = manager.openClosedSnapshot(ctx, timestamp, epoch, overlay)
-		if err == nil {
-			selected = timestamp
+		reader, catalogVersion, err := manager.openClosedSnapshot(ctx, timestamp, epoch, overlay)
+		if err != nil {
+			return err
 		}
-		return err
+		opened = openedCatalogSnapshot{
+			reader:    reader,
+			timestamp: timestamp,
+			identity:  CatalogReadIdentity{Live: true, Version: catalogVersion, Overlay: overlayVersion},
+		}
+		return nil
 	})
 	if err != nil {
-		if reader != nil {
-			err = errors.Join(err, reader.Close())
+		if opened.reader != nil {
+			err = errors.Join(err, opened.reader.Close())
 		}
-		return nil, 0, err
+		return openedCatalogSnapshot{}, err
 	}
-	return reader, selected, nil
+	return opened, nil
 }
 
 func (manager *Manager) HistoricalSnapshot(ctx context.Context, timestamp model.Timestamp) (storage.SnapshotReader, error) {
+	opened, err := manager.historicalSnapshot(ctx, timestamp)
+	return opened.reader, err
+}
+
+func (manager *Manager) historicalSnapshot(ctx context.Context, timestamp model.Timestamp) (openedCatalogSnapshot, error) {
 	operation, finish, err := manager.operation(ctx)
 	if err != nil {
-		return nil, err
+		return openedCatalogSnapshot{}, err
 	}
 	defer finish()
 	manager.mu.Lock()
 	state := manager.frontier
 	manager.mu.Unlock()
 	if timestamp <= 0 {
-		return nil, model.ErrTimestampRange
+		return openedCatalogSnapshot{}, model.ErrTimestampRange
 	}
 	if timestamp < state.HistoryFloor {
-		return nil, storage.ErrSnapshotTooOld
+		return openedCatalogSnapshot{}, storage.ErrSnapshotTooOld
 	}
 	if timestamp > state.ClosedTS {
 		if manager.historicalOnly {
-			return nil, clock.ErrClockUnavailable
+			return openedCatalogSnapshot{}, clock.ErrClockUnavailable
 		}
-		var reader storage.SnapshotReader
+		var opened openedCatalogSnapshot
 		err := manager.sequencer.closeAt(operation, timestamp, func(ctx context.Context, closed model.Timestamp, epoch clock.Epoch) error {
-			var err error
-			reader, err = manager.openClosedSnapshot(ctx, closed, epoch, nil)
-			return err
+			reader, catalogVersion, err := manager.openClosedSnapshot(ctx, closed, epoch, nil)
+			if err != nil {
+				return err
+			}
+			opened = openedCatalogSnapshot{
+				reader:    reader,
+				timestamp: closed,
+				identity:  CatalogReadIdentity{Live: true, Version: catalogVersion},
+			}
+			return nil
 		})
 		if err != nil {
-			if reader != nil {
-				err = errors.Join(err, reader.Close())
+			if opened.reader != nil {
+				err = errors.Join(err, opened.reader.Close())
 			}
-			return nil, err
+			return openedCatalogSnapshot{}, err
 		}
-		return reader, nil
+		return opened, nil
 	}
 	fence, err := manager.authority.Issue(operation, state.ClosedTS, state.LogPosition, state.Epoch)
 	if err != nil {
-		return nil, err
+		return openedCatalogSnapshot{}, err
 	}
-	return manager.backend.OpenSnapshot(operation, storage.SnapshotSpec{Timestamp: timestamp, Fence: fence})
+	reader, err := manager.backend.OpenSnapshot(operation, storage.SnapshotSpec{Timestamp: timestamp, Fence: fence})
+	if err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	// A read at or below the published frontier sees exactly the commits whose
+	// timestamps are at most timestamp, so the timestamp alone identifies its
+	// catalog content; the published catalog version would keep advancing.
+	return openedCatalogSnapshot{
+		reader:    reader,
+		timestamp: timestamp,
+		identity:  CatalogReadIdentity{Fixed: timestamp},
+	}, nil
 }
 
 // Called under the sequencer gate, including the durable backend fence update.
-func (manager *Manager) openClosedSnapshot(ctx context.Context, timestamp model.Timestamp, epoch clock.Epoch, overlay storage.OverlayView) (storage.SnapshotReader, error) {
+// The returned version is the catalog content version the snapshot exposes:
+// every published commit is visible to a snapshot taken above the frontier.
+func (manager *Manager) openClosedSnapshot(ctx context.Context, timestamp model.Timestamp, epoch clock.Epoch, overlay storage.OverlayView) (storage.SnapshotReader, uint64, error) {
 	manager.mu.Lock()
 	state := manager.frontier
+	catalogVersion := manager.catalogVersion
 	unresolved := manager.pending != nil
 	manager.mu.Unlock()
 	if unresolved && timestamp > state.ClosedTS {
-		return nil, storage.ErrCommitIndeterminate
+		return nil, 0, storage.ErrCommitIndeterminate
 	}
 	closed := max(timestamp, state.ClosedTS)
 	if timestamp <= state.ClosedTS {
@@ -305,17 +338,17 @@ func (manager *Manager) openClosedSnapshot(ctx context.Context, timestamp model.
 	}
 	fence, err := manager.authority.Issue(ctx, closed, state.LogPosition, epoch)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	reader, err := manager.backend.OpenSnapshot(ctx, storage.SnapshotSpec{Timestamp: timestamp, Fence: fence, Overlay: overlay})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	manager.mu.Lock()
 	manager.frontier.ClosedTS = closed
 	manager.frontier.Epoch = epoch
 	manager.mu.Unlock()
-	return reader, nil
+	return reader, catalogVersion, nil
 }
 
 func (manager *Manager) Close() error {

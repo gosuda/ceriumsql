@@ -49,7 +49,12 @@ type Overlay struct {
 	mu                       sync.Mutex
 	state                    overlayState
 	limit, used, lastOrdinal uint64
-	closed                   bool
+	// catalogVersion counts the staged changes that rewrite catalog rows. It is
+	// the content identity of the overlay's catalog contribution: callers that
+	// derive catalog metadata from a frozen overlay can reuse the result while
+	// this value is unchanged, and every staged catalog mutation advances it.
+	catalogVersion uint64
+	closed         bool
 }
 
 func NewOverlay(maxBytes uint64) (*Overlay, error) {
@@ -71,6 +76,7 @@ func (o *Overlay) StageOwned(ctx context.Context, mutations []storage.Mutation) 
 		return storage.ErrClosed
 	}
 	next, used, last := o.state, o.used, o.lastOrdinal
+	catalog := o.catalogVersion
 	for _, mutation := range mutations {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -80,6 +86,9 @@ func (o *Overlay) StageOwned(ctx context.Context, mutations []storage.Mutation) 
 		}
 		if mutation.Op != storage.MutationUpsert && mutation.Op != storage.MutationDelete && mutation.Op != storage.MutationDeleteRange {
 			return storage.ErrUnnormalizedBatch
+		}
+		if mutation.Target.ObjectID >= model.CatalogCollectionObjectID {
+			catalog++
 		}
 		if _, err := storage.EncodedMutationSize(mutation); err != nil {
 			return err
@@ -104,7 +113,7 @@ func (o *Overlay) StageOwned(ctx context.Context, mutations []storage.Mutation) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	o.state, o.used, o.lastOrdinal = next, used, last
+	o.state, o.used, o.lastOrdinal, o.catalogVersion = next, used, last, catalog
 	return nil
 }
 
@@ -163,15 +172,40 @@ func stageOverlayRange(ctx context.Context, tree overlayTree, mutation storage.M
 }
 
 func (o *Overlay) Freeze(ctx context.Context) (storage.OverlayView, error) {
+	view, _, err := o.FreezeVersion(ctx)
+	return view, err
+}
+
+// CatalogVersion reports whether this overlay has ever staged a change to the
+// catalog collections. Every mutation a transaction stages passes through
+// StageOwned, so a false result proves the transaction never rewrote catalog
+// rows and its commit cannot change any snapshot-derived catalog result. The
+// value is monotonic for the overlay's life: a savepoint restore that discards
+// catalog changes still reports true, which over-invalidates a cache rather
+// than risking a stale reuse.
+func (o *Overlay) CatalogVersion() uint64 {
+	if o == nil {
+		return 0
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.catalogVersion
+}
+
+// FreezeVersion returns a frozen view together with the content version of its
+// catalog contribution. Both are captured under the overlay's lock, so a caller
+// that caches catalog metadata derived from the view can name exactly the
+// catalog rows the view exposes.
+func (o *Overlay) FreezeVersion(ctx context.Context) (storage.OverlayView, uint64, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.closed {
-		return nil, storage.ErrClosed
+		return nil, 0, storage.ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return &frozenOverlay{state: o.state, limit: o.limit}, nil
+	return &frozenOverlay{state: o.state, limit: o.limit}, o.catalogVersion, nil
 }
 
 func (o *Overlay) Close() error {

@@ -49,7 +49,7 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 		}
 	}
 
-	submission, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90))
+	submission, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
