@@ -128,7 +128,7 @@ func StageDeclaration(ctx context.Context, transaction *txn.Transaction, bound *
 		// namespaces. Those reads run under the snapshot opened below, so
 		// declare them first; the discovery pass reads only name indexes and
 		// declares exactly the rows it found.
-		dependencies, err = catalogDiscoveryDependencies(ctx, transaction, options.Catalog, dependencies, options.Limits.MetadataBytes)
+		dependencies, err = catalogDiscoveryDependencies(ctx, transaction, options.Catalog, catalogDiscovery{}, dependencies, options.Limits.MetadataBytes)
 		if err != nil {
 			return err
 		}

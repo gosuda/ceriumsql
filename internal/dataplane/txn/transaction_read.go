@@ -62,6 +62,9 @@ func (transaction *Transaction) snapshot(ctx context.Context) (snapshotResult, e
 			}
 			return snapshotResult{}, err
 		}
+		if opened.identity.Overlay != 0 {
+			opened.identity.OverlayOwner = transaction.id
+		}
 		return snapshotResult{reader: opened.reader, timestamp: opened.timestamp, identity: opened.identity}, nil
 	}
 	if transaction.base == nil {

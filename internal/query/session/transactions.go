@@ -132,7 +132,13 @@ type Transactions struct {
 	statementTypes          builtin.TypeResolver
 	// declaredTypes reuses the declared-type definitions scanned for a statement
 	// that reads exactly the same catalog content and overlay.
-	declaredTypes    declaredTypeDefinitionsCache
+	declaredTypes declaredTypeDefinitionsCache
+	// declaredRoutines reuses the routine definitions discovered for declared-type
+	// runtimes that read the same catalog content, seeds, and limits.
+	declaredRoutines declaredRoutineCache
+	// discoveries reuses the catalog discovery suffixes of statements that read
+	// the same catalog content; locks are still acquired per statement.
+	discoveries      catalogDiscoveryCache
 	named            sessionNamedObjects
 	cursorSavepoints []uint64
 	introspecting    atomic.Bool

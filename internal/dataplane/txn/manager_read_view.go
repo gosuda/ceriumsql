@@ -28,8 +28,12 @@ type CatalogReadIdentity struct {
 	// snapshot's creation. It is meaningful only for a live snapshot.
 	Version uint64
 	// Overlay is the content version of the in-transaction catalog overlay the
-	// view reads; zero when the view has no overlay.
-	Overlay uint64
+	// view reads; zero when the view has no overlay. Overlay versions restart at
+	// zero in every transaction, so OverlayOwner names the transaction that staged
+	// them: equal identities then imply the same staged rows, never two
+	// transactions that happen to stage the same number of changes.
+	Overlay      uint64
+	OverlayOwner model.TxnID
 	// SnapshotOverlay is the snapshot's own overlay generation: it advances on
 	// every AddSessionOverlay call. A statement that adds its newly declared
 	// descriptors to a borrowed snapshot changes the rows that snapshot exposes

@@ -247,13 +247,17 @@ func (executor *routineExecutor) executeReenteredStatement(ctx context.Context, 
 }
 
 // catalogDiscoveryDependencies returns base plus the catalog read set that binding
-// a statement can touch. Discovery itself reads only
-// namespace name indexes, so it runs against a view declared with base plus the
-// schema namespace scan; the exact descriptor rows and per-kind namespace spans are
+// a statement can touch. Discovery reads namespace name indexes and descriptor
+// rows at one snapshot; the exact descriptor rows and per-kind namespace spans are
 // then declared and the topology re-checked, so a concurrent catalog change cannot
 // leave the declaration narrower than what binding reads. This mirrors the
 // protected discovery used by table declarations and type cascades.
-func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, base []txn.ReadDependency, maximum uint64) ([]txn.ReadDependency, error) {
+//
+// The discovered suffix is a pure function of the catalog content the discovery
+// snapshot exposes and of the budget. Its locks are still acquired on every call:
+// a cached suffix is declared under a fresh view, and it is served only while that
+// view reports the identity it was discovered under. See catalogDiscoveryCache.
+func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, discovery catalogDiscovery, base []txn.ReadDependency, maximum uint64) ([]txn.ReadDependency, error) {
 	if transaction == nil || store == nil || maximum == 0 {
 		return nil, errPreparedInvocation
 	}
@@ -276,10 +280,85 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 	if err := charge(header); err != nil {
 		return nil, err
 	}
+	// A caller that carries no cache keeps the plain walk: one scan view, one
+	// declaration view, no probe.
+	if discovery.cache == nil {
+		dependencies, _, _, _, err := walkCatalogDiscovery(ctx, transaction, store, root, base, remaining)
+		return dependencies, err
+	}
+	// The probe declares only base and the schema root, as the walk's first phase
+	// does, and reads no rows: it names the content the walk would discover.
+	var identity txn.CatalogReadIdentity
+	probe := append(slices.Clone(base), root)
+	if err := inspectDeclarationCatalog(ctx, transaction, store, probe, func(snapshot *catalog.CatalogSnapshot) error {
+		identity = snapshot.CatalogIdentity()
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// A snapshot whose reader cannot name its content is never cached: nothing
+	// proves the cached suffix describes the rows this statement will read.
+	if identity == (txn.CatalogReadIdentity{}) {
+		dependencies, _, _, _, err := walkCatalogDiscovery(ctx, transaction, store, root, base, remaining)
+		return dependencies, err
+	}
+	key := catalogDiscoveryKey{identity: identity, temporary: discovery.temporary}
+	if entry, ok := discovery.cache.load(key); ok && entry.content <= remaining {
+		dependencies, verified, err := declareCachedDiscovery(ctx, transaction, store, base, entry.suffix, identity)
+		if err != nil || verified {
+			return dependencies, err
+		}
+	}
+	dependencies, content, walked, stable, err := walkCatalogDiscovery(ctx, transaction, store, root, base, remaining)
+	if err != nil {
+		return nil, err
+	}
+	// The suffix describes the content named by `identity`, so it is cacheable
+	// only when the scan phase, the declaration phase, and the probe all observed
+	// that same content.
+	if stable && walked == identity {
+		discovery.cache.store(catalogDiscoveryEntry{key: key, suffix: cloneCatalogDependencies(dependencies[len(base):]), content: content})
+	}
+	return dependencies, nil
+}
+
+// declareCachedDiscovery declares base plus a cached suffix under a fresh view and
+// confirms the view exposes the identity the suffix was discovered under. The
+// caller falls back to a walk when the identity has moved.
+func declareCachedDiscovery(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, base, suffix []txn.ReadDependency, identity txn.CatalogReadIdentity) ([]txn.ReadDependency, bool, error) {
+	dependencies := append(slices.Clone(base), cloneCatalogDependencies(suffix)...)
+	var observed txn.CatalogReadIdentity
+	if err := inspectDeclarationCatalog(ctx, transaction, store, dependencies, func(snapshot *catalog.CatalogSnapshot) error {
+		observed = snapshot.CatalogIdentity()
+		return nil
+	}); err != nil {
+		return nil, false, err
+	}
+	if observed != identity {
+		return nil, false, nil
+	}
+	return dependencies, true, nil
+}
+
+// walkCatalogDiscovery scans the catalog and returns base plus the discovered
+// suffix, the budget the suffix charged, the identity the declaration phase ran
+// under, and whether the scan and declaration phases observed the same identity.
+func walkCatalogDiscovery(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, root txn.ReadDependency, base []txn.ReadDependency, remaining uint64) ([]txn.ReadDependency, uint64, txn.CatalogReadIdentity, bool, error) {
+	var identity txn.CatalogReadIdentity
+	before := remaining
+	charge := func(bytes uint64) error {
+		if bytes > remaining {
+			return model.ErrValueBudget
+		}
+		remaining -= bytes
+		return nil
+	}
 	const dependencyBytes = uint64(512)
+	var scanned txn.CatalogReadIdentity
 	schemas := make([]catalog.NamespaceReference, 0)
-	discovery := append(slices.Clone(base), root)
-	err = inspectDeclarationCatalog(ctx, transaction, store, discovery, func(snapshot *catalog.CatalogSnapshot) error {
+	scanView := append(slices.Clone(base), root)
+	err := inspectDeclarationCatalog(ctx, transaction, store, scanView, func(snapshot *catalog.CatalogSnapshot) error {
+		scanned = snapshot.CatalogIdentity()
 		return snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(reference catalog.NamespaceReference) error {
 			if reference.ID == 0 || reference.ID >= catalog.NamespaceObjectID {
 				return catalog.ErrCorruptCatalog
@@ -293,7 +372,7 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 		})
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, identity, false, err
 	}
 	dependencies := append(slices.Clone(base), root)
 	// Execution resolves catalog objects by OID (regclass casts, sequence and
@@ -301,7 +380,7 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 	// OIDs are runtime values, so the index is declared whole; the descriptor
 	// rows it reports are declared per discovered object below.
 	if err := charge(dependencyBytes); err != nil {
-		return nil, err
+		return nil, 0, identity, false, err
 	}
 	dependencies = append(dependencies, store.OIDScanDependency())
 	seen := make(map[model.ObjectID]struct{}, len(schemas))
@@ -321,15 +400,15 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 	}
 	for _, schema := range schemas {
 		if err := appendDescriptor(schema.ID); err != nil {
-			return nil, err
+			return nil, 0, identity, false, err
 		}
 		for _, kind := range catalogDiscoveryKinds {
 			dependency, err := store.NamespaceScanDependency(ctx, schema.ID, kind)
 			if err != nil {
-				return nil, err
+				return nil, 0, identity, false, err
 			}
 			if err := charge(dependencyBytes); err != nil {
-				return nil, err
+				return nil, 0, identity, false, err
 			}
 			dependencies = append(dependencies, dependency)
 		}
@@ -343,6 +422,7 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 	// and descriptors reached through dependency edges are themselves such
 	// objects.
 	err = inspectDeclarationCatalog(ctx, transaction, store, dependencies, func(snapshot *catalog.CatalogSnapshot) error {
+		identity = snapshot.CatalogIdentity()
 		position := 0
 		if err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(reference catalog.NamespaceReference) error {
 			if position >= len(schemas) || schemas[position] != reference {
@@ -368,9 +448,9 @@ func catalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transact
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, 0, identity, false, err
 	}
-	return dependencies, nil
+	return dependencies, before - remaining, identity, scanned == identity, nil
 }
 
 // catalogDiscoveryKinds lists the namespaces binding walks by name while

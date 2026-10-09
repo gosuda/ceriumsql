@@ -493,7 +493,7 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		// resolves catalog objects by name. Widen the declaration to the catalog
 		// discovery set so those bind-time scans are covered; the prepared
 		// dependencies describe the CALL itself, not the statements the routine runs.
-		widened, discoveryErr := catalogDiscoveryDependencies(ctx, transaction, options.Catalog, options.Dependencies, environment.Limits.MetadataBytes)
+		widened, discoveryErr := catalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
 		if discoveryErr != nil {
 			return 0, discoveryErr
 		}

@@ -241,7 +241,7 @@ func (transactions *Transactions) namedStatementPlanView(statement context.Conte
 	if options.Catalog == nil || options.planningOptions == nil {
 		return nil, nil, nil, errPreparedInvocation
 	}
-	discovery, err := catalogDiscoveryDependencies(statement, transactions.transaction, options.Catalog, nil, options.Environment.Limits.MetadataBytes)
+	discovery, err := catalogDiscoveryDependencies(statement, transactions.transaction, options.Catalog, catalogDiscovery{}, nil, options.Environment.Limits.MetadataBytes)
 	if err != nil {
 		return nil, nil, nil, err
 	}

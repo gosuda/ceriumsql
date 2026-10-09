@@ -182,13 +182,17 @@ type Catalog struct {
 	scheduler   *schema.IndexJobScheduler
 	advisory    *locks.AdvisoryLockManager
 	native      *session.NativeCatalog
-	source      *catalogrel.Source
-	pool        *runtime.Pool
-	budget      *runtime.Budget
-	spill       string
-	limits      model.DescriptorLimits
-	readOnly    bool
-	sessionSeq  atomic.Uint64
+	// declaredTypes shares declared-type metadata between sessions that read the
+	// same committed catalog content, which the policy provider's key encoder
+	// does on every write statement.
+	declaredTypes *session.DeclaredTypeCache
+	source        *catalogrel.Source
+	pool          *runtime.Pool
+	budget        *runtime.Budget
+	spill         string
+	limits        model.DescriptorLimits
+	readOnly      bool
+	sessionSeq    atomic.Uint64
 
 	workerCtx    context.Context
 	workerStop   context.CancelFunc
@@ -341,7 +345,8 @@ func (database *Catalog) compose(ctx context.Context) error {
 	}
 	options := database.transactionOptions()
 	builtins := database.settings.BuiltinOptions(defaultCollation, defaultCollation)
-	keyEncoders, err := session.NewDeclaredTypeKeyEncoderFactory(database.keys, *database.typeRuntimeOptions(builtins))
+	database.declaredTypes = session.NewDeclaredTypeCache()
+	keyEncoders, err := session.NewDeclaredTypeKeyEncoderFactory(database.keys, *database.typeRuntimeOptions(builtins), database.declaredTypes)
 	if err != nil {
 		return err
 	}
@@ -1097,12 +1102,18 @@ func (scope *sessionScope) prepareOptions(ctx context.Context, snapshot *catalog
 		Fragment: fragment.Limits{MaxNodes: 1024, MaxEdges: 4096, MaxDepth: 128, MaxWork: 100000, MaxBytes: 4 << 20},
 	}
 	// The statement's declared-type runtime is pinned before this factory runs,
-	// so the key encoder shares it. Only a caller that supplies no runtime, such
-	// as a direct Open path, builds one here.
+	// so the key encoder shares it. A caller that supplies no runtime, such as a
+	// direct Open path, builds one here: through the session when there is one,
+	// so the definition scan and the routine discovery are shared with the
+	// session's other statements reading the same catalog content.
 	types := builtins.Types
 	if types == nil {
+		build := session.NewDeclaredTypeRuntime
+		if scope.txns != nil {
+			build = scope.txns.DeclaredTypeRuntime
+		}
 		var err error
-		types, err = session.NewDeclaredTypeRuntime(ctx, snapshot, *database.typeRuntimeOptions(builtins))
+		types, err = build(ctx, snapshot, *database.typeRuntimeOptions(builtins))
 		if err != nil {
 			return options, err
 		}

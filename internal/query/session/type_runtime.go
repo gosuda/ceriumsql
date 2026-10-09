@@ -80,7 +80,9 @@ func (transactions *Transactions) activateDeclaredTypes(ctx context.Context, sna
 }
 
 // NewDeclaredTypeKeyEncoderFactory pins key semantics to each policy snapshot.
-func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options DeclaredTypeRuntimeOptions) (schema.KeyEncoderFactory, error) {
+// The cache shares the definition scan and the routine discovery of snapshots
+// that expose no overlay; a nil cache builds every runtime from a fresh scan.
+func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options DeclaredTypeRuntimeOptions, cache *DeclaredTypeCache) (schema.KeyEncoderFactory, error) {
 	if base == nil {
 		return nil, errPreparedInvocation
 	}
@@ -88,7 +90,7 @@ func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options Declared
 		return nil, err
 	}
 	return func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (schema.KeyCodec, error) {
-		types, err := NewDeclaredTypeRuntime(ctx, snapshot, options)
+		types, err := cache.Runtime(ctx, snapshot, options)
 		if err != nil {
 			return nil, err
 		}
@@ -96,6 +98,54 @@ func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options Declared
 		resolvers.Types = types
 		return base.WithResolveOptions(resolvers), nil
 	}, nil
+}
+
+// DeclaredTypeCache shares declared-type metadata between callers that read the
+// same catalog content. It is safe to share across sessions because it serves
+// only snapshots that expose no overlay: such a snapshot's content is exactly
+// the committed catalog at its identity's version (or its fixed timestamp), which
+// equal identities name exactly. A snapshot that carries an overlay is
+// statement- or session-specific, so its runtime is built without this cache.
+type DeclaredTypeCache struct {
+	definitions declaredTypeDefinitionsCache
+	routines    declaredRoutineCache
+}
+
+// NewDeclaredTypeCache returns an empty shared declared-type cache.
+func NewDeclaredTypeCache() *DeclaredTypeCache { return &DeclaredTypeCache{} }
+
+// overlayFree reports whether a snapshot exposes only committed catalog rows, so
+// that its identity names its content without any session- or
+// statement-specific overlay. A nil or unnamed snapshot is never overlay-free.
+func overlayFree(snapshot *catalog.CatalogSnapshot) bool {
+	identity := snapshot.CatalogIdentity()
+	if identity == (txn.CatalogReadIdentity{}) {
+		return false
+	}
+	return identity.Overlay == 0 && identity.SnapshotOverlay == 0
+}
+
+// Runtime returns the declared-type runtime for snapshot. It is the shared-cache
+// entry point for a caller that owns no session: an overlay-free snapshot reuses
+// the definition scan and routine discovery of any other caller reading the same
+// catalog content, while the resolver itself is always compiled for these
+// options, so the result is indistinguishable from a fresh scan.
+func (cache *DeclaredTypeCache) Runtime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
+	if err := options.Descriptors.Validate(); err != nil {
+		return nil, err
+	}
+	if cache == nil || snapshot == nil || !overlayFree(snapshot) {
+		return NewDeclaredTypeRuntime(ctx, snapshot, options)
+	}
+	identity := snapshot.CatalogIdentity()
+	definitions, err := cache.definitions.load(declaredTypeDefinitionsKey{identity: identity, descriptors: options.Descriptors}, func() ([]builtin.TypeDefinition, error) {
+		return scanDeclaredTypeDefinitions(ctx, snapshot, options.Descriptors, nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	key := declaredRoutineKey{identity: identity, descriptors: options.Descriptors, routines: options.Routines, seeds: declaredRoutineSeeds(definitions)}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &cache.routines, key)
 }
 
 // declaredTypeDefinitionsKey names every input that determines the declared-type
@@ -189,11 +239,25 @@ func (transactions *Transactions) declaredTypeRuntime(ctx context.Context, snaps
 	if err != nil {
 		return nil, err
 	}
-	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options)
+	identity := snapshot.CatalogIdentity()
+	if identity == (txn.CatalogReadIdentity{}) {
+		return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{})
+	}
+	key := declaredRoutineKey{identity: identity, temporary: transactions.named.overlayVersion(), descriptors: options.Descriptors, routines: options.Routines, seeds: declaredRoutineSeeds(definitions)}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &transactions.declaredRoutines, key)
 }
 
 func NewDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
 	return newDeclaredTypeRuntime(ctx, snapshot, options, nil)
+}
+
+// DeclaredTypeRuntime returns the declared-type runtime for one snapshot. It is
+// the entry point for a caller that holds the session: the definition scan and
+// the routine discovery are shared with the session's other statements reading
+// the same catalog content, while the resolver itself is always compiled for the
+// caller's options, so the result is indistinguishable from a fresh scan.
+func (transactions *Transactions) DeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
+	return transactions.declaredTypeRuntime(ctx, snapshot, options)
 }
 
 func NewDeclaredTypeRuntimeWithUpdates(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions, updates []catalog.TypeUpdate) (builtin.TypeResolver, error) {
@@ -220,7 +284,7 @@ func newDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapsh
 	if err != nil {
 		return nil, err
 	}
-	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options)
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{})
 }
 
 // scanDeclaredTypeDefinitions reads every published declared type through one
@@ -251,10 +315,29 @@ func scanDeclaredTypeDefinitions(ctx context.Context, snapshot *catalog.CatalogS
 }
 
 // buildDeclaredTypeRuntime compiles one runtime from already scanned definitions.
-// It reads no catalog rows of its own beyond the routine descriptors the
-// definitions depend on, and it retains no snapshot once it returns.
-func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, definitions []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
-	routines, err := declaredTypeRoutineResolver(ctx, snapshot, definitions, options)
+// Routine discovery reads the descriptors the definitions depend on; when cache is
+// non-nil the discovered definitions are shared with statements reading the same
+// catalog content, and the per-statement resolver is always compiled fresh.
+func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, definitions []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions, cache *declaredRoutineCache, key declaredRoutineKey) (builtin.TypeResolver, error) {
+	discovered, cached := []procedural.Definition(nil), false
+	if cache != nil {
+		discovered, cached = cache.load(key)
+	}
+	if !cached {
+		var err error
+		discovered, err = discoverDeclaredRoutines(ctx, snapshot, definitions, options)
+		if err != nil {
+			return nil, err
+		}
+		// The discovery output is keyed by the identity the snapshot reported
+		// before it ran. Storing it under that identity is valid only while the
+		// snapshot still exposes it, so re-read the identity here: a snapshot
+		// whose overlay grew mid-discovery is not cached under its old identity.
+		if cache != nil && snapshot.CatalogIdentity() == key.identity {
+			cache.store(key, discovered)
+		}
+	}
+	routines, err := compileDeclaredRoutines(ctx, discovered, options)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +346,10 @@ func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnap
 	return builtin.NewDeclaredTypeResolver(ctx, definitions, compiler, options.Descriptors)
 }
 
-func declaredTypeRoutineResolver(ctx context.Context, snapshot *catalog.CatalogSnapshot, types []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions) (expr.Resolver, error) {
+// discoverDeclaredRoutines walks the routine descriptors reachable from the type
+// definitions. It is the only step that reads catalog rows, and its output is a
+// pure function of the catalog content, the seed descriptors, and the limits.
+func discoverDeclaredRoutines(ctx context.Context, snapshot *catalog.CatalogSnapshot, types []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions) ([]procedural.Definition, error) {
 	objects := make(map[model.ObjectID]struct{})
 	queue := make([]model.ObjectID, 0, min(options.Descriptors.MaxItems, 64))
 	appendObject := func(object model.ObjectID) error {
@@ -315,6 +401,13 @@ func declaredTypeRoutineResolver(ctx context.Context, snapshot *catalog.CatalogS
 			}
 		}
 	}
+	return definitions, nil
+}
+
+// compileDeclaredRoutines builds the per-statement routine resolver from the
+// discovered definitions. It captures the statement's fallback and limits, never
+// the snapshot.
+func compileDeclaredRoutines(ctx context.Context, definitions []procedural.Definition, options DeclaredTypeRuntimeOptions) (expr.Resolver, error) {
 	if len(definitions) == 0 {
 		return options.Expressions.Functions, nil
 	}

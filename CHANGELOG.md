@@ -96,14 +96,19 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
     user types every statement used to fail `descriptor exceeds metadata limits`
     or `54000 declared type metadata budget exceeded`.
 
-- Per-statement catalog work: declared-type definitions are cached per session
-  by catalog content, session overlay and descriptor limits, so a no-DDL
-  statement no longer rebuilds them (rebuilds per statement 3 → 0; catalog reads
-  5516 → 2969 and `SELECT` latency 388 → 215 ms with 40 tables + 100 enums).
-  `Manager.catalogVersion` now advances only for commits that staged catalog
-  rows. A per-statement dependency-discovery walk still reads the whole
-  catalog (a defect, not a documented limitation); it blocks the release and is
-  tracked in `docs/RELEASE_BLOCKERS.md`.
+- Per-statement catalog work no longer scales with catalog size. Declared-type
+  definitions are cached per session by catalog content, session overlay and
+  descriptor limits (rebuilds per statement 3 → 0), and `Manager.catalogVersion`
+  now advances only for commits that staged catalog rows. The per-statement
+  dependency-discovery walk and the declared-type routine scan (including the
+  one the index key encoder rebuilt per snapshot, the dominant source) are
+  cached under the same exact catalog identity: the discovered dependency set is
+  reused only while a view still reports the identity it was discovered under,
+  and every lock in that set is still acquired on every statement, so a
+  concurrent commit always moves the identity and falls back to a full walk.
+  With 40 tables + 100 enums, catalog reads per no-DDL `SELECT` dropped
+  5516 → 0 and `SELECT` latency 388 → ~50 ms (was 388 ms, ~55 ms on an empty
+  catalog); `INSERT` 799 → ~240 ms.
 
 - `DROP TYPE` no longer fails `invalid DROP TYPE name` for every name form; the
   binder now reads the parser's per-object `TypeName` nodes. `IF EXISTS`,

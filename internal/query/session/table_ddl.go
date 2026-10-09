@@ -135,7 +135,7 @@ func executeTableDeclaration(ctx context.Context, t *Transactions, options Table
 		// as the parent of a foreign key, from the namespace collection. Widen the
 		// declared reads with the discovery set so those lookups are covered; the
 		// caller's dependencies describe only the objects the statement creates.
-		bindDependencies, err := catalogDiscoveryDependencies(ctx, t.transaction, t.sequences.config.Catalog, options.Dependencies, options.Binding.Bind.Limits.MaxBytes)
+		bindDependencies, err := catalogDiscoveryDependencies(ctx, t.transaction, t.sequences.config.Catalog, catalogDiscovery{}, options.Dependencies, options.Binding.Bind.Limits.MaxBytes)
 		if err != nil {
 			return err
 		}
