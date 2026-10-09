@@ -112,6 +112,14 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   exceeded` once a schema holds more than 64 objects: the dependency walk is
   bounded by its counted population and the configured descriptor item limit
   instead of a statement's 64-descriptor mutation allowance.
+- `Close()` no longer fails with `storage corruption` after a longer session.
+  Background compaction re-selected a destination file it had already rewritten
+  in the same pass, linking a second head fragment of one source at the same
+  level, which `validateLevels` correctly rejected; the maintenance goroutine's
+  fatal error surfaced from `sql.DB.Close`. The destination lookup now honours
+  the pass's exclusion set. Retention collection is skipped (instead of failing)
+  while the clock is younger than the retention window. No data was lost: the
+  check fires on an in-memory generation before any durable state write.
 
 ### Deprecated
 

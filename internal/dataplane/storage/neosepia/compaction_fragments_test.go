@@ -108,3 +108,53 @@ func TestSparseL0CompactionPreservesResidualFragmentsOnRecovery(t *testing.T) {
 	row, err := deleted.Get(t.Context(), storage.ReadRequest{Target: target, Key: backendKey(50), Layout: scanFixtureSpec().Layout, ColumnIDs: []model.ColumnID{1}})
 	if err != nil || row.Values[0].IntVal != 777 { t.Fatalf("same-commit insert after range delete: row=%+v err=%v", row, err) }
 }
+
+// TestCompactionExcludesRewrittenDestinationFromLaterIntervals pins the level
+// invariant after many intervals reuse one wide level-1 destination. A pass
+// that already rewrote that destination must not select it again; otherwise
+// each later pass re-links its fragments and the same level publishes
+// overlapping files, which fails publication with ErrCorruptStorage.
+func TestCompactionExcludesRewrittenDestinationFromLaterIntervals(t *testing.T) {
+	fixture := openBackendFixture(t)
+	target := encTestTarget()
+	flush := 0
+	apply := func(keys []int64) {
+		flush++
+		batch := storage.MutationBatch{TxID: model.TxnID{byte(flush), byte(flush >> 8)}, CommitTS: model.Timestamp(flush) * 10, Epoch: fixture.epoch, EncodingVersion: storage.MutationEncodingVersion, Layouts: []storage.ObjectLayout{{Target: target, Columns: scanFixtureSpec().Layout}}}
+		for i, key := range keys {
+			mutation := storage.NewUpsertMutation(target, backendKey(key), []model.ColumnID{1}, []model.Value{model.Int64Val(key)})
+			mutation.Ordinal = uint64(i + 1)
+			batch.Mutations = append(batch.Mutations, mutation)
+		}
+		var err error
+		batch.ChecksumCRC, err = batch.ComputeChecksum(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fixture.backend.ApplyMutations(t.Context(), batch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	compact := func() {
+		task, err := fixture.backend.ScheduleCompaction(t.Context(), storage.CompactionRequest{Target: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := task.Wait(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var wide []int64
+	for key := int64(1); key <= 400; key++ {
+		wide = append(wide, key*10)
+	}
+	apply(wide)
+	compact()
+	for key := int64(1); key <= 150; key++ {
+		apply([]int64{key*10 + 5})
+	}
+	compact()
+	if err := fixture.backend.Close(); err != nil {
+		t.Fatalf("close after interval compaction: %v", err)
+	}
+}

@@ -28,12 +28,8 @@ func declaredTypeTestSession(t *testing.T) (*sql.DB, *Catalog, *sql.Conn) {
 // timing, that a no-DDL statement rebuilds zero declared-type runtimes after 100
 // user enums exist.
 //
-// It opens its own connector instead of using openTestDB: on a session this long
-// the shared cleanup's Close() returns "storage corruption" from the retention
-// path, a defect that predates the cache and is tracked in
-// docs/RELEASE_BLOCKERS.md ("Close() returns storage corruption after a long
-// session"). That error is logged here, not asserted, so this test keeps
-// guarding the cache; when the blocker is fixed the close must be asserted.
+// It opens its own connector instead of using openTestDB so that it can assert
+// the close error of a session this long directly.
 func TestDeclaredTypeRuntimeIsNotRebuiltPerStatement(t *testing.T) {
 	ctx := t.Context()
 	connector, err := OpenConnector(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
@@ -47,9 +43,8 @@ func TestDeclaredTypeRuntimeIsNotRebuiltPerStatement(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = conn.Close()
-		_ = pool.Close()
-		if err := connector.Close(); err != nil {
-			t.Logf("known defect (RELEASE_BLOCKERS: Close after long session): connector close: %v", err)
+		if err := pool.Close(); err != nil {
+			t.Errorf("pool close after long session: %v", err)
 		}
 	})
 	database := connector.database

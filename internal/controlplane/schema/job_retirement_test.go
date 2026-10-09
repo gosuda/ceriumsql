@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/gosuda/supersql-alpha/clock"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -350,5 +351,24 @@ func TestOrdinaryDDLRetirementCollectsWithoutSyntheticJob(t *testing.T) {
 	_, _, readErr := fixture.jobs.ordinaryRetirements(t.Context(), view, id)
 	if err := errors.Join(readErr, view.Close()); !errors.Is(err, storage.ErrRowNotFound) {
 		t.Fatalf("ordinary retirement acknowledgement retained journal: %v", err)
+	}
+}
+
+// A clock younger than the retention window has no collectible boundary. The
+// advance must return nil without asking the backend to collect; the prior
+// behavior failed the whole Close with a timestamp range error.
+func TestRetentionSkipsCollectionWhileClockIsYoungerThanWindow(t *testing.T) {
+	fixture := newIndexRestartFixture(t)
+	backend := &retirementTestBackend{state: storage.RetentionState{ClosedTS: 1, LeapHistoryID: fixture.clock.scale.LeapHistoryID}}
+	coordinator := &RetentionCoordinator{options: RetentionOptions{Clock: fixture.clock, Backend: backend, Protections: fixture.protections, Jobs: fixture.jobs, MaxRetiredTargets: 16}}
+	transaction := retirementTransaction(t, fixture)
+	if err := coordinator.advance(t.Context(), transaction, time.Hour); err != nil {
+		t.Fatalf("advance on young clock: %v", err)
+	}
+	if err := transaction.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(backend.requests) != 0 {
+		t.Fatalf("collected on young clock: %+v", backend.requests)
 	}
 }

@@ -11,12 +11,8 @@ import (
 // namespace row against a fixed 64-descriptor allowance, so ALTER TYPE ADD VALUE
 // failed once a schema held more than 64 objects. 150 enums must still alter.
 //
-// It opens its own connector because the shared openTestDB cleanup fails the
-// test on Close(), and Close() after a session this long returns "storage
-// corruption" (a defect that predates this change, reproduced on clean HEAD and
-// tracked in docs/RELEASE_BLOCKERS.md: "Close() returns storage corruption after
-// a longer session"). The close error is logged, not asserted, so this test
-// keeps guarding the ALTER limit; assert it once that blocker is fixed.
+// It opens its own connector so that it can assert the close error of a session
+// this long directly.
 func TestTypeAlterAdmitsCatalogSizedNamespace(t *testing.T) {
 	ctx := t.Context()
 	connector, err := OpenConnector(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
@@ -30,9 +26,8 @@ func TestTypeAlterAdmitsCatalogSizedNamespace(t *testing.T) {
 	}
 	t.Cleanup(func() {
 		_ = conn.Close()
-		_ = pool.Close()
-		if err := connector.Close(); err != nil {
-			t.Logf("known defect (RELEASE_BLOCKERS: Close after long session): connector close: %v", err)
+		if err := pool.Close(); err != nil {
+			t.Errorf("pool close after long session: %v", err)
 		}
 	})
 	for i := range 150 {

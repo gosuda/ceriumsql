@@ -215,6 +215,11 @@ func (c *RetentionCoordinator) advance(ctx context.Context, transaction *txn.Tra
 		return err
 	}
 	boundary, err := retentionCutoff(reading, state.LeapHistoryID, retention)
+	if errors.Is(err, model.ErrTimestampRange) {
+		// The clock is younger than the retention window: nothing is old
+		// enough to retire, so there is no boundary to collect.
+		return nil
+	}
 	if err != nil {
 		return err
 	}

@@ -89,6 +89,9 @@ func (pin *runPin) selectLevelCompaction(ctx context.Context, target storage.Obj
 	work := levelCompaction{target: target, level: uint8(level + 1), files: make(map[string]*sstFile), lower: bytes.Clone(seed.lowerBound()), upper: seed.upperBound()}
 	var destination *sstFile
 	if err := pin.visit(ctx, target, func(file *sstFile) error {
+		if _, done := exclude[file.descriptor.Name]; done {
+			return nil
+		}
 		if file.tier == activeTier && file.level == work.level && file.overlaps(work.lower, work.upper) && (destination == nil || bytes.Compare(file.lowerBound(), destination.lowerBound()) < 0) {
 			destination = file
 		}
