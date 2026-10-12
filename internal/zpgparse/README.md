@@ -1,6 +1,6 @@
 # zpgparse
 
-Pure Go PostgreSQL 18.4 SQL and PL/pgSQL parser. No CGO or external parser runtime required. Go 1.25+.
+Pure Go PostgreSQL 18.4 SQL and PL/pgSQL parser. No CGO or external parser runtime required. Go 1.27+.
 
 Provides parsing, deparsing, normalization, fingerprints, statement splitting, and query summaries through a `pg_query_go`-style API.
 
@@ -29,7 +29,7 @@ go generate ./...                         # requires Ragel
 
 Test fixtures under `testdata/` are copied verbatim from `gosuda/pg18_query_go@10d566809991b10ff1182369705c19743e16c155/testdata`.
 
-Tests pass on Go 1.25 and 1.27, including race and pointer-safety checks. AST lint findings remain.
+Tests pass on Go 1.27, including race and pointer-safety checks. AST lint findings remain.
 
 ## License
 

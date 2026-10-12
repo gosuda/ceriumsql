@@ -1,8 +1,3 @@
-// SQLQueryEngine is a materializing convenience over the native session
-// pipeline. One engine owns one session scope, so transactions, settings,
-// prepared statements and cursors persist across Execute calls exactly like a
-// database/sql connection. Rows are converted with the same model.Value
-// mapping the driver uses.
 package supersql
 
 import (
@@ -67,9 +62,13 @@ func (r *QueryResult) String() string {
 	return sb.String()
 }
 
-// SQLQueryEngine executes SQL text against one catalog through a dedicated
-// session. It is not safe for concurrent use; concurrent callers create one
-// engine each or go through OpenConnector.
+// SQLQueryEngine is a materializing convenience over the native session
+// pipeline. It executes SQL text against one catalog through a dedicated
+// session: one engine owns one session scope, so transactions, settings,
+// prepared statements and cursors persist across Execute calls exactly like a
+// database/sql connection. Rows are converted with the same model.Value mapping
+// the driver uses. It is not safe for concurrent use; concurrent callers create
+// one engine each or go through OpenConnector.
 type SQLQueryEngine struct {
 	catalog *Catalog
 

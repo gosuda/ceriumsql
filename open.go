@@ -1,7 +1,3 @@
-// Root composition for the native session stack. This file owns construction of
-// the backend, transaction manager, control-plane stores and session services,
-// and borrows one host-supplied clock.Clock. It never reads wall time, keeps no
-// package-level registry, and never constructs a clock of its own.
 package supersql
 
 import (
@@ -209,9 +205,11 @@ type Catalog struct {
 }
 
 // Open composes the native session stack over Directory and returns the owning
-// database. A fresh directory is bootstrapped in one atomic catalog statement; a
-// bootstrapped database is reopened from its durable manifest. The clock is
-// borrowed, never replaced.
+// database: backend, transaction manager, control-plane stores and session
+// services. A fresh directory is bootstrapped in one atomic catalog statement; a
+// bootstrapped database is reopened from its durable manifest. The host-supplied
+// clock is borrowed, never replaced. Open never reads wall time, keeps no
+// package-level registry, and never constructs a clock of its own.
 func Open(ctx context.Context, options OpenOptions) (*Catalog, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

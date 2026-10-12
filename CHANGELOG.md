@@ -15,11 +15,12 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   wrap in `sql.OpenDB`; `Driver.Open`/`Driver.OpenConnector` reject `sql.Open`
   with `ErrClockRequired` (a certified clock is not expressible in a DSN). The
   README quick start is a tested example (`runReadme`, `ExampleOpenConnector`).
-- Background maintenance: `Open` starts a retention/compaction loop governed by
-  `OpenOptions.Maintenance` (`MaintenanceConfig`, `DefaultMaintenanceInterval`,
-  `MinMaintenanceInterval`); the most recent loop failure is surfaced via
-  `Catalog.MaintenanceError`. Recovery after `SIGKILL` and a bounded `commits/`/
-  `runs/` footprint are covered by crash and soak tests.
+- Background maintenance: `Open` starts a retention/compaction loop by default;
+  `OpenOptions.Maintenance.Disabled` opts out. The loop is configured by
+  `MaintenanceConfig` (`DefaultMaintenanceInterval`, `MinMaintenanceInterval`); the
+  most recent loop failure is surfaced via `Catalog.MaintenanceError`. Recovery
+  after `SIGKILL` and a bounded `commits/`/`runs/` footprint are covered by crash
+  and soak tests.
 - Generated reference documentation under `docs/reference/` (API surface, SQL
   compatibility, function/operator/cast catalog, SQLSTATE map, configuration,
   storage format) produced by `go run ./internal/tools/docgen`.
@@ -125,6 +126,8 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   the pass's exclusion set. Retention collection is skipped (instead of failing)
   while the clock is younger than the retention window. No data was lost: the
   check fires on an in-memory generation before any durable state write.
+- `SET lock_timeout` now bounds every plain statement, including DDL; DDL waiting on another session's catalog locks fails with `55P03` instead of waiting until the context ends.
+- The conformance corpus fixtures (`testdata/postgres`, `testdata/postgres184`, `internal/zpgparse/testdata`) are committed, and the `testdata/` ignore rules are gone from `.gitignore`.
 
 ### Deprecated
 
@@ -136,5 +139,5 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
 
 ### Known limitations
 
-See README "Known limitations" (`information_schema.sql_features`/`sql_parts`/
-`sql_sizing` return zero rows; `%TYPE` superset; RE2 regexp; embedded single-process).
+See README "Known limitations" (`information_schema.sql_features`/`sql_parts`/`sql_sizing` return zero rows; `%TYPE` superset; RE2 regexp; embedded single-process).
+Catalog locks couple sessions: until a transaction ends, its catalog locks make other sessions' statements wait, so `SELECT 1` in one session waits behind uncommitted DDL in another. Bound the waits with `lock_timeout` (`55P03`), `statement_timeout` (`57014`) and `idle_in_transaction_session_timeout` (`25P03`); all default to 0. The official PostgreSQL 18.4 regression corpus does not yet pass in full; README "Known limitations" states the conformance status.

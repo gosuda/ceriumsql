@@ -53,9 +53,9 @@ A database directory contains:
 | checkpointMagic | "NSCP0001" | internal/dataplane/storage/neosepia/backend_checkpoint.go:17 |
 | checkpointPrefix | ".checkpoint-" | internal/dataplane/storage/neosepia/backend_checkpoint.go:18 |
 | jobEncoding | "SJOB0001" | internal/controlplane/schema/jobs.go:62 |
-| nativeSpoolDirectory | "tmp" | open.go:76 |
-| nativeFenceSecretFile | "fence.secret" | open.go:77 |
-| nativeFenceSecretSize | 32 | open.go:78 |
+| nativeSpoolDirectory | "tmp" | open.go:72 |
+| nativeFenceSecretFile | "fence.secret" | open.go:73 |
+| nativeFenceSecretSize | 32 | open.go:74 |
 
 ## File name patterns
 

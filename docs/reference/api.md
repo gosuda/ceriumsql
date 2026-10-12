@@ -5,12 +5,6 @@ Import path `github.com/gosuda/supersql-alpha`.
 
 ## Package documentation
 
-database/sql/driver surface for the native session stack. OpenConnector owns
-one Catalog and hands each connection an isolated sessionScope, so settings,
-prepared statements, cursors, advisory locks, temporary relations and active
-transactions never cross connections. The host owns close order: sql.DB
-first, then the Connector, then the clock provider.
-
 Package supersql is an embedded, single-process database that speaks a
 conformant subset of PostgreSQL 18 SQL. A host opens a Catalog with Open and
 supplies a certified clock; there is no server, no network listener, and no
@@ -21,17 +15,6 @@ OpenOptions.Clock is required and borrowed: the host owns the clock
 provider's lifecycle and must close the database before closing it. Storage
 layout, the SQL surface, and the conformance position are generated under
 docs/reference by internal/tools/docgen.
-
-Root composition for the native session stack. This file owns construction of
-the backend, transaction manager, control-plane stores and session services,
-and borrows one host-supplied clock.Clock. It never reads wall time, keeps no
-package-level registry, and never constructs a clock of its own.
-
-SQLQueryEngine is a materializing convenience over the native session
-pipeline. One engine owns one session scope, so transactions, settings,
-prepared statements and cursors persist across Execute calls exactly like a
-database/sql connection. Rows are converted with the same model.Value
-mapping the driver uses.
 
 
 ## Constants
@@ -113,9 +96,11 @@ type Catalog struct {
 #### `func Open(ctx context.Context, options OpenOptions) (*Catalog, error)`
 
 Open composes the native session stack over Directory and returns the owning
-database. A fresh directory is bootstrapped in one atomic catalog statement; a
-bootstrapped database is reopened from its durable manifest. The clock is
-borrowed, never replaced.
+database: backend, transaction manager, control-plane stores and session
+services. A fresh directory is bootstrapped in one atomic catalog statement; a
+bootstrapped database is reopened from its durable manifest. The host-supplied
+clock is borrowed, never replaced. Open never reads wall time, keeps no
+package-level registry, and never constructs a clock of its own.
 
 
 #### `func RestoreCheckpoint(ctx context.Context, backupDir string, options OpenOptions) (*Catalog, error)`
@@ -216,14 +201,20 @@ type CompactionConfig = neosepia.Limits
 ### `type Connector`
 
 Connector is a driver.Connector that owns one opened Catalog. Every Connect
-creates a connection with its own session. Close releases the database; the
-host must have closed its sql.DB first so no live connection outlives it.
+creates a connection with its own session, so settings, prepared statements,
+cursors, advisory locks, temporary relations and active transactions never
+cross connections. The host owns close order: sql.DB first, then the
+Connector, then the clock provider. Close releases the database, so no live
+connection may outlive it.
 
 
 ```go
 // Connector is a driver.Connector that owns one opened Catalog. Every Connect
-// creates a connection with its own session. Close releases the database; the
-// host must have closed its sql.DB first so no live connection outlives it.
+// creates a connection with its own session, so settings, prepared statements,
+// cursors, advisory locks, temporary relations and active transactions never
+// cross connections. The host owns close order: sql.DB first, then the
+// Connector, then the clock provider. Close releases the database, so no live
+// connection may outlive it.
 type Connector struct {
 	// contains filtered or unexported fields
 }
@@ -455,15 +446,23 @@ command tag when there are no rows, otherwise the materialized row table.
 
 ### `type SQLQueryEngine`
 
-SQLQueryEngine executes SQL text against one catalog through a dedicated
-session. It is not safe for concurrent use; concurrent callers create one
-engine each or go through OpenConnector.
+SQLQueryEngine is a materializing convenience over the native session
+pipeline. It executes SQL text against one catalog through a dedicated
+session: one engine owns one session scope, so transactions, settings,
+prepared statements and cursors persist across Execute calls exactly like a
+database/sql connection. Rows are converted with the same model.Value mapping
+the driver uses. It is not safe for concurrent use; concurrent callers create
+one engine each or go through OpenConnector.
 
 
 ```go
-// SQLQueryEngine executes SQL text against one catalog through a dedicated
-// session. It is not safe for concurrent use; concurrent callers create one
-// engine each or go through OpenConnector.
+// SQLQueryEngine is a materializing convenience over the native session
+// pipeline. It executes SQL text against one catalog through a dedicated
+// session: one engine owns one session scope, so transactions, settings,
+// prepared statements and cursors persist across Execute calls exactly like a
+// database/sql connection. Rows are converted with the same model.Value mapping
+// the driver uses. It is not safe for concurrent use; concurrent callers create
+// one engine each or go through OpenConnector.
 type SQLQueryEngine struct {
 	// contains filtered or unexported fields
 }

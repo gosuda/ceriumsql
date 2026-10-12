@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 22 |
+| features | 25 |
 
 ## Feature dispositions
 
@@ -40,6 +40,9 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | server_observability | unsupported | 0A000 | 2 | 797 | PostgreSQL server processes, physical statistics, and server-only settings are unavailable. |
 | aggregate_or_replace | unsupported | 0A000 | 1 | 0 | Replacing an existing aggregate with CREATE OR REPLACE AGGREGATE is not implemented; only the CREATE AGGREGATE form is admitted. |
 | session_state | unsupported | 0A000 | 2 | 0 | Session-local sequence state cannot be discarded, so DISCARD SEQUENCES and the sequence reset of DISCARD ALL are unavailable. |
+| write_descriptor_expansion | unsupported | 0A000 | 1 | 0 | A write target whose descriptor requires constraint, index, trigger, or partition expansion the embedded writer does not implement. |
+| datetime_fields | unsupported | 0A000 | 1 | 0 | EXTRACT, date_part, and date_trunc field units are limited to the units the embedded temporal kernels implement for the resolved type. |
+| encoding_conversion | unsupported | 0A000 | 1 | 0 | Character-set conversion is limited to the encodings the embedded conversion kernels implement (UTF8, LATIN1, and WIN1252). |
 | required_sql | required |  | 1 | 2970 | All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input, not executable SQL or compatibility passes. |
 
@@ -582,6 +585,54 @@ AST match strings:
 
 No resolved catalog objects.
 
+### `write_descriptor_expansion`
+
+A write target whose descriptor requires constraint, index, trigger, or partition expansion the embedded writer does not implement.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 31 |
+
+AST match strings:
+
+- `resolved INSERT/UPDATE/DELETE/MERGE target requiring unsupported write-descriptor expansion or constraints`
+
+No resolved catalog objects.
+
+### `datetime_fields`
+
+EXTRACT, date_part, and date_trunc field units are limited to the units the embedded temporal kernels implement for the resolved type.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 6 |
+
+AST match strings:
+
+- `resolved EXTRACT, date_part, or date_trunc field unit unsupported for the target date, time, timestamp, or interval type`
+
+No resolved catalog objects.
+
+### `encoding_conversion`
+
+Character-set conversion is limited to the encodings the embedded conversion kernels implement (UTF8, LATIN1, and WIN1252).
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 1 |
+
+AST match strings:
+
+- `resolved convert_to, convert_from, or length(bytea, name) encoding outside the builtin conversion set`
+
+No resolved catalog objects.
+
 ### `required_sql`
 
 All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations.
@@ -628,13 +679,13 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-118 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+121 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
-| connector.go:188 | `model.Error{Code: "0A000"}` |
-| connector.go:659 | `model.Error{Code: "0A000"}` |
-| internal/controlplane/catalog/type_service.go:1003 | `model.Error{Code: "0A000"}` |
+| connector.go:186 | `model.Error{Code: "0A000"}` |
+| connector.go:657 | `model.Error{Code: "0A000"}` |
+| internal/controlplane/catalog/type_service.go:1051 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:27 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/aggregate_invocation.go:205 | `ordered-set aggregates cannot be used as window functions` |
@@ -649,7 +700,7 @@ No resolved catalog objects.
 | internal/query/bind/declaration_constraint.go:384 | `only equality exclusion operators are supported` |
 | internal/query/bind/declaration_constraint.go:73 | `MATCH PARTIAL is not implemented` |
 | internal/query/bind/definition_declaration.go:307 | `support function arguments must be inferred from the declaration` |
-| internal/query/bind/features.go:48 | `model.Error{Code: "0A000"}` |
+| internal/query/bind/features.go:58 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:204 | `ordered-set aggregates cannot be used as window functions` |
 | internal/query/bind/function.go:511 | `routine dependency version changed` |
 | internal/query/bind/function.go:516 | `routine semantic definition encoding is unavailable` |
@@ -738,16 +789,19 @@ No resolved catalog objects.
 | internal/query/bind/utility_arguments.go:115 | `EXECUTE arguments cannot contain subqueries` |
 | internal/query/bind/utility_merge.go:283 | `cannot insert into a non-updatable view column` |
 | internal/query/bind/view_mutation.go:207 | `cannot mix INSTEAD OF triggers and automatic view updates` |
-| internal/query/builtin/declared_type.go:277 | `model.Error{Code: "0A000"}` |
-| internal/query/builtin/declared_type.go:292 | `model.Error{Code: "0A000"}` |
-| internal/query/builtin/declared_type.go:302 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/date_fields.go:130 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/declared_type.go:296 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/declared_type.go:311 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/declared_type.go:321 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/interval_fields.go:106 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/native_scalar_basic.go:653 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/groupingset/partitioned.go:69 | `model.Error{Code: "0A000"}` |
-| internal/query/exec/modify/options.go:162 | `model.Error{Code: "0A000"}` |
+| internal/query/exec/modify/options.go:168 | `model.Error{Code: "0A000"}` |
 | internal/query/session/execute_prepared.go:31 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:341 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:105 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:107 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:129 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
-| open.go:885 | `model.Error{Code: "0A000"}` |
+| open.go:888 | `model.Error{Code: "0A000"}` |
 

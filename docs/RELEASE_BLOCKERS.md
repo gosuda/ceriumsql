@@ -44,8 +44,16 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
 
 - [ ] **A second session's read blocks indefinitely on another session's open DDL transaction.**
   - Evidence (clean HEAD 9dc2ab4): session A `BEGIN; CREATE TYPE t AS ENUM ('s')`; session B `SELECT 's'::t::text` never returns (goroutine dump: `lockRegistry.acquireWithConflict` ← `Transaction.lockDependencies` ← `ReadView`). `lock_timeout` defaults to unbounded, as in PostgreSQL, but PostgreSQL's MVCC lets B fail immediately with `42704`, not wait.
-  - Status: observation, not yet classified. Needs a decision: serializable-embedded semantics (document it) or non-blocking catalog reads.
+  - Scope (static code reading at 11ce187, not executed): wider than one object. A plain ReadWrite statement with no declared dependencies binds under `catalogLayoutDependencies` (`internal/query/session/read_dependencies.go` ~L311-321), which takes `lockShare` on unbounded spans of all three catalog collections (`internal/dataplane/txn/transaction_read.go` `readView` → `lockDependencies`). Any uncommitted catalog-row write (`lockUpdate`, `transaction_insert.go` ~L298) therefore blocks every other session's ReadWrite statement, not only readers of `t`. Reverse direction: lock records are released only at transaction end (`transaction.go` ~L341-342), so an idle `BEGIN; SELECT 1` blocks other sessions' DDL. Wait is bounded only by ctx: `acquireWithConflict` honors `ctx.Done()`; `lock_timeout`, `statement_timeout`, `idle_in_transaction_session_timeout` all default to `0` (`internal/query/session/settings_values.go` ~L101-103). README and `docs/reference` do not describe the stall or these settings.
+  - Verify: `go test -count=1 -run 'TestCatalogLockWait' -v .` — 55P03 under lock_timeout for SELECT behind uncommitted DDL, 57014 under statement_timeout and 55P03 under lock_timeout for DDL behind an idle transaction; the statement succeeds once the other transaction ends.
+  - Decision (2026-10-11): documented as a known limitation (serializable-embedded catalog locking, README "Known limitations"), not an MVCC fix: non-blocking catalog reads would change the PCC/serializability contract (the lock is the only ordering between a catalog reader and an uncommitted catalog writer; the 55000 coverage check makes declared spans the only read permission; narrowing spans needs the binder's read set up front). Waits are bounded by `lock_timeout` (55P03), `statement_timeout` (57014), `idle_in_transaction_session_timeout` (25P03 on the idle session) and ctx deadlines; all default to 0.
+  - Waiver: pending repository-owner approval. Until approved this item blocks release.
 
+- [x] **`lock_timeout` is ignored for plain-Exec DDL.**
+  - Location: `internal/query/session/execute_statement.go` `Transactions.RunStatement` (dispatch context). Prepared/named/cursor paths already wrapped the context with `txn.WithLockTimeout`.
+  - Evidence (pre-fix, 11ce187 + test): A `BEGIN; SELECT 1` idle; B `SET lock_timeout='1s'; CREATE TYPE u AS ENUM ('s')` waited until the 5 s test context (57014) instead of failing 55P03 at 1 s; without a context it hung > 300 s. The same setting bounded `SELECT 1` at ~1.0 s.
+  - Fix: one `txn.WithLockTimeout(ctx, …Resources().LockTimeout)` before the dispatch chain, covering every plain-statement branch.
+  - Verify: `go test -count=1 -run 'TestCatalogLockWaitDDLBoundedByLockTimeout' -v .` fails on the pre-fix tree (`SQLSTATE "57014" after 5.000172791s, want 55P03 before 5s`) and passes after.
 
 - [x] **Documented `database/sql` entry point does not exist.**
   - Location: `README.md` §7.1 (`sql.Open("supersql", "./data_dir")`), `connector.go`.
@@ -86,11 +94,19 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Evidence: GitHub reports 18 alerts on the default branch (9 critical, 2 high, 6 moderate, 1 low) on push. Local `govulncheck ./...` and `govulncheck -scan module` report no vulnerabilities, so the alerts may be unreachable or outside the Go vuln DB. They have not been inspected.
   - Fix: review https://github.com/gosuda/supersql-alpha/security/dependabot; bump or dismiss each alert with a reason.
   - Verify: zero open critical/high alerts.
+  - Status (2026-10-11): blocked. `gh auth status` reports no login and neither GH_TOKEN nor GITHUB_TOKEN is set; the repository owner must run `gh auth login` (security_events read) before the alerts can be listed.
 
-- [ ] **Module path `z.gfire.dev/supersql` is not resolvable.**
+- [x] **Module path `z.gfire.dev/supersql` is not resolvable.**
   - Evidence: `GOPROXY=direct go list -m z.gfire.dev/supersql@latest` fails with `lookup z.gfire.dev: no such host`; the code lives at `github.com/gosuda/supersql-alpha`. Consumers cannot `go get` the module.
-  - Fix: serve `go-import` meta for `z.gfire.dev/supersql` pointing at the release repository, or change the module path (and every import) to the hosting path.
-  - Verify: `GOPROXY=direct go list -m z.gfire.dev/supersql@<tag>` succeeds from a clean machine.
+  - Fix: module path changed to the hosting path `github.com/gosuda/supersql-alpha` (`go.mod:1`, every import); `z.gfire.dev` remains only in this file and the historical line in `internal/zpgparse/UPSTREAM`.
+  - Verify: from an empty module, `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.git@github-lmmt.com:gosuda/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/gosuda/ GOPRIVATE=github.com/gosuda/supersql-alpha GOPROXY=direct go get github.com/gosuda/supersql-alpha@11ce187e60524fc7011a0bd2d58f561e7dce612f` then `go build` of a `main.go` importing the root package → resolves `v0.0.0-20261009073908-11ce187e6052`, build OK (2026-10-11).
+
+- [x] **`docgen -check` fails on `main` (CI `docgen-drift` job red).**
+  - Location: `docs/reference/{sql-compatibility,sqlstates,configuration}.md`.
+  - Evidence (HEAD 11ce187): `go run ./internal/tools/docgen -check` → `docgen: 3 drifted files, 0 undocumented exported symbols`, exit 1. The committed `sql-compatibility.md` still says `features | 22` and omits `write_descriptor_expansion`, `datetime_fields`, `encoding_conversion` added in `63b091f`; the other two carry stale line numbers/counts. Gate G item 11 therefore fails on HEAD.
+  - Fix: `go run ./internal/tools/docgen` and commit the output.
+  - Verify: `go run ./internal/tools/docgen -check` exits 0.
+  - Result: regenerated (with the package-doc and README overview fixes); `go run ./internal/tools/docgen -check` exit 0.
 
 ## P2
 
@@ -120,6 +136,8 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: both wired into CI (`pg184` job in `.github/workflows/ci.yml`, postgres:18.4 service). Differential gate result: `SUPERSQL_PG184_DSN=... go test -run '^TestPG184Differential$' -v .` → **114 steps, 0 mismatches** after `3a5cdd6` + `ff5b24b` (5 engine root causes: pg_typeof `any`-param, numeric typmod scale, spool/modify row budgets, domain ::text relabel + resolver propagation) + 2 harness fixes (DROP SCHEMA deadlock, diffScript step-1 column-count bug) + `pg184_regression_test.go` driver-surface pins.
   - Corpus triage (`SUPERSQL_REGRESS_DUMP` instrumentation `ea7c43a`, run on `6791dbc`): postgres184 corpus 50175 statements, 89 clusters, 27640 failed+unexpected. Failures are concentrated, not diffuse — dominant clusters: `53200 transaction resource limit exceeded` (15844, ~57%), `55000 read is outside declared transaction dependencies` (3827), `XX000 columnar batch / descriptor metadata budget` (~4500), `25P02 txn-abort cascade` (2305, downstream). The 5 `0A000`-without-manifest leaks were tagged with FeatureIDs in `fe70add` (`aggregate_or_replace`, `session_state`) → now `regUnsupported`.
   - Status: differential done (114/0). First-corpus (`postgres`, post-fix re-run on `aa86ee1`): pass 2152→**6001**, `53200`/`55000` clusters eliminated. The two dominant metadata-budget clusters (13983+10599) shared one root cause — `NewDeclaredTypeResolver` charged the whole catalog's declared-type metadata against a **single-descriptor** `MaxBytes=1 MiB`; fixed in `63b091f` (aggregate allowance = `perType*population`, still bounded by `MaxItems`) — and all 38 `0A000` leaks tagged (`write_descriptor_expansion`/`datetime_fields`/`encoding_conversion`, `63b091f`, manifest 22→25). `postgres184` corpus re-run in flight (on `aa86ee1`, predates `63b091f`).
+  - Status at 11ce187 (2026-10-11): no corpus run has completed since `63b091f`. Last complete totals are pre-fix (`/tmp/regressdump2/postgres-clusters.txt`, corpus `postgres`: 51885 statements, pass 6001, failed 27820, unexpected_success 45, 160 clusters). Both later `postgres184` runs (`/tmp/regress_c2_run.log`, `/tmp/regress184.log`) stopped mid-schedule (`create_index_spgist` / `insert`) with no totals. The C2 triage rule (one BLOCKERS entry per cluster, zero open P1 clusters) has not been applied. The CI `pg184` regression step fails only on zero passes or unmanifested `0A000` leaks (`regression_test.go` ~L233-238), so it does not gate conformance. README "Known limitations" does not mention this item.
+  - README "Known limitations" now states the conformance status. Corpus re-run on 11ce187 started 2026-10-11 (`/tmp/regress_11ce187.log`, dump `/tmp/regressdump3`); totals and C2 cluster triage pending its completion.
 
 - [x] **`go vet` lostcancel warnings (possible context leak).**
   - Location: `internal/dataplane/txn/locks.go` (`acquireWithConflict`), `internal/locks/advisory.go` (`acquire`). The `cancel` var was declared early; its only use was a `defer` registered *before* the `context.WithTimeoutCause` assignment, which `lostcancel` could not connect.
@@ -142,9 +160,18 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix (`b892ab6`, real implementation, no reject-0A000 fallback): the matview branch clears `view.Automatic` (A); `descriptorRelation` emits 55000 `has not been populated / use REFRESH` for an unpopulated matview (D); `tableShapedKind(ObjectTable||ObjectMaterializedView)` admitted across the index-set/write-policy/lifecycle/backfill/intent/job/mutation-policy gates (B); `populateObjectCommand` installs `populationMutationTargets{declared,fallback}` over `Environment.MutationTargets` and runs the nested INSERT...SELECT through `statementExecution{bind,prepareBound,bindingDependencies}` so the not-yet-published target resolves and the execution view carries the scan set the bound statement negotiates (C — also fixes `CREATE TABLE AS`); `partition_index`/`resolveIndexRoot` route a matview index to the ordinary `BindCreateIndex` path; `exec/modify` accepts a matview as a physical target. Depended on the columnar fix `91c69bd` (Selection row cap is logical, not physical).
   - Verify: `go test -count=1 -run 'MaterializedView|CreateTableAs' -v .` — all 8 pass (populated scan/columns/pg_matviews, WITH NO DATA 55000 + REFRESH, refresh picks up changes, index used by filtered scan, REFRESH CONCURRENTLY gate, `SELECT 1 AS a`, CTAS populated + WITH NO DATA).
 
+
+- [x] **README overview still describes a registered driver and storage names that do not exist.**
+  - Location: `README.md:25`, `:62` (`Go database/sql Driver ("supersql")`), `:48-49` (`<gen>.<run>.active.sst`, `<gen>.<window>.inactive.sst`), `:52` (`Generation Manifest (NSRUN001)`).
+  - Evidence: no `sql.Register` in the repo and README §7.1 itself says `sql.Open("supersql", …)` is rejected; `NSRUN001` appears nowhere in code; compaction writes `f-<task>-<n>.active.sst` (`internal/dataplane/storage/neosepia/compaction_fragments.go:43`). The earlier README-drift fix covered §3.1 and VACUUM only.
+  - Fix: describe `OpenConnector` + `sql.OpenDB` and the real file names (see `docs/reference/storage-format.md`).
+  - Verify: `grep -nE 'NSRUN001|Driver \("supersql"\)|<gen>\.<run>' README.md` prints nothing.
+  - Fix applied: overview box and §2 table now name `OpenConnector`/`sql.OpenDB`, `c-<tid>-<n>.{active,inactive}.sst` and the base manifest `NSBASE03`; the Verify grep prints nothing.
+
 ## Verified non-blockers
 
 - `internal/controlplane/schema/index_plan.go` `KeyLayout()` / `relational_policy.go` `cloneConstraintKeys` `panic(err)`: unreachable. Key layouts are validated by `model.NewDescriptor` before use, and the budgets cover the copy.
+- `internal/zpgparse/internal/neoparse/semantic_values.go` invariant panics (L115, L138, L265, L288): reached only if a grammar rule yields a value or keyword outside the tables. No recover on the public parse path (`session/parse.go` → `zpgparse.ParseExtended` → `neoparse`), so reachability was probed: a 3-minute fuzz of `zpgparse.Parse`/`ParseExtended` (2.1 M execs, 970 interesting inputs) found no crasher. Session options (AllowSystemTime, AllowOnlineDDL) were not fuzzed.
 
 ## Gate evidence
 
@@ -172,3 +199,6 @@ re-run instrumentation; corpus totals appended when `regress-corpus` completes).
 - Conformance (C2): `TestPG184Differential` 114 steps, **0 mismatches**.
   Regression corpus: re-run in flight (`SUPERSQL_REGRESS_DUMP=/tmp/regressdump2`)
   — totals + zero-open-P1-clusters verdict appended on completion.
+
+Status at 11ce187 (2026-10-11, static check only): the evidence above is for `b6fda3d`; 10 commits have landed since, including storage and session fixes. On HEAD: `go build ./...` exit 0; vet gate prints nothing; `go run ./internal/tools/licensecheck` exit 0; `go run ./internal/tools/docgen -check` exit 1 (see P1 above); `gh auth status` → not logged in, so Dependabot state is unknown. Gate G has to be re-run in full on the release-candidate commit; plan item 6 asks for 10 min per fuzz target (recorded above: 30 s).
+After the 2026-10-11 fixes: `docgen -check` exit 0; see the `lock_timeout` entry for the new regression tests.

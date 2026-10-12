@@ -1,8 +1,3 @@
-// database/sql/driver surface for the native session stack. OpenConnector owns
-// one Catalog and hands each connection an isolated sessionScope, so settings,
-// prepared statements, cursors, advisory locks, temporary relations and active
-// transactions never cross connections. The host owns close order: sql.DB
-// first, then the Connector, then the clock provider.
 package supersql
 
 import (
@@ -40,8 +35,11 @@ func (Driver) Open(string) (driver.Conn, error) { return nil, ErrClockRequired }
 func (Driver) OpenConnector(string) (driver.Connector, error) { return nil, ErrClockRequired }
 
 // Connector is a driver.Connector that owns one opened Catalog. Every Connect
-// creates a connection with its own session. Close releases the database; the
-// host must have closed its sql.DB first so no live connection outlives it.
+// creates a connection with its own session, so settings, prepared statements,
+// cursors, advisory locks, temporary relations and active transactions never
+// cross connections. The host owns close order: sql.DB first, then the
+// Connector, then the clock provider. Close releases the database, so no live
+// connection may outlive it.
 type Connector struct {
 	database *Catalog
 	closed   atomic.Bool

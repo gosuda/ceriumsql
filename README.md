@@ -22,7 +22,7 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                                Application / SQL Layer                                 │
-│    • Go database/sql Driver ("supersql")           • Transactional Session Portals     │
+│    • database/sql via OpenConnector                • Transactional Session Portals     │
 │    • PostgreSQL 18.4 SQL (DDL, DML, CTE, Window)   • PL/pgSQL Procedural Engine        │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │ SQL AST (Pure-Go zpgparse)
@@ -45,11 +45,11 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
                                             ▼
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                        NeoSepia Columnar Storage Engine                                │
-│    • Active Tier SSTs (<gen>.<run>.active.sst, Leveled L1~L7, Latest Visible Versions) │
-│    • Inactive Tier SSTs (<gen>.<window>.inactive.sst, Time-Windowed Historical MVCC)   │
+│    • Active Tier SSTs (c-<tid>-<n>.active.sst, Leveled L1~L7, Latest Visible Versions) │
+│    • Inactive Tier SSTs (c-<tid>-<n>.inactive.sst, Time-Windowed Historical MVCC)      │
 │    • PAX v2 64KB Blocks (64B Header, 64B Column Descriptors, 40B MVCC Version Records) │
 │    • No-Steal / Redo-Only WAL (Group Commit)       • Out-of-Line Vector Chunk Buffering│
-│    • Bounded Batch Budget (columnar.ErrBatchBudget)• Generation Manifest (NSRUN001)   │
+│    • Bounded Batch Budget (columnar.ErrBatchBudget)• Generation Manifest (NSBASE03)    │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -59,7 +59,7 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
 
 | Layer | Package Path | Core Types & Interfaces | Role & Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Public API & Driver** | `.` | `Open()`, `Connector`, `Driver` | Standard Go `database/sql` driver implementation (`"supersql"`) |
+| **Public API** | `.` | `Open()`, `OpenConnector()`, `Connector`, `SQLQueryEngine` | `database/sql` connector via `sql.OpenDB` and single-session SQL engine |
 | **Clock & Time** | `clock/`, `clock/gstime/` | `Clock`, `ReadFence`, `Epoch`, `Provider` | Replaceable certified monotonic clock interface and GSTime synchronization provider |
 | **Data Model & Columns**| `internal/model/`, `internal/columnar/` | `DataType`, `Value`, `ObjectRef`, `Batch`, `Vector` | Stable IDs, SQL types, columnar vector arrays, bitmaps, and bounded memory budgets |
 | **SQL Parser & AST** | `internal/zpgparse/` | `Parse()`, `Split()`, `Fingerprint()`, `Deparse()` | 100% Pure-Go PostgreSQL 18 parser, lexer, AST builders and deparser (Ragel + goyacc) |
@@ -352,6 +352,8 @@ Deliberate, documented departures from PostgreSQL that are not bugs (tracked in 
 - **PL/pgSQL `%TYPE` in routine signatures is an upstream superset.** Upstream libpg_query marks `%TYPE` in signatures invalid (`LookupTypeName` is unimplemented); this engine resolves the column type. Statements upstream calls invalid are accepted here.
 - **RE2, not Tcl ARE.** Regular expressions use Go `regexp` linear-time semantics (§7.3); backreferences and lookarounds are rejected.
 - **Embedded, not a server.** No network protocol, no `pg_hba`, no per-connection roles; a single process owns the directory (`.lock`) and the certified clock.
+- **Catalog locks couple unrelated sessions (serializable-embedded, not MVCC catalog reads).** An ordinary statement takes shared locks over every catalog collection, and each transaction holds them until it commits or rolls back. While session A has uncommitted DDL (`BEGIN; CREATE TYPE t …`), session B's statements wait even when they do not touch `t` (for example `SELECT 1`); PostgreSQL answers `SELECT 1` immediately and fails `SELECT 's'::t::text` with `42704`. The reverse also holds: an idle `BEGIN; SELECT 1` blocks other sessions' DDL. Waits are unbounded by default. Bound them with `SET lock_timeout` (applies to every statement, including DDL; SQLSTATE `55P03`), `SET statement_timeout` (`57014`), `SET idle_in_transaction_session_timeout` (terminates the idle transaction with `25P03` and releases its locks), or context deadlines.
+- **Conformance is measured, not complete.** The official PostgreSQL 18.4 regression corpus does not yet pass in full (last complete run: 6,001 of 51,885 statements, before the `63b091f` metadata-budget fix; the current HEAD has no completed totals yet). The differential suite against live `postgres:18.4` reports 114 steps and 0 mismatches at its last recorded run; unsupported features fail with `0A000` and are listed in `docs/reference/sql-compatibility.md`.
 
 ## 11. License
 

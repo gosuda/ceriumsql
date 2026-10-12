@@ -139,6 +139,11 @@ func (transactions *Transactions) RunStatement(ctx context.Context, statement *z
 			options.Execution.TextSearchDDL = &textSearch
 		}
 	}
+	// Every dispatch branch below waits on the same lock manager, so the
+	// session's lock_timeout bounds each branch's waits from this single point.
+	// Prepared and named paths wrap their own contexts; re-wrapping there with the
+	// same value is harmless.
+	ctx = txn.WithLockTimeout(ctx, transactions.settings.Resources().LockTimeout)
 	if result, handled, err := transactions.runStatisticsCommand(ctx, statement, options); handled {
 		return result, err
 	}
