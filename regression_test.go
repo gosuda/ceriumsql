@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
+	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
 )
 
 // TestPostgres18OfficialRegression executes the vendored PostgreSQL regression
@@ -26,19 +27,42 @@ import (
 // it does not diff psql-formatted expected output.
 //
 // The run is opt-in because it is long: NEOSEPIA_POSTGRES_REGRESS=1 enables it.
-// testdata/postgres is the REL_18_STABLE auxiliary corpus; testdata/postgres184
-// is the pinned PostgreSQL 18.4 reference corpus.
+// testdata/postgres184 is the pinned PostgreSQL 18.4 reference corpus and runs
+// by default. testdata/postgres is the REL_18_STABLE auxiliary corpus; 189 of
+// its 233 files are byte-identical to the reference, so it runs only when
+// SUPERSQL_REGRESS_CORPORA names it (comma-separated: postgres184,postgres).
+// SUPERSQL_REGRESS_FILES narrows a run to the named schedule files.
 func TestPostgres18OfficialRegression(t *testing.T) {
 	if os.Getenv("NEOSEPIA_POSTGRES_REGRESS") != "1" {
 		t.Skip("set NEOSEPIA_POSTGRES_REGRESS=1 to run the vendored PostgreSQL regression schedule")
 	}
 	unsupported := unsupportedFeatureIDs(t)
-	for _, corpus := range []string{"testdata/postgres", "testdata/postgres184"} {
-		corpus := corpus
+	for _, corpus := range regressionCorpora(t) {
 		t.Run(filepath.Base(corpus), func(t *testing.T) {
 			runRegressionSchedule(t, corpus, unsupported)
 		})
 	}
+}
+
+// regressionCorpora returns the corpora SUPERSQL_REGRESS_CORPORA names, in the
+// order given; unset selects the 18.4 reference corpus.
+func regressionCorpora(t *testing.T) []string {
+	t.Helper()
+	raw := os.Getenv("SUPERSQL_REGRESS_CORPORA")
+	if raw == "" {
+		raw = "postgres184"
+	}
+	var corpora []string
+	for _, name := range strings.Split(raw, ",") {
+		switch name = strings.TrimSpace(name); name {
+		case "":
+		case "postgres184", "postgres":
+			corpora = append(corpora, filepath.Join("testdata", name))
+		default:
+			t.Fatalf("SUPERSQL_REGRESS_CORPORA names %q; want postgres184 or postgres", name)
+		}
+	}
+	return corpora
 }
 
 // TestExpectedErrorSet checks the expected-outcome extraction against the
@@ -156,12 +180,19 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 	if len(files) == 0 {
 		t.Fatalf("%s: schedule lists no tests", corpus)
 	}
+	files = selectRegressionFiles(t, files)
 
-	database, err := Open(t.Context(), OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	directory := t.TempDir()
+	database, err := Open(t.Context(), OpenOptions{Directory: directory, Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	defer database.Close()
+	defer func() {
+		if err := database.Close(); err != nil {
+			t.Errorf("%s: Close: %v", corpus, err)
+		}
+	}()
+	var maintenanceErr error
 
 	var totals regressionCounts
 	byState := make(map[string]int)
@@ -180,10 +211,22 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 			continue
 		}
 		expected := expectedErrorSet(t, corpus, name, statements)
+		// pg_regress runs every file in a fresh psql backend: transactions,
+		// prepared statements, cursors, settings and temporary objects end
+		// with the file instead of leaking into the rest of the schedule.
+		scope, err := database.newSession(t.Context())
+		if err != nil {
+			t.Fatalf("%s: open session: %v", name, err)
+		}
 		var counts regressionCounts
 		broken := false
+		fileStart := time.Now()
 		for i, statement := range statements {
-			outcome, state, err := runRegressionStatement(t, database, statement, unsupported)
+			statementStart := time.Now()
+			outcome, state, err := runRegressionStatement(t, database, scope, statement, unsupported)
+			if elapsed := time.Since(statementStart); elapsed > regSlowStatement {
+				t.Logf("%s/%s:%d: slow statement %s (outcome %d, sqlstate %q): %s", corpus, name, statement.line, elapsed.Round(time.Millisecond), outcome, state, truncateStatement(statement.text))
+			}
 			if state != "" {
 				byState[state]++
 			}
@@ -211,12 +254,23 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 			}
 			dump.recordFailure(name, statement, outcome, state, err)
 		}
+		if scope.txns.Active() {
+			t.Logf("%s/%s: file ended inside a transaction; closing its session rolls it back", corpus, name)
+		}
+		if err := scope.close(); err != nil {
+			t.Errorf("%s/%s: close session: %v", corpus, name, err)
+		}
 		for i := range totals {
 			totals[i] += counts[i]
 		}
-		t.Logf("%s/%s: statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d",
-			corpus, name, counts.total(), counts[regPass], counts[regExpectedError], counts[regUnsupported],
+		runs, _ := os.ReadDir(filepath.Join(directory, "runs"))
+		t.Logf("%s/%s: elapsed=%s run_files=%d statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d",
+			corpus, name, time.Since(fileStart).Round(time.Millisecond), len(runs), counts.total(), counts[regPass], counts[regExpectedError], counts[regUnsupported],
 			counts[regDependent], counts[regClient], counts[regUnexpectedSuccess], counts[regFailed])
+		if err := database.MaintenanceError(); err != nil && (maintenanceErr == nil || err.Error() != maintenanceErr.Error()) {
+			maintenanceErr = err
+			t.Logf("%s/%s: background maintenance error: %v", corpus, name, err)
+		}
 	}
 	t.Logf("%s totals: statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d",
 		corpus, totals.total(), totals[regPass], totals[regExpectedError], totals[regUnsupported],
@@ -262,23 +316,26 @@ var (
 	regVarPattern     = regexp.MustCompile(`:'[^']*'|:"[^"]*"|:[a-zA-Z_][a-zA-Z_0-9]*`)
 )
 
-// runRegressionStatement executes one scheduled statement and returns its
-// outcome, the SQLSTATE ("" when the statement succeeded or is a client
-// command) and the error the engine reported (nil on success and for client
-// commands).
-func runRegressionStatement(t *testing.T, database *Catalog, statement regStatement, unsupported map[string]bool) (regressionOutcome, string, error) {
+// regSlowStatement is the per-statement duration above which the schedule logs
+// the statement, so resource-heavy statements are visible without a profiler.
+const regSlowStatement = 2 * time.Second
+
+// runRegressionStatement executes one scheduled statement in the file's session
+// and returns its outcome, the SQLSTATE ("" when the statement succeeded or is
+// a client command) and the error the engine reported (nil on success and for
+// client commands).
+func runRegressionStatement(t *testing.T, database *Catalog, scope *sessionScope, statement regStatement, unsupported map[string]bool) (regressionOutcome, string, error) {
 	switch statement.kind {
 	case regClientCommand:
 		return regClient, "", nil
 	case regCopyIn, regCopyOut:
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 		defer cancel()
-		var err error
+		streams := &qcopy.Streams{Writer: io.Discard, MaxRecordBytes: 1 << 20}
 		if statement.kind == regCopyIn {
-			_, err = database.CopyFrom(ctx, statement.text, strings.NewReader(statement.data), CopyOptions{MaxRecordBytes: 1 << 20})
-		} else {
-			_, err = database.CopyTo(ctx, statement.text, io.Discard, CopyOptions{MaxRecordBytes: 1 << 20})
+			streams = &qcopy.Streams{Reader: strings.NewReader(statement.data), MaxRecordBytes: 1 << 20}
 		}
+		_, err := database.copyIn(ctx, scope, statement.text, streams)
 		return classifyRegressionError(err, unsupported), regressionSQLState(err), err
 	default:
 		// Statements containing psql variable interpolation need the client
@@ -288,7 +345,7 @@ func runRegressionStatement(t *testing.T, database *Catalog, statement regStatem
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 		defer cancel()
-		_, err := database.Exec(ctx, statement.text, 10000)
+		_, err := database.execIn(ctx, scope, statement.text, 10000)
 		return classifyRegressionError(err, unsupported), regressionSQLState(err), err
 	}
 }
@@ -828,4 +885,31 @@ func isIdentByte(c byte) bool {
 
 func isDollarTagByte(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
+}
+
+// selectRegressionFiles narrows the schedule to the comma-separated file names
+// in SUPERSQL_REGRESS_FILES, keeping schedule order. Unset runs every file.
+func selectRegressionFiles(t *testing.T, files []string) []string {
+	t.Helper()
+	raw := os.Getenv("SUPERSQL_REGRESS_FILES")
+	if raw == "" {
+		return files
+	}
+	wanted := make(map[string]bool)
+	for _, name := range strings.Split(raw, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			wanted[name] = true
+		}
+	}
+	var selected []string
+	for _, name := range files {
+		if wanted[name] {
+			selected = append(selected, name)
+			delete(wanted, name)
+		}
+	}
+	for name := range wanted {
+		t.Fatalf("SUPERSQL_REGRESS_FILES names %q, which the schedule does not list", name)
+	}
+	return selected
 }

@@ -172,4 +172,8 @@ jobs:
       - name: Differential gate
         run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
       - name: Regression corpus
+        # Push/PR runs the pinned 18.4 reference corpus; the nightly schedule
+        # also runs the REL_18_STABLE auxiliary corpus (189/233 files identical).
+        env:
+          SUPERSQL_REGRESS_CORPORA: ${{ github.event_name == 'schedule' && 'postgres184,postgres' || 'postgres184' }}
         run: NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v .

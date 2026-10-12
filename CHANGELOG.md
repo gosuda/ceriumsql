@@ -47,6 +47,18 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
 
 ### Fixed
 
+- `ALTER TABLE … ADD UNIQUE / PRIMARY KEY` on a table that already has an
+  index no longer panics the process (`assignment to entry in nil map` in
+  `promoteTransactionalConstraintIndex`); it now returns a SQLSTATE error. The
+  panic aborted every PostgreSQL regression-corpus run at `index_including`.
+- The PostgreSQL regression harness runs each schedule file in its own session,
+  as pg_regress does, so transactions, settings, prepared statements, cursors
+  and temporary objects no longer leak between files. It runs only the pinned
+  18.4 reference corpus by default (`SUPERSQL_REGRESS_CORPORA=postgres184,postgres`
+  adds the REL_18_STABLE auxiliary corpus, which CI runs nightly), can be narrowed
+  with `SUPERSQL_REGRESS_FILES`, logs per-file elapsed time, statements slower
+  than 2 s and the live run-file count, and reports background maintenance and
+  `Close` errors.
 - The columnar `Batch.Validate` row cap now applies to the logical row count
   (`Rows()`), not the physical vector extent (`Length`): a predicate-filtered
   batch can hold `Length` > `maxRows` lanes under a shorter `Selection`.

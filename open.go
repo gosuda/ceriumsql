@@ -750,10 +750,15 @@ func (database *Catalog) Exec(ctx context.Context, sql string, maxRows int) (Out
 	if database == nil {
 		return Outcome{}, ErrDatabaseClosed
 	}
+	return database.execIn(ctx, database.embeddedScope(), sql, maxRows)
+}
+
+// execIn runs every statement in sql through scope and reports the last
+// statement's outcome.
+func (database *Catalog) execIn(ctx context.Context, scope *sessionScope, sql string, maxRows int) (Outcome, error) {
 	if err := database.checkOpen(); err != nil {
 		return Outcome{}, err
 	}
-	scope := database.embeddedScope()
 	parsed, err := scope.txns.Parse(ctx, sql, zpgparse.ParseOptions{AllowSystemTime: true, AllowOnlineDDL: true})
 	if err != nil {
 		return Outcome{}, err
@@ -812,18 +817,22 @@ func copyReport(report func(context.Context, CopyDiagnostic)) func(context.Conte
 	}
 }
 
-// copyStream runs a single-statement COPY through the session with the
-// caller's stream attached. The statement's direction decides which stream
-// field validation accepts; a non-COPY or wrongly directed statement fails
-// with a typed error instead of reaching execution.
+// copyStream runs a single-statement COPY through the embedded session with
+// the caller's stream attached.
 func (database *Catalog) copyStream(ctx context.Context, statement string, streams *qcopy.Streams) (Outcome, error) {
 	if database == nil {
 		return Outcome{}, ErrDatabaseClosed
 	}
+	return database.copyIn(ctx, database.embeddedScope(), statement, streams)
+}
+
+// copyIn runs a single-statement COPY through scope. The statement's direction
+// decides which stream field validation accepts; a non-COPY or wrongly directed
+// statement fails with a typed error instead of reaching execution.
+func (database *Catalog) copyIn(ctx context.Context, scope *sessionScope, statement string, streams *qcopy.Streams) (Outcome, error) {
 	if err := database.checkOpen(); err != nil {
 		return Outcome{}, err
 	}
-	scope := database.embeddedScope()
 	parsed, err := scope.txns.Parse(ctx, statement, zpgparse.ParseOptions{AllowSystemTime: true, AllowOnlineDDL: true})
 	if err != nil {
 		return Outcome{}, err

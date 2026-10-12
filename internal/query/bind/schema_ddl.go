@@ -411,7 +411,7 @@ func promoteTransactionalConstraintIndex(ctx context.Context, bound *BoundSchema
 	if err != nil {
 		return nil, err
 	}
-	indexBinder := &binder{}
+	indexBinder := &binder{dependencySet: make(map[model.Dependency]struct{})}
 	sourceIndexes, err := onlineSourceIndexes(ctx, indexBinder, snapshot, options, sourceSpec.Table.Indexes)
 	if err != nil {
 		return nil, err
