@@ -191,7 +191,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### github.com/jackc/pgx/v5
 
-Version: v5.7.6
+Version: v5.11.0
 License: MIT
 Source: https://github.com/jackc/pgx
 Used by: tests only: root package (PostgreSQL wire protocol conformance tests)
@@ -752,7 +752,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### golang.org/x/mod
 
-Version: v0.25.0
+Version: v0.41.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/mod
 Used by: build tool only: github.com/vitessio/goyacc, via golang.org/x/tools
@@ -828,7 +828,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### golang.org/x/sync
 
-Version: v0.13.0
+Version: v0.24.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/sync
 Used by: build tool only and tests only: github.com/vitessio/goyacc; root package tests via github.com/jackc/pgx/v5
@@ -866,7 +866,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### golang.org/x/sys
 
-Version: v0.48.0
+Version: v0.49.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/sys
 Used by: module graph only: reachable only through the amd64-only path github.com/zeebo/xxh3 -> github.com/klauspost/cpuid/v2; not built on this platform
@@ -980,7 +980,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### golang.org/x/text
 
-Version: v0.24.0
+Version: v0.43.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/text
 Used by: tests only: root package, via github.com/jackc/pgx/v5
@@ -1018,7 +1018,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### golang.org/x/tools
 
-Version: v0.29.0
+Version: v0.51.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/tools
 Used by: build tool only: github.com/vitessio/goyacc
