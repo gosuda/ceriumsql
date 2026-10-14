@@ -18,39 +18,7 @@ Set `GOPRIVATE` (or `GONOSUMDB`) so the Go toolchain fetches the module directly
 
 ## 1. Architecture
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                Application / SQL Layer                                 │
-│    • database/sql via OpenConnector                • Cleanroom pgx/v5 Pool & Tx API    │
-│    • PostgreSQL 18.4 SQL (DDL, DML, CTE, Window)   • PL/pgSQL Procedural Engine        │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │ SQL AST (Pure-Go zpgparse)
-                                            ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        Query Optimization & Relational Engine                          │
-│    • AST Name/Type Binding (internal/query/bind)   • Cascades Memo CBO (query/opt)     │
-│    • Predicate & Projection Pushdown Rules         • Zone Map & TS Pruning Extraction  │
-│    • Vectorized Hash Join & Aggregators (exec)     • Streaming Portal Execution Engine │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │ PushdownPlan / BatchCursor
-                                            ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                         Controlplane & Transaction Management                          │
-│    • Versioned Namespace & Schema Descriptors      • Private Concurrency Control (PCC) │
-│    • Certified Monotonic Clock (clock.Clock/GSTime)• ReadFence Publication Barriers    │
-│    • runSet (Resident File Handle Pins)            • Bounded Memory Budget Manager     │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │ MutationBatch / ReadFence / OverlayView
-                                            ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                        NeoSepia Columnar Storage Engine                                │
-│    • Active Tier SSTs (c-<tid>-<n>.active.sst, Leveled L1~L7, Latest Visible Versions) │
-│    • Inactive Tier SSTs (c-<tid>-<n>.inactive.sst, Time-Windowed Historical MVCC)      │
-│    • PAX v2 64KB Blocks (64B Header, 64B Column Descriptors, 40B MVCC Version Records) │
-│    • No-Steal / Redo-Only WAL (Group Commit)       • Out-of-Line Vector Chunk Buffering│
-│    • Bounded Batch Budget (columnar.ErrBatchBudget)• Generation Manifest (NSBASE03)    │
-└────────────────────────────────────────────────────────────────────────────────────────┘
-```
+![SuperSQL System Architecture](docs/assets/architecture.svg)
 
 ---
 
@@ -92,7 +60,7 @@ A database directory has the following structure (see [`docs/reference/storage-f
 ├── commits/.<020d>.pending              # Staging file for an in-flight WAL segment
 ├── runs/<020d>.runs                     # Incremental run manifest for one log position
 ├── runs/<020d>-<8hex>.sst               # PAX v2 SSTable run file
-├── runs/base-<020d>.runs                # Base manifest produced by background maintenance
+├── runs/base-<020d>.runs                # Base manifest (NSBASE03) produced by background maintenance
 ├── runs/.base.pending                   # Staging file for a base manifest rewrite
 ├── .lock                                # Process-exclusive directory lock held while open
 └── .checkpoint-<hex>/                   # Hard-linked consistent snapshot directory for hot backups
@@ -102,48 +70,13 @@ A database directory has the following structure (see [`docs/reference/storage-f
 
 Each SSTable block (default 64 KB) uses 8-byte aligned little-endian fields so vectors can be sliced without per-row deserialization:
 
-```
-+───────────────────────────────────────────────────────────────────────────+
-| Magic (4B: 'PAX2') | Version (4B: 2) | Rows (4B) | Cols (4B) | Target Ref |  Block Header (64B)
-| VisLen (4B) | BlockLen (8B) | CRC32 (4B: IEEE) | Reserved (4B)            |
-+───────────────────────────────────────────────────────────────────────────+
-| Column Descriptors Table (N × 64B):                                        |  Descriptors
-| • ColumnID (8B), DataType (4B), Encoding (2B), Flags (2B), Rows/Nulls (8B)|  (64B each)
-| • MinVal (8B), MaxVal (8B), PayloadOffset (8B), PayloadLength (8B)        |
-+───────────────────────────────────────────────────────────────────────────+
-| MVCC Visibility Region:                                                   |
-| • Version Records (Rows × 40B): CommitTS (8B), Ordinal (8B), Op (1B),     |  Visibility Table
-|   Reserved (7B), KeyOffset/Length (8B), EndKeyOffset/Length (8B)          |  (40B per row)
-| • Key Bytes Storage (Contiguous Key Strings & Range Tombstone Bounds)     |
-+───────────────────────────────────────────────────────────────────────────+
-| Column Payloads (8-byte Aligned):                                         |  Column Chunks
-| • Column 0: [Null Bitmap] [Offsets] [Typed Column Values]                 |  (Direct Vectors)
-| • Column N: ...                                                           |
-+───────────────────────────────────────────────────────────────────────────+
-```
+![PAX v2 64KB Block Layout](docs/assets/pax-block-layout.svg)
 
 ---
 
 ## 4. Transactions, MVCC & Crash Recovery
 
-```
-[Client Write Transaction]
-       │
-       ▼
- 1. Concurrency Control ──► Private Concurrency Control (PCC) / Intent Locks
-       │                    Conflict Detection & Serializable Snapshot Pins
-       ▼
- 2. Timestamp Allocation──► Certified Monotonic Clock (clock.Clock / GSTime)
-       │                    Monotonically Increasing Commit Timestamp
-       ▼
- 3. Redo WAL Append     ──► Append-Only Redo WAL with IEEE CRC32 Checksum
-       │                    No-Steal Policy: Uncommitted Rows Stay in Memory
-       ▼
- 4. Transaction Overlay ──► In-Memory OverlayView / Private MutationBatch
-       │                    Direct Buffer Sharing with Session Portals
-       ▼
- 5. Publication Barrier ──► Atomic Manifest Advance & ReadFence Issuance
-```
+![Client Write Transaction Pipeline](docs/assets/transaction-pipeline.svg)
 
 ### 4.1 Certified-Clock MVCC & Time-Travel Queries
 - **`AS OF SYSTEM TIME <timestamp>`**: Historical queries read a fixed snapshot verified against a sequencer-issued `ReadFence` (`ClosedTS`, `LogPosition`, `Epoch`).
@@ -166,37 +99,7 @@ Each SSTable block (default 64 KB) uses 8-byte aligned little-endian fields so v
 
 ## 6. Query Processing Pipeline
 
-```
-                      [SQL Query String]
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Pure-Go SQL Parser (internal/zpgparse)                      │
-└─────────────────────────────┬───────────────────────────────┘
-                               │ AST
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Name & Type Binding (internal/query/bind)                   │
-└─────────────────────────────┬───────────────────────────────┘
-                               │ Relational / Scalar IR
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Cascades Memo Cost-Based Optimizer (internal/query/opt)     │
-│ • Access Path Selection (Primary Key vs Secondary Spans)    │
-│ • Predicate & Projection Pushdown Rules                     │
-│ • Zone Map & Timestamp Pruning Filter Generation            │
-└─────────────────────────────┬───────────────────────────────┘
-                               │ PhysicalPlan
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ Streaming Vector Execution Engine (internal/query/exec)     │
-│ 1. Scan Spans & Timestamp Block Pruning                     │
-│ 2. Vectorized Column Batch Decoding (Zero-Copy Slices)      │
-│ 3. Vectorized Hash Join & Subquery Decorrelation            │
-│ 4. Window Function Evaluation & Multi-Key GroupBy Hash Agg  │
-│ 5. Portal Result Encoding to database/sql & pgx Rows        │
-└─────────────────────────────────────────────────────────────┘
-```
+![Query Processing Pipeline](docs/assets/query-pipeline.svg)
 
 ---
 
