@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"math"
+	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -36,6 +37,95 @@ func activeLevelBudget(level uint8) uint64 {
 		budget *= 10
 	}
 	return budget
+}
+
+// selectTargetCompaction coalesces all remaining files of a target into a
+// single level-1 interval when the target has uncompacted L0 runs, multiple
+// active runs, or multiple inactive runs in the same time window and its total
+// size fits within the single-pass compaction and merge budgets.
+func (pin *runPin) selectTargetCompaction(ctx context.Context, target storage.ObjectRef, exclude map[string]struct{}, limits Limits) (levelCompaction, error) {
+	var sizes [MaxLevels]uint64
+	var l0Count, activeCount uint64
+	var totalSize uint64
+	var minLower, maxUpper []byte
+	var windowCollision bool
+	windows := make(map[uint64]struct{})
+	files := make(map[string]*sstFile)
+	if err := pin.visit(ctx, target, func(file *sstFile) error {
+		if _, done := exclude[file.descriptor.Name]; done {
+			return nil
+		}
+		first, end := file.fragmentBlocks(0, file.count)
+		var size uint64
+		for i := first; i < end; i++ {
+			size += file.entry(i).length
+		}
+		if size > math.MaxUint64-totalSize {
+			return columnar.ErrBatchBudget
+		}
+		totalSize += size
+		if file.tier == activeTier {
+			if size > math.MaxUint64-sizes[file.level] {
+				return columnar.ErrBatchBudget
+			}
+			sizes[file.level] += size
+			activeCount++
+			if file.level == 0 {
+				l0Count++
+			}
+		} else {
+			if _, exists := windows[file.timeWindow]; exists {
+				windowCollision = true
+			} else {
+				windows[file.timeWindow] = struct{}{}
+			}
+		}
+		lower := file.lowerBound()
+		if minLower == nil || bytes.Compare(lower, minLower) < 0 {
+			minLower = bytes.Clone(lower)
+		}
+		upper := file.upperBound()
+		if maxUpper == nil || bytes.Compare(upper, maxUpper) > 0 {
+			maxUpper = upper
+		}
+		files[file.descriptor.Name] = file
+		return nil
+	}); err != nil {
+		return levelCompaction{}, err
+	}
+	needsCompaction := l0Count > 0 || activeCount > 1 || windowCollision
+	if !needsCompaction {
+		for candidate := 1; candidate < MaxLevels-1; candidate++ {
+			if sizes[candidate] > activeLevelBudget(uint8(candidate)) {
+				needsCompaction = true
+				break
+			}
+		}
+	}
+	if !needsCompaction {
+		return levelCompaction{}, nil
+	}
+	count := uint64(len(files))
+	ledgerBytes := uint64(unsafe.Sizeof(sourceMemory{}))
+	perSource := uint64(unsafe.Sizeof(runVersionCursor{})) + uint64(unsafe.Sizeof((*runVersionCursor)(nil)))
+	perBlock := uint64(unsafe.Sizeof(paxBlock{})) + uint64(unsafe.Sizeof(blockLease{}))
+	mergeFixed := uint64(unsafe.Sizeof(mvccCursor{})) + count*(uint64(unsafe.Sizeof(mergeHead{}))+4)
+	if totalSize <= compactionChunkBytes &&
+		count > 0 &&
+		ledgerBytes < limits.ReadSourceBytes &&
+		count < (limits.ReadSourceBytes-ledgerBytes)/(perSource+perBlock*2) &&
+		totalSize <= limits.ReadSourceBytes-ledgerBytes-count*(perSource+perBlock*2) &&
+		mergeFixed < limits.ReadMergeBytes &&
+		limits.KeyBytes <= limits.ReadMergeBytes-mergeFixed {
+		return levelCompaction{
+			target: target,
+			level:  1,
+			files:  files,
+			lower:  minLower,
+			upper:  maxUpper,
+		}, nil
+	}
+	return pin.selectLevelCompaction(ctx, target, true, exclude)
 }
 
 // selectLevelCompaction chooses the next key interval to rewrite for a target.

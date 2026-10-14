@@ -61,18 +61,25 @@ func (backend *Backend) prepareRead(ctx context.Context, spec storage.SnapshotSp
 		if backend.state.Generation == ^uint64(0) {
 			return storage.ErrCorruptStorage
 		}
-		next := backend.state
-		next.Generation++
-		next.Closed = spec.Fence
-		uncertain, err := writeDatabaseState(ctx, backend.directory.root, next, backend.limits.MetadataBytes, backend.stateFault)
-		if err != nil {
-			backend.metadataUncertain = uncertain
-			if uncertain {
-				return errors.Join(storage.ErrCommitIndeterminate, err)
+		if backend.state.Closed.ClosedTS == 0 || backend.stateFault != nil {
+			next := backend.state
+			next.Generation++
+			next.Closed = spec.Fence
+			uncertain, err := writeDatabaseState(ctx, backend.directory.root, next, backend.limits.MetadataBytes, backend.stateFault)
+			if err != nil {
+				backend.metadataUncertain = uncertain
+				if uncertain {
+					return errors.Join(storage.ErrCommitIndeterminate, err)
+				}
+				return err
 			}
-			return err
+			backend.state = next
+			backend.durableClosed = next.Closed
+			backend.stateDirty = false
+		} else {
+			backend.state.Closed = spec.Fence
+			backend.stateDirty = true
 		}
-		backend.state = next
 	}
 	return nil
 }
@@ -101,7 +108,7 @@ func (backend *Backend) resolveMetadata(ctx context.Context) error {
 		return err
 	}
 	previous := backend.state
-	if state.Generation < previous.Generation || state.BaseGeneration < previous.BaseGeneration || state.Closed.ClosedTS < previous.Closed.ClosedTS || state.HistoryFloor < previous.HistoryFloor || len(state.Scales) < len(previous.Scales) {
+	if state.Generation < previous.Generation || state.BaseGeneration < previous.BaseGeneration || state.Closed.ClosedTS < backend.durableClosed.ClosedTS || state.HistoryFloor < previous.HistoryFloor || len(state.Scales) < len(previous.Scales) {
 		return storage.ErrCorruptStorage
 	}
 	for i, old := range previous.Scales {
@@ -150,6 +157,13 @@ func (backend *Backend) resolveMetadata(ctx context.Context) error {
 	}
 	if err := syncCommitDirectory(backend.directory.root); err != nil {
 		return err
+	}
+	backend.durableClosed = state.Closed
+	if state.Closed.ClosedTS < previous.Closed.ClosedTS {
+		state.Closed = previous.Closed
+		backend.stateDirty = true
+	} else {
+		backend.stateDirty = false
 	}
 	backend.state = state
 	backend.metadataUncertain = false

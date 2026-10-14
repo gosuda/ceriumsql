@@ -160,6 +160,26 @@ func (p *IndexPolicyProvider) validationIndexSet(ctx context.Context, snapshot *
 		}
 		index = published.Descriptor
 	}
+	limits := model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: int(p.limits.MetadataBytes), MaxDepth: 64}
+	tableSpec, err := table.SpecWithin(ctx, limits)
+	if err != nil || tableSpec.Table == nil || !slices.Contains(tableSpec.Table.Indexes, indexID) {
+		return nil, errors.Join(errRelationalPolicy, err)
+	}
+	if len(tableSpec.Table.Indexes) != 1 {
+		tableSpec.Table.Indexes = []model.ObjectID{indexID}
+		tableSpec.Table.Constraints = slices.DeleteFunc(tableSpec.Table.Constraints, func(constraint model.ConstraintDescriptor) bool {
+			switch constraint.Kind {
+			case model.ConstraintPrimaryKey, model.ConstraintUnique, model.ConstraintExclude:
+				return constraint.Index != indexID
+			default:
+				return false
+			}
+		})
+		table, err = model.NewDescriptor(ctx, tableSpec, limits)
+		if err != nil {
+			return nil, err
+		}
+	}
 	plan, err := NewIndexPlan(ctx, table, index, encoder, expressions, p.limits)
 	if err != nil {
 		return nil, err

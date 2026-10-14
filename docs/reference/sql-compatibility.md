@@ -803,5 +803,5 @@ No resolved catalog objects.
 | internal/query/session/prepare.go:107 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:129 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
-| open.go:888 | `model.Error{Code: "0A000"}` |
+| open.go:903 | `model.Error{Code: "0A000"}` |
 

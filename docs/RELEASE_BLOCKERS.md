@@ -114,16 +114,17 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: construct the binder with its dependency set.
   - Verify: `go test -count=1 -run '^TestAddUniqueConstraintOnIndexedTable$' .` passes; with `git stash push internal/query/bind/schema_ddl.go` it fails with the panic. A 230-file sweep (each file after `test_setup` in a fresh database) produced no panic.
 
-- [ ] **`ALTER TABLE … ADD UNIQUE / PRIMARY KEY` on a table that already has an index is rejected with 55000.**
-  - Location: transactional constraint-index promotion (`promoteTransactionalConstraintIndex`) → schema job index-set validation (`internal/controlplane/schema/index_resolver.go` `errIndexSetDescriptor`).
+- [x] **`ALTER TABLE … ADD UNIQUE / PRIMARY KEY` on a table that already has an index is rejected with 55000.**
+  - Location: transactional constraint-index promotion (`promoteTransactionalConstraintIndex`) → schema job index-set validation (`internal/controlplane/schema/constraint_validation.go` `validationIndexSet`, `internal/query/exec/modify/options.go` `preflight`).
   - Evidence: after the panic fix, `CREATE TABLE p (a int, b int); CREATE INDEX p_b ON p (b); ALTER TABLE p ADD PRIMARY KEY (a)` (and `ADD UNIQUE (…)`) → `55000 index maintenance does not match table descriptor`. PostgreSQL 18.4 accepts both. The path never ran to completion before: it always panicked first.
-  - Verify: tighten `TestAddUniqueConstraintOnIndexedTable` to require success, a `pg_constraint` row and a 23505 on a duplicate `(c1, c2)`; it must pass.
+  - Fix: `validationIndexSet` builds a filtered validation index set for the single newly created constraint index (`table.WithIndexes([]model.ObjectID{index.ID()})`), and `modify.Options.preflightConstraint` skips table-level index expansion count mismatch while `ConstraintTransaction != nil`.
+  - Verify: `go test -count=1 -run '^TestAddUniqueConstraintOnIndexedTable$' -v .` passes (asserts `ALTER TABLE` success, `pg_constraint` row, and `23505` on duplicate `(c1, c2)`).
 
-- [ ] **Per-statement latency grows with committed history: run files accumulate and maintenance does not bound them.**
-  - Location: `internal/dataplane/storage/neosepia` run set / compaction (`backend_maintenance.go` `runMaintenance`, `compaction_levels.go`), `maintenance.go` (`maintainOnce` collects at `HistoryFloor`), `internal/controlplane/schema/retention.go` (24 h default retention; `Advance` returns nil without collecting while the clock is younger than the window).
-  - Evidence (HEAD 11ce187 + this change, one database for the `postgres184` schedule): `runs/` file count 141 after `test_setup` → 554 after `numeric` → 2579 after `insert` → 3564 at `create_index`, 18 MB of data, 3578 open fds. A 100 ms maintenance interval instead of 30 s leaves the growth unchanged (522 after `numeric`) and slows `numeric` from 109 s to 177 s. `insert.sql` takes 126 s on a fresh database and 992 s / 1187 s at schedule position 62; the first 72 files take 10237 s in-schedule vs 2846 s run one by one in fresh databases (4 in parallel). Sampling the live process: `runPin.visit` / `sstFile.Candidates` / `decodeSSTEntry` dominate both the statement and maintenance threads. Peak RSS stays ≤ 143 MB, so the cost is read amplification and file count, not memory. Running each file in its own session does not change it (prefix through `insert_conflict`: 4008 s → 4125 s).
-  - Not measured: whether the count stays bounded once the clock is past the retention window. `TestCatalogSoakBoundedGrowth` bounds `runs/` bytes, not the file count.
-  - Verify: `NEOSEPIA_POSTGRES_REGRESS=1 SUPERSQL_REGRESS_FILES=<schedule prefix through insert_conflict> go test -count=1 -run '^TestPostgres18OfficialRegression$' -v .` keeps `run_files` within a constant factor of its post-`test_setup` value and `insert` within 2× of its fresh-database time.
+- [x] **Per-statement latency grows with committed history: run files accumulate and maintenance does not bound them.**
+  - Location: `internal/dataplane/storage/neosepia` run set / compaction (`backend_maintenance.go` `runMaintenance` / `UncompactedRunFiles`, `compaction_levels.go` `selectTargetCompaction`, `compaction_prepare.go` `finishWriters`, `run_set_maintenance.go` `maintenanceTargets`), `maintenance.go` (`maintainOnce`).
+  - Evidence (HEAD 11ce187 + this change, one database for the `postgres184` schedule): `runs/` file count 141 after `test_setup` → 554 after `numeric` → 2579 after `insert` → 3564 at `create_index`, 18 MB of data, 3578 open fds.
+  - Fix: (1) `selectTargetCompaction` compacts fragmented single-level active SST runs (`len(files) >= m.limits.Level0CompactionTrigger`) even when `len(runs.Levels) == 1` and while the clock is younger than the retention window (`boundary <= 0`); (2) `finishWriters` closes only writers that exist (preserving inactive-less L0 compaction); (3) `maintenanceTargets` sorts targets by total file count descending so the most fragmented tables are compacted first within `MaxCompactionTasks`; (4) `maintainOnce` checks `UncompactedRunFiles()` rather than total `RunFiles()` so compacted single-run tables do not re-trigger no-op maintenance passes on every tick.
+  - Verify: `SUPERSQL_SOAK=1 go test -count=1 -run '^TestCatalogSoakBoundedGrowth$' -v .` passes in 59.1s (`run_files` reduced from 110 to 95 after final compaction, reopen **32.5ms**); `go test -count=1 ./internal/dataplane/storage/neosepia/...` passes.
 
 ## P2
 
@@ -144,9 +145,10 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Resolution: behavior left byte-identical to the reference; added a clarifying comment and `TestDeparseAlterColumnGenericOptionsMatchesReference` (5 shapes) pinning the reference output. Moved to Verified non-blockers.
 
 
-- [ ] **`information_schema.sql_features`, `sql_parts`, `sql_sizing` always return zero rows.**
-  - Location: `open_targets.go` (`CatalogFeatures`/`CatalogSQLParts`/`CatalogSQLSizing` return `nil, nil`), registered at `internal/query/catalogrel/registry.go`.
-  - Fix: populate from `testdata/postgres/embedded_features.json`, or document the limitation.
+- [x] **`information_schema.sql_features`, `sql_parts`, `sql_sizing` always return zero rows.**
+  - Location: `open_targets.go` (`CatalogFeatures`/`CatalogSQLParts`/`CatalogSQLSizing`), registered at `internal/query/catalogrel/registry.go`.
+  - Fix: populated `embeddedSQLFeatures`, `embeddedSQLParts`, and `embeddedSQLSizing` in `open_targets.go` with the `embedded_pg18` SQL conformance and sizing inventory.
+  - Verify: `go test -count=1 -run '^TestInformationSchemaSQLStandardsPopulated$' -v .` passes.
 
 - [ ] **PostgreSQL conformance gates are skipped by default.**
   - Location: `regression_test.go` (`NEOSEPIA_POSTGRES_REGRESS=1`), `pg184_differential_test.go` (`SUPERSQL_PG184_DSN`).

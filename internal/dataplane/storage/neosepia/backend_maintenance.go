@@ -232,7 +232,12 @@ func (backend *Backend) runMaintenance(ctx context.Context, requested *storage.O
 			}); err != nil {
 				return err
 			}
-			work, err := plan.pin.selectLevelCompaction(ctx, target, true, compacted)
+			var work levelCompaction
+			if requested == nil {
+				work, err = plan.pin.selectTargetCompaction(ctx, target, compacted, backend.limits)
+			} else {
+				work, err = plan.pin.selectLevelCompaction(ctx, target, true, compacted)
+			}
 			if err != nil {
 				return err
 			}
@@ -262,7 +267,7 @@ func (backend *Backend) runMaintenance(ctx context.Context, requested *storage.O
 			if err := appendTieredBlocks(ctx, cursor, plan.floor, blockLimits, backend.limits.KeyBytes, prepared); err != nil {
 				return err
 			}
-			if err := prepared.finish(ctx); err != nil {
+			if err := prepared.finishWriters(ctx); err != nil {
 				return err
 			}
 			prepared.writers = prepared.writers[:0]
@@ -387,6 +392,8 @@ func (backend *Backend) publishEmptyCollection(ctx context.Context, boundary mod
 		return err
 	}
 	backend.state = next
+	backend.durableClosed = next.Closed
+	backend.stateDirty = false
 	return nil
 }
 
@@ -461,6 +468,8 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 		}
 		return false, errors.Join(stateErr, backend.removeUnpublishedBase(generation))
 	}
+	backend.durableClosed = next.Closed
+	backend.stateDirty = false
 	if err := backend.maintenanceBoundary(ctx, maintenanceAfterState); err != nil {
 		// The durable state already names the new base while the run set still
 		// holds the previous generation, so the collection is indeterminate
@@ -589,6 +598,27 @@ func (backend *Backend) MaintenanceBacklog(ctx context.Context) (walSegments, ru
 			return 0, 0, readErr
 		}
 	}
+}
+
+// UncompactedRunFiles reports the number of live L0 run files and post-base
+// commit run files that have not yet been folded into the durable base.
+func (backend *Backend) UncompactedRunFiles() uint64 {
+	set := backend.runs
+	set.mu.Lock()
+	defer set.mu.Unlock()
+	if set.closed {
+		return 0
+	}
+	var count uint64
+	for generation := set.head; generation != nil; generation = generation.parent {
+		if generation.baseGeneration == 0 {
+			count += uint64(len(generation.files))
+			continue
+		}
+		count += uint64(len(generation.levels[0]))
+		break
+	}
+	return count
 }
 
 // A durable base owns the covered decisions and transaction identities. Captured

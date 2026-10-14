@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -11,6 +12,8 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
 )
+
+const maxCustomSettings = 256
 
 // Zone is an immutable resolver identity, not a Go civil-time conversion policy.
 // Fixed offsets use seconds east of UTC; named zones retain their canonical name.
@@ -67,15 +70,18 @@ type SettingResult struct {
 // outcomes. Errors leave settings unchanged; transaction abort handling belongs
 // to that orchestrator. No deadlines, storage quotas, or SQL execution run here.
 type Settings struct {
-	resolver   SettingResolver
-	limits     SettingLimits
-	reset      settingValues
-	current    settingValues
-	retained   settingValues
-	before     settingValues
-	active     bool
-	dataAccess bool
-	savepoints []settingSavepoint
+	resolver       SettingResolver
+	limits         SettingLimits
+	reset          settingValues
+	current        settingValues
+	retained       settingValues
+	before         settingValues
+	customCurrent  []customSetting
+	customRetained []customSetting
+	customBefore   []customSetting
+	active         bool
+	dataAccess     bool
+	savepoints     []settingSavepoint
 }
 
 type settingValues [settingCount]settingValue
@@ -88,10 +94,18 @@ type settingValue struct {
 	assigned bool
 }
 
-type settingSavepoint struct {
+type customSetting struct {
 	name     string
-	current  settingValues
-	retained settingValues
+	text     string
+	assigned bool
+}
+
+type settingSavepoint struct {
+	name           string
+	current        settingValues
+	retained       settingValues
+	customCurrent  []customSetting
+	customRetained []customSetting
 }
 
 func NewSettings(ctx context.Context, opts SettingsOptions) (*Settings, error) {
@@ -134,6 +148,8 @@ func (s *Settings) Begin(opts BeginOptions) error {
 	}
 	s.before = s.current
 	s.retained = s.current
+	s.customBefore = s.customCurrent
+	s.customRetained = s.customCurrent
 	s.current[transactionIsolation] = s.current[defaultIsolation]
 	s.current[transactionReadOnly] = s.current[defaultReadOnly]
 	s.current[transactionDeferrable] = s.current[defaultDeferrable]
@@ -167,6 +183,7 @@ func (s *Settings) Commit() error {
 		return settingError("25P01", "no active transaction")
 	}
 	s.current = s.retained
+	s.customCurrent = s.customRetained
 	s.finish()
 	return nil
 }
@@ -176,6 +193,7 @@ func (s *Settings) Rollback() error {
 		return settingError("25P01", "no active transaction")
 	}
 	s.current = s.before
+	s.customCurrent = s.customBefore
 	s.finish()
 	return nil
 }
@@ -186,6 +204,8 @@ func (s *Settings) finish() {
 	s.current[transactionDeferrable] = s.current[defaultDeferrable]
 	s.retained = s.current
 	s.before = settingValues{}
+	s.customRetained = s.customCurrent
+	s.customBefore = nil
 	clear(s.savepoints)
 	s.savepoints = s.savepoints[:0]
 	s.active, s.dataAccess = false, false
@@ -201,7 +221,13 @@ func (s *Settings) Savepoint(name string) error {
 	if len(s.savepoints) == s.limits.MaxSavepoints {
 		return settingError("54000", "savepoint host limit exceeded")
 	}
-	s.savepoints = append(s.savepoints, settingSavepoint{name: strings.Clone(name), current: s.current, retained: s.retained})
+	s.savepoints = append(s.savepoints, settingSavepoint{
+		name:           strings.Clone(name),
+		current:        s.current,
+		retained:       s.retained,
+		customCurrent:  s.customCurrent,
+		customRetained: s.customRetained,
+	})
 	return nil
 }
 
@@ -212,6 +238,7 @@ func (s *Settings) RollbackTo(name string) error {
 	}
 	point := s.savepoints[index]
 	s.current, s.retained = point.current, point.retained
+	s.customCurrent, s.customRetained = point.customCurrent, point.customRetained
 	// FirstSnapshotSet is transaction-wide in PostgreSQL; it does not rewind.
 	clear(s.savepoints[index+1:])
 	s.savepoints = s.savepoints[:index+1]
@@ -243,13 +270,29 @@ func (s *Settings) savepointIndex(name string) (int, error) {
 func (s *Settings) Show(name string) (model.Value, error) { return s.CurrentSetting(name, false) }
 
 func (s *Settings) CurrentSetting(name string, missingOK bool) (model.Value, error) {
-	id, err := lookupSetting(name)
+	id, custom, err := lookupSetting(name)
 	if err != nil {
 		var sqlErr *model.Error
+		if errors.As(err, &sqlErr) && sqlErr.Code == "42602" {
+			err = &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name}
+			sqlErr = err.(*model.Error)
+		}
 		if missingOK && errors.As(err, &sqlErr) && sqlErr.Code == "42704" {
 			return model.NullVal(model.TypeString), nil
 		}
 		return model.Value{}, err
+	}
+	if custom {
+		canonical := strings.ToLower(name)
+		for _, entry := range s.customCurrent {
+			if entry.name == canonical {
+				return model.StringVal(entry.text), nil
+			}
+		}
+		if missingOK {
+			return model.NullVal(model.TypeString), nil
+		}
+		return model.Value{}, &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name}
 	}
 	return model.StringVal(s.current[id].text), nil
 }
@@ -279,15 +322,47 @@ func (s *Settings) change(ctx context.Context, name string, raw *string, scope S
 	if err := ctx.Err(); err != nil {
 		return SettingResult{}, err
 	}
-	id, err := lookupSetting(name)
+	id, custom, err := lookupSetting(name)
 	if err != nil {
 		return SettingResult{}, err
 	}
-	if settingDefinitions[id].kind == readOnlySetting {
-		return SettingResult{}, settingError("55P02", "parameter cannot be changed")
-	}
 	if scope != SessionScope && scope != LocalScope {
 		return SettingResult{}, settingError("22023", "invalid setting scope")
+	}
+	if custom {
+		text := ""
+		assigned := false
+		if raw != nil {
+			if !s.validString(*raw) {
+				return SettingResult{}, badSetting(name, "invalid UTF8, zero byte, or host value-size limit")
+			}
+			text = strings.Clone(*raw)
+			assigned = true
+		}
+		canonical := strings.ToLower(name)
+		result := SettingResult{Value: model.StringVal(text)}
+		if scope == LocalScope && !s.active {
+			if warn {
+				result.Warning = &model.Error{Code: "25P01", Message: "SET LOCAL can only be used in transaction blocks"}
+			}
+			return result, nil
+		}
+		nextCurrent, err := setCustomSetting(s.customCurrent, canonical, text, assigned)
+		if err != nil {
+			return SettingResult{}, err
+		}
+		if scope == SessionScope {
+			nextRetained, err := setCustomSetting(s.customRetained, canonical, text, assigned)
+			if err != nil {
+				return SettingResult{}, err
+			}
+			s.customRetained = nextRetained
+		}
+		s.customCurrent = nextCurrent
+		return result, nil
+	}
+	if settingDefinitions[id].kind == readOnlySetting {
+		return SettingResult{}, settingError("55P02", "parameter cannot be changed")
 	}
 	value := s.reset[id]
 	if raw == nil {
@@ -316,6 +391,20 @@ func (s *Settings) change(ctx context.Context, name string, raw *string, scope S
 		s.retained[id] = value
 	}
 	return result, nil
+}
+
+func setCustomSetting(list []customSetting, canonical, text string, assigned bool) ([]customSetting, error) {
+	cloned := slices.Clone(list)
+	for i := range cloned {
+		if cloned[i].name == canonical {
+			cloned[i] = customSetting{name: canonical, text: text, assigned: assigned}
+			return cloned, nil
+		}
+	}
+	if len(cloned) >= maxCustomSettings {
+		return nil, settingError("54000", "custom setting host limit exceeded")
+	}
+	return append(cloned, customSetting{name: strings.Clone(canonical), text: text, assigned: assigned}), nil
 }
 
 func (s *Settings) checkTransactionChange(id settingID, value settingValue) error {
@@ -348,6 +437,14 @@ func (s *Settings) ResetAll(ctx context.Context) error {
 			continue
 		}
 		s.current[id], s.retained[id] = s.reset[id], s.reset[id]
+	}
+	if len(s.customCurrent) > 0 {
+		resetCustom := make([]customSetting, len(s.customCurrent))
+		for i, entry := range s.customCurrent {
+			resetCustom[i] = customSetting{name: entry.name, text: "", assigned: false}
+		}
+		s.customCurrent = resetCustom
+		s.customRetained = resetCustom
 	}
 	return nil
 }
@@ -462,21 +559,24 @@ func (s *Settings) validString(value string) bool {
 	return len(value) <= s.limits.MaxValueBytes && utf8.ValidString(value) && !strings.ContainsRune(value, 0)
 }
 
-func lookupSetting(name string) (settingID, error) {
+func lookupSetting(name string) (settingID, bool, error) {
 	for i := range len(name) {
 		if name[i] >= utf8.RuneSelf {
-			return 0, &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name}
+			return 0, false, &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name}
 		}
 	}
 	for id, def := range settingDefinitions {
 		if strings.EqualFold(name, def.name) {
-			return settingID(id), nil
+			return settingID(id), false, nil
 		}
 	}
 	if err := bind.ValidateSetting(name, 0); err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return 0, settingError("XX000", "required setting has no state definition")
+	if bind.IsCustomSettingName(name) {
+		return 0, true, nil
+	}
+	return 0, false, settingError("XX000", "required setting has no state definition")
 }
 
 func settingError(code, message string) error { return &model.Error{Code: code, Message: message} }

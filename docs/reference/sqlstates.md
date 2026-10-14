@@ -35,7 +35,7 @@
 | 2201F | 22 | data exception | 7 | internal/query/builtin/float_math.go:32 | sqlError call |
 | 2201G | 22 | data exception | 8 | internal/query/builtin/width_bucket_range.go:100 | sqlError call |
 | 22021 | 22 | data exception | 26 | internal/query/builtin/array_output.go:126 | sqlError call |
-| 22023 | 22 | data exception | 499 | internal/controlplane/catalog/object_service.go:29 | bindError call, model.Error Code field, sqlError call |
+| 22023 | 22 | data exception | 500 | internal/controlplane/catalog/object_service.go:29 | bindError call, model.Error Code field, sqlError call |
 | 22025 | 22 | data exception | 5 | internal/query/builtin/like.go:135 | sqlError call |
 | 22026 | 22 | data exception | 3 | internal/query/builtin/bit_string.go:185 | sqlError call |
 | 2202E | 22 | data exception | 65 | internal/query/builtin/aggregate_collection_scalar.go:72 | model.Error Code field, sqlError call |
@@ -61,7 +61,7 @@
 | 23514 | 23 | integrity constraint violation | 9 | internal/dataplane/txn/row_normalizer.go:586 | model.Error Code field |
 | 25001 | 25 | invalid transaction state | 6 | internal/dataplane/txn/transaction.go:93 | model.Error Code field |
 | 25006 | 25 | invalid transaction state | 2 | internal/dataplane/txn/manager_commit.go:13 | model.Error Code field |
-| 25P01 | 25 | invalid transaction state | 3 | internal/query/session/deferred_trigger.go:222 | model.Error Code field |
+| 25P01 | 25 | invalid transaction state | 4 | internal/query/session/deferred_trigger.go:222 | model.Error Code field |
 | 25P02 | 25 | invalid transaction state | 4 | internal/dataplane/txn/transaction.go:88 | model.Error Code field |
 | 26000 | 26 | invalid SQL statement name | 2 | internal/query/session/named_commands.go:269 | model.Error Code field |
 | 2BP01 | 2B | dependent privilege descriptors still exist | 20 | internal/controlplane/catalog/object_service.go:137 | bindError call, model.Error Code field |
@@ -72,15 +72,15 @@
 | 3F000 | 3F | invalid schema name | 19 | internal/query/bind/declaration.go:192 | bindError call, sqlError call |
 | 40001 | 40 | transaction rollback | 6 | internal/controlplane/catalog/store.go:27 | model.Error Code field |
 | 40P01 | 40 | transaction rollback | 1 | internal/locks/wait_graph.go:13 | model.Error Code field |
-| 42501 | 42 | syntax error or access rule violation | 11 | internal/query/bind/statistics_declaration.go:102 | bindError call |
-| 42601 | 42 | syntax error or access rule violation | 583 | connector.go:130 | bindError call, model.Error Code field, sqlError call |
-| 42602 | 42 | syntax error or access rule violation | 3 | internal/query/bind/regclass.go:23 | bindError call, model.Error Code field |
+| 42501 | 42 | syntax error or access rule violation | 12 | internal/query/bind/statistics_declaration.go:102 | bindError call, model.Error Code field |
+| 42601 | 42 | syntax error or access rule violation | 593 | connector.go:130 | bindError call, model.Error Code field, sqlError call |
+| 42602 | 42 | syntax error or access rule violation | 4 | internal/query/bind/regclass.go:23 | bindError call, model.Error Code field |
 | 42622 | 42 | syntax error or access rule violation | 4 | internal/query/bind/declaration.go:103 | bindError call |
 | 42701 | 42 | syntax error or access rule violation | 36 | internal/query/bind/copy.go:239 | bindError call, model.Error Code field |
 | 42702 | 42 | syntax error or access rule violation | 5 | internal/query/bind/composite_field.go:38 | bindError call |
 | 42703 | 42 | syntax error or access rule violation | 69 | internal/dataplane/txn/row_normalizer.go:407 | bindError call, model.Error Code field, sqlError call |
-| 42704 | 42 | syntax error or access rule violation | 99 | internal/controlplane/catalog/store.go:26 | bindError call, model.Error Code field, sqlError call |
-| 42710 | 42 | syntax error or access rule violation | 59 | internal/controlplane/catalog/store.go:25 | bindError call, model.Error Code field, sqlError call |
+| 42704 | 42 | syntax error or access rule violation | 107 | internal/controlplane/catalog/store.go:26 | bindError call, model.Error Code field, sqlError call |
+| 42710 | 42 | syntax error or access rule violation | 62 | internal/controlplane/catalog/store.go:25 | bindError call, model.Error Code field, sqlError call |
 | 42712 | 42 | syntax error or access rule violation | 11 | internal/query/bind/conflict.go:41 | bindError call |
 | 42723 | 42 | syntax error or access rule violation | 5 | internal/query/bind/definition_declaration.go:1264 | bindError call |
 | 42725 | 42 | syntax error or access rule violation | 13 | internal/query/bind/aggregate_invocation.go:54 | bindError call, model.Error Code field, sqlError call |
@@ -91,13 +91,13 @@
 | 42846 | 42 | syntax error or access rule violation | 5 | internal/query/bind/record_coerce.go:11 | bindError call |
 | 42883 | 42 | syntax error or access rule violation | 93 | internal/query/bind/aggregate_invocation.go:83 | bindError call, model.Error Code field, sqlError call |
 | 428C9 | 42 | syntax error or access rule violation | 11 | internal/dataplane/txn/row_normalizer.go:415 | bindError call, model.Error Code field |
-| 42P01 | 42 | syntax error or access rule violation | 23 | internal/query/bind/catalog_relation.go:50 | bindError call, model.Error Code field, sqlError call |
-| 42P02 | 42 | syntax error or access rule violation | 11 | internal/query/bind/bind.go:233 | bindError call, model.Error Code field |
+| 42P01 | 42 | syntax error or access rule violation | 25 | internal/query/bind/catalog_relation.go:50 | bindError call, model.Error Code field, sqlError call |
+| 42P02 | 42 | syntax error or access rule violation | 11 | internal/query/bind/bind.go:234 | bindError call, model.Error Code field |
 | 42P03 | 42 | syntax error or access rule violation | 3 | internal/query/procedural/execute.go:1046 | model.Error Code field, sqlError call |
 | 42P05 | 42 | syntax error or access rule violation | 2 | internal/query/session/named_commands.go:121 | model.Error Code field |
 | 42P06 | 42 | syntax error or access rule violation | 2 | internal/query/bind/declaration.go:129 | bindError call |
 | 42P07 | 42 | syntax error or access rule violation | 10 | internal/query/bind/constraint_rename.go:153 | bindError call, model.Error Code field |
-| 42P08 | 42 | syntax error or access rule violation | 2 | internal/query/bind/bind.go:259 | bindError call |
+| 42P08 | 42 | syntax error or access rule violation | 2 | internal/query/bind/bind.go:260 | bindError call |
 | 42P09 | 42 | syntax error or access rule violation | 3 | internal/query/bind/relation_qualifier.go:23 | bindError call |
 | 42P10 | 42 | syntax error or access rule violation | 17 | internal/query/bind/aggregate_order.go:89 | bindError call |
 | 42P11 | 42 | syntax error or access rule violation | 2 | internal/query/session/cursor.go:151 | model.Error Code field |
@@ -122,7 +122,7 @@
 | 57014 | 57 | operator intervention | 6 | internal/controlplane/schema/index_runner.go:40 | model.Error Code field |
 | F0000 | F0 | configuration file error | 32 | internal/query/bind/text_search_declaration.go:603 | bindError call, sqlError call |
 | P0004 | P0 | PL/pgSQL error | 1 | internal/query/procedural/execute.go:529 | sqlError call |
-| XX000 | XX | internal error | 270 | internal/query/bind/bind.go:256 | bindError call, model.Error Code field, sqlError call |
+| XX000 | XX | internal error | 270 | internal/query/bind/bind.go:257 | bindError call, model.Error Code field, sqlError call |
 | XX001 | XX | internal error | 20 | internal/controlplane/schema/catalog_manifest.go:21 | bindError call, model.Error Code field |
 
 ## Malformed literals
@@ -139,7 +139,7 @@ None.
 | --- | --- | --- |
 | internal/controlplane/schema/index_validate.go:445 | model.Error Code field | `code` |
 | internal/dataplane/runtime/budget.go:23 | model.Error Code field | `code` |
-| internal/query/bind/bind.go:343 | model.Error Code field | `code` |
+| internal/query/bind/bind.go:344 | model.Error Code field | `code` |
 | internal/query/bind/catalog_view.go:68 | model.Error Code field | `code` |
 | internal/query/bind/object_declaration.go:891 | bindError call | `code` |
 | internal/query/bind/relation.go:27 | bindError call | `code` |
@@ -152,7 +152,7 @@ None.
 | internal/query/procedural/types.go:147 | model.Error Code field | `code` |
 | internal/query/session/parse.go:39 | model.Error Code field | `code` |
 | internal/query/session/sequence.go:74 | model.Error Code field | `code` |
-| internal/query/session/settings.go:482 | model.Error Code field | `code` |
+| internal/query/session/settings.go:582 | model.Error Code field | `code` |
 | internal/query/session/system_time.go:370 | model.Error Code field | `code` |
 | internal/query/session/transaction_sql.go:41 | model.Error Code field | `code` |
 | internal/zpgparse/internal/neoparse/scan.rl:673 | model.Error Code field | `code` |

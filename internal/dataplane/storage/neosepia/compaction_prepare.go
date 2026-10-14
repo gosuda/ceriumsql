@@ -229,13 +229,20 @@ func (runs *compactedRuns) reserveFile(name string) error {
 	return nil
 }
 
-func (runs *compactedRuns) finish(ctx context.Context) error {
+func (runs *compactedRuns) finishWriters(ctx context.Context) error {
 	for i := range runs.writers {
 		if runs.writers[i].writer != nil {
 			if err := runs.finishWriter(ctx, i); err != nil {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+func (runs *compactedRuns) finish(ctx context.Context) error {
+	if err := runs.finishWriters(ctx); err != nil {
+		return err
 	}
 	return syncCommitDirectory(runs.root)
 }

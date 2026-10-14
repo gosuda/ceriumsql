@@ -196,6 +196,7 @@ func (fixture commitFixture) balance(t *testing.T, reader storage.SnapshotReader
 func TestManagerCommitWaitsForClockBeforeWAL(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fixture := newCommitFixture(t, nil)
+		fixture.manager.sequencer.anchored = false
 		fixture.clock.mu.Lock()
 		fixture.clock.automatic = false
 		fixture.clock.mu.Unlock()
@@ -232,6 +233,7 @@ func TestManagerCommitWaitsForClockBeforeWAL(t *testing.T) {
 		if err := reader.Close(); err != nil {
 			t.Fatal(err)
 		}
+		fixture.manager.sequencer.anchored = false
 		ctx, cancel := context.WithCancel(t.Context())
 		var canceled managerSubmission
 		go func() {
@@ -270,6 +272,7 @@ func TestRecoveredCommitFrontierRequiresFreshStrictFence(t *testing.T) {
 		}
 		target := clock.Instant(recovered.ClosedTS + 1)
 		fixture.clock.advance(100, 110)
+		fixture.manager.sequencer.anchored = false
 		fixture.clock.mu.Lock()
 		fixture.clock.automatic = false
 		fixture.clock.mu.Unlock()
@@ -340,6 +343,7 @@ func (provider *clockLostAfterFence) WaitUntilAfter(ctx context.Context, timesta
 
 func TestFreshClockFailureAfterWaitCannotSubmitWAL(t *testing.T) {
 	fixture := newCommitFixture(t, nil)
+	fixture.manager.sequencer.anchored = false
 	fixture.manager.sequencer.provider = &clockLostAfterFence{sequencingClock: fixture.clock}
 	outcome, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
 	if !errors.Is(err, clock.ErrClockUnavailable) || errors.Is(err, storage.ErrCommitIndeterminate) || outcome.State != storage.CommitNotCommitted {

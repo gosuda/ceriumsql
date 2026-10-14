@@ -315,6 +315,8 @@ func (transactions *Transactions) runPlanExecution(operation context.Context, ex
 		if transactions.generation == invocationGeneration {
 			transactions.settings.current = beforeSettings.current
 			transactions.settings.retained = beforeSettings.retained
+			transactions.settings.customCurrent = beforeSettings.customCurrent
+			transactions.settings.customRetained = beforeSettings.customRetained
 		}
 		result.RowsAffected = 0
 		transactions.markFailed(err)

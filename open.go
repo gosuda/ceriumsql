@@ -188,6 +188,7 @@ type Catalog struct {
 	spill         string
 	limits        model.DescriptorLimits
 	readOnly      bool
+	rls           *rlsManager
 	sessionSeq    atomic.Uint64
 
 	workerCtx    context.Context
@@ -288,6 +289,11 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if err := os.MkdirAll(database.spill, 0o700); err != nil {
 		return err
 	}
+	rls, err := newRLSManager(database.spill)
+	if err != nil {
+		return err
+	}
+	database.rls = rls
 	state, err := database.backend.State(ctx)
 	if err != nil {
 		return err
@@ -896,6 +902,14 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 		// implicit latest reads and every write are rejected before planning.
 		return Outcome{}, &model.Error{Code: "0A000", Message: "historical read-only database requires AS OF SYSTEM TIME"}
 	}
+	if rlsOutcome, handled, rlsErr := database.tryExecRLSCommand(ctx, scope, statement, stream); handled {
+		return rlsOutcome, rlsErr
+	}
+	var rlsCheck *rlsCheckPlan
+	statement, rlsCheck, err = database.rewriteStatementForRLS(ctx, scope, statement)
+	if err != nil {
+		return Outcome{}, err
+	}
 	query, err := runtime.NewQuery(ctx, database.pool, database.budget, runtime.OSFileSystem{}, runtime.QueryConfig{
 		WorkBytes: 128 << 20, OutputBytes: 16 << 20, SpillBytes: 1 << 30,
 		SpillMode: runtime.SpillEnabled, Directory: database.spill, MaxFiles: 8, MaxReaders: 8,
@@ -936,6 +950,9 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 			if prepared != nil {
 				columns = prepared.Columns()
 				statementBuiltins = prepared.Builtin()
+			}
+			if rlsCheck != nil {
+				return database.consumeWithRLSCheck(statementCtx, columns, statementBuiltins, rows, rlsCheck, stream, &outcome, maxRows)
 			}
 			if stream != nil {
 				return stream(statementCtx, columns, statementBuiltins, rows)
@@ -1189,7 +1206,7 @@ func (scope *sessionScope) builtins() builtin.ResolveOptions {
 // bindOptions returns the shared binding configuration for one statement.
 func (scope *sessionScope) bindOptions(builtins builtin.ResolveOptions) bind.Options {
 	options := bind.Options{
-		SearchPath: scope.settings.SearchPath(), Collation: defaultCollation,
+		SearchPath: scope.settings.SearchPath(), CurrentRole: scope.activeRole(), Collation: defaultCollation,
 		DefaultCollation: defaultCollation, Limits: scope.database.irLimits(), Builtin: builtins,
 	}
 	if scope.database.native != nil {

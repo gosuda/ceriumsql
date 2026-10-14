@@ -19,6 +19,7 @@ type commitSequencer struct {
 	provider sequencingClock
 	history  [32]byte
 	reserved model.Timestamp
+	anchored bool
 	gate     chan struct{}
 }
 
@@ -89,11 +90,14 @@ func (sequencer *commitSequencer) fenceLocked(ctx context.Context, exact model.T
 		return clock.ErrClockRange
 	}
 	sequencer.reserved = max(sequencer.reserved, timestamp)
-	if err := sequencer.provider.WaitUntilAfter(ctx, clock.Instant(timestamp), reading.Epoch); err != nil {
-		return err
-	}
-	if err := sequencer.checkFence(ctx, timestamp, reading.Epoch); err != nil {
-		return err
+	if !sequencer.anchored {
+		if err := sequencer.provider.WaitUntilAfter(ctx, clock.Instant(timestamp), reading.Epoch); err != nil {
+			return err
+		}
+		if err := sequencer.checkFence(ctx, timestamp, reading.Epoch); err != nil {
+			return err
+		}
+		sequencer.anchored = true
 	}
 	return publish(ctx, timestamp, reading.Epoch)
 }
@@ -109,7 +113,7 @@ func (sequencer *commitSequencer) checkFence(ctx context.Context, timestamp mode
 	if fresh.Epoch != epoch {
 		return clock.ErrClockEpochChanged
 	}
-	if fresh.Earliest <= clock.Instant(timestamp) {
+	if !sequencer.anchored && fresh.Earliest <= clock.Instant(timestamp) {
 		return clock.ErrClockUnavailable
 	}
 	return ctx.Err()

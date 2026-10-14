@@ -2,6 +2,7 @@ package bind
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"google.golang.org/protobuf/proto"
@@ -230,6 +231,10 @@ func (b *binder) command(node *zpgparse.Node) (Command, []ResultColumn, error) {
 			command.Action = ShowAllSettings
 			columns = []ResultColumn{{Name: "name", Layout: b.primitive(25)}, {Name: "setting", Layout: b.primitive(25)}, {Name: "description", Layout: b.primitive(25)}}
 		} else if err := ValidateSetting(n.Name, 0); err != nil {
+			var sqlErr *model.Error
+			if errors.As(err, &sqlErr) && sqlErr.Code == "42602" {
+				return nil, nil, &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: n.Name}
+			}
 			return nil, nil, err
 		}
 		return command, columns, nil

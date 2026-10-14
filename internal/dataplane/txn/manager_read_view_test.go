@@ -22,9 +22,7 @@ func readDatabaseState(t *testing.T, directory string) []byte {
 }
 
 // TestClosedReadViewDoesNotAdvanceDurableFence proves the closed-frontier read
-// path never republishes database.state. A poller that rescaned through
-// CurrentReadView would certify a fresh fence on every tick and rewrite the
-// state file with two fsyncs, which is the idle cost this path removes.
+// path never certifies a new fence or republishes database.state.
 func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 	fixture := newCommitFixture(t, nil)
 	view, err := fixture.manager.CurrentReadView(t.Context())
@@ -35,6 +33,10 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 		t.Fatalf("close current view: %v", err)
 	}
 	before := readDatabaseState(t, fixture.config.Directory)
+	beforeState, err := fixture.backend.State(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for iteration := range 2 {
 		view, err := fixture.manager.ClosedReadView(t.Context())
 		if err != nil {
@@ -47,6 +49,9 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 		if after := readDatabaseState(t, fixture.config.Directory); !bytes.Equal(before, after) {
 			t.Fatalf("ClosedReadView %d republished database.state", iteration)
 		}
+		if state, err := fixture.backend.State(t.Context()); err != nil || state.ClosedTS != beforeState.ClosedTS {
+			t.Fatalf("ClosedReadView %d advanced frontier: %+v, err=%v", iteration, state, err)
+		}
 	}
 
 	submission, err := fixture.manager.submit(t.Context(), fixture.batch(2, 90), false)
@@ -55,20 +60,6 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 	}
 	if submission.State != storage.CommitCommitted {
 		t.Fatalf("submission state = %v", submission.State)
-	}
-	// The commit advances the in-memory closed frontier but publishes no durable
-	// state; the next closed-frontier read publishes it exactly once.
-	view, err = fixture.manager.ClosedReadView(t.Context())
-	if err != nil {
-		t.Fatalf("ClosedReadView after commit: %v", err)
-	}
-	fixture.balance(t, view, 90)
-	if err := view.Close(); err != nil {
-		t.Fatalf("close closed view after commit: %v", err)
-	}
-	committed := readDatabaseState(t, fixture.config.Directory)
-	if bytes.Equal(before, committed) {
-		t.Fatal("ClosedReadView after commit did not publish the advanced frontier")
 	}
 	for iteration := range 2 {
 		view, err := fixture.manager.ClosedReadView(t.Context())
@@ -79,12 +70,15 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 		if err := view.Close(); err != nil {
 			t.Fatalf("close closed view after commit %d: %v", iteration, err)
 		}
-		if after := readDatabaseState(t, fixture.config.Directory); !bytes.Equal(committed, after) {
+		if after := readDatabaseState(t, fixture.config.Directory); !bytes.Equal(before, after) {
 			t.Fatalf("ClosedReadView after commit %d republished database.state", iteration)
+		}
+		if state, err := fixture.backend.State(t.Context()); err != nil || state.ClosedTS != submission.Result.CommitTS {
+			t.Fatalf("ClosedReadView after commit %d ClosedTS = %+v, err=%v, want %d", iteration, state, err, submission.Result.CommitTS)
 		}
 	}
 
-	// Control: the certifying path does advance the durable fence.
+	// Control: the certifying path advances the closed fence in memory without rewriting database.state.
 	view, err = fixture.manager.CurrentReadView(t.Context())
 	if err != nil {
 		t.Fatalf("CurrentReadView after commit: %v", err)
@@ -92,8 +86,11 @@ func TestClosedReadViewDoesNotAdvanceDurableFence(t *testing.T) {
 	if err := view.Close(); err != nil {
 		t.Fatalf("close current view after commit: %v", err)
 	}
-	if after := readDatabaseState(t, fixture.config.Directory); bytes.Equal(committed, after) {
-		t.Fatal("CurrentReadView did not advance the durable fence")
+	if state, err := fixture.backend.State(t.Context()); err != nil || state.ClosedTS <= submission.Result.CommitTS {
+		t.Fatalf("CurrentReadView did not advance the closed fence: %+v, err=%v", state, err)
+	}
+	if after := readDatabaseState(t, fixture.config.Directory); !bytes.Equal(before, after) {
+		t.Fatal("CurrentReadView republished database.state during runtime read")
 	}
 }
 

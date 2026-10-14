@@ -502,3 +502,62 @@ func TestResourceMinimumAppliesAfterUnitRounding(t *testing.T) {
 		t.Fatalf("duration policies: %+v", policy)
 	}
 }
+
+func TestCustomGUCPrefixParameters(t *testing.T) {
+	ctx := t.Context()
+	s := newTestSettings(t)
+
+	// Unassigned custom GUC: SHOW and current_setting(..., false) fail with 42704;
+	// current_setting(..., true) returns NULL.
+	_, err := s.Show("nosuch.setting")
+	requireCode(t, err, "42704")
+	_, err = s.CurrentSetting("nosuch.setting", false)
+	requireCode(t, err, "42704")
+	val, err := s.CurrentSetting("nosuch.setting", true)
+	requireSuccess(t, err)
+	if !val.IsNull {
+		t.Fatalf("expected NULL for unassigned custom GUC with missingOK=true, got %+v", val)
+	}
+
+	// SET nosuch.setting = 'nada'
+	requireSetting(t, s, "nosuch.setting", "nada", SessionScope)
+	requireShow(t, s, "nosuch.setting", "nada")
+	val, err = s.CurrentSetting("nosuch.setting", true)
+	requireSuccess(t, err)
+	if val.IsNull || val.StrVal != "nada" {
+		t.Fatalf("expected 'nada', got %+v", val)
+	}
+
+	// RESET custom.my_guc makes it go to empty string, not unknown.
+	requireSetting(t, s, "custom.my_guc", "42", SessionScope)
+	requireShow(t, s, "custom.my_guc", "42")
+	_, err = s.Reset(ctx, "custom.my_guc", SessionScope)
+	requireSuccess(t, err)
+	requireShow(t, s, "custom.my_guc", "")
+
+	// Multi-part qualified custom GUC and SET LOCAL / SAVEPOINT / COMMIT / ROLLBACK
+	requireSuccess(t, s.Begin(BeginOptions{}))
+	requireSetting(t, s, "app.tenant_id", "tenant_a", LocalScope)
+	requireShow(t, s, "app.tenant_id", "tenant_a")
+	requireSuccess(t, s.Savepoint("sp1"))
+	requireSetting(t, s, "app.tenant_id", "tenant_b", LocalScope)
+	requireShow(t, s, "app.tenant_id", "tenant_b")
+	requireSuccess(t, s.RollbackTo("sp1"))
+	requireShow(t, s, "app.tenant_id", "tenant_a")
+	requireSuccess(t, s.Commit())
+
+	// After COMMIT of SET LOCAL on a previously unset custom GUC, it is unassigned again.
+	val, err = s.CurrentSetting("app.tenant_id", true)
+	requireSuccess(t, err)
+	if !val.IsNull {
+		t.Fatalf("expected NULL after SET LOCAL commit, got %+v", val)
+	}
+
+	// Invalid custom names with non-identifier characters fail with 42602 on SET
+	// and 42704 on SHOW / current_setting(..., false).
+	_, err = s.Set(ctx, "custom.bad-guc", "42", SessionScope)
+	requireCode(t, err, "42602")
+	_, err = s.Show("custom.bad-guc")
+	requireCode(t, err, "42704")
+}
+

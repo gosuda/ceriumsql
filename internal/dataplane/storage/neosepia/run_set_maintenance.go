@@ -24,7 +24,7 @@ func (pin *runPin) maintenanceTargets(ctx context.Context) ([]storage.ObjectRef,
 				return nil, err
 			}
 			key := targetGeneration(file.target)
-			if _, exists := targets[key]; !exists {
+			if existing, exists := targets[key]; !exists || file.target.DescriptorVersion > existing.DescriptorVersion {
 				targets[key] = file.target
 			}
 		}

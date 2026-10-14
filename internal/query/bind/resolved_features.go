@@ -40,11 +40,53 @@ func ValidateBuiltinRelation(qualifiedName string, position int) error {
 	return nil
 }
 
+// IsCustomSettingName reports whether name is a valid PostgreSQL custom GUC
+// parameter name: two or more simple ASCII identifiers separated by dots,
+// within the 63-byte identifier limit.
+func IsCustomSettingName(name string) bool {
+	if len(name) == 0 || len(name) > 63 || strings.IndexByte(name, '.') < 0 {
+		return false
+	}
+	parts := strings.Split(name, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if len(part) == 0 {
+			return false
+		}
+		for i := range len(part) {
+			ch := part[i]
+			letter := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
+			digit := ch >= '0' && ch <= '9'
+			if i == 0 && !letter {
+				return false
+			}
+			if !letter && !digit {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // ValidateSetting distinguishes recognized but excluded PostgreSQL settings from
-// unknown names. Value and transaction-state checks belong to the session.
+// unknown names and custom qualified GUC names. Value and transaction-state
+// checks belong to the session.
 func ValidateSetting(name string, position int) error {
 	feature, known := builtinSettingFeature(strings.ToLower(name))
 	if !known {
+		if IsCustomSettingName(name) {
+			return nil
+		}
+		if strings.IndexByte(name, '.') >= 0 {
+			return &model.Error{
+				Code:     "42602",
+				Message:  "invalid configuration parameter name \"" + name + "\"",
+				Detail:   "Custom parameter names must be two or more simple identifiers separated by dots.",
+				Position: position,
+			}
+		}
 		return &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name, Position: position}
 	}
 	if feature != "" {

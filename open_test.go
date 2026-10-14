@@ -46,6 +46,7 @@ func (c *testClock) Read(ctx context.Context) (clock.Reading, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.now += 1000
 	return clock.Reading{Earliest: c.now, Latest: c.now, Status: clock.Synced, Epoch: c.epoch}, nil
 }
 
@@ -61,7 +62,7 @@ func (c *testClock) WaitUntilAfter(ctx context.Context, value clock.Instant, epo
 	if value < 0 || value == math.MaxInt64 {
 		return clock.ErrClockRange
 	}
-	c.now = max(c.now, value+1000)
+	c.now = max(c.now, (value/1000+1)*1000)
 	return nil
 }
 

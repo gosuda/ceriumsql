@@ -27,6 +27,7 @@ type CatalogSnapshot interface {
 type Options struct {
 	// SearchPath contains exact normalized namespace names, not SQL fragments.
 	SearchPath       []string
+	CurrentRole      string
 	Collation        model.CollationID
 	DefaultCollation model.CollationID
 	// Builtin captures input-codec settings while SQL literals are bound.

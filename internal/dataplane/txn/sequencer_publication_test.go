@@ -68,10 +68,6 @@ func TestSequencerHoldsGateThroughPublication(t *testing.T) {
 		if firstErr != nil {
 			t.Fatal(firstErr)
 		}
-		if target := <-provider.entered; target != 111 {
-			t.Fatalf("next reservation: got %d, want 111", target)
-		}
-		provider.advance(112, 112)
 		<-secondDone
 		if secondErr != nil {
 			t.Fatal(secondErr)

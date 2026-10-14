@@ -13,9 +13,15 @@ func (b *binder) sqlValueFunction(node *zpgparse.SQLValueFunction, s *scope) (ex
 	precision := false
 	switch node.Op {
 	case zpgparse.SQLValueFunctionOp_SVFOP_CURRENT_USER,
-		zpgparse.SQLValueFunctionOp_SVFOP_SESSION_USER,
 		zpgparse.SQLValueFunctionOp_SVFOP_USER,
 		zpgparse.SQLValueFunctionOp_SVFOP_CURRENT_ROLE:
+		name := (model.Principal{}).Name()
+		if b.options.CurrentRole != "" && b.options.CurrentRole != "none" {
+			name = b.options.CurrentRole
+		}
+		value := model.StringVal(name)
+		return b.addScalar(s, expression{typ: b.primitive(19), value: value, position: position}, ir.Scalar{Kind: ir.Const}, nil)
+	case zpgparse.SQLValueFunctionOp_SVFOP_SESSION_USER:
 		value := model.StringVal((model.Principal{}).Name())
 		return b.addScalar(s, expression{typ: b.primitive(19), value: value, position: position}, ir.Scalar{Kind: ir.Const}, nil)
 	case zpgparse.SQLValueFunctionOp_SVFOP_CURRENT_DATE:

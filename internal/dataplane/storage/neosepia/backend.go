@@ -21,6 +21,8 @@ type Backend struct {
 	encoder            storage.KeyEncoder
 	extras             []string
 	state              databaseState
+	durableClosed      storage.ReadFence
+	stateDirty         bool
 	frontier           recoveredPosition
 	publishedEpoch     clock.Epoch
 	transactions       ordered.Tree[recoveryTxnID, transactionRecord]
@@ -118,6 +120,7 @@ func Open(ctx context.Context, config Config) (_ *Backend, err error) {
 		}
 	}
 	backend.state = state
+	backend.durableClosed = state.Closed
 	recovered, err := recoverPublishedRuns(ctx, directory, state, runRecoveryLimits{
 		Log: config.Limits.recovery(), Preparation: config.Limits.preparation(), Resident: config.Limits.resident(),
 		StagingBytes: config.Limits.ResidentBytes, IdentityBytes: config.Limits.IdentityBytes,
@@ -153,6 +156,7 @@ func Open(ctx context.Context, config Config) (_ *Backend, err error) {
 				return nil, err
 			}
 			backend.state = state
+			backend.durableClosed = state.Closed
 		}
 	}
 	if err := directory.root.Remove(databaseStatePending); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -262,6 +266,17 @@ func (backend *Backend) Close() error {
 	backend.maintenanceWG.Wait()
 
 	backend.mu.Lock()
+	var stateErr error
+	if backend.stateDirty && !backend.metadataUncertain && backend.pending == nil && backend.runs != nil && backend.directory != nil && backend.state.Generation < ^uint64(0) {
+		next := backend.state
+		next.Generation++
+		_, stateErr = writeDatabaseState(context.Background(), backend.directory.root, next, backend.limits.MetadataBytes, nil)
+		if stateErr == nil {
+			backend.state = next
+			backend.durableClosed = next.Closed
+			backend.stateDirty = false
+		}
+	}
 	var runErr error
 	if backend.runs != nil {
 		runErr = backend.runs.Close()
@@ -269,12 +284,14 @@ func (backend *Backend) Close() error {
 	backend.pending = nil
 	backend.transactions = ordered.Tree[recoveryTxnID, transactionRecord]{}
 	backend.state = databaseState{}
+	backend.durableClosed = storage.ReadFence{}
+	backend.stateDirty = false
 	backend.encoder = nil
 	backend.verifier = nil
 	backend.commitFault = nil
 	backend.stateFault = nil
 	backend.maintenanceFault = nil
-	backend.closeErr = errors.Join(runErr, backend.directory.Close())
+	backend.closeErr = errors.Join(stateErr, runErr, backend.directory.Close())
 	err := backend.closeErr
 	backend.mu.Unlock()
 	close(done)

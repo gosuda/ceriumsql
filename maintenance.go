@@ -112,14 +112,23 @@ func (database *Catalog) maintenanceLoop(ctx context.Context) error {
 // without moving the history boundary that the retention policy owns.
 func (database *Catalog) maintainOnce(ctx context.Context) error {
 	wal, runs, err := database.backend.MaintenanceBacklog(ctx)
-	if err != nil || (wal < database.maintenance.WALThreshold && runs < database.maintenance.RunThreshold) {
+	if err != nil {
 		return err
+	}
+	uncompacted := min(runs, database.backend.UncompactedRunFiles())
+	if wal < database.maintenance.WALThreshold && uncompacted < database.maintenance.RunThreshold {
+		return nil
 	}
 	if err := database.retention.Advance(ctx); err != nil {
 		return err
 	}
-	if wal, runs, err = database.backend.MaintenanceBacklog(ctx); err != nil || (wal < database.maintenance.WALThreshold && runs < database.maintenance.RunThreshold) {
+	wal, runs, err = database.backend.MaintenanceBacklog(ctx)
+	if err != nil {
 		return err
+	}
+	uncompacted = min(runs, database.backend.UncompactedRunFiles())
+	if wal < database.maintenance.WALThreshold && uncompacted < database.maintenance.RunThreshold {
+		return nil
 	}
 	state, err := database.backend.RetentionState(ctx)
 	if err != nil {

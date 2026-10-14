@@ -46,21 +46,14 @@ func TestExactHistoricalFenceWaitsPastRequestedInstant(t *testing.T) {
 			t.Fatalf("closed %d, want exact 105", timestamp)
 		}
 		// Subsequent writes cannot receive the historical barrier's timestamp.
-		go func() {
-			done <- sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
-				published <- timestamp
-				return nil
-			})
-		}()
-		if target := <-provider.entered; target != 110 {
-			t.Errorf("next reservation = %d, want 110", target)
-		}
-		provider.advance(111, 120)
-		if err := <-done; err != nil {
+		if err := sequencer.fence(ctx, 0, func(_ context.Context, timestamp model.Timestamp, _ clock.Epoch) error {
+			published <- timestamp
+			return nil
+		}); err != nil {
 			t.Fatal(err)
 		}
-		if timestamp := <-published; timestamp <= 105 {
-			t.Fatalf("reused closed timestamp %d", timestamp)
+		if timestamp := <-published; timestamp != 110 {
+			t.Fatalf("next reservation = %d, want 110", timestamp)
 		}
 	})
 }

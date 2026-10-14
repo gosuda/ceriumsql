@@ -24,6 +24,7 @@ func TestCheckpointSpecRejectsQueuedCommitResolution(t *testing.T) {
 		})
 		// Every clock wait parks so the commit can be held at the gate and the
 		// checkpoint request can be queued behind it deterministically.
+		fixture.manager.sequencer.anchored = false
 		fixture.clock.mu.Lock()
 		fixture.clock.automatic = false
 		fixture.clock.mu.Unlock()

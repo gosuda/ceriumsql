@@ -659,7 +659,9 @@ func preflight(spec model.DescriptorSpec, target ir.ModifyTargetKind, operation 
 	for _, constraint := range table.Constraints {
 		supported := false
 		switch constraint.Kind {
-		case model.ConstraintPrimaryKey, model.ConstraintNotNull, model.ConstraintCheck:
+		case model.ConstraintPrimaryKey:
+			supported = (constraint.Index == 0 || expandIndexes) && (!constraint.Deferrable || relational)
+		case model.ConstraintNotNull, model.ConstraintCheck:
 			supported = !constraint.Deferrable || relational
 		case model.ConstraintUnique:
 			supported = expandIndexes && (!constraint.Deferrable || relational)
@@ -689,6 +691,16 @@ func preflightConstraint(table *model.TableMetadata, constraint model.Constraint
 		return nil
 	}
 	if constraint.Kind == model.ConstraintPrimaryKey {
+		if constraint.Index != 0 && slices.Contains(table.Indexes, constraint.Index) {
+			for _, id := range constraint.Columns {
+				if !slices.ContainsFunc(table.Columns, func(column model.ColumnDescriptor) bool {
+					return column.ID == id && !column.Nullable
+				}) {
+					return ErrUnsupported
+				}
+			}
+			return nil
+		}
 		if len(constraint.Columns) != len(table.PrimaryKey) {
 			return ErrUnsupported
 		}
