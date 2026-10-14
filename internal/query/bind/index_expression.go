@@ -152,7 +152,7 @@ func defineRowExpression(ctx context.Context, ast *zpgparse.Node, table *model.D
 		// is still being declared, as happens for a partial index predicate or
 		// an expression partition key. The local descriptor is authoritative
 		// until the declaration publishes it.
-		if _, err := b.catalog.Descriptor(b.ctx, table.ID()); err != nil {
+		if published, err := b.catalog.Descriptor(b.ctx, table.ID()); err != nil || published.Descriptor.Version() < table.Version() {
 			pending = table
 		}
 	}

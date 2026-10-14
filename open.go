@@ -905,6 +905,7 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 	if rlsOutcome, handled, rlsErr := database.tryExecRLSCommand(ctx, scope, statement, stream); handled {
 		return rlsOutcome, rlsErr
 	}
+	preDDLTables := database.capturePreDDLRLSTables(ctx, scope, statement)
 	var rlsCheck *rlsCheckPlan
 	statement, rlsCheck, err = database.rewriteStatementForRLS(ctx, scope, statement)
 	if err != nil {
@@ -971,6 +972,9 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 			return scope.prepareOptions(ctx, snapshot, reader, builtins)
 		},
 	}, consume)
+	if err == nil && len(preDDLTables) > 0 {
+		err = database.afterDDLStatementForRLS(statement, preDDLTables)
+	}
 	outcome.Tag, outcome.RowsAffected, outcome.Committed = result.Tag, result.RowsAffected, result.Commit.Committed
 	return outcome, err
 }

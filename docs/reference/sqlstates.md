@@ -10,7 +10,7 @@
 | 00000 | 00 | successful completion | 1 | internal/query/session/statistics_command.go:601 | model.Error Code field |
 | 01000 | 01 | warning | 1 | internal/query/bind/definition_declaration.go:777 | model.Error Code field |
 | 09000 | 09 | triggered action exception | 2 | internal/query/builtin/fulltext_trigger.go:31 | sqlError call |
-| 0A000 | 0A | feature not supported | 167 | connector.go:186 | bindError call, model.Error Code field, sqlError call, unsupported call |
+| 0A000 | 0A | feature not supported | 167 | connector.go:305 | bindError call, model.Error Code field, sqlError call, unsupported call |
 | 0Z002 | 0Z | diagnostics exception | 2 | internal/query/procedural/execute.go:1170 | sqlError call |
 | 20000 | 20 | case not found | 1 | internal/query/procedural/execute.go:466 | sqlError call |
 | 21000 | 21 | cardinality violation | 11 | internal/query/builtin/multirange_scalar.go:265 | model.Error Code field, sqlError call |
@@ -73,7 +73,7 @@
 | 40001 | 40 | transaction rollback | 6 | internal/controlplane/catalog/store.go:27 | model.Error Code field |
 | 40P01 | 40 | transaction rollback | 1 | internal/locks/wait_graph.go:13 | model.Error Code field |
 | 42501 | 42 | syntax error or access rule violation | 12 | internal/query/bind/statistics_declaration.go:102 | bindError call, model.Error Code field |
-| 42601 | 42 | syntax error or access rule violation | 593 | connector.go:130 | bindError call, model.Error Code field, sqlError call |
+| 42601 | 42 | syntax error or access rule violation | 594 | connector.go:240 | bindError call, model.Error Code field, sqlError call |
 | 42602 | 42 | syntax error or access rule violation | 4 | internal/query/bind/regclass.go:23 | bindError call, model.Error Code field |
 | 42622 | 42 | syntax error or access rule violation | 4 | internal/query/bind/declaration.go:103 | bindError call |
 | 42701 | 42 | syntax error or access rule violation | 36 | internal/query/bind/copy.go:239 | bindError call, model.Error Code field |

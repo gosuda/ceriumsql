@@ -967,6 +967,258 @@ func rangeVarQualifier(rv *zpgparse.RangeVar) string {
 	return rv.Relname
 }
 
+func (database *Catalog) capturePreDDLRLSTables(ctx context.Context, scope *sessionScope, raw *zpgparse.RawStmt) []string {
+	if database.rls == nil || raw == nil || raw.Stmt == nil || !database.rls.isActive(scope) {
+		return nil
+	}
+	if drop := raw.Stmt.GetDropStmt(); drop != nil && drop.RemoveType == zpgparse.ObjectType_OBJECT_TABLE {
+		var resolved []string
+		for _, obj := range drop.Objects {
+			var rv *zpgparse.RangeVar
+			if list := obj.GetList(); list != nil && len(list.Items) > 0 {
+				rv = &zpgparse.RangeVar{Relname: list.Items[len(list.Items)-1].GetString_().GetSval()}
+				if len(list.Items) >= 2 {
+					rv.Schemaname = list.Items[len(list.Items)-2].GetString_().GetSval()
+				}
+			} else if s := obj.GetString_(); s != nil && s.Sval != "" {
+				rv = &zpgparse.RangeVar{Relname: s.Sval}
+			}
+			if rv != nil && rv.Relname != "" {
+				if qualName, _, err := database.resolveCatalogTable(ctx, scope, rv); err == nil && qualName != "" {
+					resolved = append(resolved, qualName)
+				}
+			}
+		}
+		return resolved
+	}
+	if ren := raw.Stmt.GetRenameStmt(); ren != nil && ren.RenameType == zpgparse.ObjectType_OBJECT_TABLE && ren.Relation != nil {
+		if qualName, _, err := database.resolveCatalogTable(ctx, scope, ren.Relation); err == nil && qualName != "" {
+			return []string{qualName}
+		}
+	}
+	if setSchema := raw.Stmt.GetAlterObjectSchemaStmt(); setSchema != nil && setSchema.ObjectType == zpgparse.ObjectType_OBJECT_TABLE && setSchema.Relation != nil {
+		if qualName, _, err := database.resolveCatalogTable(ctx, scope, setSchema.Relation); err == nil && qualName != "" {
+			return []string{qualName}
+		}
+	}
+	return nil
+}
+
+func (database *Catalog) afterDDLStatementForRLS(raw *zpgparse.RawStmt, preResolved []string) error {
+	if database.rls == nil || raw == nil || raw.Stmt == nil || len(preResolved) == 0 {
+		return nil
+	}
+	if drop := raw.Stmt.GetDropStmt(); drop != nil && drop.RemoveType == zpgparse.ObjectType_OBJECT_TABLE {
+		database.rls.mu.Lock()
+		changed := false
+		for _, qualName := range preResolved {
+			if _, ok := database.rls.state.Tables[qualName]; ok {
+				delete(database.rls.state.Tables, qualName)
+				changed = true
+			}
+		}
+		var saveErr error
+		if changed {
+			saveErr = database.rls.saveLocked()
+		}
+		database.rls.mu.Unlock()
+		return saveErr
+	}
+	if ren := raw.Stmt.GetRenameStmt(); ren != nil && ren.RenameType == zpgparse.ObjectType_OBJECT_TABLE && ren.Newname != "" {
+		oldQualName := preResolved[0]
+		schemaName, _, ok := strings.Cut(oldQualName, ".")
+		if !ok {
+			schemaName = "public"
+		}
+		newQualName := schemaName + "." + ren.Newname
+		database.rls.mu.Lock()
+		var saveErr error
+		if cfg, exists := database.rls.state.Tables[oldQualName]; exists && oldQualName != newQualName {
+			delete(database.rls.state.Tables, oldQualName)
+			database.rls.state.Tables[newQualName] = cfg
+			saveErr = database.rls.saveLocked()
+		}
+		database.rls.mu.Unlock()
+		return saveErr
+	}
+	if setSchema := raw.Stmt.GetAlterObjectSchemaStmt(); setSchema != nil && setSchema.ObjectType == zpgparse.ObjectType_OBJECT_TABLE && setSchema.Newschema != "" {
+		oldQualName := preResolved[0]
+		_, tableName, ok := strings.Cut(oldQualName, ".")
+		if !ok {
+			tableName = oldQualName
+		}
+		newQualName := setSchema.Newschema + "." + tableName
+		database.rls.mu.Lock()
+		var saveErr error
+		if cfg, exists := database.rls.state.Tables[oldQualName]; exists && oldQualName != newQualName {
+			delete(database.rls.state.Tables, oldQualName)
+			database.rls.state.Tables[newQualName] = cfg
+			saveErr = database.rls.saveLocked()
+		}
+		database.rls.mu.Unlock()
+		return saveErr
+	}
+	return nil
+}
+
+func quoteSQLLiteral(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+}
+
+func (m *rlsManager) buildPGPoliciesRangeSubselect(rv *zpgparse.RangeVar) (*zpgparse.Node, error) {
+	m.mu.RLock()
+	qualNames := make([]string, 0, len(m.state.Tables))
+	for k := range m.state.Tables {
+		qualNames = append(qualNames, k)
+	}
+	slices.Sort(qualNames)
+	var rowsSQL []string
+	for _, qualName := range qualNames {
+		cfg := m.state.Tables[qualName]
+		schemaName, tableName, ok := strings.Cut(qualName, ".")
+		if !ok {
+			schemaName = "public"
+			tableName = qualName
+		}
+		for _, p := range cfg.Policies {
+			perm := "PERMISSIVE"
+			if !p.Permissive {
+				perm = "RESTRICTIVE"
+			}
+			roles := p.Roles
+			if len(roles) == 0 {
+				roles = []string{"public"}
+			}
+			roleLiterals := make([]string, len(roles))
+			for i, r := range roles {
+				roleLiterals[i] = quoteSQLLiteral(r)
+			}
+			rolesExpr := "ARRAY[" + strings.Join(roleLiterals, ", ") + "]::text[]"
+			cmd := strings.ToUpper(p.Cmd)
+			if cmd == "" {
+				cmd = "ALL"
+			}
+			qualExpr := "NULL::text"
+			if p.QualSQL != "" {
+				qualExpr = quoteSQLLiteral(p.QualSQL) + "::text"
+			}
+			checkExpr := "NULL::text"
+			if p.WithCheckSQL != "" {
+				checkExpr = quoteSQLLiteral(p.WithCheckSQL) + "::text"
+			}
+			rowSQL := fmt.Sprintf(
+				"SELECT %s::text AS schemaname, %s::text AS tablename, %s::text AS policyname, %s::text AS permissive, %s AS roles, %s::text AS cmd, %s AS qual, %s AS with_check",
+				quoteSQLLiteral(schemaName),
+				quoteSQLLiteral(tableName),
+				quoteSQLLiteral(p.Name),
+				quoteSQLLiteral(perm),
+				rolesExpr,
+				quoteSQLLiteral(cmd),
+				qualExpr,
+				checkExpr,
+			)
+			rowsSQL = append(rowsSQL, rowSQL)
+		}
+	}
+	m.mu.RUnlock()
+
+	var querySQL string
+	if len(rowsSQL) == 0 {
+		querySQL = "SELECT ''::text AS schemaname, ''::text AS tablename, ''::text AS policyname, ''::text AS permissive, ARRAY[]::text[] AS roles, ''::text AS cmd, NULL::text AS qual, NULL::text AS with_check WHERE false"
+	} else {
+		querySQL = strings.Join(rowsSQL, " UNION ALL ")
+	}
+	return parseRangeSubselect(querySQL, rv)
+}
+
+func (m *rlsManager) buildPGRolesRangeSubselect(rv *zpgparse.RangeVar) (*zpgparse.Node, error) {
+	m.mu.RLock()
+	roleNames := make([]string, 0, len(m.state.Roles))
+	for name := range m.state.Roles {
+		roleNames = append(roleNames, name)
+	}
+	slices.Sort(roleNames)
+	rowsSQL := []string{
+		"SELECT 'embedded'::text AS rolname, true AS rolsuper, true AS rolbypassrls",
+	}
+	for _, name := range roleNames {
+		r := m.state.Roles[name]
+		rowsSQL = append(rowsSQL, fmt.Sprintf(
+			"SELECT %s::text AS rolname, %t AS rolsuper, %t AS rolbypassrls",
+			quoteSQLLiteral(r.Name),
+			r.Superuser,
+			r.BypassRLS,
+		))
+	}
+	m.mu.RUnlock()
+
+	querySQL := strings.Join(rowsSQL, " UNION ALL ")
+	return parseRangeSubselect(querySQL, rv)
+}
+
+func parseRangeSubselect(querySQL string, rv *zpgparse.RangeVar) (*zpgparse.Node, error) {
+	res, err := zpgparse.Parse(querySQL)
+	if err != nil || res == nil || len(res.Stmts) != 1 || res.Stmts[0].Stmt == nil {
+		return nil, &model.Error{Code: "42601", Message: "failed to construct RLS catalog view"}
+	}
+	alias := rv.Alias
+	if alias == nil || alias.Aliasname == "" {
+		alias = &zpgparse.Alias{Aliasname: rv.Relname}
+	}
+	return &zpgparse.Node{
+		Node: &zpgparse.Node_RangeSubselect{
+			RangeSubselect: &zpgparse.RangeSubselect{
+				Subquery: res.Stmts[0].Stmt,
+				Alias:    alias,
+			},
+		},
+	}, nil
+}
+
+func (database *Catalog) rewriteFromClauseRLSCatalogs(scope *sessionScope, fromList []*zpgparse.Node) error {
+	if !database.rls.isActive(scope) {
+		return nil
+	}
+	for i, item := range fromList {
+		replaced, err := database.rewriteFromItemRLSCatalog(scope, item)
+		if err != nil {
+			return err
+		}
+		fromList[i] = replaced
+	}
+	return nil
+}
+
+func (database *Catalog) rewriteFromItemRLSCatalog(scope *sessionScope, item *zpgparse.Node) (*zpgparse.Node, error) {
+	if item == nil {
+		return nil, nil
+	}
+	if rv := item.GetRangeVar(); rv != nil {
+		if rv.Schemaname == "" || rv.Schemaname == "pg_catalog" {
+			switch rv.Relname {
+			case "pg_policies":
+				return database.rls.buildPGPoliciesRangeSubselect(rv)
+			case "pg_roles":
+				return database.rls.buildPGRolesRangeSubselect(rv)
+			}
+		}
+		return item, nil
+	}
+	if join := item.GetJoinExpr(); join != nil {
+		var err error
+		join.Larg, err = database.rewriteFromItemRLSCatalog(scope, join.Larg)
+		if err != nil {
+			return item, err
+		}
+		join.Rarg, err = database.rewriteFromItemRLSCatalog(scope, join.Rarg)
+		if err != nil {
+			return item, err
+		}
+		return item, nil
+	}
+	return item, nil
+}
+
 func (database *Catalog) collectFromRLSQuals(ctx context.Context, scope *sessionScope, fromList []*zpgparse.Node, activeRole string) (*zpgparse.Node, error) {
 	var combined *zpgparse.Node
 	for _, item := range fromList {
@@ -997,6 +1249,9 @@ func (database *Catalog) collectFromItemRLSQual(ctx context.Context, scope *sess
 		return parseRLSPredicateNode(exprSQL, rangeVarQualifier(rv), cols)
 	}
 	if join := item.GetJoinExpr(); join != nil {
+		if err := database.rewriteExprSublinksForRLS(ctx, scope, join.Quals, activeRole); err != nil {
+			return nil, err
+		}
 		leftPred, err := database.collectFromItemRLSQual(ctx, scope, join.Larg, activeRole)
 		if err != nil {
 			return nil, err
@@ -1015,6 +1270,139 @@ func (database *Catalog) collectFromItemRLSQual(ctx context.Context, scope *sess
 		}
 	}
 	return nil, nil
+}
+
+func (database *Catalog) rewriteExprSublinksForRLS(ctx context.Context, scope *sessionScope, node *zpgparse.Node, activeRole string) error {
+	if node == nil {
+		return nil
+	}
+	switch n := node.Node.(type) {
+	case *zpgparse.Node_SubLink:
+		if n.SubLink != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.SubLink.Testexpr, activeRole); err != nil {
+				return err
+			}
+			if n.SubLink.Subselect != nil {
+				if subSel := n.SubLink.Subselect.GetSelectStmt(); subSel != nil {
+					if err := database.rewriteSelectForRLS(ctx, scope, subSel, activeRole); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	case *zpgparse.Node_BoolExpr:
+		if n.BoolExpr != nil {
+			for _, arg := range n.BoolExpr.Args {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, arg, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	case *zpgparse.Node_AExpr:
+		if n.AExpr != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.AExpr.Lexpr, activeRole); err != nil {
+				return err
+			}
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.AExpr.Rexpr, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_FuncCall:
+		if n.FuncCall != nil {
+			for _, arg := range n.FuncCall.Args {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, arg, activeRole); err != nil {
+					return err
+				}
+			}
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.FuncCall.AggFilter, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_TypeCast:
+		if n.TypeCast != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.TypeCast.Arg, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_CoalesceExpr:
+		if n.CoalesceExpr != nil {
+			for _, arg := range n.CoalesceExpr.Args {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, arg, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	case *zpgparse.Node_NullTest:
+		if n.NullTest != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.NullTest.Arg, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_BooleanTest:
+		if n.BooleanTest != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.BooleanTest.Arg, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_CaseExpr:
+		if n.CaseExpr != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.CaseExpr.Arg, activeRole); err != nil {
+				return err
+			}
+			for _, w := range n.CaseExpr.Args {
+				if cw := w.GetCaseWhen(); cw != nil {
+					if err := database.rewriteExprSublinksForRLS(ctx, scope, cw.Expr, activeRole); err != nil {
+						return err
+					}
+					if err := database.rewriteExprSublinksForRLS(ctx, scope, cw.Result, activeRole); err != nil {
+						return err
+					}
+				}
+			}
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.CaseExpr.Defresult, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_RowExpr:
+		if n.RowExpr != nil {
+			for _, arg := range n.RowExpr.Args {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, arg, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	case *zpgparse.Node_ArrayExpr:
+		if n.ArrayExpr != nil {
+			for _, elem := range n.ArrayExpr.Elements {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, elem, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	case *zpgparse.Node_MinMaxExpr:
+		if n.MinMaxExpr != nil {
+			for _, arg := range n.MinMaxExpr.Args {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, arg, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	case *zpgparse.Node_ResTarget:
+		if n.ResTarget != nil {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, n.ResTarget.Val, activeRole); err != nil {
+				return err
+			}
+		}
+	case *zpgparse.Node_List:
+		if n.List != nil {
+			for _, item := range n.List.Items {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, item, activeRole); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 func (database *Catalog) rewriteSelectForRLS(ctx context.Context, scope *sessionScope, sel *zpgparse.SelectStmt, activeRole string) error {
@@ -1041,6 +1429,20 @@ func (database *Catalog) rewriteSelectForRLS(ctx context.Context, scope *session
 		if err := database.rewriteSelectForRLS(ctx, scope, sel.Rarg, activeRole); err != nil {
 			return err
 		}
+	}
+	if err := database.rewriteFromClauseRLSCatalogs(scope, sel.FromClause); err != nil {
+		return err
+	}
+	for _, target := range sel.TargetList {
+		if err := database.rewriteExprSublinksForRLS(ctx, scope, target, activeRole); err != nil {
+			return err
+		}
+	}
+	if err := database.rewriteExprSublinksForRLS(ctx, scope, sel.WhereClause, activeRole); err != nil {
+		return err
+	}
+	if err := database.rewriteExprSublinksForRLS(ctx, scope, sel.HavingClause, activeRole); err != nil {
+		return err
 	}
 	extraWhere, err := database.collectFromRLSQuals(ctx, scope, sel.FromClause, activeRole)
 	if err != nil {
@@ -1086,10 +1488,7 @@ func (database *Catalog) rewriteStatementForRLS(ctx context.Context, scope *sess
 			return res.Stmts[0], nil, nil
 		}
 	}
-	database.rls.mu.RLock()
-	active := database.rls.state.Active && len(database.rls.state.Tables) > 0
-	database.rls.mu.RUnlock()
-	if !active {
+	if !database.rls.isActive(scope) {
 		return raw, nil, nil
 	}
 	activeRole := scope.activeRole()
@@ -1105,6 +1504,12 @@ func (database *Catalog) rewriteStatementForRLS(ctx context.Context, scope *sess
 	case raw.Stmt.GetDeleteStmt() != nil:
 		cloned := proto.Clone(raw).(*zpgparse.RawStmt)
 		del := cloned.Stmt.GetDeleteStmt()
+		if err := database.rewriteFromClauseRLSCatalogs(scope, del.UsingClause); err != nil {
+			return raw, nil, err
+		}
+		if err := database.rewriteExprSublinksForRLS(ctx, scope, del.WhereClause, activeRole); err != nil {
+			return raw, nil, err
+		}
 		usingPred, err := database.collectFromRLSQuals(ctx, scope, del.UsingClause, activeRole)
 		if err != nil {
 			return raw, nil, err
@@ -1127,6 +1532,17 @@ func (database *Catalog) rewriteStatementForRLS(ctx context.Context, scope *sess
 	case raw.Stmt.GetUpdateStmt() != nil:
 		cloned := proto.Clone(raw).(*zpgparse.RawStmt)
 		upd := cloned.Stmt.GetUpdateStmt()
+		if err := database.rewriteFromClauseRLSCatalogs(scope, upd.FromClause); err != nil {
+			return raw, nil, err
+		}
+		for _, target := range upd.TargetList {
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, target, activeRole); err != nil {
+				return raw, nil, err
+			}
+		}
+		if err := database.rewriteExprSublinksForRLS(ctx, scope, upd.WhereClause, activeRole); err != nil {
+			return raw, nil, err
+		}
 		fromPred, err := database.collectFromRLSQuals(ctx, scope, upd.FromClause, activeRole)
 		if err != nil {
 			return raw, nil, err
@@ -1162,12 +1578,32 @@ func (database *Catalog) rewriteStatementForRLS(ctx context.Context, scope *sess
 				return raw, nil, err
 			}
 		}
+		if ins.OnConflictClause != nil {
+			for _, target := range ins.OnConflictClause.TargetList {
+				if err := database.rewriteExprSublinksForRLS(ctx, scope, target, activeRole); err != nil {
+					return raw, nil, err
+				}
+			}
+			if err := database.rewriteExprSublinksForRLS(ctx, scope, ins.OnConflictClause.WhereClause, activeRole); err != nil {
+				return raw, nil, err
+			}
+		}
 		var checkPlan *rlsCheckPlan
 		if ins.Relation != nil {
 			if qualName, cols, err := database.resolveCatalogTable(ctx, scope, ins.Relation); err == nil {
 				if cfg, enforce := database.rls.tableNeedsRLS(qualName, activeRole); enforce {
 					qualifier := rangeVarQualifier(ins.Relation)
 					checkSQL := buildRLSPredicateSQL(cfg, "insert", activeRole, true)
+					if ins.OnConflictClause != nil && ins.OnConflictClause.Action == zpgparse.OnConflictAction_ONCONFLICT_UPDATE {
+						updUsingSQL := buildRLSPredicateSQL(cfg, "update", activeRole, false)
+						updUsingPred, err := parseRLSPredicateNode(updUsingSQL, qualifier, cols)
+						if err != nil {
+							return raw, nil, err
+						}
+						ins.OnConflictClause.WhereClause = conjoinWhere(ins.OnConflictClause.WhereClause, updUsingPred)
+						updCheckSQL := buildRLSPredicateSQL(cfg, "update", activeRole, true)
+						checkSQL = "(" + checkSQL + ") AND (" + updCheckSQL + ")"
+					}
 					hadReturning, err := appendRLSCheckReturning(&ins.ReturningClause, checkSQL, qualifier, cols)
 					if err != nil {
 						return raw, nil, err

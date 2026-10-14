@@ -683,8 +683,8 @@ No resolved catalog objects.
 
 | Location | Message |
 | --- | --- |
-| connector.go:186 | `model.Error{Code: "0A000"}` |
-| connector.go:657 | `model.Error{Code: "0A000"}` |
+| connector.go:305 | `model.Error{Code: "0A000"}` |
+| connector.go:780 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/catalog/type_service.go:1051 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:27 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |

@@ -296,6 +296,10 @@ func runReadme(ctx context.Context, clk clock.Clock, dir string, out io.Writer) 
   - **Table Alterations**: `ALTER TABLE tbl RENAME TO new_tbl`, `ALTER TABLE tbl RENAME COLUMN old TO new`, `TRUNCATE TABLE tbl`
   - **Composite Keys & Indexes**: `PRIMARY KEY (k1, k2)`, `CREATE INDEX idx ON tbl (c1, c2)`
   - **Extended Types**: `INT`, `BIGINT`, `FLOAT`, `VARCHAR`, `BOOLEAN`, `UUID`, `NUMERIC`, `TIMESTAMP`, `JSONB`, `VECTOR`
+- **Multi-Tenant Security & Session GUC**:
+  - **Row-Level Security (RLS)**: `ALTER TABLE ... ENABLE / DISABLE / FORCE / NO FORCE ROW LEVEL SECURITY`, `CREATE / ALTER / DROP POLICY ... AS PERMISSIVE | RESTRICTIVE FOR ALL | SELECT | INSERT | UPDATE | DELETE TO <role> USING (...) WITH CHECK (...)`
+  - **Role Management**: `CREATE / ALTER / DROP ROLE [BYPASSRLS | SUPERUSER]`, `SET [LOCAL] ROLE`, `RESET ROLE`, `SHOW role`
+  - **Custom Session GUC & Isolation Compatibility**: `SET [LOCAL] app.tenant_id = '...'`, `current_setting('app.tenant_id', true)`, `set_config('app.tenant_id', '...', true)`, and opt-in ORM isolation upgrade (`SET supersql.compat_isolation = 'on'`)
 
 ### 7.3 Regular Expression Semantics
 
@@ -348,10 +352,9 @@ CGO_ENABLED=0 go test ./internal/zpgparse/...
 
 Deliberate, documented departures from PostgreSQL that are not bugs (tracked in `docs/RELEASE_BLOCKERS.md`):
 
-- **`information_schema.sql_features`, `sql_parts`, `sql_sizing` return zero rows.** No ISO conformance inventory is vendored; the relations intentionally report an empty feature set (`open_targets.go`).
 - **PL/pgSQL `%TYPE` in routine signatures is an upstream superset.** Upstream libpg_query marks `%TYPE` in signatures invalid (`LookupTypeName` is unimplemented); this engine resolves the column type. Statements upstream calls invalid are accepted here.
 - **RE2, not Tcl ARE.** Regular expressions use Go `regexp` linear-time semantics (§7.3); backreferences and lookarounds are rejected.
-- **Embedded, not a server.** No network protocol, no `pg_hba`, no per-connection roles; a single process owns the directory (`.lock`) and the certified clock.
+- **Embedded, not a server.** No network wire-protocol server and no `pg_hba.conf`; a single process owns the directory (`.lock`) and the certified clock, while in-process multi-tenant roles (`CREATE ROLE`, `SET [LOCAL] ROLE`) and Row-Level Security (`CREATE POLICY`) are supported.
 - **Catalog locks couple unrelated sessions (serializable-embedded, not MVCC catalog reads).** An ordinary statement takes shared locks over every catalog collection, and each transaction holds them until it commits or rolls back. While session A has uncommitted DDL (`BEGIN; CREATE TYPE t …`), session B's statements wait even when they do not touch `t` (for example `SELECT 1`); PostgreSQL answers `SELECT 1` immediately and fails `SELECT 's'::t::text` with `42704`. The reverse also holds: an idle `BEGIN; SELECT 1` blocks other sessions' DDL. Waits are unbounded by default. Bound them with `SET lock_timeout` (applies to every statement, including DDL; SQLSTATE `55P03`), `SET statement_timeout` (`57014`), `SET idle_in_transaction_session_timeout` (terminates the idle transaction with `25P03` and releases its locks), or context deadlines.
 - **Conformance is measured, not complete.** The official PostgreSQL 18.4 regression corpus does not yet pass in full (last complete run: 6,001 of 51,885 statements, before the `63b091f` metadata-budget fix; the current HEAD has no completed totals yet). The differential suite against live `postgres:18.4` reports 114 steps and 0 mismatches at its last recorded run; unsupported features fail with `0A000` and are listed in `docs/reference/sql-compatibility.md`.
 

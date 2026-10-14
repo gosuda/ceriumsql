@@ -188,6 +188,27 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Verify: `grep -nE 'NSRUN001|Driver \("supersql"\)|<gen>\.<run>' README.md` prints nothing.
   - Fix applied: overview box and §2 table now name `OpenConnector`/`sql.OpenDB`, `c-<tid>-<n>.{active,inactive}.sst` and the base manifest `NSBASE03`; the Verify grep prints nothing.
 
+- [x] **Row-Level Security (RLS) policy state is not cleaned up on `DROP TABLE` / `ALTER TABLE RENAME`, and `SubLink` subqueries / `INSERT ... ON CONFLICT DO UPDATE` / `pg_policies` / `pg_roles` bypass or lack RLS integration.**
+  - Severity: **P1**
+  - Location: `rls.go` (`capturePreDDLRLSTables`, `afterDDLStatementForRLS`, `rewriteExprSublinksForRLS`, `rewriteFromClauseRLSCatalogs`, `rewriteSelectForRLS`, `rewriteStatementForRLS`), `open.go` (`execStatement`).
+  - Evidence: (1) `DROP TABLE t` leaves stale RLS policies for `"public.t"` in `rls.state.Tables`, so a recreated table `t` unexpectedly inherits prior policies; `ALTER TABLE t RENAME TO t2` fails to migrate the key in `rls.state.Tables`. (2) `rewriteSelectForRLS` only inspects `FromClause`, `WithClause`, `Larg`, and `Rarg`, so scalar subqueries in `TargetList` or `EXISTS (SELECT 1 FROM rls_tbl)` in `WhereClause` bypass RLS `USING` predicates. (3) `INSERT INTO t ... ON CONFLICT DO UPDATE` only applies the `INSERT` `WITH CHECK` predicate and does not enforce the `UPDATE` `USING` and `WITH CHECK` predicates. (4) Multi-tenant ORMs inspecting `pg_policies` or `pg_roles` fail when RLS is active.
+  - Fix: (1) `capturePreDDLRLSTables` + `afterDDLStatementForRLS` clean up `rls.state.Tables` on `DROP TABLE` and migrate table keys on `ALTER TABLE ... RENAME TO ...` / `SET SCHEMA`. (2) `rewriteExprSublinksForRLS` recursively walks expression trees (`SubLink`, `BoolExpr`, `AExpr`, `FuncCall`, `CaseExpr`, etc.) across `SELECT`/`UPDATE`/`DELETE`/`ON CONFLICT` to enforce RLS inside subqueries. (3) `rewriteStatementForRLS` conjoins the `"update"` `USING` predicate onto `OnConflictClause.WhereClause` and combines `"insert"` + `"update"` `WITH CHECK` predicates. (4) `rewriteFromClauseRLSCatalogs` synthesizes `pg_policies` and `pg_roles` inline `RangeSubselect` relations when RLS is active.
+  - Verify: `go test -count=1 -run '^(TestMultiTenantGUCAndRowLevelSecurity|TestRLSProductionCompleteness)$' -v .` passes.
+
+- [x] **ORM / `database/sql` transactions requesting weaker isolation (`READ COMMITTED` / `REPEATABLE READ`) have no SQL-standard upgrade compatibility mode.**
+  - Severity: **P2**
+  - Location: `connector.go` (`BeginTx`, `compatIsolationEnabled`, `rewriteCompatIsolation`).
+  - Evidence: Standard Go ORMs (GORM, Ent, sqlx helpers) frequently call `db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})` or `SET LOCAL transaction_isolation = 'read committed'`. While the strict `embedded_pg18` profile rejects weaker isolation with `0A000` by default (`gates_test.go`), SQL-92 / PostgreSQL permit upgrading weaker isolation levels to `SERIALIZABLE`. Without an opt-in session/database GUC (`supersql.compat_isolation = 'on'` or `app.allow_weaker_isolation = 'on'`), applications cannot run unmodified ORM transaction helpers.
+  - Fix: When `supersql.compat_isolation = 'on'` (or `app.allow_weaker_isolation = 'on'`) is set on the session, `BeginTx` and SQL `BEGIN ISOLATION LEVEL ...` / `SET TRANSACTION ISOLATION LEVEL ...` transparently upgrade `READ UNCOMMITTED`, `READ COMMITTED`, and `REPEATABLE READ` requests to `SERIALIZABLE`. Default strict behavior (`0A000`) remains unchanged when not enabled.
+  - Verify: `go test -count=1 -run '^(TestSerializableOnlyIsolation|TestCompatIsolationUpgrade)$' -v .` passes.
+
+- [x] **`README.md` §10 ("Known Limitations") and §7.2 drift from current `information_schema`, Custom GUC, and Row-Level Security support.**
+  - Severity: **P2**
+  - Location: `README.md` (`§7.2`, `§10`), `docs/RELEASE_BLOCKERS.md`.
+  - Evidence: `README.md:351` still claims `information_schema.sql_features`, `sql_parts`, `sql_sizing` return zero rows (fixed in `open_targets.go`), and omits Custom GUC (`prefix.name`) and Multi-Tenant RLS (`ENABLE/FORCE ROW LEVEL SECURITY`, `CREATE POLICY`, `SET [LOCAL] ROLE`) from §7.2.
+  - Fix: Updated `README.md` §7.2 with Multi-Tenant Security & Session GUC documentation and removed the obsolete `information_schema.sql_* return zero rows` limitation from §10.
+  - Verify: `go run ./internal/tools/docgen -check` exits 0 and `grep -n 'return zero rows' README.md` prints nothing.
+
 ## Verified non-blockers
 
 - `internal/controlplane/schema/index_plan.go` `KeyLayout()` / `relational_policy.go` `cloneConstraintKeys` `panic(err)`: unreachable. Key layouts are validated by `model.NewDescriptor` before use, and the budgets cover the copy.

@@ -7,9 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -18,6 +22,112 @@ import (
 	expr "github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
+
+func (scope *sessionScope) compatIsolationEnabled() bool {
+	if scope == nil || scope.settings == nil {
+		return false
+	}
+	for _, key := range []string{"supersql.compat_isolation", "app.allow_weaker_isolation"} {
+		if val, err := scope.settings.CurrentSetting(key, true); err == nil && !val.IsNull {
+			switch strings.ToLower(strings.TrimSpace(val.StrVal)) {
+			case "on", "true", "1", "yes":
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isWeakerIsolationString(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "read committed", "repeatable read", "read uncommitted":
+		return true
+	}
+	return false
+}
+
+func hasWeakerIsolationDefElem(nodes []*zpgparse.Node) bool {
+	for _, node := range nodes {
+		def := node.GetDefElem()
+		if def == nil {
+			continue
+		}
+		switch strings.ToLower(def.Defname) {
+		case "transaction_isolation", "isolation_level":
+			if c := def.Arg.GetAConst(); c != nil && !c.Isnull && c.GetSval() != nil {
+				if isWeakerIsolationString(c.GetSval().Sval) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func rewriteWeakerIsolationDefElem(nodes []*zpgparse.Node) {
+	for _, node := range nodes {
+		def := node.GetDefElem()
+		if def == nil {
+			continue
+		}
+		switch strings.ToLower(def.Defname) {
+		case "transaction_isolation", "isolation_level":
+			if c := def.Arg.GetAConst(); c != nil && !c.Isnull && c.GetSval() != nil {
+				if isWeakerIsolationString(c.GetSval().Sval) {
+					c.GetSval().Sval = "serializable"
+				}
+			}
+		}
+	}
+}
+
+func (scope *sessionScope) rewriteCompatIsolation(parsed *zpgparse.ExtendedParseResult, index int) *zpgparse.ExtendedParseResult {
+	if !scope.compatIsolationEnabled() || parsed == nil || parsed.ParseResult == nil || index < 0 || index >= len(parsed.ParseResult.Stmts) {
+		return parsed
+	}
+	raw := parsed.ParseResult.Stmts[index]
+	if raw == nil || raw.Stmt == nil {
+		return parsed
+	}
+	needsRewrite := false
+	if txStmt := raw.Stmt.GetTransactionStmt(); txStmt != nil {
+		needsRewrite = hasWeakerIsolationDefElem(txStmt.Options)
+	} else if vsStmt := raw.Stmt.GetVariableSetStmt(); vsStmt != nil {
+		if hasWeakerIsolationDefElem(vsStmt.Args) {
+			needsRewrite = true
+		} else if strings.EqualFold(vsStmt.Name, "transaction_isolation") || strings.EqualFold(vsStmt.Name, "default_transaction_isolation") {
+			for _, arg := range vsStmt.Args {
+				if c := arg.GetAConst(); c != nil && !c.Isnull && c.GetSval() != nil && isWeakerIsolationString(c.GetSval().Sval) {
+					needsRewrite = true
+					break
+				}
+			}
+		}
+	}
+	if !needsRewrite {
+		return parsed
+	}
+	clonedRaw := proto.Clone(raw).(*zpgparse.RawStmt)
+	if txStmt := clonedRaw.Stmt.GetTransactionStmt(); txStmt != nil {
+		rewriteWeakerIsolationDefElem(txStmt.Options)
+	} else if vsStmt := clonedRaw.Stmt.GetVariableSetStmt(); vsStmt != nil {
+		rewriteWeakerIsolationDefElem(vsStmt.Args)
+		if strings.EqualFold(vsStmt.Name, "transaction_isolation") || strings.EqualFold(vsStmt.Name, "default_transaction_isolation") {
+			for _, arg := range vsStmt.Args {
+				if c := arg.GetAConst(); c != nil && !c.Isnull && c.GetSval() != nil && isWeakerIsolationString(c.GetSval().Sval) {
+					c.GetSval().Sval = "serializable"
+				}
+			}
+		}
+	}
+	clonedStmts := slices.Clone(parsed.ParseResult.Stmts)
+	clonedStmts[index] = clonedRaw
+	clonedPR := *parsed.ParseResult
+	clonedPR.Stmts = clonedStmts
+	clonedExtended := *parsed
+	clonedExtended.ParseResult = &clonedPR
+	return &clonedExtended
+}
 
 // Driver cannot construct a connection by itself: a certified clock is not
 // expressible in a DSN, and no global provider lookup exists. Connections come
@@ -135,7 +245,8 @@ func (c *connection) execParsed(ctx context.Context, parsed *zpgparse.ExtendedPa
 	}
 	var outcome Outcome
 	for index := range parsed.ParseResult.Stmts {
-		if outcome, err = c.database.execStatement(ctx, c.scope, parsed, index, parameters, 0, nil, nil); err != nil {
+		stmtParsed := c.scope.rewriteCompatIsolation(parsed, index)
+		if outcome, err = c.database.execStatement(ctx, c.scope, stmtParsed, index, parameters, 0, nil, nil); err != nil {
 			return outcome, err
 		}
 	}
@@ -183,7 +294,16 @@ func (c *connection) BeginTx(ctx context.Context, options driver.TxOptions) (dri
 	case sql.LevelSerializable:
 		begin = "BEGIN ISOLATION LEVEL SERIALIZABLE"
 	default:
-		return nil, &model.Error{Code: "0A000", Message: fmt.Sprintf("isolation level %q is not supported; the engine is serializable", sql.IsolationLevel(options.Isolation))}
+		if c.scope.compatIsolationEnabled() {
+			switch sql.IsolationLevel(options.Isolation) {
+			case sql.LevelReadCommitted, sql.LevelRepeatableRead, sql.LevelReadUncommitted,
+				sql.LevelSnapshot, sql.LevelWriteCommitted, sql.LevelLinearizable:
+				begin = "BEGIN ISOLATION LEVEL SERIALIZABLE"
+			}
+		}
+		if begin == "" {
+			return nil, &model.Error{Code: "0A000", Message: fmt.Sprintf("isolation level %q is not supported; the engine is serializable", sql.IsolationLevel(options.Isolation))}
+		}
 	}
 	if options.ReadOnly {
 		begin += " READ ONLY"
@@ -248,12 +368,15 @@ func (c *connection) queryParsed(ctx context.Context, parsed *zpgparse.ExtendedP
 		defer close(rows.done)
 		defer close(rows.incoming)
 		for index := 0; index < len(statements)-1; index++ {
-			if _, runErr := c.database.execStatement(pumpCtx, c.scope, parsed, index, nil, 0, drainRows, nil); runErr != nil {
+			stmtParsed := c.scope.rewriteCompatIsolation(parsed, index)
+			if _, runErr := c.database.execStatement(pumpCtx, c.scope, stmtParsed, index, nil, 0, drainRows, nil); runErr != nil {
 				rows.err = runErr
 				return
 			}
 		}
-		_, runErr := c.database.execStatement(pumpCtx, c.scope, parsed, len(statements)-1, parameters, 0, rows.stream, nil)
+		lastIndex := len(statements) - 1
+		stmtParsed := c.scope.rewriteCompatIsolation(parsed, lastIndex)
+		_, runErr := c.database.execStatement(pumpCtx, c.scope, stmtParsed, lastIndex, parameters, 0, rows.stream, nil)
 		rows.err = runErr
 	}()
 	select {
