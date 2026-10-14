@@ -220,6 +220,12 @@ type Connector struct {
 }
 ```
 
+#### `func NewConnectorWithCatalog(database *Catalog) *Connector`
+
+NewConnectorWithCatalog returns a Connector bound to an already opened
+Catalog. Close on the returned Connector closes the underlying Catalog.
+
+
 #### `func OpenConnector(ctx context.Context, options OpenOptions) (*Connector, error)`
 
 OpenConnector opens the native database like Open and returns the connector
@@ -246,6 +252,11 @@ if err := runReadme(ctx, supersql.NewTestClock(), dir, os.Stdout); err != nil {
 // Output:
 Account: 1 | Alice | 50000
 ```
+
+#### `func (connector *Connector) Catalog() *Catalog`
+
+Catalog returns the underlying Catalog owned by this connector.
+
 
 #### `func (connector *Connector) Close() error`
 

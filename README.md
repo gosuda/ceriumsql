@@ -299,7 +299,9 @@ func runReadme(ctx context.Context, clk clock.Clock, dir string, out io.Writer) 
 - **Multi-Tenant Security & Session GUC**:
   - **Row-Level Security (RLS)**: `ALTER TABLE ... ENABLE / DISABLE / FORCE / NO FORCE ROW LEVEL SECURITY`, `CREATE / ALTER / DROP POLICY ... AS PERMISSIVE | RESTRICTIVE FOR ALL | SELECT | INSERT | UPDATE | DELETE TO <role> USING (...) WITH CHECK (...)`
   - **Role Management**: `CREATE / ALTER / DROP ROLE [BYPASSRLS | SUPERUSER]`, `SET [LOCAL] ROLE`, `RESET ROLE`, `SHOW role`
-  - **Custom Session GUC & Isolation Compatibility**: `SET [LOCAL] app.tenant_id = '...'`, `current_setting('app.tenant_id', true)`, `set_config('app.tenant_id', '...', true)`, and opt-in ORM isolation upgrade (`SET supersql.compat_isolation = 'on'`)
+  - **Custom Session GUC & Default Isolation Escalation**: `SET [LOCAL] app.tenant_id = '...'`, `current_setting('app.tenant_id', true)`, `set_config('app.tenant_id', '...', true)`. Weaker isolation levels (`READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ`) requested by ORMs or drivers automatically escalate to `SERIALIZABLE` by default (`SET supersql.compat_isolation = 'off'` opts into strict `0A000` rejection).
+- **Cleanroom `pgx/v5`-Compatible API (`github.com/gosuda/supersql-alpha/pgx`)**:
+  - Zero-external-dependency, in-process `Pool`, `PoolConn`, `Conn`, `Tx` (including nested `Tx.Begin(ctx)` via `SAVEPOINT`), `CommandTag`, `Rows`, `Row`, `Batch` / `SendBatch`, `CopyFrom`, `NamedArgs` (`@param`), native Go slice (`[]string`, `[]int64`, etc.) / UUID (`[16]byte`) / JSONB parameter binding & scanning, and generic collectors (`CollectRows`, `CollectOneRow`, `CollectExactlyOneRow`, `ForEachRow`, `RowTo`, `RowToStructByName`, `RowToStructByPos`, `RowToMap`).
 
 ### 7.3 Regular Expression Semantics
 

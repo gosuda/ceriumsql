@@ -4,10 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -25,17 +27,25 @@ import (
 
 func (scope *sessionScope) compatIsolationEnabled() bool {
 	if scope == nil || scope.settings == nil {
-		return false
+		return true
+	}
+	if val, err := scope.settings.CurrentSetting("supersql.strict_isolation", true); err == nil && !val.IsNull {
+		switch strings.ToLower(strings.TrimSpace(val.StrVal)) {
+		case "on", "true", "1", "yes":
+			return false
+		}
 	}
 	for _, key := range []string{"supersql.compat_isolation", "app.allow_weaker_isolation"} {
 		if val, err := scope.settings.CurrentSetting(key, true); err == nil && !val.IsNull {
 			switch strings.ToLower(strings.TrimSpace(val.StrVal)) {
+			case "off", "false", "0", "no":
+				return false
 			case "on", "true", "1", "yes":
 				return true
 			}
 		}
 	}
-	return false
+	return true
 }
 
 func isWeakerIsolationString(s string) bool {
@@ -183,6 +193,20 @@ func (connector *Connector) Connect(ctx context.Context) (driver.Conn, error) {
 	return &connection{database: connector.database, scope: scope, done: make(chan struct{})}, nil
 }
 
+// NewConnectorWithCatalog returns a Connector bound to an already opened
+// Catalog. Close on the returned Connector closes the underlying Catalog.
+func NewConnectorWithCatalog(database *Catalog) *Connector {
+	return &Connector{database: database}
+}
+
+// Catalog returns the underlying Catalog owned by this connector.
+func (connector *Connector) Catalog() *Catalog {
+	if connector == nil || connector.closed.Load() {
+		return nil
+	}
+	return connector.database
+}
+
 // Driver returns the shared Driver value that produced this connector.
 func (connector *Connector) Driver() driver.Driver { return Driver{} }
 
@@ -213,6 +237,7 @@ var (
 	_ driver.Pinger             = (*connection)(nil)
 	_ driver.SessionResetter    = (*connection)(nil)
 	_ driver.Validator          = (*connection)(nil)
+	_ driver.NamedValueChecker  = (*connection)(nil)
 )
 
 func (c *connection) check() error {
@@ -314,6 +339,153 @@ func (c *connection) BeginTx(ctx context.Context, options driver.TxOptions) (dri
 	return &transaction{conn: c, ctx: ctx}, nil
 }
 
+func (c *connection) CheckNamedValue(nv *driver.NamedValue) error {
+	if nv == nil || nv.Value == nil {
+		return nil
+	}
+	if valuer, ok := nv.Value.(driver.Valuer); ok {
+		v, err := valuer.Value()
+		if err != nil {
+			return err
+		}
+		nv.Value = v
+		if v == nil {
+			return nil
+		}
+	}
+	switch v := nv.Value.(type) {
+	case int64, float64, bool, string, []byte, time.Time:
+		return nil
+	case int:
+		nv.Value = int64(v)
+		return nil
+	case int32:
+		nv.Value = int64(v)
+		return nil
+	case int16:
+		nv.Value = int64(v)
+		return nil
+	case int8:
+		nv.Value = int64(v)
+		return nil
+	case uint:
+		nv.Value = int64(v)
+		return nil
+	case uint32:
+		nv.Value = int64(v)
+		return nil
+	case uint16:
+		nv.Value = int64(v)
+		return nil
+	case uint8:
+		nv.Value = int64(v)
+		return nil
+	case float32:
+		nv.Value = float64(v)
+		return nil
+	case [16]byte:
+		nv.Value = fmt.Sprintf("%08x-%04x-%04x-%04x-%012x", v[0:4], v[4:6], v[6:8], v[8:10], v[10:16])
+		return nil
+	case []string:
+		nv.Value = formatPGStringArray(v)
+		return nil
+	case []int:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			parts[i] = strconv.Itoa(elem)
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case []int64:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			parts[i] = strconv.FormatInt(elem, 10)
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case []int32:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			parts[i] = strconv.FormatInt(int64(elem), 10)
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case []int16:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			parts[i] = strconv.FormatInt(int64(elem), 10)
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case []float64:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			parts[i] = strconv.FormatFloat(elem, 'g', -1, 64)
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case []bool:
+		parts := make([]string, len(v))
+		for i, elem := range v {
+			if elem {
+				parts[i] = "t"
+			} else {
+				parts[i] = "f"
+			}
+		}
+		nv.Value = "{" + strings.Join(parts, ",") + "}"
+		return nil
+	case json.RawMessage:
+		nv.Value = string(v)
+		return nil
+	case map[string]any:
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		nv.Value = string(raw)
+		return nil
+	default:
+		return nil
+	}
+}
+
+func formatPGStringArray(elems []string) string {
+	var b strings.Builder
+	b.WriteByte('{')
+	for i, s := range elems {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteByte('"')
+		for j := 0; j < len(s); j++ {
+			ch := s[j]
+			if ch == '"' || ch == '\\' {
+				b.WriteByte('\\')
+			}
+			b.WriteByte(ch)
+		}
+		b.WriteByte('"')
+	}
+	b.WriteByte('}')
+	return b.String()
+}
+
+func formatCommandTag(tag string, rowsAffected uint64) string {
+	tag = strings.TrimSpace(tag)
+	if tag == "" || strings.Contains(tag, " ") {
+		return tag
+	}
+	switch strings.ToUpper(tag) {
+	case "INSERT":
+		return fmt.Sprintf("INSERT 0 %d", rowsAffected)
+	case "UPDATE", "DELETE", "SELECT", "MOVE", "FETCH", "COPY":
+		return fmt.Sprintf("%s %d", strings.ToUpper(tag), rowsAffected)
+	default:
+		return tag
+	}
+}
+
 func (c *connection) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	if err := c.check(); err != nil {
 		return nil, err
@@ -322,7 +494,10 @@ func (c *connection) ExecContext(ctx context.Context, query string, args []drive
 	if err != nil {
 		return nil, err
 	}
-	return driverResult{rowsAffected: int64(outcome.RowsAffected)}, nil
+	return driverResult{
+		tag:          formatCommandTag(outcome.Tag, outcome.RowsAffected),
+		rowsAffected: int64(outcome.RowsAffected),
+	}, nil
 }
 
 func (c *connection) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
@@ -509,7 +684,10 @@ func (s *statement) ExecContext(ctx context.Context, args []driver.NamedValue) (
 	if err != nil {
 		return nil, err
 	}
-	return driverResult{rowsAffected: int64(outcome.RowsAffected)}, nil
+	return driverResult{
+		tag:          formatCommandTag(outcome.Tag, outcome.RowsAffected),
+		rowsAffected: int64(outcome.RowsAffected),
+	}, nil
 }
 
 func (s *statement) Query(args []driver.Value) (driver.Rows, error) {
@@ -532,6 +710,7 @@ func driverNamedValues(args []driver.Value) []driver.NamedValue {
 }
 
 type driverResult struct {
+	tag          string
 	rowsAffected int64
 }
 
@@ -542,6 +721,8 @@ func (r driverResult) LastInsertId() (int64, error) {
 }
 
 func (r driverResult) RowsAffected() (int64, error) { return r.rowsAffected, nil }
+
+func (r driverResult) CommandTag() string { return r.tag }
 
 // queryRows is a streaming driver.Rows: a pump goroutine runs the statement
 // invocation and hands copied row batches across a bounded channel, so Next
@@ -575,6 +756,16 @@ func (rows *queryRows) Columns() []string {
 		names[index] = column.Name
 	}
 	return names
+}
+
+func (rows *queryRows) ColumnOIDs() ([]uint32, []int32) {
+	oids := make([]uint32, len(rows.columns))
+	mods := make([]int32, len(rows.columns))
+	for index, column := range rows.columns {
+		oids[index] = uint32(column.Layout.Type.ID)
+		mods[index] = column.Layout.Type.Modifier
+	}
+	return oids, mods
 }
 
 // stream is the session-side consume callback: it publishes the result columns

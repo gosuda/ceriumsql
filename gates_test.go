@@ -337,28 +337,37 @@ func TestSerializableOnlyIsolation(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	// BeginTx: default and serializable accepted; every weaker level rejected.
-	for _, level := range []sql.IsolationLevel{sql.LevelDefault, sql.LevelSerializable} {
-		tx, err := database.BeginTx(ctx, &sql.TxOptions{Isolation: level})
+	// BeginTx: by default, weaker levels automatically escalate to SERIALIZABLE.
+	for _, level := range []sql.IsolationLevel{
+		sql.LevelDefault, sql.LevelSerializable,
+		sql.LevelSnapshot, sql.LevelRepeatableRead, sql.LevelReadCommitted,
+		sql.LevelReadUncommitted, sql.LevelWriteCommitted, sql.LevelLinearizable,
+	} {
+		tx, err := c1.BeginTx(ctx, &sql.TxOptions{Isolation: level})
 		if err != nil {
-			t.Fatalf("BeginTx(%v): %v", level, err)
+			t.Fatalf("BeginTx(%v) default escalation: %v", level, err)
 		}
 		if err := tx.Rollback(); err != nil {
 			t.Fatalf("BeginTx(%v) rollback: %v", level, err)
 		}
 	}
+
+	// Opt into strict isolation checking on c1: every weaker level rejected with 0A000.
+	if err := exec(c1, `SET supersql.compat_isolation = 'off'`); err != nil {
+		t.Fatalf("disable compat_isolation: %v", err)
+	}
 	for _, level := range []sql.IsolationLevel{
 		sql.LevelSnapshot, sql.LevelRepeatableRead, sql.LevelReadCommitted,
 		sql.LevelReadUncommitted, sql.LevelWriteCommitted, sql.LevelLinearizable,
 	} {
-		tx, err := database.BeginTx(ctx, &sql.TxOptions{Isolation: level})
+		tx, err := c1.BeginTx(ctx, &sql.TxOptions{Isolation: level})
 		if tx != nil {
 			_ = tx.Rollback()
 		}
 		requireCode(err, "0A000", "BeginTx "+level.String())
 	}
 
-	// BEGIN ... ISOLATION LEVEL accepts only SERIALIZABLE; weaker levels 0A000.
+	// BEGIN ... ISOLATION LEVEL accepts only SERIALIZABLE when compat_isolation is off; weaker levels 0A000.
 	if err := exec(c1, `BEGIN ISOLATION LEVEL SERIALIZABLE`); err != nil {
 		t.Fatalf("serializable begin: %v", err)
 	}

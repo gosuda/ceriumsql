@@ -22,71 +22,52 @@ func TestCompatIsolationUpgrade(t *testing.T) {
 		t.Fatalf("CREATE TABLE: %v", err)
 	}
 
-	// 1. Default behavior rejects weaker isolation with 0A000.
-	if tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted}); err == nil {
-		_ = tx.Rollback()
-		t.Fatal("expected BeginTx(LevelReadCommitted) to fail by default, got nil")
-	} else if got := sqlStateOf(err); got != "0A000" {
-		t.Fatalf("BeginTx(LevelReadCommitted) SQLSTATE = %q, want 0A000 (%v)", got, err)
-	}
-
-	if _, err := conn.ExecContext(ctx, `BEGIN ISOLATION LEVEL READ COMMITTED`); err == nil {
-		_, _ = conn.ExecContext(ctx, `ROLLBACK`)
-		t.Fatal("expected BEGIN ISOLATION LEVEL READ COMMITTED to fail by default, got nil")
-	} else if got := sqlStateOf(err); got != "0A000" {
-		t.Fatalf("BEGIN ISOLATION LEVEL READ COMMITTED SQLSTATE = %q, want 0A000 (%v)", got, err)
-	}
-
-	// 2. Enable supersql.compat_isolation = 'on' and verify BeginTx and SQL statements upgrade to serializable.
-	if _, err := conn.ExecContext(ctx, `SET supersql.compat_isolation = 'on'`); err != nil {
-		t.Fatalf("SET supersql.compat_isolation = 'on': %v", err)
-	}
-
+	// 1. Default behavior automatically escalates weaker isolation levels to SERIALIZABLE.
 	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		t.Fatalf("BeginTx(LevelReadCommitted) with compat_isolation: %v", err)
+		t.Fatalf("BeginTx(LevelReadCommitted) by default: %v", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO compat_iso_items VALUES (1, 'first')`); err != nil {
 		_ = tx.Rollback()
-		t.Fatalf("INSERT inside compat ReadCommitted tx: %v", err)
+		t.Fatalf("INSERT inside default escalated ReadCommitted tx: %v", err)
 	}
 	var gotVal string
 	if err := tx.QueryRowContext(ctx, `SELECT val FROM compat_iso_items WHERE id = 1`).Scan(&gotVal); err != nil {
 		_ = tx.Rollback()
-		t.Fatalf("SELECT inside compat ReadCommitted tx: %v", err)
+		t.Fatalf("SELECT inside default escalated ReadCommitted tx: %v", err)
 	}
 	if gotVal != "first" {
 		_ = tx.Rollback()
 		t.Fatalf("SELECT val = %q, want %q", gotVal, "first")
 	}
 	if err := tx.Commit(); err != nil {
-		t.Fatalf("Commit compat ReadCommitted tx: %v", err)
+		t.Fatalf("Commit default escalated ReadCommitted tx: %v", err)
 	}
 
-	// Verify ReadOnly + LevelRepeatableRead via BeginTx.
+	// Verify ReadOnly + LevelRepeatableRead via BeginTx by default.
 	roTx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		t.Fatalf("BeginTx(LevelRepeatableRead, ReadOnly) with compat_isolation: %v", err)
+		t.Fatalf("BeginTx(LevelRepeatableRead, ReadOnly) by default: %v", err)
 	}
 	if err := roTx.QueryRowContext(ctx, `SELECT val FROM compat_iso_items WHERE id = 1`).Scan(&gotVal); err != nil {
 		_ = roTx.Rollback()
-		t.Fatalf("SELECT inside compat RepeatableRead RO tx: %v", err)
+		t.Fatalf("SELECT inside default RepeatableRead RO tx: %v", err)
 	}
 	if _, err := roTx.ExecContext(ctx, `INSERT INTO compat_iso_items VALUES (2, 'second')`); err == nil {
 		_ = roTx.Rollback()
 		t.Fatal("expected INSERT inside ReadOnly tx to fail, got nil")
 	}
 	if err := roTx.Rollback(); err != nil {
-		t.Fatalf("Rollback compat RepeatableRead RO tx: %v", err)
+		t.Fatalf("Rollback default RepeatableRead RO tx: %v", err)
 	}
 
-	// Verify SQL-level BEGIN ISOLATION LEVEL READ COMMITTED and SET TRANSACTION ISOLATION LEVEL REPEATABLE READ.
+	// Verify SQL-level BEGIN ISOLATION LEVEL READ COMMITTED and SET TRANSACTION ISOLATION LEVEL REPEATABLE READ by default.
 	if _, err := conn.ExecContext(ctx, `BEGIN ISOLATION LEVEL READ COMMITTED`); err != nil {
-		t.Fatalf("BEGIN ISOLATION LEVEL READ COMMITTED with compat_isolation: %v", err)
+		t.Fatalf("BEGIN ISOLATION LEVEL READ COMMITTED by default: %v", err)
 	}
 	if _, err := conn.ExecContext(ctx, `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`); err != nil {
 		_, _ = conn.ExecContext(ctx, `ROLLBACK`)
-		t.Fatalf("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ with compat_isolation: %v", err)
+		t.Fatalf("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ by default: %v", err)
 	}
 	var iso string
 	if err := conn.QueryRowContext(ctx, `SHOW transaction_isolation`).Scan(&iso); err != nil {
@@ -101,31 +82,37 @@ func TestCompatIsolationUpgrade(t *testing.T) {
 		t.Fatalf("COMMIT SQL tx: %v", err)
 	}
 
-	// Verify SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED.
+	// Verify SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED by default.
 	if _, err := conn.ExecContext(ctx, `SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED`); err != nil {
-		t.Fatalf("SET SESSION CHARACTERISTICS with compat_isolation: %v", err)
+		t.Fatalf("SET SESSION CHARACTERISTICS by default: %v", err)
 	}
 
-	// 3. After RESET supersql.compat_isolation, BeginTx with LevelReadCommitted returns 0A000 again.
-	if _, err := conn.ExecContext(ctx, `RESET supersql.compat_isolation`); err != nil {
-		t.Fatalf("RESET supersql.compat_isolation: %v", err)
+	// 2. Setting supersql.compat_isolation = 'off' enforces strict 0A000 rejection.
+	if _, err := conn.ExecContext(ctx, `SET supersql.compat_isolation = 'off'`); err != nil {
+		t.Fatalf("SET supersql.compat_isolation = 'off': %v", err)
 	}
 	if tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted}); err == nil {
 		_ = tx.Rollback()
-		t.Fatal("expected BeginTx(LevelReadCommitted) after RESET to fail with 0A000, got nil")
+		t.Fatal("expected BeginTx(LevelReadCommitted) with compat_isolation=off to fail with 0A000, got nil")
 	} else if got := sqlStateOf(err); got != "0A000" {
-		t.Fatalf("BeginTx(LevelReadCommitted) after RESET SQLSTATE = %q, want 0A000 (%v)", got, err)
+		t.Fatalf("BeginTx(LevelReadCommitted) with compat_isolation=off SQLSTATE = %q, want 0A000 (%v)", got, err)
+	}
+	if _, err := conn.ExecContext(ctx, `BEGIN ISOLATION LEVEL READ COMMITTED`); err == nil {
+		_, _ = conn.ExecContext(ctx, `ROLLBACK`)
+		t.Fatal("expected BEGIN ISOLATION LEVEL READ COMMITTED with compat_isolation=off to fail, got nil")
+	} else if got := sqlStateOf(err); got != "0A000" {
+		t.Fatalf("BEGIN ISOLATION LEVEL READ COMMITTED with compat_isolation=off SQLSTATE = %q, want 0A000 (%v)", got, err)
 	}
 
-	// 4. Verify app.allow_weaker_isolation alias also works.
-	if _, err := conn.ExecContext(ctx, `SET app.allow_weaker_isolation = 'true'`); err != nil {
-		t.Fatalf("SET app.allow_weaker_isolation: %v", err)
+	// 3. After RESET supersql.compat_isolation, default automatic escalation is restored.
+	if _, err := conn.ExecContext(ctx, `RESET supersql.compat_isolation`); err != nil {
+		t.Fatalf("RESET supersql.compat_isolation: %v", err)
 	}
-	txAlias, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadUncommitted})
+	tx3, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		t.Fatalf("BeginTx(LevelReadUncommitted) with app.allow_weaker_isolation: %v", err)
+		t.Fatalf("BeginTx(LevelReadCommitted) after RESET: %v", err)
 	}
-	if err := txAlias.Commit(); err != nil {
-		t.Fatalf("Commit alias tx: %v", err)
+	if err := tx3.Rollback(); err != nil {
+		t.Fatalf("Rollback after RESET: %v", err)
 	}
 }
