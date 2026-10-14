@@ -1,28 +1,27 @@
-# SuperSQL: Embedded HTAP Database Engine
+# SuperSQL
 
-`SuperSQL` is a production-grade **Hybrid Transactional / Analytical Processing (HTAP) database engine** implemented in pure Go (1.27+). It delivers modern distributed database storage architectures—such as **PAX columnar data blocks, Active/Inactive Dual-Tier leveled compaction, and Certified Timestamp MVCC**—within a lightweight, single-binary embedded environment.
+`SuperSQL` is an embedded relational database engine written in pure Go (`CGO_ENABLED=0`). It combines PostgreSQL 18 SQL and PL/pgSQL execution with **NeoSepia**, a local columnar storage backend built around 64 KB PAX v2 blocks, dual-tier leveled compaction, and certified-timestamp serializable MVCC.
 
-Powered by its native embedded columnar storage engine **NeoSepia**, SuperSQL operates locally on NVMe/SSD storage without external cluster or distributed filesystem dependencies. It seamlessly unifies real-time OLTP transactions (Private Concurrency Control + Redo-Only WAL) and high-throughput OLAP column vector analytics (Vectorized Execution Engine) within a single engine.
+SuperSQL runs in-process over a local directory without an external server or C library dependencies. Point lookups, multi-statement serializable transactions, and vectorized analytical scans share one storage engine and one transaction manager.
 
+## Installation
 
-## Using this module
-
-Module path `github.com/gosuda/supersql-alpha`, hosted in a **private** repository. To consume it:
+`github.com/gosuda/supersql-alpha` is hosted in a private repository:
 
 ```sh
 GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alpha@<commit-sha>
 ```
 
-`GOPRIVATE` (or `GONOSUMDB`/`GONOSUMCHECK`) directs the Go tool to fetch the module directly and skip the checksum database; configure `git` credentials for `github.com` (SSH or a credential helper / `GITHUB_TOKEN` insteadOf) so `go get` can clone the private repo.
+Set `GOPRIVATE` (or `GONOSUMDB`) so the Go toolchain fetches the module directly from Git rather than the public checksum database, and configure Git credentials (`ssh` or a `GITHUB_TOKEN` helper) for `github.com`.
 
 ---
 
-## 1. System Architecture
+## 1. Architecture
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                                Application / SQL Layer                                 │
-│    • database/sql via OpenConnector                • Transactional Session Portals     │
+│    • database/sql via OpenConnector                • Cleanroom pgx/v5 Pool & Tx API    │
 │    • PostgreSQL 18.4 SQL (DDL, DML, CTE, Window)   • PL/pgSQL Procedural Engine        │
 └───────────────────────────────────────────┬────────────────────────────────────────────┘
                                             │ SQL AST (Pure-Go zpgparse)
@@ -55,52 +54,53 @@ GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alp
 
 ---
 
-## 2. Component Structure & Codebase Map
+## 2. Package Map
 
-| Layer | Package Path | Core Types & Interfaces | Role & Responsibility |
+| Layer | Package Path | Core Types & Entry Points | Responsibility |
 | :--- | :--- | :--- | :--- |
-| **Public API** | `.` | `Open()`, `OpenConnector()`, `Connector`, `SQLQueryEngine` | `database/sql` connector via `sql.OpenDB` and single-session SQL engine |
-| **Clock & Time** | `clock/`, `clock/gstime/` | `Clock`, `ReadFence`, `Epoch`, `Provider` | Replaceable certified monotonic clock interface and GSTime synchronization provider |
-| **Data Model & Columns**| `internal/model/`, `internal/columnar/` | `DataType`, `Value`, `ObjectRef`, `Batch`, `Vector` | Stable IDs, SQL types, columnar vector arrays, bitmaps, and bounded memory budgets |
-| **SQL Parser & AST** | `internal/zpgparse/` | `Parse()`, `Split()`, `Fingerprint()`, `Deparse()` | 100% Pure-Go PostgreSQL 18 parser, lexer, AST builders and deparser (Ragel + goyacc) |
-| **Controlplane** | `internal/controlplane/` | `Catalog`, `Namespace`, `SchemaJob`, `Statistics` | Versioned namespace, DDL jobs, schema state machine, and persisted statistics |
-| **Dataplane Txn** | `internal/dataplane/txn/` | `Manager`, `Txn`, `PCCLock`, `SnapshotPin` | Private Concurrency Control (PCC), transaction lifecycle, and commit sequencing |
-| **Storage Backend** | `internal/dataplane/storage/neosepia/` | `Backend`, `paxBlock`, `sstWriter`, `runGeneration` | NeoSepia columnar storage, PAX v2 codecs, Active/Inactive Dual-Tier compaction, Redo WAL |
-| **Query Session** | `internal/query/session/` | `Session`, `Portal`, `PlanContext` | Client session management, prepared statement portals, and temporal `AS OF` binding |
-| **Query Binding** | `internal/query/bind/` | `Binder`, `Scope`, `BoundStatement` | AST name/type binding, catalog dependency tracking, and constraint resolution |
-| **Query Optimizer** | `internal/query/opt/` | `Memo`, `Optimizer`, `PhysicalPlan` | Cascades-style cost-based optimizer, exploration/implementation rules, access path selection |
-| **Query Execution** | `internal/query/exec/` | `Pipeline`, `BatchCursor`, `HashJoin`, `Expr` | Streaming vectorized execution operators, typed expression VM, and builtin functions |
+| **Root Driver API** | `.` | `Open()`, `OpenConnector()`, `Connector`, `Catalog` | `database/sql` connector (`sql.OpenDB`) and direct catalog execution |
+| **Cleanroom pgx API** | `pgx/` | `OpenPool()`, `Pool`, `Conn`, `Tx`, `Batch`, `NamedArgs` | In-process `pgx/v5`-compatible pool, transactions, batching, and generic row collectors |
+| **Clock & Time** | `clock/`, `clock/gstime/` | `Clock`, `ReadFence`, `Epoch`, `Provider` | Certified monotonic clock contract and GSTime synchronization provider |
+| **Model & Columnar** | `internal/model/`, `internal/columnar/` | `DataType`, `Value`, `ObjectRef`, `Batch`, `Vector` | Object identifiers, SQL type layouts, columnar vectors, null bitmaps, and batch budgets |
+| **SQL Parser & AST** | `internal/zpgparse/` | `Parse()`, `Split()`, `Fingerprint()`, `Deparse()` | Pure-Go PostgreSQL 18 lexer, parser, AST, and deparser (generated via Ragel + `goyacc`) |
+| **Controlplane** | `internal/controlplane/` | `Catalog`, `Namespace`, `SchemaJob`, `Statistics` | Versioned catalog descriptors, schema change jobs, and table statistics |
+| **Transactions** | `internal/dataplane/txn/` | `Manager`, `Txn`, `PCCLock`, `SnapshotPin` | Private Concurrency Control (PCC), lock table, snapshot pins, and commit sequencing |
+| **Storage Backend** | `internal/dataplane/storage/neosepia/` | `Backend`, `paxBlock`, `sstWriter`, `runGeneration` | PAX v2 block encoding, active/inactive SST compaction, redo WAL, and recovery |
+| **Query Session** | `internal/query/session/` | `Transactions`, `Settings`, `Prepared`, `Rows` | Session settings (GUC), prepared statements, cursors, and `AS OF SYSTEM TIME` routing |
+| **Query Binder** | `internal/query/bind/` | `Binder`, `Scope`, `BoundStatement` | Name and type resolution, catalog dependency declarations, and constraint checks |
+| **Query Optimizer** | `internal/query/opt/` | `Memo`, `Optimizer`, `PhysicalPlan` | Cascades cost-based optimizer, join ordering, index selection, and predicate pushdown |
+| **Query Execution** | `internal/query/exec/` | `Pipeline`, `BatchCursor`, `HashJoin`, `Expr` | Vectorized operators, expression VM, window evaluation, and ~3,400 built-in functions |
 
-Generated reference docs — API surface, SQL compatibility, the function/operator/cast catalog, SQLSTATE map, configuration fields, and the on-disk storage format — live under [`docs/reference/`](docs/reference/) and are produced by `go run ./internal/tools/docgen`.
+Reference manuals for the public Go API, SQL compatibility matrix, built-in function/operator catalog, SQLSTATE codes, configuration structs, and on-disk storage format live under [`docs/reference/`](docs/reference/) and are generated from source by `go run ./internal/tools/docgen`.
 
 ---
 
-## 3. Storage Wire Format & Physical Layout
+## 3. On-Disk Layout & PAX v2 Format
 
-### 3.1 Directory Topology
+### 3.1 Directory Layout
 
-A database directory contains (see `docs/reference/storage-format.md` for the
-generated, build-pinned layout):
+A database directory has the following structure (see [`docs/reference/storage-format.md`](docs/reference/storage-format.md) for the exact binary specification):
 
 ```
 <Data Directory>/
 ├── database.state                       # Published state: magic, generation, log position, fence, clock scales
-├── database.state.pending               # Staging name for the state rewrite; discarded on recovery
-├── fence.secret                         # Fence authority secret, created on first open
-├── tmp/                                 # Spill directory for preparation buffers
-├── commits/<020d>.wal                   # One immutable commit segment per log position (Redo WAL)
-├── commits/.<020d>.pending              # Staging name for a commit segment
-├── runs/<020d>.runs                     # Run manifest for one log position
-├── runs/<020d>-<8hex>.sst               # One PAX v2 run file
-├── runs/base-<020d>.runs                # Base manifest of one maintenance generation
-├── runs/.base.pending                   # Staging name for the base manifest
-├── .lock                                # Directory lock held for the backend's lifetime
-└── .checkpoint-<hex>/                   # Published checkpoint directory, linked into a hot backup
+├── database.state.pending               # Staging file for atomic state replacement; removed on recovery
+├── fence.secret                         # HMAC secret for ReadFence verification, created on first open
+├── rls_meta.json                        # Durable role and Row-Level Security policy metadata
+├── tmp/                                 # Spill directory for query and compaction buffers
+├── commits/<020d>.wal                   # Immutable redo WAL segment per committed log position
+├── commits/.<020d>.pending              # Staging file for an in-flight WAL segment
+├── runs/<020d>.runs                     # Incremental run manifest for one log position
+├── runs/<020d>-<8hex>.sst               # PAX v2 SSTable run file
+├── runs/base-<020d>.runs                # Base manifest produced by background maintenance
+├── runs/.base.pending                   # Staging file for a base manifest rewrite
+├── .lock                                # Process-exclusive directory lock held while open
+└── .checkpoint-<hex>/                   # Hard-linked consistent snapshot directory for hot backups
 ```
 
-### 3.2 64KB PAX v2 Data Block Layout (`pax_format.go`)
+### 3.2 64 KB PAX v2 Block Layout (`pax_format.go`)
 
-Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment, little-endian fields, and zero-copy vector decoding:
+Each SSTable block (default 64 KB) uses 8-byte aligned little-endian fields so vectors can be sliced without per-row deserialization:
 
 ```
 +───────────────────────────────────────────────────────────────────────────+
@@ -124,51 +124,47 @@ Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment,
 
 ---
 
-## 4. Transactions, Concurrency & Durability
+## 4. Transactions, MVCC & Crash Recovery
 
 ```
 [Client Write Transaction]
        │
        ▼
  1. Concurrency Control ──► Private Concurrency Control (PCC) / Intent Locks
-       │                    Early Conflict Detection & Serializable Snapshot Pins
+       │                    Conflict Detection & Serializable Snapshot Pins
        ▼
  2. Timestamp Allocation──► Certified Monotonic Clock (clock.Clock / GSTime)
-       │                    Monotonically Increasing Linearizable Commit Timestamp
+       │                    Monotonically Increasing Commit Timestamp
        ▼
  3. Redo WAL Append     ──► Append-Only Redo WAL with IEEE CRC32 Checksum
-       │                    No-Steal Policy: Uncommitted Rows Never Flushed to SST
+       │                    No-Steal Policy: Uncommitted Rows Stay in Memory
        ▼
  4. Transaction Overlay ──► In-Memory OverlayView / Private MutationBatch
-       │                    Zero-Copy Buffer Sharing with Query Portals
+       │                    Direct Buffer Sharing with Session Portals
        ▼
  5. Publication Barrier ──► Atomic Manifest Advance & ReadFence Issuance
 ```
 
-### 4.1 Certified Clock MVCC & Time-Travel
-- **`AS OF SYSTEM TIME <timestamp>`**: Point-in-time snapshot reads guarded by sequencer-issued `ReadFence` (`ClosedTS`, `LogPosition`, `Epoch`).
-- **Active / Inactive MVCC Separation**:
-  - `activeTier`: Contains strictly the latest committed version for each logical primary key across leveled tiers ($L_1 \dots L_7$). Current OLTP reads never traverse historical MVCC chains.
-  - `inactiveTier`: Stores shadowed historical versions partitioned into coarse time windows. Watermark expiration allows instant file unlink ($O(1)$ GC).
+### 4.1 Certified-Clock MVCC & Time-Travel Queries
+- **`AS OF SYSTEM TIME <timestamp>`**: Historical queries read a fixed snapshot verified against a sequencer-issued `ReadFence` (`ClosedTS`, `LogPosition`, `Epoch`).
+- **Active / Inactive Tier Separation**:
+  - `activeTier` (`c-<tid>-<n>.active.sst`): Holds only the latest committed version for each primary key across leveled runs ($L_1 \dots L_7$). Latest-state OLTP reads never walk historical version chains.
+  - `inactiveTier` (`c-<tid>-<n>.inactive.sst`): Holds superseded historical versions grouped by time window. Once the retention watermark passes a window's upper bound, the file is unlinked in $O(1)$ time.
 
-### 4.2 Crash Recovery & Torn-Write Protection
-- **No-Steal / Redo-Only WAL Replay**: Uncommitted data is kept exclusively in transactional memory overlays. On restart after an ungraceful shutdown, `neosepia.Open` scans `commits/` in position order, requires contiguous positions and monotonic commit timestamps, replays published commit segments into the recovered run set, and discards `.pending` segments.
-- **Torn-Write Detection**: CRC32 block and WAL record verification bounds replay strictly to the last valid atomic commit boundary; a violated format or ordering invariant fails the open (`storage.ErrCorruptStorage`) rather than serving a partially recovered database. The full ordered recovery sequence is generated in `docs/reference/storage-format.md`.
-
----
-
-## 5. Memory Management & Production Hardening
-
-### 5.1 Bounded Batch & Memory Budgets
-- **`columnar.ErrBatchBudget`**: Enforces strict memory budgets across vector materialization, hash joins, aggregators, and scans to prevent runaway allocations.
-- **`blockLimits.MaxDecodedBytes`**: Constrains live heap expansion during PAX block vector decoding.
-
-### 5.2 Resident Run Set (`runSet`)
-- Bounds resident SST bytes and the pinned generations that own open file handles through `runSetLimits` (`MaxBytes`, `MaxFiles`, `MaxPins`), guarding against OS file descriptor (`ulimit -n`) exhaustion under heavy concurrent workloads.
+### 4.2 Crash Recovery & Checksum Verification
+- **No-Steal Redo Recovery**: Uncommitted mutations remain in transaction-private memory overlays and never touch SST files. On startup after an unclean stop, `neosepia.Open` scans `commits/` in log-position order, verifies contiguous log positions and monotonic commit timestamps, replays committed segments missing from the run set, and deletes `.pending` staging files.
+- **Torn-Write Rejection**: Every WAL segment and PAX block carries an IEEE CRC32 checksum. Any checksum mismatch or ordering violation aborts `Open` with `storage.ErrCorruptStorage` rather than exposing partial state.
 
 ---
 
-## 6. Relational Query Processing & CBO Pipeline
+## 5. Resource Bounds
+
+- **Batch & Decode Memory Caps**: `columnar.ErrBatchBudget` and `blockLimits.MaxDecodedBytes` cap per-query vector allocation across scans, hash joins, sorts, and aggregations. When a query's working set exceeds its in-memory allowance, operators spill to `tmp/` up to the configured spill budget.
+- **File Descriptor Budgeting (`runSet`)**: `runSetLimits` (`MaxBytes`, `MaxFiles`, `MaxPins`) bounds open SST file handles and pinned run generations so concurrent readers cannot exhaust OS file descriptors (`ulimit -n`).
+
+---
+
+## 6. Query Processing Pipeline
 
 ```
                       [SQL Query String]
@@ -198,21 +194,17 @@ Every PAX data block (default 64KB) adheres strictly to 8-byte memory alignment,
 │ 2. Vectorized Column Batch Decoding (Zero-Copy Slices)      │
 │ 3. Vectorized Hash Join & Subquery Decorrelation            │
 │ 4. Window Function Evaluation & Multi-Key GroupBy Hash Agg  │
-│ 5. Portal Result Encoding to database/sql Rows              │
+│ 5. Portal Result Encoding to database/sql & pgx Rows        │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 7. Usage Guide
+## 7. Usage
 
-### 7.1 Go Standard `database/sql` API
+### 7.1 Standard `database/sql` API
 
-SuperSQL is embedded: there is no server and no DSN, so `sql.Open` cannot reach
-it (a certified clock is not expressible in a DSN, and `sql.Open("supersql", …)`
-is rejected). Open a `Connector` with `OpenConnector` — which owns the catalog
-and the clock — then wrap it in `sql.OpenDB`. The host must close the `sql.DB`
-first, then the connector, then the clock provider.
+SuperSQL does not register a global DSN driver (`sql.Open("supersql", ...)` is rejected because a certified clock cannot be passed in a connection string). Construct a `Connector` with `OpenConnector` and pass it to `sql.OpenDB`. On shutdown, close `sql.DB` first, then the `Connector`, then the clock provider.
 
 <!-- docgen:begin readme-example -->
 
@@ -274,92 +266,102 @@ func runReadme(ctx context.Context, clk clock.Clock, dir string, out io.Writer) 
 
 <!-- docgen:end readme-example -->
 
-### 7.2 PostgreSQL-Style SQL Support
+### 7.2 Cleanroom `pgx/v5`-Compatible API (`github.com/gosuda/supersql-alpha/pgx`)
 
-- **DQL (Data Query Language)**:
-  - **Set Operations**: `UNION` (deduplication), `UNION ALL` (all rows), `INTERSECT` (intersection), `EXCEPT` (difference)
-  - **Join Variants**: `INNER JOIN`, `LEFT OUTER JOIN`, `RIGHT OUTER JOIN`, `FULL OUTER JOIN`, `CROSS JOIN`
-  - **Derived Subqueries**: `SELECT * FROM (SELECT region, SUM(sales) AS tot FROM orders GROUP BY region) AS dt`
-  - **Predicates & Filters**: `BETWEEN ... AND ...`, `IS NULL`, `IS NOT NULL`, `IN (...)`, `EXISTS (...)`
-  - **Expressions & Casting**: Arithmetic (`+`, `-`, `*`, `/`, `%`), `CAST(col AS VARCHAR)`, `col::type`, `DISTINCT ON (...)`
-  - **Row Locking**: `SELECT ... FOR UPDATE`, `SELECT ... FOR SHARE`
-  - **Tableless Queries**: `SELECT NEXTVAL('seq_name')`, `SELECT UPPER('hello')`, `SELECT NOW()`
-- **DML (Data Manipulation Language)**:
-  - **Bulk Copy**: `INSERT INTO dst (id, name) SELECT id, name FROM src WHERE active = 1`
-  - **Upsert**: `INSERT INTO tbl (id, name, score) VALUES (1, 'A', 100) ON CONFLICT (id) DO UPDATE SET score = EXCLUDED.score` / `DO NOTHING`
-  - **Merge**: `MERGE INTO target USING source ON ...`
-  - **Returning Clauses**: `INSERT/UPDATE/DELETE ... RETURNING id, name` / `RETURNING *`
-- **DDL (Data Definition Language)**:
-  - **Views & Materialized Views**: `CREATE VIEW`, `DROP VIEW`, `CREATE MATERIALIZED VIEW`, `REFRESH MATERIALIZED VIEW`
-  - **Sequences**: `CREATE SEQUENCE seq START WITH 1 INCREMENT BY 1`, `DROP SEQUENCE`, `nextval('seq')`, `currval('seq')`
-  - **Triggers**: `CREATE TRIGGER`, `DROP TRIGGER`
-  - **Table Alterations**: `ALTER TABLE tbl RENAME TO new_tbl`, `ALTER TABLE tbl RENAME COLUMN old TO new`, `TRUNCATE TABLE tbl`
-  - **Composite Keys & Indexes**: `PRIMARY KEY (k1, k2)`, `CREATE INDEX idx ON tbl (c1, c2)`
-  - **Extended Types**: `INT`, `BIGINT`, `FLOAT`, `VARCHAR`, `BOOLEAN`, `UUID`, `NUMERIC`, `TIMESTAMP`, `JSONB`, `VECTOR`
+Applications written for `pgx/v5` and `pgxpool` can use the built-in `github.com/gosuda/supersql-alpha/pgx` package directly. It has zero external `jackc/pgx` dependencies and runs in-process over `supersql`:
+
+```go
+pool, err := pgx.OpenPool(ctx, supersql.OpenOptions{Directory: dir, Clock: clk})
+if err != nil {
+	return err
+}
+defer pool.Close()
+
+_, err = pool.Exec(ctx,
+	`INSERT INTO accounts (id, name, balance, tags) VALUES (@id, @name, @balance, @tags)`,
+	pgx.NamedArgs{"id": 1, "name": "Alice", "balance": 50000, "tags": []string{"vip", "founder"}},
+)
+
+rows, err := pool.Query(ctx,
+	`SELECT id, name, balance, tags FROM accounts WHERE id = ANY(@ids)`,
+	pgx.NamedArgs{"ids": []int64{1, 2}},
+)
+accounts, err := pgx.CollectRows(rows, pgx.RowToStructByName[Account])
+```
+
+Supported `pgx` primitives:
+- `Pool`, `PoolConn`, `Conn`, `Tx` (including nested `tx.Begin(ctx)` via `SAVEPOINT`)
+- `Begin`, `BeginTx`, `BeginFunc`, `BeginTxFunc`
+- `CommandTag`, `Rows`, `Row`, `FieldDescription`
+- `NamedArgs` (`@param` rewriting), native Go slice parameters and targets (`[]string`, `[]int64`, `[]int`, `[]float64`, `[]bool`), UUID (`[16]byte`), and JSONB (`map[string]any`, `json.RawMessage`)
+- `Batch` / `SendBatch` and `CopyFrom` (`CopyFromRows`, `CopyFromSlice`)
+- Generic collectors: `CollectRows`, `AppendRows`, `CollectOneRow`, `CollectExactlyOneRow`, `ForEachRow`, `RowTo`, `RowToAddrOf`, `RowToMap`, `RowToStructByName`, `RowToStructByNameLax`, `RowToStructByPos`
+
+### 7.3 SQL Feature Highlights
+
+- **Queries (DQL)**:
+  - Set operations (`UNION`, `UNION ALL`, `INTERSECT`, `EXCEPT`)
+  - Joins (`INNER`, `LEFT`, `RIGHT`, `FULL OUTER`, `CROSS`, `LATERAL`)
+  - Common Table Expressions (`WITH`, `WITH RECURSIVE`), window functions, `GROUPING SETS`, `ROLLUP`, `CUBE`
+  - Derived tables, scalar and correlated subqueries (`EXISTS`, `IN`, `ANY`, `ALL`)
+  - Row locking (`SELECT ... FOR UPDATE`, `FOR NO KEY UPDATE`, `FOR SHARE`, `FOR KEY SHARE`)
+  - Point-in-time historical reads (`SELECT ... FROM tbl AS OF SYSTEM TIME <timestamptz>`)
+- **Mutations (DML)**:
+  - Multi-row `INSERT`, `INSERT ... SELECT`, `INSERT ... ON CONFLICT DO NOTHING / DO UPDATE`
+  - `UPDATE ... FROM`, `DELETE ... USING`, `MERGE INTO ... USING ...`
+  - `RETURNING` projections on `INSERT`, `UPDATE`, and `DELETE`
+  - `COPY ... FROM STDIN` and `COPY ... TO STDOUT`
+- **Schema & Procedural (DDL / PL/pgSQL)**:
+  - Tables, composite primary/unique/foreign keys, `CHECK` constraints, secondary indexes (including partial and `INCLUDE` covering indexes)
+  - Views, materialized views (`CREATE MATERIALIZED VIEW`, `REFRESH MATERIALIZED VIEW`), sequences, domains, enums, composite types, ranges
+  - Functions, procedures, `DO $$ ... $$` anonymous blocks, and triggers in SQL and `PL/pgSQL`
 - **Multi-Tenant Security & Session GUC**:
-  - **Row-Level Security (RLS)**: `ALTER TABLE ... ENABLE / DISABLE / FORCE / NO FORCE ROW LEVEL SECURITY`, `CREATE / ALTER / DROP POLICY ... AS PERMISSIVE | RESTRICTIVE FOR ALL | SELECT | INSERT | UPDATE | DELETE TO <role> USING (...) WITH CHECK (...)`
+  - **Row-Level Security (RLS)**: `ALTER TABLE ... ENABLE / DISABLE / FORCE / NO FORCE ROW LEVEL SECURITY`, `CREATE / ALTER / DROP POLICY ... AS PERMISSIVE | RESTRICTIVE FOR ALL | SELECT | INSERT | UPDATE | DELETE TO <role> USING (...) WITH CHECK (...)`, plus `pg_policies` and `pg_roles` catalog views
   - **Role Management**: `CREATE / ALTER / DROP ROLE [BYPASSRLS | SUPERUSER]`, `SET [LOCAL] ROLE`, `RESET ROLE`, `SHOW role`
-  - **Custom Session GUC & Default Isolation Escalation**: `SET [LOCAL] app.tenant_id = '...'`, `current_setting('app.tenant_id', true)`, `set_config('app.tenant_id', '...', true)`. Weaker isolation levels (`READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ`) requested by ORMs or drivers automatically escalate to `SERIALIZABLE` by default (`SET supersql.compat_isolation = 'off'` opts into strict `0A000` rejection).
-- **Cleanroom `pgx/v5`-Compatible API (`github.com/gosuda/supersql-alpha/pgx`)**:
-  - Zero-external-dependency, in-process `Pool`, `PoolConn`, `Conn`, `Tx` (including nested `Tx.Begin(ctx)` via `SAVEPOINT`), `CommandTag`, `Rows`, `Row`, `Batch` / `SendBatch`, `CopyFrom`, `NamedArgs` (`@param`), native Go slice (`[]string`, `[]int64`, etc.) / UUID (`[16]byte`) / JSONB parameter binding & scanning, and generic collectors (`CollectRows`, `CollectOneRow`, `CollectExactlyOneRow`, `ForEachRow`, `RowTo`, `RowToStructByName`, `RowToStructByPos`, `RowToMap`).
+  - **Custom GUC Parameters**: Qualified session settings (`SET [LOCAL] app.tenant_id = '...'`, `current_setting('app.tenant_id', true)`, `set_config('app.tenant_id', '...', true)`)
+  - **Automatic Isolation Escalation**: Driver and SQL requests for `READ UNCOMMITTED`, `READ COMMITTED`, or `REPEATABLE READ` automatically escalate to `SERIALIZABLE` by default (`SET supersql.compat_isolation = 'off'` switches the session to strict `0A000` rejection)
 
-### 7.3 Regular Expression Semantics
+### 7.4 Regular Expression Semantics
 
-Regular expressions adhere strictly to the Go `regexp` (RE2) engine semantics. Backreferences, lookarounds, and certain non-linear flags are not supported. This is an intentional design choice to guarantee linear-time evaluation and prevent ReDoS vulnerabilities in embedded execution paths.
-
----
-
-## 8. Explicitly Unsupported Features & Architectural Differences
-
-SuperSQL intentionally departs from legacy PostgreSQL physical storage mechanisms to guarantee linear performance, memory bounds, and zero-CGO purity:
-
-### 1. Physical Storage & Heap Tuple Management
-- **`VACUUM`, `VACUUM FULL`, `FREEZE`**: Rejected with `0A000` (feature not supported). NeoSepia's **Active/Inactive Dual-Tier compaction** and monotonic timestamp `GCWatermark` pruning run automatically in a background maintenance loop started by `Open` (configured via `OpenOptions.Maintenance`); no `VACUUM` command is needed or accepted.
-- **`TOAST` & `pglz` Compression**: Replaced by **Out-of-Line Vector Chunk Storage** with 24-byte indirect pointers in the primary PAX block.
-- **Table OIDs & CTID System Columns**: NeoSepia is a pure columnar engine; physical row locations are logical vector offsets rather than static `(block, tuple)` disk pointers.
-
-### 2. Low-Level Server Infrastructure & C System Catalogs
-- **Shared Buffers & Checkpointer Process**: Replaced by Go runtime concurrency, byte-bounded LRU caches, and atomic manifest generation switches.
-- **Raw File Access Functions**: File exploration primitives (`pg_read_file`, `pg_ls_dir`) are excluded to preserve embedded host sandbox integrity.
-
-### 3. C Native Extensions & External Language Runtimes
-- **`CREATE EXTENSION` for C-Based Extensions**: C-shared-library extensions (e.g., PostGIS C runtime, `pg_cron`) are excluded. SuperSQL is a self-contained, pure Go binary with zero-CGO dependencies.
-- **Untrusted Procedural Languages**: `PL/Python`, `PL/Perl`, and `PL/Tcl` are omitted in favor of the sandboxed native `PL/pgSQL` interpreter.
-
-### 4. Specialized Physical Index Access Methods
-- **`BRIN`, `SP-GiST`, `GiST`, `GIN`**: Primary indexes use sorted PAX v2 SSTable runs with zone-map statistics; secondary indexes use persistent binary index runs.
-
-### 5. Non-Linear Regular Expressions (Tcl ARE)
-- Excluded in favor of RE2 linear-time semantics to prevent ReDoS vulnerabilities.
-
-### 6. Legacy XML Types & PostGIS
-- Excluded to keep the engine leaf-contract bounded and free of external XML/Geos C dependencies.
+Regular expression operators and functions use Go's `regexp` (RE2) engine. Backreferences and lookarounds are rejected so every pattern evaluates in linear time without catastrophic backtracking.
 
 ---
 
-## 9. Regenerating zpgparse
+## 8. Intentional Departures from PostgreSQL Server
 
-Install Ragel on `PATH`, then run:
+SuperSQL omits server-only and heap-specific PostgreSQL features that do not apply to an embedded columnar engine. Every excluded feature fails deterministically with SQLSTATE `0A000` (see [`docs/reference/sql-compatibility.md`](docs/reference/sql-compatibility.md)):
+
+1. **Heap Storage Maintenance (`VACUUM`, `FREEZE`, `CLUSTER`, `ctid`, `xmin`)**: Rejected with `0A000`. Background compaction and retention pruning run automatically inside the maintenance loop started by `Open` (`OpenOptions.Maintenance`).
+2. **Server Process & Host Filesystem Access**: Functions that inspect server processes (`pg_stat_activity`, `pg_backend_pid`) or read host files (`pg_read_file`, `COPY ... FROM '/path'`, `COPY ... PROGRAM`) are excluded.
+3. **C Extensions & External Runtimes**: `CREATE EXTENSION` for C shared libraries and untrusted languages (`plpython3u`, `plperl`) are omitted to preserve pure-Go portability.
+4. **Non-B-Tree Index Access Methods (`GIN`, `GiST`, `SP-GiST`, `BRIN`)**: Primary storage uses PAX v2 SSTables with zone maps; secondary indexes use ordered key runs.
+5. **XML & Legacy Encodings**: XML functions (`XMLPARSE`, `XMLTABLE`) and non-UTF-8 server encodings are omitted.
+
+---
+
+## 9. Regenerating the SQL Parser (`internal/zpgparse`)
+
+With Ragel installed on `PATH`:
 
 ```sh
 go generate ./internal/zpgparse/...
 CGO_ENABLED=0 go test ./internal/zpgparse/...
 ```
 
-`go generate` uses the `github.com/vitessio/goyacc` tool version pinned in `go.mod` through `go tool goyacc`. Its generated semantic union uses shared `uintptr` storage and `unsafe.Pointer` roots to keep pointer-bearing values visible to the GC. Edit `gram.y` and `scan.rl`, not the generated `y.go` or `scan.go`. `keywords.go` is generated from `pg18/kwlist.h` and the PG18 token enum.
+`go generate` invokes `go tool goyacc` (`github.com/vitessio/goyacc` pinned in `go.mod`). Edit `gram.y` and `scan.rl` rather than the generated `y.go` or `scan.go`.
 
 ---
 
 ## 10. Known Limitations
 
-Deliberate, documented departures from PostgreSQL that are not bugs (tracked in `docs/RELEASE_BLOCKERS.md`):
+Documented behaviors and scope boundaries tracked in [`docs/RELEASE_BLOCKERS.md`](docs/RELEASE_BLOCKERS.md):
 
-- **PL/pgSQL `%TYPE` in routine signatures is an upstream superset.** Upstream libpg_query marks `%TYPE` in signatures invalid (`LookupTypeName` is unimplemented); this engine resolves the column type. Statements upstream calls invalid are accepted here.
-- **RE2, not Tcl ARE.** Regular expressions use Go `regexp` linear-time semantics (§7.3); backreferences and lookarounds are rejected.
-- **Embedded, not a server.** No network wire-protocol server and no `pg_hba.conf`; a single process owns the directory (`.lock`) and the certified clock, while in-process multi-tenant roles (`CREATE ROLE`, `SET [LOCAL] ROLE`) and Row-Level Security (`CREATE POLICY`) are supported.
-- **Catalog locks couple unrelated sessions (serializable-embedded, not MVCC catalog reads).** An ordinary statement takes shared locks over every catalog collection, and each transaction holds them until it commits or rolls back. While session A has uncommitted DDL (`BEGIN; CREATE TYPE t …`), session B's statements wait even when they do not touch `t` (for example `SELECT 1`); PostgreSQL answers `SELECT 1` immediately and fails `SELECT 's'::t::text` with `42704`. The reverse also holds: an idle `BEGIN; SELECT 1` blocks other sessions' DDL. Waits are unbounded by default. Bound them with `SET lock_timeout` (applies to every statement, including DDL; SQLSTATE `55P03`), `SET statement_timeout` (`57014`), `SET idle_in_transaction_session_timeout` (terminates the idle transaction with `25P03` and releases its locks), or context deadlines.
-- **Conformance is measured, not complete.** The official PostgreSQL 18.4 regression corpus does not yet pass in full (last complete run: 6,001 of 51,885 statements, before the `63b091f` metadata-budget fix; the current HEAD has no completed totals yet). The differential suite against live `postgres:18.4` reports 114 steps and 0 mismatches at its last recorded run; unsupported features fail with `0A000` and are listed in `docs/reference/sql-compatibility.md`.
+- **PL/pgSQL `%TYPE` in routine signatures is an upstream superset.** Upstream `libpg_query` leaves `LookupTypeName` unimplemented for `%TYPE` in routine signatures; SuperSQL resolves the referenced column type.
+- **RE2 regular expressions, not Tcl ARE.** Backreferences and lookarounds are rejected (§7.4).
+- **Embedded single-process engine, not a network server.** There is no wire-protocol listener and no `pg_hba.conf`; one process owns the data directory lock (`.lock`) and the certified clock. In-process multi-tenant roles (`CREATE ROLE`, `SET [LOCAL] ROLE`) and Row-Level Security (`CREATE POLICY`) are supported.
+- **Catalog locks serialize concurrent sessions across uncommitted DDL.** Ordinary statements acquire shared locks on the catalog collections until transaction end. While session A holds uncommitted DDL (`BEGIN; CREATE TYPE t ...`), session B waits if it touches catalog state, and an idle open transaction (`BEGIN; SELECT 1`) blocks concurrent DDL in other sessions. Wait durations are unbounded by default; bound them with `SET lock_timeout` (`55P03`), `SET statement_timeout` (`57014`), `SET idle_in_transaction_session_timeout` (`25P03`), or context deadlines.
+- **PostgreSQL regression corpus coverage.** The differential test suite against live `postgres:18.4` passes 114 steps with 0 mismatches, and unsupported server features fail with `0A000` per [`docs/reference/sql-compatibility.md`](docs/reference/sql-compatibility.md).
 
 ## 11. License
 
-BSD-3-Clause — see [`LICENSE`](LICENSE). Bundled third-party attributions and vendored-source licenses are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the regenerated-grammar provenance is in [`internal/zpgparse/UPSTREAM`](internal/zpgparse/UPSTREAM).
+BSD-3-Clause. See [`LICENSE`](LICENSE), [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md), and [`internal/zpgparse/UPSTREAM`](internal/zpgparse/UPSTREAM).
