@@ -13,6 +13,7 @@ import (
 )
 
 type Backend struct {
+	commitMu           sync.Mutex
 	mu                 sync.Mutex
 	directory          *databaseDirectory
 	runs               *runSet
@@ -265,6 +266,8 @@ func (backend *Backend) Close() error {
 
 	backend.maintenanceWG.Wait()
 
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
 	var stateErr error
 	if backend.stateDirty && !backend.metadataUncertain && backend.pending == nil && backend.runs != nil && backend.directory != nil && backend.state.Generation < ^uint64(0) {

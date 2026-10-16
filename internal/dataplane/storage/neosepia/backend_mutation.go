@@ -11,45 +11,64 @@ import (
 )
 
 func (backend *Backend) ApplyMutations(ctx context.Context, batch storage.MutationBatch) (storage.ApplyResult, error) {
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
-	defer backend.mu.Unlock()
 	if backend.closed {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, storage.ErrClosed
 	}
 	validated, err := validateMutationBatch(ctx, batch)
 	if err != nil {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, err
 	}
 	id := recoveryTxnID(batch.TxID)
 	if previous, found := backend.transactions.Get(id); found {
+		backend.mu.Unlock()
 		if previous.Identity != validated.identity {
 			return storage.ApplyResult{}, storage.ErrTxnIDReused
 		}
 		return previous.Result, nil
 	}
 	if backend.pending != nil {
-		if backend.pending.decision.TxID == batch.TxID && backend.pending.decision.Identity != validated.identity {
+		same := backend.pending.decision.TxID == batch.TxID && backend.pending.decision.Identity != validated.identity
+		backend.mu.Unlock()
+		if same {
 			return storage.ApplyResult{}, storage.ErrTxnIDReused
 		}
 		return storage.ApplyResult{}, storage.ErrCommitIndeterminate
 	}
 	if backend.metadataUncertain {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, storage.ErrCommitIndeterminate
 	}
 	if batch.CommitTS <= backend.closedTimestamp() || backend.frontier.LogPosition == math.MaxUint64 {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, storage.ErrInvalidMutation
 	}
 	active := backend.state.Scales[len(backend.state.Scales)-1]
 	if batch.Epoch.LeapHistory != active.Scale.LeapHistoryID || batch.Epoch.Assurance == ([16]byte{}) || batch.Epoch.Config == ([32]byte{}) {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, clock.ErrClockEpochChanged
 	}
 	position := backend.frontier.LogPosition + 1
 	result := storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: batch.CommitTS, ChecksumCRC: batch.ChecksumCRC, LogPosition: position}
 	transactions, _, err := backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, backend.limits.IdentityBytes-backend.transactions.NodeBytes())
 	if err != nil {
+		backend.mu.Unlock()
 		return storage.ApplyResult{}, err
 	}
-	submitted, err := commitMutationRuns(ctx, backend.directory, backend.runs, position, validated, backend.limits.preparation(), backend.limits.WALBytes, backend.limits.PublicationBytes, backend.commitFault)
+	directory := backend.directory
+	runs := backend.runs
+	preparation := backend.limits.preparation()
+	walBytes := backend.limits.WALBytes
+	publicationBytes := backend.limits.PublicationBytes
+	commitFault := backend.commitFault
+	backend.mu.Unlock()
+	submitted, err := commitMutationRuns(ctx, directory, runs, position, validated, preparation, walBytes, publicationBytes, commitFault)
+	backend.mu.Lock()
+	defer backend.mu.Unlock()
 	if err != nil && !errors.Is(err, storage.ErrCommitIndeterminate) {
 		return storage.ApplyResult{}, err
 	}
@@ -89,6 +108,8 @@ func (backend *Backend) publishCommit(ctx context.Context, result storage.ApplyR
 }
 
 func (backend *Backend) ResolveCommit(ctx context.Context, id model.TxnID) (storage.CommitResolution, error) {
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
 	if backend.closed {

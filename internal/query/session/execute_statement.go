@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -35,6 +37,7 @@ type statementExecution struct {
 	bindingDependencies []txn.ReadDependency
 	command             func(context.Context) (*Prepared, error)
 	nonAtomic           bool
+	readOnlyHint        bool
 }
 
 func (execution statementExecution) valid() bool {
@@ -283,16 +286,98 @@ func (transactions *Transactions) RunStatement(ctx context.Context, statement *z
 		}
 	}
 	nonAtomic := statement != nil && statement.Stmt != nil && statement.Stmt.GetCallStmt() != nil
+	readOnlyHint := statement != nil && isReadOnlyAutocommitSelect(statement.Stmt)
 	execution := statementExecution{
 		bind: bindStatement, prepareBound: planBound,
 		bindingDependencies: catalogReadDependencies(options.Execution.Catalog, options.Execution.Dependencies),
 		nonAtomic:           nonAtomic,
+		readOnlyHint:        readOnlyHint,
 	}
 	result, execErr := transactions.runExecution(ctx, execution, options.Execution, consume)
 	if statement != nil && statement.Stmt != nil && statement.Stmt.GetCopyStmt() != nil {
 		result.Tag = "COPY"
 	}
 	return result, execErr
+}
+
+func isReadOnlyAutocommitSelect(root *zpgparse.Node) bool {
+	if root == nil {
+		return false
+	}
+	selectStmt := root.GetSelectStmt()
+	if selectStmt == nil || selectStmt.IntoClause != nil || len(selectStmt.LockingClause) > 0 {
+		return false
+	}
+	pure := true
+	var walk func(protoreflect.Message)
+	walk = func(message protoreflect.Message) {
+		if !pure || !message.IsValid() {
+			return
+		}
+		if node, ok := message.Interface().(*zpgparse.Node); ok && node != nil {
+			switch inner := node.Node.(type) {
+			case *zpgparse.Node_InsertStmt, *zpgparse.Node_UpdateStmt, *zpgparse.Node_DeleteStmt, *zpgparse.Node_MergeStmt, *zpgparse.Node_LockingClause:
+				pure = false
+				return
+			case *zpgparse.Node_FuncCall:
+				if inner.FuncCall == nil || !isReadOnlyFunctionCall(inner.FuncCall) {
+					pure = false
+					return
+				}
+			}
+		}
+		message.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+			if !pure {
+				return false
+			}
+			switch {
+			case field.IsList():
+				list := value.List()
+				for i := 0; i < list.Len() && pure; i++ {
+					if field.Kind() == protoreflect.MessageKind {
+						walk(list.Get(i).Message())
+					}
+				}
+			case field.Kind() == protoreflect.MessageKind:
+				walk(value.Message())
+			}
+			return pure
+		})
+	}
+	walk(root.ProtoReflect())
+	return pure
+}
+
+func isReadOnlyFunctionCall(call *zpgparse.FuncCall) bool {
+	if call == nil || len(call.Funcname) == 0 || len(call.Funcname) > 2 {
+		return false
+	}
+	if len(call.Funcname) == 2 {
+		schemaNode := call.Funcname[0].GetString_()
+		if schemaNode == nil || !strings.EqualFold(schemaNode.Sval, "pg_catalog") {
+			return false
+		}
+	}
+	nameNode := call.Funcname[len(call.Funcname)-1].GetString_()
+	if nameNode == nil {
+		return false
+	}
+	switch strings.ToLower(nameNode.Sval) {
+	case "count", "sum", "avg", "min", "max", "coalesce", "nullif", "greatest", "least",
+		"lower", "upper", "length", "char_length", "character_length", "octet_length",
+		"substr", "substring", "trim", "btrim", "ltrim", "rtrim", "replace", "concat", "concat_ws",
+		"abs", "round", "trunc", "floor", "ceil", "ceiling", "mod", "power", "sqrt", "sign",
+		"now", "current_timestamp", "statement_timestamp", "transaction_timestamp", "clock_timestamp",
+		"current_date", "current_time", "localtime", "localtimestamp", "extract", "date_part", "date_trunc",
+		"current_setting", "current_user", "session_user", "current_role", "user",
+		"current_schema", "current_schemas", "current_database", "pg_backend_pid",
+		"row_number", "rank", "dense_rank", "ntile", "lag", "lead", "first_value", "last_value", "nth_value",
+		"string_agg", "array_agg", "bool_and", "bool_or", "every", "json_agg", "jsonb_agg",
+		"generate_series", "unnest", "array_length", "cardinality":
+		return true
+	default:
+		return false
+	}
 }
 func normalizeSelectInto(statement *zpgparse.RawStmt) *zpgparse.RawStmt {
 	if statement == nil || statement.Stmt == nil {

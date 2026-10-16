@@ -79,6 +79,21 @@ func TestTextAndCSVPreserveNullEmptyAndEscapedRecords(t *testing.T) {
 	}
 }
 
+// Text input that ends without the \. terminator ends cleanly: the final
+// record is yielded and the next call reports end of stream, not io.EOF.
+func TestTextEndOfInputWithoutTerminator(t *testing.T) {
+	columns := []Column{{Name: "v", Layout: copyTestText, Nullable: true}}
+	for _, input := range []string{"one\n", "one"} {
+		iterator := copyTestSource(t, bytes.NewBufferString(input), columns, Options{Format: Text, Delimiter: '\t', Null: `\N`}, nil)
+		if row := copyTestNext(t, iterator); row[0].StrVal != "one" {
+			t.Fatalf("%q: row = %#v", input, row)
+		}
+		if _, ok, err := iterator.Next(t.Context()); ok || err != nil {
+			t.Fatalf("%q: after last record ok=%v err=%v, want end of stream", input, ok, err)
+		}
+	}
+}
+
 func TestDefaultMarkerAndIgnoredConversionClass(t *testing.T) {
 	columns := []Column{{Name: "v", Layout: copyTestInt4, Nullable: true}}
 	var diagnostics []Diagnostic

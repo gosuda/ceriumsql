@@ -44,11 +44,12 @@ type Manager struct {
 	backend   storage.Backend
 	authority *FenceAuthority
 	sequencer *commitSequencer
-	frontier  RecoveredState
-	pending   *managerCommit
+	frontier        RecoveredState
+	pending         *managerCommit
+	pendingInFlight bool
 	// catalogVersion counts published commits that rewrote catalog rows. It is
-	// monotonic for the life of the manager and is read under the sequencer gate
-	// together with the snapshot it identifies.
+	// monotonic for the life of the manager and is read under manager.mu
+	// together with the snapshot frontier it identifies.
 	catalogVersion        uint64
 	historicalOnly        bool
 	closed                bool
@@ -255,6 +256,48 @@ func (manager *Manager) openStrongSnapshot(ctx context.Context, overlay storage.
 		return openedCatalogSnapshot{}, err
 	}
 	return opened, nil
+}
+
+func (manager *Manager) openTransactionSnapshot(ctx context.Context, overlay storage.OverlayView, overlayVersion uint64) (openedCatalogSnapshot, error) {
+	operation, finish, err := manager.operation(ctx)
+	if err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	defer finish()
+	if manager.historicalOnly {
+		return openedCatalogSnapshot{}, clock.ErrClockUnavailable
+	}
+	reading, err := manager.sequencer.provider.Read(operation)
+	if err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	if err := validateCertifiedReading(reading, manager.sequencer.history); err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	manager.mu.Lock()
+	state := manager.frontier
+	catalogVersion := manager.catalogVersion
+	unresolved := manager.pending != nil && !manager.pendingInFlight
+	manager.mu.Unlock()
+	if unresolved {
+		return openedCatalogSnapshot{}, storage.ErrCommitIndeterminate
+	}
+	if state.ClosedTS == 0 {
+		return manager.openStrongSnapshot(ctx, overlay, overlayVersion)
+	}
+	fence, err := manager.authority.Issue(operation, state.ClosedTS, state.LogPosition, state.Epoch)
+	if err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	reader, err := manager.backend.OpenSnapshot(operation, storage.SnapshotSpec{Timestamp: state.ClosedTS, Fence: fence, Overlay: overlay})
+	if err != nil {
+		return openedCatalogSnapshot{}, err
+	}
+	return openedCatalogSnapshot{
+		reader:    reader,
+		timestamp: state.ClosedTS,
+		identity:  CatalogReadIdentity{Live: true, Version: catalogVersion, Overlay: overlayVersion},
+	}, nil
 }
 
 func (manager *Manager) HistoricalSnapshot(ctx context.Context, timestamp model.Timestamp) (storage.SnapshotReader, error) {

@@ -273,6 +273,38 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 	return plan, nil
 }
 
+// NegotiateScan negotiates scan capabilities against the view's underlying
+// snapshot reader and immediately releases the backend plan binding so it
+// cannot be used to open a scan cursor without declared dependency coverage.
+func (view *transactionView) NegotiateScan(ctx context.Context, request storage.PushdownRequest) (storage.PushdownPlan, error) {
+	view.mu.Lock()
+	defer view.mu.Unlock()
+	if view.closed.Load() {
+		return storage.PushdownPlan{}, storage.ErrClosed
+	}
+	operation, finish := linkedTransactionContext(ctx, view.life)
+	defer finish()
+	if err := context.Cause(operation); err != nil {
+		return storage.PushdownPlan{}, transactionError(err)
+	}
+	if err := request.Validate(operation); err != nil {
+		return storage.PushdownPlan{}, err
+	}
+	available := view.transaction.viewSpace.available()
+	owned, _, err := storage.CopyPushdownRequest(operation, request, available/3)
+	if err != nil {
+		return storage.PushdownPlan{}, errors.Join(errTransactionBudget, err)
+	}
+	plan, err := view.reader.PlanScan(operation, owned)
+	if err == nil || plan.Binding != ([32]byte{}) {
+		err = errors.Join(err, view.reader.ReleasePlan(plan))
+	}
+	if err != nil {
+		return storage.PushdownPlan{}, transactionError(err)
+	}
+	return plan, nil
+}
+
 func (view *transactionView) admittedEncodedSpans(ctx context.Context, request storage.PushdownRequest) ([]storage.EncodedKeySpan, error) {
 	unit := uint64(unsafe.Sizeof(storage.EncodedKeySpan{}))
 	available := view.transaction.viewSpace.remaining(view.used)

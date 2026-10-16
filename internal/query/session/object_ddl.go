@@ -18,15 +18,19 @@ import (
 )
 
 type ObjectCommandOptions struct {
-	Binding        bind.CreateDeclarationOptions
-	Dependencies   []txn.ReadDependency
-	Columns        ColumnExpressionOptions
-	Indexes        IndexExpressionOptions
-	Limits         schema.IndexLimits
-	PolicyBytes    uint64
-	MaxDescriptors uint32
-	Constraints    *schema.IndexPolicyProvider
-	populate       func(context.Context, *bind.BoundObjectCommand, *DeclarationResult) (uint64, error)
+	Binding          bind.CreateDeclarationOptions
+	Dependencies     []txn.ReadDependency
+	Columns          ColumnExpressionOptions
+	Indexes          IndexExpressionOptions
+	Limits           schema.IndexLimits
+	PolicyBytes      uint64
+	MaxDescriptors   uint32
+	Constraints      *schema.IndexPolicyProvider
+	// RewriteQuery rewrites the source query that populates a CREATE TABLE AS
+	// or REFRESH MATERIALIZED VIEW target. The target is the relation this
+	// command declares or refreshes, so only the source is offered.
+	RewriteQuery     func(context.Context, *zpgparse.RawStmt) (*zpgparse.RawStmt, error)
+	populate         func(context.Context, *bind.BoundObjectCommand, *DeclarationResult) (uint64, error)
 }
 
 type ObjectCommandResult struct {
@@ -487,6 +491,14 @@ func (transactions *Transactions) populateObjectCommand(ctx context.Context, bou
 	target, statement, err := objectPopulationStatement(ctx, bound, node, invocation.Execution.ObjectDDL.Binding.Descriptors)
 	if err != nil {
 		return 0, err
+	}
+	if invocation.Execution.ObjectDDL != nil && invocation.Execution.ObjectDDL.RewriteQuery != nil {
+		insert := statement.Stmt.GetInsertStmt()
+		rewritten, err := invocation.Execution.ObjectDDL.RewriteQuery(ctx, &zpgparse.RawStmt{Stmt: insert.SelectStmt})
+		if err != nil {
+			return 0, err
+		}
+		insert.SelectStmt = rewritten.Stmt
 	}
 	// The population insert writes a relation this statement created, which the
 	// committed catalog has not published yet. Admission already admitted that

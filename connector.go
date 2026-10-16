@@ -132,10 +132,8 @@ func (scope *sessionScope) rewriteCompatIsolation(parsed *zpgparse.ExtendedParse
 	}
 	clonedStmts := slices.Clone(parsed.ParseResult.Stmts)
 	clonedStmts[index] = clonedRaw
-	clonedPR := *parsed.ParseResult
-	clonedPR.Stmts = clonedStmts
 	clonedExtended := *parsed
-	clonedExtended.ParseResult = &clonedPR
+	clonedExtended.ParseResult = &zpgparse.ParseResult{Version: parsed.ParseResult.Version, Stmts: clonedStmts}
 	return &clonedExtended
 }
 

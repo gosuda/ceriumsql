@@ -9,9 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	goruntime "runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/gosuda/supersql-alpha/clock"
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -67,8 +71,8 @@ const (
 )
 
 const (
-	nativeMaxOperations   = 16
-	nativeMaxTransactions = 16
+	nativeMaxOperations   = 64
+	nativeMaxTransactions = 64
 	nativeSpoolDirectory  = "tmp"
 	nativeFenceSecretFile = "fence.secret"
 	nativeFenceSecretSize = 32
@@ -128,6 +132,19 @@ type OpenOptions struct {
 	// readiness: no writes and no latest reads are accepted, only retained
 	// historical snapshots are served. The clock may be unsynchronized.
 	HistoricalReadOnly bool
+	// Parallelism sets the execution worker pool concurrency. Zero or negative
+	// selects runtime.GOMAXPROCS(0).
+	Parallelism int
+	// MemoryBudgetBytes overrides the shared query memory budget (default 256 MiB).
+	MemoryBudgetBytes uint64
+	// TransactionMemoryBytes overrides the per-transaction in-memory staging limit (default 8 MiB).
+	TransactionMemoryBytes uint64
+	// TransactionSpillBytes overrides the per-transaction spill limit (default 32 MiB).
+	TransactionSpillBytes uint64
+	// MaxTransactions overrides the maximum concurrent active transactions (default 64).
+	MaxTransactions int
+	// MaxOperations overrides the maximum concurrent snapshot/read operations (default 64).
+	MaxOperations int
 }
 
 // Column describes one result column of an executed statement.
@@ -171,6 +188,7 @@ type Catalog struct {
 	facade      *session.SequenceSession
 	settings    *session.Settings
 	txns        *session.Transactions
+	embedded    *sessionScope
 	policies    *schema.IndexPolicyProvider
 	lifecycle   *schema.IndexLifecycle
 	protections *schema.JobProtections
@@ -190,6 +208,13 @@ type Catalog struct {
 	readOnly      bool
 	rls           *rlsManager
 	sessionSeq    atomic.Uint64
+
+	parallelism            int
+	memoryBudgetBytes      uint64
+	transactionMemoryBytes uint64
+	transactionSpillBytes  uint64
+	maxTransactions        int
+	maxOperations          int
 
 	workerCtx    context.Context
 	workerStop   context.CancelFunc
@@ -256,10 +281,16 @@ func Open(ctx context.Context, options OpenOptions) (*Catalog, error) {
 	}
 	database := &Catalog{
 		directory: options.Directory, clock: options.Clock, keys: keys, authority: authority, backend: backend,
-		limits:      model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 1024, MaxDepth: 64},
-		spill:       filepath.Join(options.Directory, nativeSpoolDirectory),
-		readOnly:    options.HistoricalReadOnly,
-		maintenance: maintenance,
+		limits:                 model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 1024, MaxDepth: 64},
+		spill:                  filepath.Join(options.Directory, nativeSpoolDirectory),
+		readOnly:               options.HistoricalReadOnly,
+		maintenance:            maintenance,
+		parallelism:            options.Parallelism,
+		memoryBudgetBytes:      options.MemoryBudgetBytes,
+		transactionMemoryBytes: options.TransactionMemoryBytes,
+		transactionSpillBytes:  options.TransactionSpillBytes,
+		maxTransactions:        options.MaxTransactions,
+		maxOperations:          options.MaxOperations,
 	}
 	database.workerCtx, database.workerStop = context.WithCancel(context.Background())
 	database.schedulerErr = make(chan error, 1)
@@ -289,7 +320,7 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if err := os.MkdirAll(database.spill, 0o700); err != nil {
 		return err
 	}
-	rls, err := newRLSManager(database.spill)
+	rls, err := newRLSManager(database.directory, database.spill)
 	if err != nil {
 		return err
 	}
@@ -298,13 +329,21 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	maxOps := database.maxOperations
+	if maxOps <= 0 {
+		maxOps = nativeMaxOperations
+	}
+	maxTxns := database.maxTransactions
+	if maxTxns <= 0 {
+		maxTxns = nativeMaxTransactions
+	}
 	database.manager, err = txn.NewManager(ctx, txn.ManagerConfig{
 		Backend: database.backend, Clock: database.clock, Authority: database.authority,
 		Recovered: txn.RecoveredState{
 			LogPosition: state.LogPosition, CommitTS: state.CommitTS, ClosedTS: state.ClosedTS,
 			HistoryFloor: state.HistoryFloor, Epoch: state.Epoch, LeapHistory: state.Scale.LeapHistoryID,
 		},
-		MaxOperations: nativeMaxOperations, MaxTransactions: nativeMaxTransactions,
+		MaxOperations: maxOps, MaxTransactions: maxTxns,
 		HistoricalReadOnly: database.readOnly,
 	})
 	if err != nil {
@@ -450,6 +489,13 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if database.txns, err = session.NewTransactions(ctx, database.sessionConfig(database.settings, 1)); err != nil {
 		return err
 	}
+	database.embedded = &sessionScope{
+		database:      database,
+		settings:      database.settings,
+		txns:          database.txns,
+		id:            1,
+		preparedStmts: make(map[string]*zpgparse.PrepareStmt),
+	}
 	if !database.readOnly {
 		go func() {
 			// The scheduler's execution error is collected by Close before the
@@ -459,6 +505,9 @@ func (database *Catalog) compose(ctx context.Context) error {
 		}()
 	}
 	if err := database.openCatalog(ctx); err != nil {
+		return err
+	}
+	if err := database.loadRLSMetadata(ctx); err != nil {
 		return err
 	}
 	if database.readOnly {
@@ -644,12 +693,22 @@ func (database *Catalog) bootstrapStores(ctx context.Context, options txn.Transa
 // prepareWorkers creates the shared worker pool and memory budget. Each
 // statement still owns its own query account.
 func (database *Catalog) prepareWorkers() error {
-	pool, err := runtime.NewPool(runtime.PoolConfig{Parallelism: 1, QueueCapacity: 2, MaxGroups: 16})
+	parallelism := database.parallelism
+	if parallelism <= 0 {
+		parallelism = max(1, goruntime.GOMAXPROCS(0))
+	}
+	queueCapacity := max(2, parallelism*2)
+	maxGroups := max(16, parallelism*4)
+	pool, err := runtime.NewPool(runtime.PoolConfig{Parallelism: parallelism, QueueCapacity: queueCapacity, MaxGroups: maxGroups})
 	if err != nil {
 		return err
 	}
 	database.pool = pool
-	if database.budget, err = runtime.NewBudget(256<<20, 4096); err != nil {
+	budgetBytes := database.memoryBudgetBytes
+	if budgetBytes == 0 {
+		budgetBytes = 256 << 20
+	}
+	if database.budget, err = runtime.NewBudget(int64(budgetBytes), 4096); err != nil {
 		return err
 	}
 	return nil
@@ -658,9 +717,17 @@ func (database *Catalog) prepareWorkers() error {
 // transactionOptions is the single session transaction configuration. Resolver
 // is filled in by compose once the index policy provider exists.
 func (database *Catalog) transactionOptions() txn.TransactionOptions {
+	memBytes := database.transactionMemoryBytes
+	if memBytes == 0 {
+		memBytes = 8 << 20
+	}
+	spillBytes := database.transactionSpillBytes
+	if spillBytes == 0 {
+		spillBytes = 32 << 20
+	}
 	return txn.TransactionOptions{
 		Mode: txn.ReadWrite, KeyEncoder: database.keys,
-		MemoryBytes: 8 << 20, SpillBytes: 32 << 20, SpillDirectory: database.spill, MaxViews: 16,
+		MemoryBytes: memBytes, SpillBytes: spillBytes, SpillDirectory: database.spill, MaxViews: 16,
 	}
 }
 
@@ -679,10 +746,54 @@ func (database *Catalog) resolvedTransactionOptions() txn.TransactionOptions {
 // prepared statements, cursors, advisory locks, temporary relations) never
 // crosses connections.
 type sessionScope struct {
-	database *Catalog
-	settings *session.Settings
-	txns     *session.Transactions
-	id       uint64
+	database      *Catalog
+	settings      *session.Settings
+	txns          *session.Transactions
+	id            uint64
+	rlsTouched    atomic.Bool
+	preparedMu    sync.Mutex
+	preparedStmts map[string]*zpgparse.PrepareStmt
+}
+
+func (scope *sessionScope) savePreparedStmt(prep *zpgparse.PrepareStmt) {
+	if scope == nil || prep == nil || prep.Name == "" {
+		return
+	}
+	scope.preparedMu.Lock()
+	if scope.preparedStmts == nil {
+		scope.preparedStmts = make(map[string]*zpgparse.PrepareStmt)
+	}
+	scope.preparedStmts[strings.ToLower(prep.Name)] = proto.Clone(prep).(*zpgparse.PrepareStmt)
+	scope.preparedMu.Unlock()
+}
+
+func (scope *sessionScope) getPreparedStmt(name string) *zpgparse.PrepareStmt {
+	if scope == nil || name == "" {
+		return nil
+	}
+	scope.preparedMu.Lock()
+	defer scope.preparedMu.Unlock()
+	if scope.preparedStmts == nil {
+		return nil
+	}
+	prep := scope.preparedStmts[strings.ToLower(name)]
+	if prep == nil {
+		return nil
+	}
+	return proto.Clone(prep).(*zpgparse.PrepareStmt)
+}
+
+func (scope *sessionScope) deletePreparedStmt(name string, all bool) {
+	if scope == nil {
+		return
+	}
+	scope.preparedMu.Lock()
+	defer scope.preparedMu.Unlock()
+	if all || name == "" {
+		clear(scope.preparedStmts)
+		return
+	}
+	delete(scope.preparedStmts, strings.ToLower(name))
 }
 
 func (database *Catalog) settingsOptions() session.SettingsOptions {
@@ -698,6 +809,9 @@ func (database *Catalog) settingsOptions() session.SettingsOptions {
 // embeddedScope is the session that owns Exec and internal bookkeeping
 // transactions. Its advisory session ID is reserved as 1.
 func (database *Catalog) embeddedScope() *sessionScope {
+	if database.embedded != nil {
+		return database.embedded
+	}
 	return &sessionScope{database: database, settings: database.settings, txns: database.txns, id: 1}
 }
 
@@ -731,7 +845,13 @@ func (database *Catalog) newSession(ctx context.Context) (_ *sessionScope, err e
 	if err != nil {
 		return nil, err
 	}
-	return &sessionScope{database: database, settings: settings, txns: txns, id: id}, nil
+	return &sessionScope{
+		database:      database,
+		settings:      settings,
+		txns:          txns,
+		id:            id,
+		preparedStmts: make(map[string]*zpgparse.PrepareStmt),
+	}, nil
 }
 
 func (scope *sessionScope) close() error {
@@ -902,7 +1022,7 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 		// implicit latest reads and every write are rejected before planning.
 		return Outcome{}, &model.Error{Code: "0A000", Message: "historical read-only database requires AS OF SYSTEM TIME"}
 	}
-	if rlsOutcome, handled, rlsErr := database.tryExecRLSCommand(ctx, scope, statement, stream); handled {
+	if rlsOutcome, handled, rlsErr := database.tryExecRLSCommand(ctx, scope, statement, stream, streams); handled {
 		return rlsOutcome, rlsErr
 	}
 	preDDLTables := database.capturePreDDLRLSTables(ctx, scope, statement)
@@ -911,6 +1031,24 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 	if err != nil {
 		return Outcome{}, err
 	}
+	outcome, err := database.runStatementCore(ctx, scope, parsed, index, statement, rlsCheck, preDDLTables, parameters, maxRows, stream, streams)
+	if statement != nil && statement.Stmt != nil && statement.Stmt.GetTransactionStmt() != nil && !scope.txns.Active() && scope.rlsTouched.Swap(false) {
+		database.rls.pendingTx.Store(false)
+		_ = database.syncCommittedRLSState(ctx)
+	}
+	return outcome, err
+}
+
+func (database *Catalog) runRawStatement(ctx context.Context, scope *sessionScope, statement *zpgparse.RawStmt, parameters []expr.ParameterValue, maxRows int, stream rowStream, streams *qcopy.Streams) (Outcome, error) {
+	return database.runStatementCore(ctx, scope, nil, 0, statement, nil, nil, parameters, maxRows, stream, streams)
+}
+
+func (database *Catalog) runRawStatementWithRLSCheck(ctx context.Context, scope *sessionScope, statement *zpgparse.RawStmt, rlsCheck *rlsCheckPlan, parameters []expr.ParameterValue, maxRows int, stream rowStream, streams *qcopy.Streams) (Outcome, error) {
+	return database.runStatementCore(ctx, scope, nil, 0, statement, rlsCheck, nil, parameters, maxRows, stream, streams)
+}
+
+func (database *Catalog) runStatementCore(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, statement *zpgparse.RawStmt, rlsCheck *rlsCheckPlan, preDDLTables []string, parameters []expr.ParameterValue, maxRows int, stream rowStream, streams *qcopy.Streams) (_ Outcome, err error) {
+	builtins := scope.builtins()
 	query, err := runtime.NewQuery(ctx, database.pool, database.budget, runtime.OSFileSystem{}, runtime.QueryConfig{
 		WorkBytes: 128 << 20, OutputBytes: 16 << 20, SpillBytes: 1 << 30,
 		SpillMode: runtime.SpillEnabled, Directory: database.spill, MaxFiles: 8, MaxReaders: 8,
@@ -973,7 +1111,7 @@ func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope,
 		},
 	}, consume)
 	if err == nil && len(preDDLTables) > 0 {
-		err = database.afterDDLStatementForRLS(statement, preDDLTables)
+		err = database.afterDDLStatementForRLS(ctx, scope, statement, preDDLTables)
 	}
 	outcome.Tag, outcome.RowsAffected, outcome.Committed = result.Tag, result.RowsAffected, result.Commit.Committed
 	return outcome, err
@@ -1009,6 +1147,20 @@ func declaredParameterLayouts(parameters []expr.ParameterValue) []model.TypeLayo
 // execHistorical runs one relation-level AS OF SYSTEM TIME statement over a
 // retained fixed snapshot without a live transaction or fresh certification.
 func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, builtins builtin.ResolveOptions, parameters []expr.ParameterValue, maxRows int, stream rowStream) (_ Outcome, err error) {
+	if parsed != nil && parsed.ParseResult != nil && index >= 0 && index < len(parsed.ParseResult.Stmts) {
+		rewritten, _, rlsErr := database.rewriteStatementForRLS(ctx, scope, parsed.ParseResult.Stmts[index])
+		if rlsErr != nil {
+			return Outcome{}, rlsErr
+		}
+		if rewritten != parsed.ParseResult.Stmts[index] {
+			clonedStmts := make([]*zpgparse.RawStmt, len(parsed.ParseResult.Stmts))
+			copy(clonedStmts, parsed.ParseResult.Stmts)
+			clonedStmts[index] = rewritten
+			clonedParsed := *parsed
+			clonedParsed.ParseResult = &zpgparse.ParseResult{Version: parsed.ParseResult.Version, Stmts: clonedStmts}
+			parsed = &clonedParsed
+		}
+	}
 	historical, err := session.PrepareHistorical(ctx, parsed, index, parameters, session.HistoricalOptions{
 		Snapshots:  database.manager,
 		Catalog:    database.catalog,
@@ -1192,6 +1344,10 @@ func (scope *sessionScope) objectCommandOptions(builtins builtin.ResolveOptions)
 		PolicyBytes:    8 * metadata,
 		MaxDescriptors: 64,
 		Constraints:    database.policies,
+		RewriteQuery: func(ctx context.Context, raw *zpgparse.RawStmt) (*zpgparse.RawStmt, error) {
+			rewritten, _, err := database.rewriteStatementForRLS(ctx, scope, raw)
+			return rewritten, err
+		},
 	}
 }
 
@@ -1357,6 +1513,20 @@ func (scope *sessionScope) routineExecutionOptions(builtins builtin.ResolveOptio
 			Sequence: database.facade, CatalogRelations: database.native.Registry,
 			BaseFunctions: unresolvedFunctions{}, BaseBuiltin: builtins, BaseKeys: database.keys, PathBytes: 4096,
 		},
+		RewriteStatement: func(ctx context.Context, raw *zpgparse.RawStmt) (*zpgparse.RawStmt, func(context.Context, *columnar.Batch) error, bool, error) {
+			rewritten, checkPlan, err := database.rewriteStatementForRLS(ctx, scope, raw)
+			if err != nil {
+				return nil, nil, false, err
+			}
+			if checkPlan == nil {
+				return rewritten, nil, false, nil
+			}
+			tableName := checkPlan.tableName
+			hasUserReturning := checkPlan.hasUserReturning
+			return rewritten, func(batchCtx context.Context, batch *columnar.Batch) error {
+				return verifyRLSCheckBatch(batchCtx, batch, tableName)
+			}, hasUserReturning, nil
+		},
 	}
 }
 
@@ -1366,6 +1536,9 @@ func (scope *sessionScope) routineExecutionOptions(builtins builtin.ResolveOptio
 // a current catalog snapshot for binding. The returned cleanup releases that
 // snapshot after the statement finishes.
 func (database *Catalog) schemaCommandExecution(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, builtins builtin.ResolveOptions) (execution *session.SchemaCommandExecution, cleanup func() error, err error) {
+	if parsed == nil || parsed.ParseResult == nil || index < 0 || index >= len(parsed.ParseResult.Stmts) {
+		return nil, nil, nil
+	}
 	statement := parsed.ParseResult.Stmts[index]
 	if statement == nil || statement.Stmt == nil {
 		return nil, nil, nil

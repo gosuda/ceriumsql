@@ -314,6 +314,18 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	if !allowControl && routineTypedStatement(request.Statement) {
 		return executor.executeReenteredStatement(ctx, request)
 	}
+	var checkBatch func(context.Context, *columnar.Batch) error
+	hadReturning := true
+	if executor.options.RewriteStatement != nil {
+		var rewritten *zpgparse.RawStmt
+		rewritten, checkBatch, hadReturning, err = executor.options.RewriteStatement(ctx, request.Statement)
+		if err != nil {
+			return result, err
+		}
+		if rewritten != nil {
+			request.Statement = rewritten
+		}
+	}
 	parameterLayouts := make([]model.TypeLayout, len(request.Parameters))
 	for i := range request.Parameters {
 		parameterLayouts[i] = request.Parameters[i].Layout
@@ -449,6 +461,13 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	}
 	defer func() { err = errors.Join(err, portal.Close()) }()
 	columns := prepared.Columns()
+	if checkBatch != nil {
+		if !hadReturning {
+			columns = nil
+		} else if len(columns) > 0 {
+			columns = columns[:len(columns)-1]
+		}
+	}
 	result.Columns = make([]model.TypeLayout, len(columns))
 	result.ColumnNames = make([]string, len(columns))
 	for i := range columns {
@@ -462,6 +481,9 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	for {
 		remaining := request.MaxRows - len(result.Rows)
 		batchLimit := min(remaining+1, columnar.DefaultBatchSize)
+		if checkBatch != nil && !hadReturning {
+			batchLimit = columnar.DefaultBatchSize
+		}
 		batch := columnar.Batch{MaxRows: batchLimit}
 		nextErr := portal.Next(ctx, &batch)
 		if nextErr == io.EOF {
@@ -469,6 +491,14 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 		}
 		if nextErr != nil {
 			return result, nextErr
+		}
+		if checkBatch != nil {
+			if err := checkBatch(ctx, &batch); err != nil {
+				return result, err
+			}
+			if !hadReturning {
+				continue
+			}
 		}
 		for rowIndex := range batch.Rows() {
 			if len(result.Rows) >= request.MaxRows {

@@ -16,6 +16,12 @@ provider, because a live database holds fences certified by that provider.
 | Clock | clock.Clock | none; required | Clock is the certified time source borrowed by the database. |
 | Maintenance | MaintenanceConfig | - | Maintenance bounds the background reclamation loop Open starts. The zero value selects the defaults; Maintenance.Disabled stops the loop. |
 | HistoricalReadOnly | bool | false | HistoricalReadOnly opens the database without requiring fresh certified readiness: no writes and no latest reads are accepted, only retained historical snapshots are served. The clock may be unsynchronized. |
+| Parallelism | int | - | Parallelism sets the execution worker pool concurrency. Zero or negative selects runtime.GOMAXPROCS(0). |
+| MemoryBudgetBytes | uint64 | - | MemoryBudgetBytes overrides the shared query memory budget (default 256 MiB). |
+| TransactionMemoryBytes | uint64 | - | TransactionMemoryBytes overrides the per-transaction in-memory staging limit (default 8 MiB). |
+| TransactionSpillBytes | uint64 | - | TransactionSpillBytes overrides the per-transaction spill limit (default 32 MiB). |
+| MaxTransactions | int | - | MaxTransactions overrides the maximum concurrent active transactions (default 64). |
+| MaxOperations | int | - | MaxOperations overrides the maximum concurrent snapshot/read operations (default 64). |
 
 Open rejects an empty `Directory` with `ErrDirectoryRequired`, a nil or unavailable `Clock` with `ErrClockRequired`, and maps an incompatible directory layout to `*UpgradeRequired`. A nonzero `Compaction` replaces the whole backend envelope rather than merging field by field.
 
@@ -104,7 +110,7 @@ The root package fixes its own envelope when it opens a database; the table list
 | internal/query/session/catalog_access.go:112 | MaxBytes=budget.remaining MaxDepth=64 MaxItems=int(budget.remaining) |
 | internal/query/session/declaration.go:909 | MaxBytes=options.Limits.MetadataBytes MaxDepth=64 MaxItems=options.Limits.MaxColumns |
 | internal/query/session/native_catalog.go:452 | MaxBytes=1 << 16 MaxDepth=8 MaxItems=8 |
-| open.go:259 | MaxBytes=1 << 20 MaxDepth=64 MaxItems=1024 |
+| open.go:284 | MaxBytes=1 << 20 MaxDepth=64 MaxItems=1024 |
 
 ## `ir.Limits`
 
@@ -126,7 +132,7 @@ The root package's `Catalog.irLimits` supplies the default envelope for statemen
 | internal/query/exec/aggregate_project.go:69 | MaxBytes=p.env.Limits.MetadataBytes MaxDepth=512 MaxNodes=handles MaxOperands=handles MaxSlots=handles SourceBytes=math.MaxUint32 |
 | internal/query/exec/residual.go:108 | MaxBytes=limits.MaxBytes MaxDepth=uint32(limits.MaxDepth) MaxNodes=uint32(limits.MaxInstructions) MaxOperands=uint32(limits.MaxInstructions) MaxSlots=uint32(limits.MaxInstructions) SourceBytes=1 |
 | internal/query/session/setting_command.go:19 | MaxBytes=bytes MaxDepth=64 MaxNodes=4096 MaxOperands=4096 MaxSlots=4096 |
-| open.go:745 | MaxBytes=16 << 20 MaxDepth=100 MaxNodes=10000 MaxOperands=20000 MaxSlots=10000 SourceBytes=1 << 20 |
+| open.go:865 | MaxBytes=16 << 20 MaxDepth=100 MaxNodes=10000 MaxOperands=20000 MaxSlots=10000 SourceBytes=1 << 20 |
 
 ## `supersql.CopyOptions`
 

@@ -48,8 +48,9 @@ type TransactionConfig struct {
 }
 
 type TransactionStart struct {
-	Characteristics BeginOptions
-	Historical      model.Timestamp
+	Characteristics  BeginOptions
+	Historical       model.Timestamp
+	ImplicitReadOnly bool
 }
 
 type EndResult struct {
@@ -351,6 +352,17 @@ func (transactions *Transactions) Active() bool {
 	return transactions.active
 }
 
+// ActiveIn is Active for callers that may run inside one of this session's
+// own operations, such as statement rewrite callbacks during CREATE TABLE AS or
+// routine bodies. That operation holds the gate and waits on the callback, so
+// Active would deadlock there; the holder's state is read directly instead.
+func (transactions *Transactions) ActiveIn(ctx context.Context) bool {
+	if token, ok := ctx.Value(sessionTransactionKey{}).(*sessionTransactionOperation); ok && token.owner == transactions && token.active.Load() {
+		return transactions.active
+	}
+	return transactions.Active()
+}
+
 func (transactions *Transactions) Failed() bool {
 	transactions.gate <- struct{}{}
 	defer func() { <-transactions.gate }()
@@ -467,7 +479,7 @@ func (transactions *Transactions) begin(ctx context.Context, start TransactionSt
 		options.Resolver = temporaryMutationResolver{named: &transactions.named, base: options.Resolver}
 	}
 	options.Mode, options.Timestamp = txn.ReadWrite, 0
-	if staged.TransactionPolicy().ReadOnly {
+	if staged.TransactionPolicy().ReadOnly || start.ImplicitReadOnly {
 		options.Mode = txn.ReadOnly
 	}
 	if start.Historical > 0 {

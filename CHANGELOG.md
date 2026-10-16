@@ -140,6 +140,10 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
   check fires on an in-memory generation before any durable state write.
 - `SET lock_timeout` now bounds every plain statement, including DDL; DDL waiting on another session's catalog locks fails with `55P03` instead of waiting until the context ends.
 - The conformance corpus fixtures (`testdata/postgres`, `testdata/postgres184`, `internal/zpgparse/testdata`) are committed, and the `testdata/` ignore rules are gone from `.gitignore`.
+- `COPY … FROM STDIN` text input that ends without the `\.` terminator no longer drops the final record when the record count is odd: the source reported end of input as an `io.EOF` error, and the consumer discarded the pending row. A single-row `CopyFrom` now inserts its row.
+- `FETCH ALL` (and any fetch that reaches the end of a live cursor) no longer fails with `EOF` and aborts the transaction: the end sentinel was returned joined with close/seal results instead of as `io.EOF`.
+- User-defined function and procedure calls admit implicitly coercible arguments, as PostgreSQL does: `f(1)` resolves `f(bigint)`. An exact signature still outranks one that needs coercion; equally ranked candidates fail with `42725`.
+- `CREATE TABLE AS` / `REFRESH MATERIALIZED VIEW` under row-level security no longer deadlock the session (the RLS rewrite re-entered the session gate) or fail with `42P01` (the population target was rewritten as an RLS relation); only the source query is rewritten.
 
 ### Deprecated
 
@@ -152,4 +156,4 @@ engine (NeoSepia columnar storage + the certified-clock session stack).
 ### Known limitations
 
 See README "Known limitations" (`information_schema.sql_features`/`sql_parts`/`sql_sizing` return zero rows; `%TYPE` superset; RE2 regexp; embedded single-process).
-Catalog locks couple sessions: until a transaction ends, its catalog locks make other sessions' statements wait, so `SELECT 1` in one session waits behind uncommitted DDL in another. Bound the waits with `lock_timeout` (`55P03`), `statement_timeout` (`57014`) and `idle_in_transaction_session_timeout` (`25P03`); all default to 0. The official PostgreSQL 18.4 regression corpus does not yet pass in full; README "Known limitations" states the conformance status.
+Catalog locks couple sessions: until a transaction ends, its catalog locks make other sessions' transaction blocks and writes wait, so `BEGIN; SELECT 1` in one session waits behind uncommitted DDL in another; autocommit reads are snapshot reads and do not wait. Bound the waits with `lock_timeout` (`55P03`), `statement_timeout` (`57014`) and `idle_in_transaction_session_timeout` (`25P03`); all default to 0. The official PostgreSQL 18.4 regression corpus does not yet pass in full; README "Known limitations" states the conformance status.

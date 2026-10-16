@@ -307,6 +307,8 @@ func newCompactionFileID() (string, error) {
 }
 
 func (backend *Backend) captureMaintenance(ctx context.Context, requested *storage.ObjectRef, watermark model.Timestamp, retired []storage.ObjectRetirement) (_ maintenancePlan, err error) {
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
 	if backend.closed {
@@ -372,6 +374,8 @@ func (backend *Backend) captureMaintenance(ctx context.Context, requested *stora
 }
 
 func (backend *Backend) publishEmptyCollection(ctx context.Context, boundary model.Timestamp) error {
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
 	if boundary <= backend.state.HistoryFloor {
@@ -407,6 +411,8 @@ func (backend *Backend) maintenanceBoundary(ctx context.Context, point maintenan
 }
 
 func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenancePlan, compacted map[string]struct{}, replacements []preparedRun, fragments map[string]*sstFile, boundary model.Timestamp) (transferred bool, err error) {
+	backend.commitMu.Lock()
+	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
 	defer backend.mu.Unlock()
 	if backend.closed {

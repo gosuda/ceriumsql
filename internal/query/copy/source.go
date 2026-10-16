@@ -307,10 +307,12 @@ func (iterator *sourceIterator) readLine(ctx context.Context) ([]byte, bool, err
 		}
 		value, err := iterator.input.ReadByte()
 		if err != nil {
-			if err == io.EOF && len(line) != 0 {
-				return line, true, nil
+			if err != io.EOF {
+				return nil, false, err
 			}
-			return nil, false, err
+			// End of input without the \. terminator ends the stream; a
+			// partial final line without a newline is still a record.
+			return line, len(line) != 0, nil
 		}
 		if value == '\n' {
 			if len(line) != 0 && line[len(line)-1] == '\r' {

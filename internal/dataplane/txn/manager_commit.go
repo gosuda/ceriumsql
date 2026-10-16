@@ -82,9 +82,13 @@ func (manager *Manager) submit(ctx context.Context, batch storage.MutationBatch,
 		pending := &managerCommit{id: batch.TxID, epoch: epoch, expected: storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: timestamp, ChecksumCRC: checksum, LogPosition: position + 1}, catalog: catalogScope}
 		manager.mu.Lock()
 		manager.pending = pending
+		manager.pendingInFlight = true
 		manager.mu.Unlock()
 		outcome.State = storage.CommitUnknown
 		result, err := manager.backend.ApplyMutations(ctx, batch)
+		manager.mu.Lock()
+		manager.pendingInFlight = false
+		manager.mu.Unlock()
 		if err == nil {
 			if err := manager.publishResolved(pending, result); err != nil {
 				return err
@@ -165,6 +169,7 @@ func (manager *Manager) clearPending(pending *managerCommit) {
 	defer manager.mu.Unlock()
 	if manager.pending == pending {
 		manager.pending = nil
+		manager.pendingInFlight = false
 	}
 }
 
@@ -208,5 +213,6 @@ func (manager *Manager) publishResolved(pending *managerCommit, result storage.A
 		manager.catalogVersion++
 	}
 	manager.pending = nil
+	manager.pendingInFlight = false
 	return nil
 }

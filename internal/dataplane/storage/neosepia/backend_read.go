@@ -11,6 +11,13 @@ import (
 
 func (backend *Backend) OpenSnapshot(ctx context.Context, spec storage.SnapshotSpec) (storage.SnapshotReader, error) {
 	backend.mu.Lock()
+	needsCommitLock := !backend.closed && (spec.Fence.ClosedTS > backend.closedTimestamp() || backend.metadataUncertain || backend.state.Closed.ClosedTS == 0 || backend.stateFault != nil)
+	if needsCommitLock {
+		backend.mu.Unlock()
+		backend.commitMu.Lock()
+		defer backend.commitMu.Unlock()
+		backend.mu.Lock()
+	}
 	defer backend.mu.Unlock()
 	if err := backend.prepareRead(ctx, spec); err != nil {
 		return nil, err

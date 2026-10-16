@@ -134,6 +134,18 @@ func (executor *routineExecutor) executeReenteredStatement(ctx context.Context, 
 	if request.Statement.Stmt.GetTransactionStmt() != nil {
 		return result, settingError("2D000", "invalid transaction termination")
 	}
+	var checkBatch func(context.Context, *columnar.Batch) error
+	hadReturning := true
+	if executor.options.RewriteStatement != nil {
+		var rewritten *zpgparse.RawStmt
+		rewritten, checkBatch, hadReturning, err = executor.options.RewriteStatement(ctx, request.Statement)
+		if err != nil {
+			return result, err
+		}
+		if rewritten != nil {
+			request.Statement = rewritten
+		}
+	}
 	execution := executor.execution
 	execution.Dependencies = nil
 	execution.Routines = nil
@@ -184,6 +196,13 @@ func (executor *routineExecutor) executeReenteredStatement(ctx context.Context, 
 	used := uint64(0)
 	consume := func(ctx context.Context, prepared *Prepared, rows *Rows) error {
 		columns := prepared.Columns()
+		if checkBatch != nil {
+			if !hadReturning {
+				columns = nil
+			} else if len(columns) > 0 {
+				columns = columns[:len(columns)-1]
+			}
+		}
 		result.Columns = make([]model.TypeLayout, len(columns))
 		result.ColumnNames = make([]string, len(columns))
 		for i := range columns {
@@ -196,13 +215,25 @@ func (executor *routineExecutor) executeReenteredStatement(ctx context.Context, 
 		}
 		for {
 			remaining := request.MaxRows - len(result.Rows)
-			batch := columnar.Batch{MaxRows: min(remaining+1, columnar.DefaultBatchSize)}
+			batchLimit := min(remaining+1, columnar.DefaultBatchSize)
+			if checkBatch != nil && !hadReturning {
+				batchLimit = columnar.DefaultBatchSize
+			}
+			batch := columnar.Batch{MaxRows: batchLimit}
 			nextErr := rows.Next(ctx, &batch)
 			if nextErr == io.EOF {
 				return nil
 			}
 			if nextErr != nil {
 				return nextErr
+			}
+			if checkBatch != nil {
+				if err := checkBatch(ctx, &batch); err != nil {
+					return err
+				}
+				if !hadReturning {
+					continue
+				}
 			}
 			for rowIndex := range batch.Rows() {
 				if len(result.Rows) >= request.MaxRows {

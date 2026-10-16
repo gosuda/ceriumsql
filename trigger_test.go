@@ -250,3 +250,40 @@ func TestRoutinePolymorphicCalls(t *testing.T) {
 		t.Fatal("CALL ppo(5,2) accepted an argument for an OUT parameter")
 	}
 }
+
+// User routine calls admit implicitly coercible arguments as PostgreSQL does,
+// and an exact signature outranks one that needs coercion.
+func TestRoutineImplicitArgumentCoercion(t *testing.T) {
+	db, _ := openTestDB(t)
+	for _, q := range []string{
+		"CREATE FUNCTION wid(x bigint) RETURNS text LANGUAGE sql AS $$ SELECT 'bigint' $$",
+		"CREATE FUNCTION pick(x integer) RETURNS text LANGUAGE sql AS $$ SELECT 'integer' $$",
+		"CREATE FUNCTION pick(x bigint) RETURNS text LANGUAGE plpgsql AS $$ BEGIN RETURN 'bigint'; END $$",
+		"CREATE TABLE pwid_log (v bigint)",
+		"CREATE PROCEDURE pwid(x bigint) LANGUAGE sql AS $$ INSERT INTO pwid_log VALUES (x) $$",
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for q, want := range map[string]string{
+		"SELECT wid(1)":          "bigint",
+		"SELECT pick(1)":         "integer",
+		"SELECT pick(1::bigint)": "bigint",
+	} {
+		var got string
+		if err := db.QueryRow(q).Scan(&got); err != nil || got != want {
+			t.Fatalf("%s = %q, %v; want %q", q, got, err, want)
+		}
+	}
+	if _, err := db.Exec("CALL pwid(4)"); err != nil {
+		t.Fatalf("CALL pwid(4): %v", err)
+	}
+	var logged int64
+	if err := db.QueryRow("SELECT v FROM pwid_log").Scan(&logged); err != nil || logged != 4 {
+		t.Fatalf("pwid_log = %d, %v; want 4", logged, err)
+	}
+	if _, err := db.Exec("SELECT wid('x'::text)"); err == nil {
+		t.Fatal("wid(text) resolved without an implicit text-to-bigint cast")
+	}
+}

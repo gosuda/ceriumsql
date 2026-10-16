@@ -679,12 +679,12 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-121 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+125 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
-| connector.go:330 | `model.Error{Code: "0A000"}` |
-| connector.go:971 | `model.Error{Code: "0A000"}` |
+| connector.go:328 | `model.Error{Code: "0A000"}` |
+| connector.go:969 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/catalog/type_service.go:1051 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:27 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
@@ -702,8 +702,8 @@ No resolved catalog objects.
 | internal/query/bind/definition_declaration.go:307 | `support function arguments must be inferred from the declaration` |
 | internal/query/bind/features.go:58 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:204 | `ordered-set aggregates cannot be used as window functions` |
-| internal/query/bind/function.go:511 | `routine dependency version changed` |
-| internal/query/bind/function.go:516 | `routine semantic definition encoding is unavailable` |
+| internal/query/bind/function.go:526 | `routine dependency version changed` |
+| internal/query/bind/function.go:531 | `routine semantic definition encoding is unavailable` |
 | internal/query/bind/function_arguments.go:268 | `function defaults cannot contain subqueries` |
 | internal/query/bind/function_window.go:123 | `DISTINCT is not implemented for window functions` |
 | internal/query/bind/function_window.go:126 | `aggregate ORDER BY is not implemented for window functions` |
@@ -803,5 +803,9 @@ No resolved catalog objects.
 | internal/query/session/prepare.go:107 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:129 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
-| open.go:903 | `model.Error{Code: "0A000"}` |
+| open.go:1023 | `model.Error{Code: "0A000"}` |
+| rls.go:602 | `model.Error{Code: "0A000"}` |
+| rls.go:743 | `model.Error{Code: "0A000"}` |
+| rls.go:765 | `model.Error{Code: "0A000"}` |
+| rls.go:785 | `model.Error{Code: "0A000"}` |
 

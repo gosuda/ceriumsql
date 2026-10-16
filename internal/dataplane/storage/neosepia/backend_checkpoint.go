@@ -21,9 +21,11 @@ func (backend *Backend) Checkpoint(ctx context.Context, request storage.Checkpoi
 	if request.Snapshot.Overlay != nil {
 		return nil, storage.ErrInvalidMutation
 	}
+	backend.commitMu.Lock()
 	backend.mu.Lock()
 	builder, err := backend.captureCheckpoint(ctx, request.Snapshot)
 	backend.mu.Unlock()
+	backend.commitMu.Unlock()
 	if err != nil {
 		return nil, err
 	}

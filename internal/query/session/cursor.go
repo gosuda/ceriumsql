@@ -684,7 +684,12 @@ func (source *cursorFetchSource) nextLive(ctx context.Context, out *columnar.Bat
 		source.cursor.sealed = sealErr == nil
 		source.cursor.position = int64(source.cursor.spool.Rows()) + 1
 		source.remaining = 0
-		return errors.Join(io.EOF, closeErr, sealErr)
+		// Callers compare the end sentinel by identity; a joined io.EOF would
+		// surface as an error. Close and seal failures replace it.
+		if endErr := errors.Join(closeErr, sealErr); endErr != nil {
+			return endErr
+		}
+		return io.EOF
 	}
 	if err != nil {
 		return err

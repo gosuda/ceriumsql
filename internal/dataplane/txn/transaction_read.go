@@ -51,7 +51,7 @@ func (transaction *Transaction) snapshot(ctx context.Context) (snapshotResult, e
 		if err != nil {
 			return snapshotResult{}, err
 		}
-		opened, openErr := transaction.manager.openStrongSnapshot(ctx, overlay, overlayVersion)
+		opened, openErr := transaction.manager.openTransactionSnapshot(ctx, overlay, overlayVersion)
 		if openErr == nil && opened.reader != nil {
 			transaction.dataAccessed.Store(true)
 		}
@@ -75,7 +75,7 @@ func (transaction *Transaction) snapshot(ctx context.Context) (snapshotResult, e
 			}
 			transaction.base = base
 		} else {
-			opened, err := transaction.manager.openStrongSnapshot(ctx, nil, 0)
+			opened, err := transaction.manager.openTransactionSnapshot(ctx, nil, 0)
 			if err != nil {
 				return snapshotResult{}, err
 			}

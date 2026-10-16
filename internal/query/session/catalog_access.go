@@ -613,14 +613,21 @@ func (a *CatalogAccess) Negotiate(ctx context.Context, request storage.PushdownR
 	if err := budget.charge(1, uint64(unsafe.Sizeof(physical.ScanSpec{}))); err != nil {
 		return physical.ScanSpec{}, err
 	}
-	plan, err := a.reader.PlanScan(ctx, request)
-	if err == nil || plan.Binding != ([32]byte{}) {
-		defer func() {
-			err = errors.Join(err, a.reader.ReleasePlan(plan))
-			if err != nil {
-				result = physical.ScanSpec{}
-			}
-		}()
+	var plan storage.PushdownPlan
+	if negotiator, ok := a.reader.(interface {
+		NegotiateScan(context.Context, storage.PushdownRequest) (storage.PushdownPlan, error)
+	}); ok {
+		plan, err = negotiator.NegotiateScan(ctx, request)
+	} else {
+		plan, err = a.reader.PlanScan(ctx, request)
+		if err == nil || plan.Binding != ([32]byte{}) {
+			defer func() {
+				err = errors.Join(err, a.reader.ReleasePlan(plan))
+				if err != nil {
+					result = physical.ScanSpec{}
+				}
+			}()
+		}
 	}
 	if err != nil {
 		return physical.ScanSpec{}, err

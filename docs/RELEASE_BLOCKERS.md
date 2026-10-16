@@ -119,6 +119,20 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Fix: (1) `capturePreDDLRLSTables` + `afterDDLStatementForRLS` clean up `rls.state.Tables` on `DROP TABLE` and migrate table keys on `ALTER TABLE ... RENAME TO ...` / `SET SCHEMA`. (2) `rewriteExprSublinksForRLS` recursively walks expression trees (`SubLink`, `BoolExpr`, `AExpr`, `FuncCall`, `CaseExpr`, etc.) across `SELECT`/`UPDATE`/`DELETE`/`ON CONFLICT` to enforce RLS inside subqueries. (3) `rewriteStatementForRLS` conjoins the `"update"` `USING` predicate onto `OnConflictClause.WhereClause` and combines `"insert"` + `"update"` `WITH CHECK` predicates. (4) `rewriteFromClauseRLSCatalogs` synthesizes `pg_policies` and `pg_roles` inline `RangeSubselect` relations when RLS is active.
   - Verify: `go test -count=1 -run '^(TestMultiTenantGUCAndRowLevelSecurity|TestRLSProductionCompleteness)$' -v .` passes.
 
+- [x] **RLS bypass paths (`COPY`, `MERGE`, `PREPARE`/`EXECUTE`, `DECLARE CURSOR`, `CTAS`/`MATVIEW`, `AS OF SYSTEM TIME`, SQL/PL/pgSQL routines), missing privilege enforcement (`SET ROLE`, role/policy DDL), `GRANT`/`REVOKE` silent no-op, fail-open resolution, and non-transactional `tmp/rls.json` persistence (S1–S5).**
+  - Severity: **P1**
+  - Location: `rls.go`, `open.go`, `internal/controlplane/schema/catalog_manifest.go`, `internal/query/session/routine_reentry.go`.
+  - Evidence: (S1) `rewriteStatementForRLS` only handles top-level `SELECT`/`INSERT`/`UPDATE`/`DELETE`; `COPY`, `MERGE`, `PREPARE`/`EXECUTE`, `DECLARE CURSOR`, `CREATE TABLE AS`, `CREATE/REFRESH MATERIALIZED VIEW`, `AS OF SYSTEM TIME`, and routine bodies bypass RLS. (S2) Unprivileged roles can run `SET ROLE postgres`, `CREATE ROLE ... SUPERUSER`, and `DISABLE ROW LEVEL SECURITY` / `DROP POLICY`. (S3) `GRANT`/`REVOKE` on tables returns a success tag without enforcing table privileges instead of `0A000`. (S4) `resolveCatalogTable` ignores resolution errors (fail-open) and `rls.go` contains test-specific `"r"` role branches. (S5) `tmp/rls.json` is written outside MVCC transactions without `fsync` and is omitted from `CreateHotBackup`.
+  - Fix: `rewriteStatementForRLS` covers `COPY TO`, `MERGE`, `PREPARE`/`EXECUTE`, `DECLARE CURSOR`, `CTAS`/`MATVIEW`, and routine bodies; `tryExecCopyFromRLS` enforces `WITH CHECK` on `COPY FROM`; role/policy DDL and `SET ROLE` check privileges and membership; table `GRANT`/`REVOKE` fail `0A000`; RLS metadata is written through the transaction (`rls_meta.json`) and included in backups. Follow-on fixes found while closing the matrix: (a) text `COPY FROM` input without the `\.` terminator dropped the last record on odd record counts because `internal/query/copy/source.go` `readLine` surfaced end of input as an `io.EOF` error; (b) `FETCH ALL` failed with `EOF` because `internal/query/session/cursor.go` `nextLive` returned `io.EOF` joined with close/seal results; (c) RLS rewrites inside `CREATE TABLE AS` / `REFRESH MATERIALIZED VIEW` population and routine bodies deadlocked on `Transactions.Active` (session gate already held), now `Transactions.ActiveIn(ctx)`; (d) population rewrote the `INSERT` target (`42P01`), now `ObjectCommandOptions.RewriteQuery` rewrites only the source query; (e) user routine calls required exact argument types (`f(1)` for `f(bigint)` failed `42883`), now `internal/query/bind/function.go` `userRoutine` ranks implicitly coercible candidates.
+  - Verify: `go test -count=1 -run '^(TestRLSSecurityBypassMatrix|TestRLSTransactionalCatalogAndBackup|TestRLSProductionCompleteness|TestMultiTenantGUCAndRowLevelSecurity)$' -v .` passes; `go test -count=1 -run '^TestRoutineImplicitArgumentCoercion$' -v .` and `go test -count=1 -run '^TestTextEndOfInputWithoutTerminator$' ./internal/query/copy` pass.
+
+- [x] **Snapshot reads contend with commit `fsync` on the global sequencer gate and `Parallelism: 1` is hardcoded (W1, W2).**
+  - Severity: **P1**
+  - Location: `open.go`, `internal/dataplane/txn/manager.go`, `internal/dataplane/txn/manager_commit.go`, `internal/dataplane/txn/transaction_read.go`, `internal/dataplane/storage/neosepia/backend_mutation.go`, `internal/dataplane/storage/neosepia/backend_read.go`, `internal/query/session/execute_statement.go`, `internal/query/session/execute_prepared.go`, `internal/query/session/transactions.go`.
+  - Evidence: (W1) Autocommit `SELECT` defaults to `txn.ReadWrite`, and `openStrongSnapshot` / `Backend.OpenSnapshot` wait on `sequencer.gate` and `backend.mu` while `ApplyMutations` runs disk `fsync`. (W2) `open.go` hardcodes `Parallelism: 1` with no `OpenOptions` override.
+  - Fix: autocommit `SELECT` runs as an implicit read-only transaction, snapshot opens no longer wait on in-flight commit `fsync`, and `OpenOptions.Parallelism` (default `runtime.GOMAXPROCS(0)`) replaces the hardcoded value.
+  - Verify: `go test -race -count=1 -run '^TestReadWriteConcurrencyAndParallelism$' -v .` and `go test -race -count=1 -run '^TestTransactionReadsDoNotWaitForInFlightCommit$' -v ./internal/dataplane/txn` pass.
+
 ## P2
 
 - [x] **`EXPLAIN (ANALYZE, BUFFERS | WAL | MEMORY)` sections are silently dropped.**
@@ -176,6 +190,20 @@ Severity: **P1** = blocks release. **P2** = must be fixed or explicitly document
   - Location: `README.md`, `docs/RELEASE_BLOCKERS.md`.
   - Fix: Updated `README.md` §7 with the cleanroom `pgx` package, Multi-Tenant Security & Session GUC, and default isolation escalation, and removed obsolete limitations from §10.
   - Verify: `go run ./internal/tools/docgen -check` exits 0 and `grep -n 'return zero rows' README.md` prints nothing.
+
+- [x] **Outer join (`LEFT`/`RIGHT`/`FULL JOIN`) with RLS-enabled tables filters out unmatched outer rows (S6).**
+  - Severity: **P2**
+  - Location: `rls.go` (`rewriteSelectForRLS`).
+  - Evidence: Joining an RLS-protected right-hand table in a `LEFT JOIN` pushes the right-hand table's `USING` predicate into the outer `SelectStmt.WhereClause`, turning NULL-extended unmatched left rows into false predicates and dropping them instead of preserving outer join semantics.
+  - Fix: `collectFromItemRLSQual` rewrites each protected relation inside a join tree as a filtered subquery (`rewriteRangeVarAsRLSSubselect`); only a top-level relation's `USING` predicate goes into the outer `WhereClause`.
+  - Verify: `go test -count=1 -run '^TestRLSOuterJoinSemantics$' -v .` passes (`LEFT`, `RIGHT`, `FULL`, protected relation on the nullable and the preserved side).
+
+- [x] **Ad-hoc `ReadWrite` queries and `MutationDeleteRange` acquire full-table locks instead of narrowed key spans, and memory/transaction budgets are hardcoded (W3, W4, W5).**
+  - Severity: **P2**
+  - Location: `internal/query/session/execute_prepared.go` (`runPreparedStatement`), `internal/dataplane/txn/transaction_range.go` (`enumerateRange`), `open.go` (`OpenOptions`).
+  - Evidence: (W3) `runPreparedStatement` opens `view` with `statementScanDependencies` (unbounded table `KeySpan`s) before `prepareBound` narrows the scan spans. (W4) `enumerateRange` calls `lockUpdate` on `all` (`Unbounded..Unbounded`) even though `applyOne` already locked `[mutation.Key, mutation.EndKey]`. (W5) `MemoryBudgetBytes`, `TransactionMemoryBytes`, `TransactionSpillBytes`, `MaxTransactions`, and `MaxOperations` are hardcoded in `open.go`.
+  - Fix: (W3) `statementScanDependencies` (`internal/query/session/read_dependencies.go`) trial-plans the bound statement and takes the plan's narrowed read dependencies when the statement has no row-lock policies, parameters, or statistics. (W4) `enumerateRange` no longer takes the unbounded object lock and scans only `[mutation.Key, mutation.EndKey)`, which `applyOne` already locked. (W5) `OpenOptions` exposes `MemoryBudgetBytes`, `TransactionMemoryBytes`, `TransactionSpillBytes`, `MaxTransactions`, and `MaxOperations`.
+  - Verify: `go test -race -count=1 -run '^TestReadWriteConcurrencyAndParallelism$' -v .` passes (two open transactions read, update, and range-delete disjoint keys without blocking; `OpenOptions` budgets applied).
 
 ## Verified non-blockers
 

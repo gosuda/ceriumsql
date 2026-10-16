@@ -37,11 +37,12 @@ var errPreparedDependency = &model.Error{Code: "0A000", Message: "prepared query
 // Query on every outcome. Reader and Modify's transaction/constraint ownership
 // collaborators must be empty: the session supplies them from its transaction.
 type RoutineExecutionOptions struct {
-	Planning     func(context.Context, *catalog.CatalogSnapshot, storage.SnapshotReader, *zpgparse.RawStmt, []model.TypeLayout) (PrepareOptions, error)
-	NewQuery     func(context.Context) (*runtime.Query, error)
-	Report       func(context.Context, model.Error)
-	Limits       procedural.Limits
-	Capabilities RoutineTransactionCapabilities
+	Planning         func(context.Context, *catalog.CatalogSnapshot, storage.SnapshotReader, *zpgparse.RawStmt, []model.TypeLayout) (PrepareOptions, error)
+	NewQuery         func(context.Context) (*runtime.Query, error)
+	Report           func(context.Context, model.Error)
+	Limits           procedural.Limits
+	Capabilities     RoutineTransactionCapabilities
+	RewriteStatement func(ctx context.Context, raw *zpgparse.RawStmt) (*zpgparse.RawStmt, func(ctx context.Context, batch *columnar.Batch) error, bool, error)
 }
 
 // SchemaCommandExecution borrows one binding snapshot and copies the parser's
@@ -240,7 +241,7 @@ func (transactions *Transactions) runPlanExecution(operation context.Context, ex
 	operation = txn.WithLockTimeout(operation, resources.LockTimeout)
 	automatic := !transactions.active
 	if automatic {
-		if err = transactions.begin(operation, TransactionStart{Historical: execution.timestamp()}); err != nil {
+		if err = transactions.begin(operation, TransactionStart{Historical: execution.timestamp(), ImplicitReadOnly: execution.readOnlyHint}); err != nil {
 			return result, err
 		}
 	}

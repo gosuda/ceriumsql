@@ -99,6 +99,9 @@ func TestPG184Differential(t *testing.T) {
 	if _, err := ours.ExecContext(ctx, `SET TimeZone = 'UTC'`); err != nil {
 		t.Fatalf("embedded TimeZone: %v", err)
 	}
+	if _, err := ours.ExecContext(ctx, `SET supersql.compat_isolation = 'off'`); err != nil {
+		t.Fatalf("embedded compat_isolation: %v", err)
+	}
 	var isolation string
 	if err := ours.QueryRowContext(ctx, `SHOW transaction_isolation`).Scan(&isolation); err != nil {
 		t.Fatalf("SHOW transaction_isolation: %v", err)
@@ -397,7 +400,7 @@ var diffScript = []diffStep{
 	// is recorded, never mapped onto it.
 	{sql: `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`, oursCode: "0A000"},
 	{sql: `BEGIN ISOLATION LEVEL REPEATABLE READ`, oursCode: "0A000"},
-	{sql: `CREATE ROLE diff_role`, oursCode: "0A000"},
+	{sql: `GRANT SELECT ON diff_t TO PUBLIC`, oursCode: "0A000"},
 	{sql: `VACUUM diff_t`, oursCode: "0A000"},
 	{sql: `LISTEN diff_chan`, oursCode: "0A000"},
 	{sql: `CREATE EXTENSION hstore`, oursCode: "0A000"},

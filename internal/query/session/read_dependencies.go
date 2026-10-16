@@ -145,7 +145,9 @@ func (transactions *Transactions) statementScanDependencies(ctx context.Context,
 	add := func(dependency txn.ReadDependency) error {
 		for _, existing := range dependencies {
 			if existing.Target == dependency.Target && existing.Occurrence == dependency.Occurrence && len(existing.Spans) == len(dependency.Spans) && storage.KeyLayoutsEqual(existing.KeyLayout, dependency.KeyLayout) {
-				return nil
+				if len(existing.Spans) == 0 || (len(existing.Spans) == 1 && existing.Spans[0].Lower.Unbounded && existing.Spans[0].Upper.Unbounded && dependency.Spans[0].Lower.Unbounded && dependency.Spans[0].Upper.Unbounded) {
+					return nil
+				}
 			}
 		}
 		if uint64(len(dependencies)) >= maximum/dependencyBytes {
@@ -180,6 +182,45 @@ func (transactions *Transactions) statementScanDependencies(ctx context.Context,
 		// Optimization reports the missing planner itself; returning only the
 		// binding catalog set preserves that diagnostic.
 		return dependencies, nil
+	}
+	if len(boundRowLockPolicies(bound)) == 0 && len(bound.Parameters()) == 0 && plan.Optimize.Statistics == nil {
+		trial := plan
+		trial.ValidateBound = nil
+		if prepared, prepErr := prepareBound(ctx, bound, trial); prepErr == nil && prepared != nil && prepared.graph != nil {
+			if planDeps, _, depErr := prepared.ReadDependencies(ctx, store, maximum); depErr == nil {
+				for _, dependency := range planDeps {
+					if err := add(dependency); err != nil {
+						return nil, err
+					}
+				}
+				for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
+					relation, ok := graph.Rel(id)
+					if !ok || relation.Kind != ir.Scan || relation.Occurrence == 0 {
+						continue
+					}
+					columns := make([]model.ColumnID, 0, relation.OutputCount())
+					for i := uint32(0); i < relation.OutputCount(); i++ {
+						if slot, ok := graph.Output(id, i); ok {
+							if info, ok := graph.Slot(slot); ok && info.Column != 0 {
+								columns = append(columns, info.Column)
+							}
+						}
+					}
+					access, accessErr := planner.Access(ctx, opt.AccessRequest{Object: relation.Object, Generation: relation.Generation, DescriptorVersion: relation.DescriptorVersion, Columns: columns, MaxPaths: plan.Optimize.MaxAccessPaths, MaxBytes: plan.Optimize.MaxBytes})
+					if accessErr != nil {
+						return nil, accessErr
+					}
+					for _, path := range access.Paths {
+						if path.Index != 0 {
+							if err := add(store.DescriptorDependency(path.Target.ObjectID)); err != nil {
+								return nil, err
+							}
+						}
+					}
+				}
+				return dependencies, ctx.Err()
+			}
+		}
 	}
 	for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
 		if err := ctx.Err(); err != nil {

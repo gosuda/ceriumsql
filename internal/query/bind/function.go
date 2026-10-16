@@ -389,6 +389,10 @@ func (b *binder) userRoutine(schema, name string, call callArguments, s *scope, 
 	var selected *model.Descriptor
 	var metadata *model.RoutineMetadata
 	polymorphic := &userPolymorphic{inferred: map[model.TypeID]model.TypeLayout{}}
+	// Candidates are ranked like user operators: each exactly typed argument
+	// scores, an implicitly coercible one is admitted without scoring, and the
+	// unique best score wins. Equal best scores are ambiguous.
+	bestScore := -1
 	ambiguous := false
 	variadicCandidate := false
 	err = b.catalog.ScanNamespace(b.ctx, namespace.Descriptor.ID(), model.ObjectRoutine, func(p catalog.PublishedDescriptor) error {
@@ -451,6 +455,7 @@ func (b *binder) userRoutine(schema, name string, call callArguments, s *scope, 
 				return nil
 			}
 			candidate := &userPolymorphic{inferred: map[model.TypeID]model.TypeLayout{}}
+			score := 0
 			for i, source := range order[:len(parameters)] {
 				if source < 0 || procedure && !routineParameterIsInput(parameters[i]) {
 					continue
@@ -459,20 +464,30 @@ func (b *binder) userRoutine(schema, name string, call callArguments, s *scope, 
 				argument := arg.typ
 				argument.Type.Collation = parameters[i].Layout.Type.Collation
 				argument.Type.Modifier = parameters[i].Layout.Type.Modifier
-				if arg.typ.Type.ID != 0 {
-					if model.IsPseudoTypeID(parameters[i].Layout.Type.ID) {
-						if !b.matchPolymorphicParameter(parameters[i].Layout.Type.ID, arg, candidate) {
-							return nil
-						}
-					} else if !sameType(argument, parameters[i].Layout) {
+				if arg.typ.Type.ID == 0 {
+					continue
+				}
+				switch {
+				case model.IsPseudoTypeID(parameters[i].Layout.Type.ID):
+					if !b.matchPolymorphicParameter(parameters[i].Layout.Type.ID, arg, candidate) {
 						return nil
 					}
+				case sameType(argument, parameters[i].Layout):
+					score += 10
+				case !b.implicitCastWithUser(arg.typ.Type.ID, parameters[i].Layout.Type.ID):
+					return nil
 				}
 			}
+			switch {
+			case score > bestScore:
+				bestScore, ambiguous = score, false
+			case score == bestScore:
+				ambiguous = true
+				return nil
+			default:
+				return nil
+			}
 			polymorphic = candidate
-		}
-		if selected != nil {
-			ambiguous = true
 		}
 		selected = p.Descriptor
 		metadata = spec.Routine

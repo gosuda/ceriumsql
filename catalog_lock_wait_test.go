@@ -50,9 +50,12 @@ func requireCatalogLockWait(t *testing.T, label, query string, code string, elap
 	}
 }
 
-// TestCatalogLockWaitBoundedByLockTimeout pins the forward direction: statements
-// of another session wait on uncommitted catalog DDL, lock_timeout bounds that
-// wait with 55P03, and the same statement succeeds once the DDL ends.
+// TestCatalogLockWaitBoundedByLockTimeout pins the forward direction: an
+// autocommit read is an implicit read-only snapshot read and never waits on
+// another session's uncommitted catalog DDL (the uncommitted type is simply
+// invisible), while statements that take catalog locks (explicit transaction
+// blocks, writes) wait, lock_timeout bounds that wait with 55P03, and the same
+// statement succeeds once the DDL ends.
 func TestCatalogLockWaitBoundedByLockTimeout(t *testing.T) {
 	pool, _ := openTestDB(t)
 	writer, err := pool.Conn(t.Context())
@@ -67,14 +70,25 @@ func TestCatalogLockWaitBoundedByLockTimeout(t *testing.T) {
 	defer reader.Close()
 
 	catalogLockMust(t, reader, "SET lock_timeout = '1s'")
+	catalogLockMust(t, writer, "CREATE TABLE base (id bigint PRIMARY KEY)")
 	catalogLockMust(t, writer, "BEGIN")
 	catalogLockMust(t, writer, "CREATE TYPE t AS ENUM ('s')")
-	for _, query := range []string{"SELECT 1", "SELECT 's'::t::text"} {
-		code, elapsed := catalogLockExec(t, reader, query)
-		requireCatalogLockWait(t, "behind uncommitted DDL", query, code, elapsed, "55P03")
+	for query, want := range map[string]string{"SELECT 1": "", "SELECT 's'::t::text": "42704"} {
+		if code, elapsed := catalogLockExec(t, reader, query); code != want || elapsed >= time.Second {
+			t.Fatalf("autocommit read behind uncommitted DDL: %q SQLSTATE %q after %s, want %q without waiting", query, code, elapsed, want)
+		}
 	}
+	catalogLockMust(t, reader, "BEGIN")
+	code, elapsed := catalogLockExec(t, reader, "SELECT 1")
+	requireCatalogLockWait(t, "transaction block behind uncommitted DDL", "SELECT 1", code, elapsed, "55P03")
+	catalogLockMust(t, reader, "ROLLBACK")
+	code, elapsed = catalogLockExec(t, reader, "INSERT INTO base VALUES (1)")
+	requireCatalogLockWait(t, "write behind uncommitted DDL", "INSERT INTO base VALUES (1)", code, elapsed, "55P03")
 	catalogLockMust(t, writer, "ROLLBACK")
+	catalogLockMust(t, reader, "INSERT INTO base VALUES (1)")
+	catalogLockMust(t, reader, "BEGIN")
 	catalogLockMust(t, reader, "SELECT 1")
+	catalogLockMust(t, reader, "COMMIT")
 }
 
 // TestCatalogLockWaitBoundedByStatementTimeout pins the reverse direction with

@@ -16,12 +16,6 @@ func (transaction *Transaction) enumerateRange(ctx context.Context, target trans
 	if len(keys) == 0 {
 		return storage.ErrInvalidLayout
 	}
-	// Raw mutation bounds cannot be decoded into typed scan bounds. Hold the
-	// conservative object interval while validating the declared key values.
-	all := lockRequest{ObjectID: mutation.Target.ObjectID, Generation: mutation.Target.Generation, Lower: lockBound{Unbounded: true}, Upper: lockBound{Unbounded: true}}
-	if _, err := transaction.manager.locks.acquire(ctx, transaction.owner, all, lockUpdate, lockWait); err != nil {
-		return transactionError(err)
-	}
 	if !transaction.reserveResource() {
 		return errTransactionBudget
 	}
@@ -45,7 +39,13 @@ func (transaction *Transaction) enumerateRange(ctx context.Context, target trans
 	for i, key := range keys {
 		columns[i] = key.ColumnID
 	}
-	plan, err := reader.PlanScan(ctx, storage.PushdownRequest{Target: mutation.Target, Layout: target.layout.Columns, KeyLayout: keys, ColumnIDs: columns, Spans: []storage.KeySpan{{Lower: storage.KeyBound{Unbounded: true}, Upper: storage.KeyBound{Unbounded: true}}}})
+	plan, err := reader.PlanScan(ctx, storage.PushdownRequest{
+		Target: mutation.Target, Layout: target.layout.Columns, KeyLayout: keys, ColumnIDs: columns,
+		EncodedSpans: []storage.EncodedKeySpan{{
+			Lower: storage.EncodedKeyBound{Key: mutation.Key, Inclusive: true},
+			Upper: storage.EncodedKeyBound{Key: mutation.EndKey},
+		}},
+	})
 	if err != nil {
 		return err
 	}

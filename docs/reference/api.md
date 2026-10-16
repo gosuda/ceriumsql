@@ -386,6 +386,19 @@ type OpenOptions struct {
 	// readiness: no writes and no latest reads are accepted, only retained
 	// historical snapshots are served. The clock may be unsynchronized.
 	HistoricalReadOnly	bool
+	// Parallelism sets the execution worker pool concurrency. Zero or negative
+	// selects runtime.GOMAXPROCS(0).
+	Parallelism	int
+	// MemoryBudgetBytes overrides the shared query memory budget (default 256 MiB).
+	MemoryBudgetBytes	uint64
+	// TransactionMemoryBytes overrides the per-transaction in-memory staging limit (default 8 MiB).
+	TransactionMemoryBytes	uint64
+	// TransactionSpillBytes overrides the per-transaction spill limit (default 32 MiB).
+	TransactionSpillBytes	uint64
+	// MaxTransactions overrides the maximum concurrent active transactions (default 64).
+	MaxTransactions	int
+	// MaxOperations overrides the maximum concurrent snapshot/read operations (default 64).
+	MaxOperations	int
 }
 ```
 
