@@ -1073,7 +1073,9 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 			return walErr
 		}
 		if _, metaErr := archiveRoot.Lstat(metaFile); metaErr == nil {
-			return storage.ErrCorruptStorage
+			if err := a.healMissingArchivedWAL(ctx, commitsRoot, archiveRoot, position, walFile, metaFile, commitTS); err != nil {
+				return err
+			}
 		} else if !errors.Is(metaErr, os.ErrNotExist) {
 			return metaErr
 		}
@@ -1102,6 +1104,58 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 		if err := syncCommitDirectory(archiveRoot); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, archiveRoot *os.Root, position uint64, walFile, metaFile string, commitTS model.Timestamp) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	info, err := archiveRoot.Lstat(metaFile)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 64<<10 {
+		return storage.ErrCorruptStorage
+	}
+	file, err := archiveRoot.Open(metaFile)
+	if err != nil {
+		return err
+	}
+	raw := make([]byte, int(info.Size()))
+	_, err = io.ReadFull(file, raw)
+	var trailing [1]byte
+	trailingN, trailingErr := file.Read(trailing[:])
+	closeErr := file.Close()
+	if err != nil {
+		return errors.Join(storage.ErrCorruptStorage, err)
+	}
+	if trailingN != 0 || !errors.Is(trailingErr, io.EOF) {
+		return storage.ErrCorruptStorage
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	var stored WALArchiveMetadata
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return errors.Join(storage.ErrCorruptStorage, err)
+	}
+	if stored.LogPosition != position || stored.CommitTS != commitTS {
+		return storage.ErrCorruptStorage
+	}
+	src, err := commitsRoot.Open(walFile)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return storage.ErrCorruptStorage
+		}
+		return err
+	}
+	if err := src.Close(); err != nil {
+		return err
+	}
+	if err := archiveRoot.Remove(metaFile); err != nil {
+		return err
 	}
 	return nil
 }
