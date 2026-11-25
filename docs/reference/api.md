@@ -235,8 +235,10 @@ Directory reports the database directory this instance was opened on.
 
 EnableWALArchive enables atomic WAL segment archiving on an open database.
 Every existing unretired WAL segment and every subsequent durable commit WAL
-segment is atomically copied to archiveDir (encrypted with AES-256-GCM when
-encryptionKey is non-empty) before WAL retirement can unlink it.
+segment is atomically copied to archiveDir before WAL retirement can unlink
+it. Segments archived before encryptionKey was added keep their plaintext
+bytes; only later segments use AES-256-GCM, and the PITR reader accepts such
+mixed archives.
 
 
 #### `func (database *Catalog) MaintenanceError() error`
