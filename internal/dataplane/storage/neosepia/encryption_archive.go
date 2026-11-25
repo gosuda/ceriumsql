@@ -1208,6 +1208,29 @@ func reconcileArchivedMeta(root *os.Root, name string, expected WALArchiveMetada
 	return nil
 }
 
+var archiveLink = func(root *os.Root, oldname, newname string) error {
+	return root.Link(oldname, newname)
+}
+
+func publishArchivedFile(archiveRoot *os.Root, pending, final string) error {
+	if err := archiveLink(archiveRoot, pending, final); err == nil {
+		return nil
+	} else if errors.Is(err, os.ErrExist) {
+		return err
+	} else {
+		linkErr := err
+		if _, statErr := archiveRoot.Lstat(final); statErr == nil {
+			return linkErr
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return errors.Join(linkErr, statErr)
+		}
+		if renameErr := archiveRoot.Rename(pending, final); renameErr != nil {
+			return errors.Join(linkErr, renameErr)
+		}
+		return nil
+	}
+}
+
 func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File) (size uint64, sum [sha256.Size]byte, err error) {
 	pending := "." + walFile + "." + rand.Text() + ".pending"
 	dst, err := archiveRoot.OpenFile(pending, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -1272,7 +1295,7 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 	if closeErr != nil {
 		return 0, sum, closeErr
 	}
-	if err := archiveRoot.Link(pending, walFile); err != nil {
+	if err := publishArchivedFile(archiveRoot, pending, walFile); err != nil {
 		return 0, sum, err
 	}
 	hash.Sum(sum[:0])
@@ -1308,7 +1331,7 @@ func writeArchivedMeta(archiveRoot *os.Root, metaFile string, meta WALArchiveMet
 	if closeErr != nil {
 		return closeErr
 	}
-	if err := archiveRoot.Link(pending, metaFile); err != nil {
+	if err := publishArchivedFile(archiveRoot, pending, metaFile); err != nil {
 		return err
 	}
 	return nil
