@@ -1,14 +1,18 @@
 {
-  "updated_at": "2026-11-26T16:34:00Z",
-  "scope": "Private Supersql PR15 actual-main conflict integration and required native verification; no maintained publication yet",
+  "updated_at": "2026-11-26T16:49:06Z",
+  "scope": "Private Supersql PR15 actual-main conflict integration, complete native verification, additive publication and final probe retirement",
   "privacy": "All source, metadata and evidence retained only in private gosuda/supersql-alpha",
-  "state": "Final full native gates in progress",
+  "state": "Verified additive candidate published; final probe workflow removed in the commit containing this record; ordinary PR CI/review pending at snapshot",
   "maintained": {
     "pr": 15,
     "branch": "fix/postgres184-regression-reds",
-    "head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
     "actual_main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
-    "last_checked": "2026-11-26T16:34:00Z"
+    "last_checked": "2026-11-26 16:48:01 UTC",
+    "previous_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "state": "open",
+    "mergeable": true,
+    "mergeable_state": "unstable"
   },
   "instructions": {
     "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
@@ -72,7 +76,8 @@
         "artifact_sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f"
       },
       "reason": "Exact main and merge candidate have identical operator behavior. Excluded SESSION AUTHORIZATION/ALTER OWNER return 0A000 feature authorization and leave current_user=embedded. Actual SET ROLE non-owner is denied 42501; owner succeeds, also verified with PostgreSQL18.4."
-    }
+    },
+    "published_to": "fix/postgres184-regression-reds"
   },
   "initial_full_proof": {
     "producer": "1eb5cbfebf32dd0b62affdd2d308851a7a292986",
@@ -571,7 +576,7 @@
         }
       }
     ],
-    "disposition": "Exactly five inherited operator outcomes were triaged and updated in isolated follow-up bb45d5d2f2cf7f9a75506963df652897817756f7, tree cbc5df79a70193d6eb1f28f753bc001fa7aa8c92. The maintained PR remains unchanged until its complete final proof succeeds and fresh refs match.",
+    "disposition": "Exactly five inherited operator outcomes were triaged and updated in bb45d5d2f2cf7f9a75506963df652897817756f7, tree cbc5df79a70193d6eb1f28f753bc001fa7aa8c92. The complete final native proof passed and this exact candidate was published additively to maintained PR15.",
     "retirement": "Completed narrow proof workflow removed additively; immutable producer, driver and evidence retained privately."
   },
   "triage_retirement": {
@@ -581,7 +586,11 @@
     "workflow_removed": true,
     "record": "ci-tools/supersql-pr15-ratchet-triage-completed.json"
   },
-  "active_proof": {
+  "next_actions": [
+    "Observe ordinary PR checks/review as part of the coordinator's normal final inventory; do not call pending checks successful.",
+    "No further source or probe test work is required by this completed private conflict-integration unit."
+  ],
+  "final_proof": {
     "producer": "016bc236d23309c397a07bd782b37db6c58255b1",
     "producer_tree": "0ca642222b1c5bb5491d7b056eea2a8630c580e8",
     "branch": "ci/supersql-pr15-integration-20261126-r14",
@@ -590,7 +599,7 @@
     "run": 45859792968,
     "job": 140047522725,
     "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45859792968",
-    "status": "in_progress",
+    "status": "completed",
     "native_merge_and_five_row_identity": "success",
     "steps": [
       {
@@ -651,83 +660,91 @@
       },
       {
         "name": "Prove recovered cursor commits and fixture COPY clauses",
-        "status": "in_progress",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 8,
         "started_at": "2026-11-26T16:33:29Z",
-        "completed_at": null
+        "completed_at": "2026-11-26T16:33:59Z"
       },
       {
         "name": "Install required workflow validator",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 9,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:33:59Z",
+        "completed_at": "2026-11-26T16:34:01Z"
       },
       {
         "name": "Run prescribed gates, full CI commands and baseline ratchet",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 10,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:34:01Z",
+        "completed_at": "2026-11-26T16:46:44Z"
       },
       {
         "name": "Confirm exact candidate after every control",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 11,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:44Z",
+        "completed_at": "2026-11-26T16:46:44Z"
       },
       {
         "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 12,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:44Z",
+        "completed_at": "2026-11-26T16:46:45Z"
       },
       {
         "name": "Post Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 20,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:45Z",
+        "completed_at": "2026-11-26T16:46:45Z"
       },
       {
         "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 21,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:45Z",
+        "completed_at": "2026-11-26T16:46:45Z"
       },
       {
         "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 22,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:45Z",
+        "completed_at": "2026-11-26T16:46:45Z"
       },
       {
         "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 23,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:45Z",
+        "completed_at": "2026-11-26T16:46:45Z"
       },
       {
         "name": "Stop containers",
-        "status": "pending",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "number": 24,
-        "started_at": null,
-        "completed_at": null
+        "started_at": "2026-11-26T16:46:45Z",
+        "completed_at": "2026-11-26T16:46:46Z"
+      },
+      {
+        "name": "Complete job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 25,
+        "started_at": "2026-11-26T16:46:46Z",
+        "completed_at": "2026-11-26T16:46:46Z"
       }
     ],
     "required_gates": [
@@ -741,13 +758,1181 @@
       "Live PostgreSQL18.4 differential",
       "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
       "Pinned govulncheck and all four authentic 30-second fuzz targets"
-    ]
+    ],
+    "conclusion": "success",
+    "run_attempt": 1,
+    "job_conclusion": "success",
+    "started_at": "2026-11-26T16:33:06Z",
+    "completed_at": "2026-11-26T16:46:47Z",
+    "runner_labels": [
+      "depot-ubuntu-24.04-8"
+    ],
+    "runner_name": "depot-gv06ff0gl1",
+    "artifact": {
+      "id": 15138547825,
+      "name": "private-pr15-integration-016bc236d23309c397a07bd782b37db6c58255b1",
+      "size_in_bytes": 9051448,
+      "sha256": "fd8c87c650160c9d2d1b21eb6a2c361a30a7c1275df0a5c4f2d16bb494f43d7c",
+      "expires_at": "2026-12-10T16:46:44Z",
+      "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45859792968/artifacts/15138547825"
+    },
+    "log_sha256": "4fe43ceffba03373ce6130bac900c1284ef7e96be7cb66f6fbaf73e14177f64f",
+    "identity": {
+      "final_tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
+      "git_conflicts": [
+        "docs/reference/sqlstates.md"
+      ],
+      "head_only_paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/postgres-regression.yml",
+        "bootstrap.go",
+        "internal/query/opt/join_catalog_test.go",
+        "internal/query/opt/memo.go",
+        "regression_fixture_test.go",
+        "regression_proof_test.go",
+        "regression_review_test.go",
+        "regression_test.go",
+        "testdata/postgres184/baseline/alter_generic.txt",
+        "testdata/postgres184/baseline/bit.txt",
+        "testdata/postgres184/baseline/brin_bloom.txt",
+        "testdata/postgres184/baseline/collate.windows.win1252.txt",
+        "testdata/postgres184/baseline/compression.txt",
+        "testdata/postgres184/baseline/create_am.txt",
+        "testdata/postgres184/baseline/date.txt",
+        "testdata/postgres184/baseline/dbsize.txt",
+        "testdata/postgres184/baseline/hash_func.txt",
+        "testdata/postgres184/baseline/inherit.txt",
+        "testdata/postgres184/baseline/insert_conflict.txt",
+        "testdata/postgres184/baseline/int8.txt",
+        "testdata/postgres184/baseline/json.txt",
+        "testdata/postgres184/baseline/largeobject.txt",
+        "testdata/postgres184/baseline/merge.txt",
+        "testdata/postgres184/baseline/misc_sanity.txt",
+        "testdata/postgres184/baseline/oid.txt",
+        "testdata/postgres184/baseline/partition_aggregate.txt",
+        "testdata/postgres184/baseline/portals_p2.txt",
+        "testdata/postgres184/baseline/prepare.txt",
+        "testdata/postgres184/baseline/regproc.txt",
+        "testdata/postgres184/baseline/select_distinct_on.txt",
+        "testdata/postgres184/baseline/select_into.txt",
+        "testdata/postgres184/baseline/sqljson_jsontable.txt",
+        "testdata/postgres184/baseline/test_setup.txt",
+        "testdata/postgres184/baseline/tidrangescan.txt",
+        "testdata/postgres184/baseline/time.txt",
+        "testdata/postgres184/baseline/transactions.txt",
+        "testdata/postgres184/baseline/tsdicts.txt"
+      ],
+      "main_only_paths": [
+        "backup_pitr.go",
+        "catalog.go",
+        "connector.go",
+        "docs/reference/api.md",
+        "docs/reference/configuration.md",
+        "docs/reference/sql-compatibility.md",
+        "docs/reference/storage-format.md",
+        "grant_security_test.go",
+        "internal/controlplane/schema/index_policy.go",
+        "internal/controlplane/schema/index_runner_steps.go",
+        "internal/controlplane/schema/relational_loader.go",
+        "internal/controlplane/schema/relational_policy.go",
+        "internal/controlplane/schema/transactional_rewrite.go",
+        "internal/dataplane/runtime/worker.go",
+        "internal/dataplane/storage/neosepia/backend.go",
+        "internal/dataplane/storage/neosepia/backend_directory.go",
+        "internal/dataplane/storage/neosepia/backend_maintenance.go",
+        "internal/dataplane/storage/neosepia/backend_mutation.go",
+        "internal/dataplane/storage/neosepia/backend_read.go",
+        "internal/dataplane/storage/neosepia/base_manifest.go",
+        "internal/dataplane/storage/neosepia/checkpoint_builder.go",
+        "internal/dataplane/storage/neosepia/checkpoint_cleanup.go",
+        "internal/dataplane/storage/neosepia/checkpoint_handle.go",
+        "internal/dataplane/storage/neosepia/checkpoint_verify_decision.go",
+        "internal/dataplane/storage/neosepia/memtable.go",
+        "internal/dataplane/storage/neosepia/phase4_runs_checkpoint_p1_test.go",
+        "internal/dataplane/storage/neosepia/phase4_storage_p1_test.go",
+        "internal/dataplane/storage/neosepia/publish_runs.go",
+        "internal/dataplane/storage/neosepia/recover_runs.go",
+        "internal/dataplane/txn/locks.go",
+        "internal/dataplane/txn/mutation_log.go",
+        "internal/dataplane/txn/sequencer.go",
+        "internal/dataplane/txn/transaction_insert.go",
+        "internal/model/definition.go",
+        "internal/model/descriptor.go",
+        "internal/model/descriptor_update.go",
+        "internal/model/descriptor_validate.go",
+        "internal/query/bind/catalog_relation.go",
+        "internal/query/bind/comment_object.go",
+        "internal/query/bind/declaration.go",
+        "internal/query/bind/definition_declaration.go",
+        "internal/query/bind/grant_auth.go",
+        "internal/query/bind/grant_ddl.go",
+        "internal/query/bind/object_declaration.go",
+        "internal/query/bind/ordinary_reindex.go",
+        "internal/query/bind/rls_auth.go",
+        "internal/query/bind/rls_inject.go",
+        "internal/query/bind/row_lock.go",
+        "internal/query/bind/schema_ddl.go",
+        "internal/query/bind/sequence_declaration.go",
+        "internal/query/bind/table_lock.go",
+        "internal/query/bind/text_search_declaration.go",
+        "internal/query/bind/text_search_lifecycle.go",
+        "internal/query/bind/trigger.go",
+        "internal/query/bind/type_declaration.go",
+        "internal/query/bind/utility.go",
+        "internal/query/bind/utility_merge.go",
+        "internal/query/builtin/jsonb_canonical.go",
+        "internal/query/builtin/jsonb_subscript.go",
+        "internal/query/builtin/jsonb_subscript_depth_test.go",
+        "internal/query/catalogrel/rows_descriptors.go",
+        "internal/query/catalogrel/rows_statistics.go",
+        "internal/query/catalogrel/source.go",
+        "internal/query/exec/modify/conflict.go",
+        "internal/query/exec/modify/cursor.go",
+        "internal/query/exec/modify/options.go",
+        "internal/query/exec/modify_compile.go",
+        "internal/query/exec/mutation.go",
+        "internal/query/ir/effects.go",
+        "internal/query/ir/traversal.go",
+        "internal/query/ir/types.go",
+        "internal/query/ir/verify_rel.go",
+        "internal/query/ir/verify_stateful.go",
+        "internal/query/normalize/constant_columns.go",
+        "internal/query/normalize/constant_columns_safety_test.go",
+        "internal/query/normalize/relation.go",
+        "internal/query/normalize/scalar.go",
+        "internal/query/normalize/scope_clone.go",
+        "internal/query/opt/dependencies.go",
+        "internal/query/physical/scalar_subplan.go",
+        "internal/query/procedural/execute.go",
+        "internal/query/procedural/row_source.go",
+        "internal/query/procedural/types.go",
+        "internal/query/session/declaration.go",
+        "internal/query/session/deferred_constraint.go",
+        "internal/query/session/execute_statement.go",
+        "internal/query/session/named_commands.go",
+        "internal/query/session/named_objects.go",
+        "internal/query/session/routine_execution.go",
+        "internal/query/session/setting_command.go",
+        "internal/query/session/temporary_catalog.go",
+        "internal/query/session/transactions.go",
+        "native_backup.go",
+        "notify.go",
+        "open_targets.go",
+        "pgwire/conn.go",
+        "pgwire/doc.go",
+        "pgwire/phase3_security_test.go",
+        "pgwire/phase4_security_p1_test.go",
+        "pgwire/phase6_server_security_test.go",
+        "pgwire/phase6_types_security_test.go",
+        "pgwire/protocol.go",
+        "pgwire/scram.go",
+        "pgwire/server.go",
+        "pgwire/types.go",
+        "phase4_catalog_p1_test.go",
+        "phase4_ddl_ownership_security_test.go",
+        "phase4_lock_trigger_security_test.go",
+        "phase4_perf_test.go",
+        "phase4_session_runtime_p1_test.go",
+        "phase5_fk_integrity_test.go",
+        "phase5_modify_trigger_test.go",
+        "phase5_plpgsql_test.go",
+        "phase5_temp_commit_test.go",
+        "phase6_ddl_grant_security_test.go",
+        "phase6_rls_default_deny_test.go",
+        "phase6_session_catalog_security_test.go",
+        "rls_test.go",
+        "session_scope.go"
+      ],
+      "manifest": {
+        "base": "f5c56a95f69639c16c711cdbe4f4c4f7f719c407",
+        "expected_head_only": 38,
+        "expected_main_only": 119,
+        "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+        "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+        "merge_head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+        "merge_parents": [
+          "bfc1ad96d53921d93115b9208d87da280ed240af",
+          "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+        ],
+        "merge_tree": "130723db262788b2cbcbc50ff95690ae432871af",
+        "original": "c918d7f31f5cdae3d71637333c167c27b1c54c5c",
+        "overlap": [
+          "docs/reference/sqlstates.md",
+          "internal/query/session/cursor.go"
+        ],
+        "parents": [
+          "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536"
+        ],
+        "pr_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+        "previous_verified_proof": {
+          "job": 139928942250,
+          "producer": "54cb519dec4ebfe80f03be28aff39e018f265285",
+          "retired_branch": "ci/supersql-fixture-proof-20261126-r9",
+          "reuse": "Immutable private helper/oracle source only; current source identities and targeted mutation are updated; all gates rerun.",
+          "run": 45825634773,
+          "source": "bfc1ad96d53921d93115b9208d87da280ed240af"
+        },
+        "privacy": "private repository and private Actions artifacts only",
+        "proof_files": [
+          {
+            "path": ".github/workflows/supersql-pr15-integration.yml",
+            "sha256": "83950a59b3f14f6b467f5a58e935f102e9f4f86b1c8dccd56ac96fab408264dd"
+          },
+          {
+            "path": "ci-tools/supersql-pr15-integration/merge_identity.py",
+            "sha256": "2c17cecf6a35e22eb6f05c08990258ae3286824dc9a6625455a47e866e0050a7"
+          },
+          {
+            "path": "ci-tools/supersql-pr15-integration/prove.py",
+            "sha256": "2c1c8d469a35d9c27559d902e4066c1e5e1ea2ee4bad46f18921092efda05f67"
+          },
+          {
+            "path": "ci-tools/supersql-pr15-integration/required.py",
+            "sha256": "09591d398e27caaa6131613344a6de595ba06932cf6f966aeda5ed1f11139248"
+          },
+          {
+            "path": "ci-tools/supersql-pr15-integration/oracle.sql",
+            "sha256": "c1b1be8c22e9fb6ada05eb18217e87ae9fb20c2baaaefc9f0e13dc0b9d460024"
+          }
+        ],
+        "publication": "maintained PR15 remains unchanged until authentic gates pass and fresh actual-main/head checks succeed",
+        "ratchet_update": {
+          "after_sha256": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97",
+          "before_sha256": "4e30ffe27de630420420c3e5d1b9e2625f60062f1c0c4f651db04a94535aaf21",
+          "native_triage": {
+            "artifact": 15137595879,
+            "artifact_sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f",
+            "job": 140043074861,
+            "producer": "4aa986cfddbe9dc026d7b4a6e83e47488e46067b",
+            "run": 45858507873
+          },
+          "path": "testdata/postgres184/baseline/alter_generic.txt",
+          "reason": "Exact main and merge candidate have identical operator behavior. Excluded SESSION AUTHORIZATION/ALTER OWNER return 0A000 feature authorization and leave current_user=embedded. Actual SET ROLE non-owner is denied 42501; owner succeeds, also verified with PostgreSQL18.4.",
+          "rows": [
+            {
+              "after": "pass",
+              "before": "failed",
+              "line": 185
+            },
+            {
+              "after": "pass",
+              "before": "failed",
+              "line": 186
+            },
+            {
+              "after": "pass",
+              "before": "failed",
+              "line": 190
+            },
+            {
+              "after": "pass",
+              "before": "failed",
+              "line": 194
+            },
+            {
+              "after": "unexpected_success",
+              "before": "expected_error",
+              "line": 198
+            }
+          ]
+        },
+        "required_gates": [
+          "Native Git two-parent merge/tree and complete preservation, then exact one-parent five-row ratchet follow-up",
+          "PostgreSQL 18.4 oracle in dedicated disposable database",
+          "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
+          "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
+          "Full short, required race package set, full non-short tests",
+          "Docgen check, actual docgen and go generate, tracked/untracked source cleanliness, whitespace",
+          "All 29 committed PostgreSQL18.4 corpus baselines without update",
+          "Live PostgreSQL18.4 differential",
+          "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
+          "Pinned govulncheck and all four authentic 30-second fuzz targets"
+        ],
+        "resolved_sha256": {
+          "docs/reference/sqlstates.md": "492cab03f8f8c315360698d154ff8d4e2a611dc84c21bae28589c63bbeb3e298",
+          "internal/query/session/cursor.go": "4a8c715704ce08383087ab133e9dcb632c1efa969d7e7901c1407fc40bad02a2"
+        },
+        "source_branch": "ci/supersql-pr15-candidate-20261126-r14",
+        "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92"
+      },
+      "merge_parents": [
+        "bfc1ad96d53921d93115b9208d87da280ed240af",
+        "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+      ],
+      "native_merge_tree": "130723db262788b2cbcbc50ff95690ae432871af",
+      "overlap_paths": [
+        "docs/reference/sqlstates.md",
+        "internal/query/session/cursor.go"
+      ],
+      "parents": [
+        "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536"
+      ],
+      "ratchet_update": {
+        "after_sha256": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97",
+        "before_sha256": "4e30ffe27de630420420c3e5d1b9e2625f60062f1c0c4f651db04a94535aaf21",
+        "native_triage": {
+          "artifact": 15137595879,
+          "artifact_sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f",
+          "job": 140043074861,
+          "producer": "4aa986cfddbe9dc026d7b4a6e83e47488e46067b",
+          "run": 45858507873
+        },
+        "path": "testdata/postgres184/baseline/alter_generic.txt",
+        "reason": "Exact main and merge candidate have identical operator behavior. Excluded SESSION AUTHORIZATION/ALTER OWNER return 0A000 feature authorization and leave current_user=embedded. Actual SET ROLE non-owner is denied 42501; owner succeeds, also verified with PostgreSQL18.4.",
+        "rows": [
+          {
+            "after": "pass",
+            "before": "failed",
+            "line": 185
+          },
+          {
+            "after": "pass",
+            "before": "failed",
+            "line": 186
+          },
+          {
+            "after": "pass",
+            "before": "failed",
+            "line": 190
+          },
+          {
+            "after": "pass",
+            "before": "failed",
+            "line": 194
+          },
+          {
+            "after": "unexpected_success",
+            "before": "expected_error",
+            "line": 198
+          }
+        ]
+      },
+      "source_clean": true
+    },
+    "controls": {
+      "cache-program": 0,
+      "create-oracle-database": 0,
+      "focused": 0,
+      "format": 0,
+      "ignored-materialization-error": 1,
+      "old-copy-resolution": 1,
+      "old-failed-holdable-commit": 1,
+      "postgres-18.4-cursor-oracle": 0,
+      "restored-focused": 0,
+      "source-restored": 0
+    },
+    "required_results": {
+      "aggregate_controls": 13,
+      "identity": {
+        "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+        "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
+        "workflows": {
+          ".github/workflows/ci.yml": "fc0e6faaa233adca12ed8dffe73bfa86f6b96f23e0ae744370f06930e19ab144",
+          ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+        }
+      },
+      "manual_corpus_only": true,
+      "normal_job_count": 7,
+      "results": [
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "go-version",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "build-cgo-disabled",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "mod-download",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "only generated scan.rl unreachable-code diagnostics accepted",
+          "name": "vet",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "licensecheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "short-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "race-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "full-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "docgen-check",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "regenerate-docs",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "generated-files",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "source-unchanged",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "whitespace",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "committed-corpus-baselines",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-all-success",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "actionlint",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "pg184-differential",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "install-govulncheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "govulncheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzEncodedBatchFraming",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzDecodeMutation",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzReverseMVCCVisibility",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzPAXColumnDecoding",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "final-source-unchanged",
+          "raw_exit": 0
+        }
+      ]
+    },
+    "required_command_timing": {
+      "cache-program": {
+        "started_at": "2026-11-26T16:34:06.3053778Z",
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "finished_at": "2026-11-26T16:34:06.3070885Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.002
+      },
+      "go-version": {
+        "started_at": "2026-11-26T16:34:06.3084439Z",
+        "command": [
+          "go",
+          "version"
+        ],
+        "finished_at": "2026-11-26T16:34:06.3084886Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0
+      },
+      "build-cgo-disabled": {
+        "started_at": "2026-11-26T16:34:06.3085078Z",
+        "command": [
+          "go",
+          "build",
+          "./..."
+        ],
+        "finished_at": "2026-11-26T16:34:07.8755908Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 1.567
+      },
+      "mod-download": {
+        "started_at": "2026-11-26T16:34:07.8756397Z",
+        "command": [
+          "go",
+          "mod",
+          "download"
+        ],
+        "finished_at": "2026-11-26T16:34:08.2382023Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.363
+      },
+      "vet-raw": {
+        "started_at": "2026-11-26T16:34:08.2383236Z",
+        "command": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "finished_at": "2026-11-26T16:34:15.9520467Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 7.714
+      },
+      "licensecheck": {
+        "started_at": "2026-11-26T16:34:15.9521060Z",
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/licensecheck"
+        ],
+        "finished_at": "2026-11-26T16:34:16.0863588Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.134
+      },
+      "short-tests": {
+        "started_at": "2026-11-26T16:34:16.0864753Z",
+        "command": [
+          "go",
+          "test",
+          "-short",
+          "-count=1",
+          "./..."
+        ],
+        "finished_at": "2026-11-26T16:35:06.1708132Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 50.084
+      },
+      "race-tests": {
+        "started_at": "2026-11-26T16:35:06.1708514Z",
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "./internal/dataplane/...",
+          "./internal/controlplane/...",
+          "./clock/...",
+          "./pgx/...",
+          "."
+        ],
+        "finished_at": "2026-11-26T16:42:08.0521830Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 421.882
+      },
+      "full-tests": {
+        "started_at": "2026-11-26T16:42:08.0522011Z",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "finished_at": "2026-11-26T16:42:58.4084112Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 50.356
+      },
+      "docgen-check": {
+        "started_at": "2026-11-26T16:42:58.4084337Z",
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen",
+          "-check"
+        ],
+        "finished_at": "2026-11-26T16:42:59.4858238Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 1.077
+      },
+      "regenerate-docs": {
+        "started_at": "2026-11-26T16:42:59.4859260Z",
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen"
+        ],
+        "finished_at": "2026-11-26T16:43:00.3899471Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.904
+      },
+      "generated-files": {
+        "started_at": "2026-11-26T16:43:00.3899738Z",
+        "command": [
+          "go",
+          "generate",
+          "./internal/query/bind",
+          "./internal/query/builtin"
+        ],
+        "finished_at": "2026-11-26T16:43:01.2116446Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.822
+      },
+      "source-unchanged": {
+        "started_at": "2026-11-26T16:43:01.2117705Z",
+        "command": [
+          "git",
+          "diff",
+          "--exit-code"
+        ],
+        "finished_at": "2026-11-26T16:43:01.2247971Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.013
+      },
+      "whitespace": {
+        "started_at": "2026-11-26T16:43:01.2248761Z",
+        "command": [
+          "git",
+          "diff",
+          "--check",
+          "bfc1ad96d53921d93115b9208d87da280ed240af"
+        ],
+        "finished_at": "2026-11-26T16:43:01.2421632Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.018
+      },
+      "committed-corpus-baselines": {
+        "started_at": "2026-11-26T16:43:01.2499342Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\nbaselines=(testdata/postgres184/baseline/*.txt)\ntest -f \"${baselines[0]}\"\nselected=\"\"\nfor baseline in \"${baselines[@]}\"; do\n  name=\"${baseline##*/}\"\n  name=\"${name%.txt}\"\n  selected=\"${selected:+$selected,}$name\"\ndone\nexport SUPERSQL_REGRESS_FILES=\"$selected\"\ngo test -count=1 -timeout 10m -run '^TestPostgres18OfficialRegression$' -v .\ngit diff --exit-code -- testdata/postgres184/baseline\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4562321Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 63.207
+      },
+      "aggregate-all-success": {
+        "started_at": "2026-11-26T16:44:04.4563374Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4565103Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0
+      },
+      "aggregate-build-vet-failure": {
+        "started_at": "2026-11-26T16:44:04.4566115Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"failure\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4567613Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "aggregate-build-vet-cancelled": {
+        "started_at": "2026-11-26T16:44:04.4568637Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"cancelled\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4570149Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-build-vet-skipped": {
+        "started_at": "2026-11-26T16:44:04.4571166Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"skipped\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4572646Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "aggregate-race-failure": {
+        "started_at": "2026-11-26T16:44:04.4573672Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"failure\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4575125Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "aggregate-race-cancelled": {
+        "started_at": "2026-11-26T16:44:04.4576127Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"cancelled\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4577625Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "aggregate-race-skipped": {
+        "started_at": "2026-11-26T16:44:04.4578617Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"skipped\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4580070Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-test-full-failure": {
+        "started_at": "2026-11-26T16:44:04.4581061Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"failure\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4588216Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "aggregate-test-full-cancelled": {
+        "started_at": "2026-11-26T16:44:04.4589225Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"cancelled\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4596033Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-test-full-skipped": {
+        "started_at": "2026-11-26T16:44:04.4597083Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"skipped\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4604157Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-pg184-differential-failure": {
+        "started_at": "2026-11-26T16:44:04.4605306Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"failure\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4613426Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-pg184-differential-cancelled": {
+        "started_at": "2026-11-26T16:44:04.4614531Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"cancelled\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4620872Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0.001
+      },
+      "aggregate-pg184-differential-skipped": {
+        "started_at": "2026-11-26T16:44:04.4621954Z",
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"skipped\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'\n"
+        ],
+        "finished_at": "2026-11-26T16:44:04.4627566Z",
+        "raw_exit": 1,
+        "elapsed_seconds": 0
+      },
+      "actionlint": {
+        "started_at": "2026-11-26T16:44:04.4628792Z",
+        "command": [
+          "actionlint",
+          "-color",
+          "-config-file",
+          "/home/runner/work/_temp/supersql-required-gates/actionlint.yml",
+          ".github/workflows/ci.yml",
+          ".github/workflows/postgres-regression.yml"
+        ],
+        "finished_at": "2026-11-26T16:44:04.5020426Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.04
+      },
+      "pg184-differential": {
+        "started_at": "2026-11-26T16:44:04.5021586Z",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=0",
+          "-run",
+          "^TestPG184Differential$",
+          "-v",
+          "."
+        ],
+        "finished_at": "2026-11-26T16:44:06.0903174Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 1.588
+      },
+      "install-govulncheck": {
+        "started_at": "2026-11-26T16:44:06.0903456Z",
+        "command": [
+          "go",
+          "install",
+          "golang.org/x/vuln/cmd/govulncheck@v1.7.0"
+        ],
+        "finished_at": "2026-11-26T16:44:08.7219114Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 2.631
+      },
+      "govulncheck": {
+        "started_at": "2026-11-26T16:44:08.7219409Z",
+        "command": [
+          "/home/runner/work/_temp/supersql-required-gates/bin/govulncheck",
+          "./..."
+        ],
+        "finished_at": "2026-11-26T16:44:10.9384728Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 2.217
+      },
+      "fuzz-FuzzEncodedBatchFraming": {
+        "started_at": "2026-11-26T16:44:10.9385108Z",
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzEncodedBatchFraming$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage"
+        ],
+        "finished_at": "2026-11-26T16:44:44.9000615Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 33.962
+      },
+      "fuzz-FuzzDecodeMutation": {
+        "started_at": "2026-11-26T16:44:44.9001087Z",
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzDecodeMutation$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage"
+        ],
+        "finished_at": "2026-11-26T16:45:15.0903330Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 30.19
+      },
+      "fuzz-FuzzReverseMVCCVisibility": {
+        "started_at": "2026-11-26T16:45:15.0903732Z",
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzReverseMVCCVisibility$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage/neosepia"
+        ],
+        "finished_at": "2026-11-26T16:46:12.8968685Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 57.806
+      },
+      "fuzz-FuzzPAXColumnDecoding": {
+        "started_at": "2026-11-26T16:46:12.8969075Z",
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzPAXColumnDecoding$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage/neosepia"
+        ],
+        "finished_at": "2026-11-26T16:46:44.1266776Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 31.23
+      },
+      "final-source-unchanged": {
+        "started_at": "2026-11-26T16:46:44.1267007Z",
+        "command": [
+          "git",
+          "diff",
+          "--exit-code"
+        ],
+        "finished_at": "2026-11-26T16:46:44.1293544Z",
+        "raw_exit": 0,
+        "elapsed_seconds": 0.003
+      }
+    },
+    "corpus_totals": {
+      "statements": 5141,
+      "pass": 2292,
+      "expected_error": 393,
+      "unsupported": 560,
+      "dependent": 779,
+      "client": 772,
+      "unexpected_success": 49,
+      "failed": 296
+    }
   },
-  "next_actions": [
-    "Read final run/job conclusions and complete REQUIRED_GATE_RESULT; do not call a failed run successful.",
-    "If green, fetch current raw PR15 head and actual main ref plus true commit trees. Expected bfc1ad96d53921d93115b9208d87da280ed240af and d3aa730b81489cb8226ff02d8a8bc01b73ee12f6. Assess any drift before publication.",
-    "Publish only the exact validated candidate bb45d5d2f2cf7f9a75506963df652897817756f7 with expected_sha/nonforce; preserve historical PR body and append private proof/triage links.",
-    "Verify PR mergeability and review/check state after publication; retire only the completed owned integration workflow additively with fresh probe branch identity.",
-    "Keep all evidence private; no production authorization changes have been made."
+  "publication": {
+    "published_at": "2026-11-26T16:47:50Z",
+    "before_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "after_head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+    "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
+    "actual_main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+    "prepublication_read": "2026-11-26 16:47:14 UTC",
+    "postpublication_read": "2026-11-26 16:48:01 UTC",
+    "method": "Nonforce update_ref with expected_sha; no PR merge, amend or force",
+    "mergeable": true,
+    "mergeable_state": "unstable",
+    "review_thread_count": 10,
+    "unresolved_threads": [],
+    "ordinary_checks": {
+      "run": 45862061572,
+      "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572",
+      "checks": [
+        {
+          "id": 140055330772,
+          "name": "postgres 18.4 differential",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330772"
+        },
+        {
+          "id": 140055330734,
+          "name": "test (full)",
+          "status": "queued",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330734"
+        },
+        {
+          "id": 140055330728,
+          "name": "fuzz smoke",
+          "status": "queued",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330728"
+        },
+        {
+          "id": 140055330721,
+          "name": "govulncheck",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330721"
+        },
+        {
+          "id": 140055330619,
+          "name": "race detector",
+          "status": "in_progress",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330619"
+        },
+        {
+          "id": 140055330371,
+          "name": "build + vet",
+          "status": "queued",
+          "conclusion": null,
+          "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45862061572/job/140055330371"
+        }
+      ],
+      "status": "pending",
+      "statuses": [
+        {
+          "context": "Devin Review",
+          "state": "pending",
+          "url": "https://app.devin.ai/review/gosuda/supersql-alpha/pull/15"
+        }
+      ],
+      "limitation": "These ordinary post-publication checks and review were pending at the snapshot; only the completed immutable native proof is reported as successful."
+    }
+  },
+  "final_probe_retirement": {
+    "branch": "ci/supersql-pr15-integration-20261126-r14",
+    "previous_head": "49aa925c569e7970737c9db485784034d507b165",
+    "previous_tree": "51927b7dcdc94823bdac6856b7ffa653df9f7cd6",
+    "workflow_removed": ".github/workflows/supersql-pr15-integration.yml",
+    "retirement_identity": "The commit containing this record removes the workflow additively. Confirmed final commit identity is linked from the maintained PR description.",
+    "retained": [
+      "Immutable producer 016bc236d23309c397a07bd782b37db6c58255b1",
+      "All helper/oracle/manifest files",
+      "Native Actions results and artifact identities"
+    ],
+    "completed_run": 45859792968
+  },
+  "limitations": [
+    "The initial complete proof 45854264211 genuinely failed the corpus ratchet; it is preserved as failed.",
+    "Raw vet exits 1 for exactly 27 generated scan.rl unreachable-code diagnostics; the repository-authorized filter accepts only these. Negative controls also intentionally exit 1.",
+    "Five alter_generic rows record inherited main behavior, including line198 unexpected_success. No production authorization logic was changed by the follow-up.",
+    "Passing all29 committed baseline checks is not full PostgreSQL conformance. The final run records 296 failed and49 unexpected-success statements; full unratcheted corpus remains manual.",
+    "Ordinary PR CI45862061572 and external review were pending at the post-publication snapshot.",
+    "Artifacts have their stated retention expiry; immutable source/probe files and this full result record persist in the private repository.",
+    "All code, metadata and evidence remain within private gosuda/supersql-alpha. No Flats testing or edits were resumed."
   ]
 }
