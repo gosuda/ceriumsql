@@ -1076,6 +1076,7 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 			if err := a.healMissingArchivedWAL(ctx, commitsRoot, archiveRoot, position, walFile, metaFile, commitTS); err != nil {
 				return err
 			}
+			return syncCommitDirectory(archiveRoot)
 		} else if !errors.Is(metaErr, os.ErrNotExist) {
 			return metaErr
 		}
@@ -1086,7 +1087,7 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 		}
 		defer func() { _ = src.Close() }()
 
-		size, checksum, err := a.writeArchivedSegment(ctx, archiveRoot, walFile, src)
+		size, checksum, err := a.writeArchivedSegment(ctx, archiveRoot, walFile, src, nil)
 		if err != nil {
 			return err
 		}
@@ -1108,7 +1109,11 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 	return nil
 }
 
-func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, archiveRoot *os.Root, position uint64, walFile, metaFile string, commitTS model.Timestamp) error {
+// healMissingArchivedWAL preserves the original sidecar throughout repair.
+// Its byte checksum is the identity proof: only an exact reconstruction may
+// be published. A legacy re-encrypted segment cannot be recreated from its
+// sidecar alone and fails closed instead of replacing the original identity.
+func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, archiveRoot *os.Root, position uint64, walFile, metaFile string, commitTS model.Timestamp) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -1141,7 +1146,8 @@ func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, a
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return errors.Join(storage.ErrCorruptStorage, err)
 	}
-	if stored.LogPosition != position || stored.CommitTS != commitTS {
+	if stored.LogPosition != position || stored.CommitTS != commitTS ||
+		stored.Encrypted != (a.archiveCipher != nil) || stored.KeyFingerprint != a.archiveCipher.fingerprintHex() {
 		return storage.ErrCorruptStorage
 	}
 	src, err := commitsRoot.Open(walFile)
@@ -1151,13 +1157,9 @@ func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, a
 		}
 		return err
 	}
-	if err := src.Close(); err != nil {
-		return err
-	}
-	if err := archiveRoot.Remove(metaFile); err != nil {
-		return err
-	}
-	return nil
+	defer func() { err = errors.Join(err, src.Close()) }()
+	_, _, err = a.writeArchivedSegment(ctx, archiveRoot, walFile, src, &stored)
+	return err
 }
 
 // archivedCommitMetadata verifies that an existing archive is the same durable
@@ -1262,7 +1264,7 @@ func reconcileArchivedMeta(root *os.Root, name string, expected WALArchiveMetada
 	return nil
 }
 
-func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File) (size uint64, sum [sha256.Size]byte, err error) {
+func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File, expected *WALArchiveMetadata) (size uint64, sum [sha256.Size]byte, err error) {
 	pending := "." + walFile + "." + rand.Text() + ".pending"
 	dst, err := archiveRoot.OpenFile(pending, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -1326,10 +1328,16 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 	if closeErr != nil {
 		return 0, sum, closeErr
 	}
+	hash.Sum(sum[:0])
+	if expected != nil && (expected.Size != cw.n || expected.SHA256 != hex.EncodeToString(sum[:])) {
+		return 0, sum, storage.ErrCorruptStorage
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, sum, err
+	}
 	if err := archiveRoot.Link(pending, walFile); err != nil {
 		return 0, sum, err
 	}
-	hash.Sum(sum[:0])
 	return cw.n, sum, nil
 }
 
