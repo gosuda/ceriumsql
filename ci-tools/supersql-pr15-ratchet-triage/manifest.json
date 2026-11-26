@@ -1,0 +1,39 @@
+{
+  "repository": "gosuda/supersql-alpha",
+  "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+  "main_tree": "f9ac0b4383461d2fc6c42c9557ef43bb12543769",
+  "candidate": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+  "candidate_tree": "130723db262788b2cbcbc50ff95690ae432871af",
+  "maintained_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+  "failed_run": 45854264211,
+  "failed_job": 140028396424,
+  "failed_artifact": 15135359438,
+  "failed_artifact_sha256": "163dfd7c0d33d22d62b2117e237627bba7a5143093808617b6603afaaff3c83c",
+  "expected_mismatches": [
+    {
+      "line": 185,
+      "before": "failed",
+      "after": "pass"
+    },
+    {
+      "line": 186,
+      "before": "failed",
+      "after": "pass"
+    },
+    {
+      "line": 190,
+      "before": "failed",
+      "after": "pass"
+    },
+    {
+      "line": 194,
+      "before": "failed",
+      "after": "pass"
+    },
+    {
+      "line": 198,
+      "before": "expected_error",
+      "after": "unexpected_success"
+    }
+  ]
+}

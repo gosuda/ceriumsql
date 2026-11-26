@@ -1,0 +1,123 @@
+package supersql
+
+import (
+	"errors"
+	"os"
+	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
+)
+
+func reviewOperatorSession(t *testing.T) (*Catalog, *sessionScope) {
+	t.Helper()
+	db, err := Open(t.Context(), OpenOptions{Directory: testDirectory(t), Clock: newTestClock(), Maintenance: MaintenanceConfig{Disabled: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	scope, err := db.newSession(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := scope.close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return db, scope
+}
+
+func reviewCurrentRole(t *testing.T, db *Catalog, scope *sessionScope) string {
+	t.Helper()
+	out, err := db.execIn(t.Context(), scope, "SELECT current_user", 10000)
+	if err != nil || len(out.Rows) != 1 || len(out.Rows[0]) != 1 {
+		t.Fatalf("current_user: rows=%+v error=%v", out.Rows, err)
+	}
+	return out.Rows[0][0].StrVal
+}
+
+func TestReviewOperatorCorpusAuthorizationWitness(t *testing.T) {
+	db, scope := reviewOperatorSession(t)
+	initialRole := reviewCurrentRole(t, db, scope)
+	source, err := os.ReadFile("testdata/postgres184/sql/alter_generic.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statements, err := splitRegressionSQL(string(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unsupported := unsupportedFeatureIDs(t)
+	want := map[int]string{
+		183: "0A000", 185: "", 186: "", 188: "0A000", 189: "0A000",
+		190: "", 192: "0A000", 194: "", 196: "0A000", 197: "0A000", 198: "",
+	}
+	seen := 0
+	for _, statement := range statements {
+		if statement.line > 198 {
+			break
+		}
+		outcome, state, runErr := runRegressionStatement(t, db, scope, statement, unsupported)
+		expected, selected := want[statement.line]
+		if !selected {
+			continue
+		}
+		seen++
+		featureID := ""
+		var typed *model.Error
+		if errors.As(runErr, &typed) {
+			featureID = typed.FeatureID
+		}
+		role := reviewCurrentRole(t, db, scope)
+		t.Logf("CORPUS_OPERATOR line=%d state=%q outcome=%d feature=%q role=%q sql=%q error=%v", statement.line, state, outcome, featureID, role, statement.text, runErr)
+		if state != expected || (runErr == nil) != (expected == "") {
+			t.Errorf("line %d: state=%q error=%v, want %q", statement.line, state, runErr, expected)
+		}
+		if expected == "0A000" && (outcome != regUnsupported || !unsupported[featureID]) {
+			t.Errorf("line %d: exclusion is not recognized: %q", statement.line, featureID)
+		}
+		if role != initialRole {
+			t.Errorf("line %d: effective role changed from %q to %q", statement.line, initialRole, role)
+		}
+	}
+	if seen != len(want) {
+		t.Fatalf("observed %d selected statements, want %d", seen, len(want))
+	}
+}
+
+func TestReviewOperatorRealOwnerBoundary(t *testing.T) {
+	db, scope := reviewOperatorSession(t)
+	exec := func(sql, expected string) {
+		t.Helper()
+		_, err := db.execIn(t.Context(), scope, sql, 10000)
+		state := regressionSQLState(err)
+		t.Logf("OWNER_CONTROL state=%q role=%q sql=%q error=%v", state, reviewCurrentRole(t, db, scope), sql, err)
+		if state != expected || (err == nil) != (expected == "") {
+			t.Fatalf("%s: state=%q error=%v, want %q", sql, state, err, expected)
+		}
+	}
+	for _, sql := range []string{
+		"CREATE ROLE audit_owner",
+		"CREATE ROLE audit_other",
+		"CREATE SCHEMA audit_origin",
+		"CREATE SCHEMA audit_destination",
+		"GRANT USAGE, CREATE ON SCHEMA audit_origin, audit_destination TO audit_owner, audit_other",
+		"SET ROLE audit_owner",
+		"CREATE OPERATOR audit_origin.@+@ (LEFTARG = int4, RIGHTARG = int4, PROCEDURE = int4pl)",
+		"RESET ROLE",
+		"SET ROLE audit_other",
+	} {
+		exec(sql, "")
+	}
+	if role := reviewCurrentRole(t, db, scope); role != "audit_other" {
+		t.Fatalf("non-owner role is %q", role)
+	}
+	exec("ALTER OPERATOR audit_origin.@+@ (int4, int4) SET SCHEMA audit_destination", "42501")
+	exec("RESET ROLE", "")
+	exec("SET ROLE audit_owner", "")
+	exec("ALTER OPERATOR audit_origin.@+@ (int4, int4) SET SCHEMA audit_destination", "")
+}

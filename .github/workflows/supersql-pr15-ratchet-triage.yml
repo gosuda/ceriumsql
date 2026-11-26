@@ -1,0 +1,89 @@
+{
+  "name": "Private PR15 corpus outcome triage",
+  "on": {
+    "push": {
+      "branches": [
+        "ci/supersql-pr15-ratchet-triage-20261126-r14"
+      ],
+      "paths": [
+        ".github/workflows/supersql-pr15-ratchet-triage.yml",
+        "ci-tools/supersql-pr15-ratchet-triage/**"
+      ]
+    }
+  },
+  "permissions": {
+    "contents": "read",
+    "actions": "read"
+  },
+  "jobs": {
+    "triage": {
+      "runs-on": "depot-ubuntu-24.04-8",
+      "timeout-minutes": 25,
+      "env": {
+        "GOENV": "off",
+        "GOCACHEPROG": "",
+        "PYTHONDONTWRITEBYTECODE": "1"
+      },
+      "services": {
+        "postgres": {
+          "image": "postgres:18.4",
+          "env": {
+            "POSTGRES_PASSWORD": "pw"
+          },
+          "options": "--health-cmd \"pg_isready -U postgres\" --health-interval 5s --health-timeout 5s --health-retries 20"
+        }
+      },
+      "steps": [
+        {
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "ref": "${{ github.sha }}",
+            "path": "probe",
+            "sparse-checkout": "ci-tools/supersql-pr15-ratchet-triage",
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "ref": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+            "path": "main",
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "ref": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+            "path": "candidate",
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+          "with": {
+            "go-version-file": "candidate/go.mod",
+            "cache": false
+          }
+        },
+        {
+          "name": "Check exact main, candidate and PostgreSQL owner behavior",
+          "env": {
+            "PG_ORACLE_CONTAINER": "${{ job.services.postgres.id }}"
+          },
+          "run": "export GOENV=off GOCACHEPROG=''\ntest -z \"$(go env GOCACHEPROG)\"\npython3 probe/ci-tools/supersql-pr15-ratchet-triage/verify.py \"$GITHUB_WORKSPACE\""
+        },
+        {
+          "uses": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+          "if": "always()",
+          "with": {
+            "name": "private-pr15-ratchet-triage-${{ github.sha }}",
+            "path": "${{ runner.temp }}/private-operator-ratchet-triage",
+            "if-no-files-found": "error",
+            "retention-days": 14
+          }
+        }
+      ]
+    }
+  }
+}
