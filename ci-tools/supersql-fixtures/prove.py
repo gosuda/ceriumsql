@@ -36,12 +36,20 @@ def identity() -> None:
 
 identity()
 if sys.argv[1] == "proof":
-    formatted = run("format", ["gofmt", "-l", "regression_test.go", "regression_fixture_test.go"])
+    formatted = run("format", ["gofmt", "-l", "regression_test.go", "regression_fixture_test.go", "internal/query/session/cursor.go"])
     if formatted.strip():
-        run("format-diff", ["gofmt", "-d", "regression_test.go", "regression_fixture_test.go"])
+        run("format-diff", ["gofmt", "-d", "regression_test.go", "regression_fixture_test.go", "internal/query/session/cursor.go"])
         raise AssertionError("candidate must be gofmt clean")
     test = ["go", "test", "-count=1", "-timeout=15m", "-run", "^TestRegression(Fixture|Fixtures|Schedule)", "-v", "."]
     run("focused", test, required="--- PASS: TestRegressionFixturesAndFourWorkerCursorCapacity")
+    cursor = source / "internal/query/session/cursor.go"
+    original = cursor.read_bytes()
+    try:
+        cursor.write_bytes(subprocess.check_output(["git", "show", "7a0a1c764f14149103fdb4a62fcc30dc5d60cb6d:internal/query/session/cursor.go"], cwd=source))
+        output = run("old-cursor-state", ["go", "test", "-count=1", "-timeout=15m", "-run", "^TestRegressionFixturesAndFourWorkerCursorCapacity$", "-v", "."], 1, "populated cursor")
+        assert 'want "55000"' in output and 'state="22012"' in output
+    finally:
+        cursor.write_bytes(original)
     bootstrap = source / "bootstrap.go"
     original = bootstrap.read_bytes()
     try:

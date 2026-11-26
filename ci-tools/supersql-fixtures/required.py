@@ -13,8 +13,8 @@ from typing import cast
 
 import yaml
 
-EXPECTED_HEAD = "7a0a1c764f14149103fdb4a62fcc30dc5d60cb6d"
-EXPECTED_TREE = "88be4acc181911e1c0e38fde0fa7bc046f7fab92"
+EXPECTED_HEAD = "672596c70b8a56d64b05ebe665c3d12bb8a423b5"
+EXPECTED_TREE = "47901d28c096492ecc836a0d4eb126fb78d8a95f"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,7 +121,7 @@ def main() -> int:
     gate("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
     gate("generated-files", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
     gate("source-unchanged", ["git", "diff", "--exit-code"])
-    gate("whitespace", ["git", "diff", "--check", "75e68728e6f2ae0a0c0304cd4552a567614ea31b"])
+    gate("whitespace", ["git", "diff", "--check", "d74e0ce2f64f198534f9cd42205c325a63769caa"])
 
     ci = mapping(yaml.load((source / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader))
     corpus = mapping(yaml.load((source / ".github/workflows/postgres-regression.yml").read_text(), Loader=yaml.BaseLoader))
