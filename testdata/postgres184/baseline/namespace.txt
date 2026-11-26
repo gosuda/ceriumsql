@@ -21,9 +21,9 @@
 49 dependent
 51 failed
 52 pass
-56 pass
+56 unexpected_success
 57 pass
-58 failed
+58 expected_error
 64 pass
 67 pass
 75 pass
