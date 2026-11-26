@@ -13,8 +13,8 @@ from typing import cast
 
 import yaml
 
-EXPECTED_HEAD = "672596c70b8a56d64b05ebe665c3d12bb8a423b5"
-EXPECTED_TREE = "47901d28c096492ecc836a0d4eb126fb78d8a95f"
+EXPECTED_HEAD = "afea2ee2d1d5136e017c317cf1d7903e34d7e9f8"
+EXPECTED_TREE = "a40c1b01c8bd042e0095a72bdc25e4bd0613d2cf"
 
 
 @dataclasses.dataclass(frozen=True)
