@@ -321,7 +321,7 @@ const (
 var (
 	regCopyInPattern  = regexp.MustCompile(`(?is)\bfrom\s+stdin\b`)
 	regCopyOutPattern = regexp.MustCompile(`(?is)\bto\s+stdout\b`)
-	regVarPattern     = regexp.MustCompile(`:'[^']*'|:"[^"]*"|:[a-zA-Z_][a-zA-Z_0-9]*|:\{[^}]*\}`)
+	regVarPattern     = regexp.MustCompile(`:'[^']*'|:"[^"]*"|:[a-zA-Z_][a-zA-Z_0-9]*|:\{\??[a-zA-Z_][a-zA-Z_0-9]*\}`)
 	// regStdStringsSet tracks SET standard_conforming_strings so the
 	// splitter honors backslash escapes in string literals after the
 	// application turns standard-conforming strings off (strings.sql).

@@ -135,6 +135,11 @@ func TestSplitRegressionVarBrace(t *testing.T) {
 	if !regVarPattern.MatchString("SELECT NOT :{?no_such_var} AS ok") {
 		t.Fatalf("var pattern misses :{?no_such_var} interpolation")
 	}
+	// JSON object literals contain ":{", which is not psql interpolation
+	// (json.sql, sqljson_jsontable.sql): they stay engine SQL.
+	if regVarPattern.MatchString("select json_extract_path('{\"f2\":{\"f3\":1}}','f4')") {
+		t.Fatalf("var pattern misfires on JSON object literal")
+	}
 }
 
 // TestSplitRegressionConformingStrings pins that backslash escapes apply
