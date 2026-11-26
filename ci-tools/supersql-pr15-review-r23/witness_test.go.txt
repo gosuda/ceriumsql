@@ -1,0 +1,150 @@
+package supersql
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+func pr15ReviewConnections(t *testing.T) (*sql.Conn, *sql.Conn) {
+	t.Helper()
+	ctx := t.Context()
+	dsn := os.Getenv("SUPERSQL_PG184_DSN")
+	if dsn == "" { t.Fatal("private PostgreSQL 18.4 oracle DSN is required") }
+	refDB, err := sql.Open("pgx", dsn)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = refDB.Close() })
+	ref, err := refDB.Conn(ctx)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = ref.Close() })
+	var version string
+	if err := ref.QueryRowContext(ctx, "SHOW server_version_num").Scan(&version); err != nil { t.Fatal(err) }
+	if version != "180004" { t.Fatalf("oracle version=%q; want 180004", version) }
+	t.Logf("PR15_NATIVE_VERSION %s", version)
+	ourDB := sql.OpenDB(mustConnector(t, ctx))
+	t.Cleanup(func() { _ = ourDB.Close() })
+	ours, err := ourDB.Conn(ctx)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = ours.Close() })
+	return ref, ours
+}
+
+func pr15ReviewRecord(t *testing.T, label, query string, reference, ours diffOutcome) {
+	t.Helper()
+	value := func(out diffOutcome) map[string]any {
+		return map[string]any{"state": out.state, "rows": out.rows, "columns": out.columns, "affected": out.affected, "error": out.errText}
+	}
+	data, err := json.Marshal(map[string]any{"id": label, "sql": query, "reference": value(reference), "embedded": value(ours)})
+	if err != nil { t.Fatal(err) }
+	t.Logf("PR15_DIFFERENTIAL_RECORD %s", data)
+}
+
+func TestPR15ReviewJSONPathTimezoneDifferential(t *testing.T) {
+	reference, ours := pr15ReviewConnections(t)
+	cases := []struct { name, sql string }{
+		{"array-tz-silent-false", "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"},
+		{"rows-tz-silent-false", "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"},
+		{"comparison-tz-silent-false", "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"},
+		{"array-plain-silent-false", "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"},
+		{"rows-plain-silent-false", "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"},
+		{"comparison-plain-silent-false", "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"},
+		{"array-tz-silent-true", "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"},
+		{"rows-tz-silent-true", "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"},
+		{"comparison-tz-silent-true", "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"},
+		{"array-plain-silent-true", "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"},
+		{"rows-plain-silent-true", "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"},
+		{"comparison-plain-silent-true", "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"},
+	}
+	for _, zone := range []string{"UTC", "America/New_York"} {
+		setup := "SET TimeZone = '" + zone + "'"
+		for _, conn := range []*sql.Conn{reference, ours} {
+			if _, err := conn.ExecContext(t.Context(), setup); err != nil { t.Fatalf("%s: %v", setup, err) }
+		}
+		for _, tc := range cases {
+			step := diffStep{sql: tc.sql, query: true, ordered: true}
+			ref := runDiffStep(t.Context(), reference, step)
+			embedded := runDiffStep(t.Context(), ours, step)
+			pr15ReviewRecord(t, zone+"/"+tc.name, tc.sql, ref, embedded)
+			if reason := compareDiffOutcome(ref, embedded, true); reason != "" {
+				t.Errorf("JSONPATH_DIFF %s/%s: %s; native=%s embedded=%s", zone, tc.name, reason, ref.summary(), embedded.summary())
+			}
+		}
+	}
+}
+
+func TestPR15ReviewCursorOracle(t *testing.T) {
+	reference, ours := pr15ReviewConnections(t)
+	steps := []struct { name, sql string; query bool; state string }{
+		{"create", "CREATE TABLE pr15_review_div(n int)", false, ""},
+		{"populate", "INSERT INTO pr15_review_div VALUES (10), (20), (30)", false, ""},
+		{"begin", "BEGIN", false, ""},
+		{"dead", "DECLARE dead CURSOR FOR SELECT n/0 FROM pr15_review_div ORDER BY n", false, ""},
+		{"live", "DECLARE live CURSOR FOR SELECT n FROM pr15_review_div ORDER BY n", false, ""},
+		{"healthy-first", "FETCH 1 FROM live", true, ""},
+		{"save", "SAVEPOINT s1", false, ""},
+		{"first-error", "FETCH 10 FROM dead", true, "22012"},
+		{"recover", "ROLLBACK TO SAVEPOINT s1", false, ""},
+		{"release", "RELEASE SAVEPOINT s1", false, ""},
+		{"save-again", "SAVEPOINT s2", false, ""},
+		{"failed-refetch", "FETCH 10 FROM dead", true, "55000"},
+		{"recover-again", "ROLLBACK TO SAVEPOINT s2", false, ""},
+		{"release-again", "RELEASE SAVEPOINT s2", false, ""},
+		{"healthy-after", "FETCH 10 FROM live", true, ""},
+		{"rollback", "ROLLBACK", false, ""},
+	}
+	for _, tc := range steps {
+		step := diffStep{sql: tc.sql, query: tc.query, ordered: true}
+		ref := runDiffStep(t.Context(), reference, step)
+		embedded := runDiffStep(t.Context(), ours, step)
+		pr15ReviewRecord(t, "cursor/"+tc.name, tc.sql, ref, embedded)
+		if ref.state != tc.state { t.Errorf("native cursor %s state=%q want=%q", tc.name, ref.state, tc.state) }
+		if reason := compareDiffOutcome(ref, embedded, true); reason != "" {
+			t.Errorf("CURSOR_DIFF %s: %s; native=%s embedded=%s", tc.name, reason, ref.summary(), embedded.summary())
+		}
+	}
+}
+
+func TestPR15ReviewSplitterKeepsStatementsAfterPsql(t *testing.T) {
+	for _, ending := range []string{"\n", "\r\n"} {
+		for _, command := range []string{"COMMIT", "ROLLBACK"} {
+			for _, suffix := range []string{"", " marker_"} {
+				source := strings.Join([]string{"BEGIN;", "SELECT 1 AS marker " + "\\" + "gset" + suffix, command + ";", "SELECT 2;", ""}, ending)
+				statements, err := splitRegressionSQL(source)
+				if err != nil { t.Fatal(err) }
+				for _, statement := range statements {
+					t.Logf("PR15_SPLIT_RECORD kind=%d line=%d text=%q", statement.kind, statement.line, statement.text)
+				}
+				if len(statements) != 4 {
+					t.Errorf("standalone transaction command %s was absorbed: got %d statements, want4: %+v", command, len(statements), statements)
+					continue
+				}
+				if statements[1].kind != regClientCommand || statements[2].kind != regSQL || statements[2].text != command || statements[2].line != 3 || statements[3].text != "SELECT 2" {
+					t.Errorf("standalone transaction boundary: %+v", statements)
+				}
+			}
+		}
+	}
+	source, err := os.ReadFile("testdata/postgres184/sql/txid.sql")
+	if err != nil { t.Fatal(err) }
+	statements, err := splitRegressionSQL(string(source))
+	if err != nil { t.Fatal(err) }
+	seen := map[int]string{}
+	for _, statement := range statements {
+		if statement.kind == regSQL {
+			word := firstSQLWord(statement.text)
+			if word == "commit" || word == "rollback" { seen[statement.line] = word }
+		}
+	}
+	for i, line := range strings.Split(string(source), "\n") {
+		text := strings.TrimSpace(line)
+		if text == "COMMIT;" || text == "ROLLBACK;" {
+			if seen[i+1] != strings.ToLower(strings.TrimSuffix(text, ";")) {
+				t.Errorf("standalone transaction command in original txid.sql line%d missing: %s (%v)", i+1, text, seen)
+			}
+		}
+	}
+	t.Log(fmt.Sprintf("PR15_ORIGINAL_TXID_BOUNDARIES %v", seen))
+}

@@ -1,0 +1,63 @@
+name: Private PR15 review baseline
+on:
+  push:
+    branches: [ci/supersql-pr15-review-20261126-r23]
+    paths:
+      - .github/workflows/supersql-pr15-review-r23.yml
+      - ci-tools/supersql-pr15-review-r23/**
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: supersql-pr15-review-baseline-${{ github.run_id }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+    working-directory: source
+jobs:
+  baseline:
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_PASSWORD: pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: proof
+          sparse-checkout: |
+            ci-tools/supersql-pr15-review-r23
+            .github/workflows
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 969c5fed22572686e4d838ae341d237b5783140f
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - name: Freeze native review witnesses on unchanged source
+        env:
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 ../proof/ci-tools/supersql-pr15-review-r23/baseline.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-pr15-review-baseline-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-pr15-review-r23-baseline
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,105 @@
+{
+  "updated_at": "2026-11-26 21:56:37 UTC",
+  "status": "Private baseline producer prepared; maintained source unchanged; native results pending.",
+  "scope": "Four new PR15 findings on the external merge, distinct from the historical 3c587356 proof.",
+  "privacy": "Private gosuda/supersql-alpha only. No public mirror, source, metadata or evidence.",
+  "maintained": {
+    "head": "969c5fed22572686e4d838ae341d237b5783140f",
+    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "branch": "fix/postgres184-regression-reds",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+    "parents": [
+      "cda9c9fb79a0ccdef7254d55210c12e1d89721f0",
+      "3c587356722c56374ccdd20fa3938a9edde21552"
+    ]
+  },
+  "probe": {
+    "branch": "ci/supersql-pr15-review-20261126-r23",
+    "workflow": ".github/workflows/supersql-pr15-review-r23.yml",
+    "runner": "depot-ubuntu-24.04-4",
+    "source": "969c5fed22572686e4d838ae341d237b5783140f",
+    "source_tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "run": null
+  },
+  "instructions": {
+    "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
+    "local_executor": "Unavailable; do not retry",
+    "publication": "Additive only, after authentic required source-bound gates and fresh maintained/main refs. No force/amend/merge/auto-merge."
+  },
+  "threads": [
+    "PRRT_kwDOUjIs1c68jxC_",
+    "PRRT_kwDOUjIs1c68jxD2",
+    "PRRT_kwDOUjIs1c68jxFR",
+    "PRRT_kwDOUjIs1c68jxG5"
+  ],
+  "baseline_manifest": {
+    "head": "969c5fed22572686e4d838ae341d237b5783140f",
+    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+    "privacy": "Private repository, private source and private artifacts only.",
+    "status": "Frozen baseline; no production-source edits.",
+    "bounded_pr_corpus": [
+      "alter_generic",
+      "bit",
+      "brin_bloom",
+      "collate.windows.win1252",
+      "compression",
+      "create_am",
+      "date",
+      "dbsize",
+      "hash_func",
+      "inherit",
+      "insert_conflict",
+      "int8",
+      "json",
+      "largeobject",
+      "merge",
+      "misc_sanity",
+      "oid",
+      "partition_aggregate",
+      "portals_p2",
+      "prepare",
+      "regproc",
+      "select_distinct_on",
+      "select_into",
+      "sqljson_jsontable",
+      "test_setup",
+      "tidrangescan",
+      "time",
+      "transactions",
+      "tsdicts"
+    ],
+    "proof_sha256": {
+      ".github/workflows/supersql-pr15-review-r23.yml": "d3534d4a3fd39a26afeea88ac5ee9c9a700c8cb7ee80fbf002bb866e8beb37f7",
+      "ci-tools/supersql-pr15-review-r23/baseline.py": "ef5646bb90b44d6743de4ecca6fa0cb69d8f3fe251a5cb8b307fec11e5aa1d24",
+      "ci-tools/supersql-pr15-review-r23/witness_test.go.txt": "c5ec43e67845a51bcca9baf3b06a92c8f2fcaa64c069b74b962e43eb19cdb266",
+      "ci-tools/supersql-pr15-review-r23/oracle.sql": "ded1bdac199dc552021aefe639af63089d84ac5e14f19d56e1461b1bd94dc864"
+    },
+    "threads": [
+      "PRRT_kwDOUjIs1c68jxC_",
+      "PRRT_kwDOUjIs1c68jxD2",
+      "PRRT_kwDOUjIs1c68jxFR",
+      "PRRT_kwDOUjIs1c68jxG5"
+    ]
+  },
+  "plan": [
+    "Freeze live PostgreSQL18.4 JSONPath timezone/silent and cursor witnesses before production edits.",
+    "Freeze psql gset transaction-boundary failures and 230-of231 glob selection.",
+    "Preserve external feature work and all230 baseline files; restore bounded29-file PR selection with an exact guard; keep manual ordered corpus.",
+    "Repair demonstrated source/test sites only, preserve every required check and perform full native gates plus mutation controls.",
+    "Publish only verified candidate with fresh exact refs, account for all threads, retain private evidence and retire only owned proof workflow."
+  ],
+  "prior_proof": {
+    "source": "3c587356722c56374ccdd20fa3938a9edde21552",
+    "tree": "f8892bc6dc180e6a95b741c5d65194fa5d5ea864",
+    "run": 45867162825,
+    "ordinary_run": 45870008962,
+    "checkpoint_commit": "e241e7862d50b9aa1141135b86c6d702b4d2a0a7",
+    "limitation": "Success applies to previous source only, not current969c5fed."
+  },
+  "ordinary_current": {
+    "run": 45894820366,
+    "source": "969c5fed22572686e4d838ae341d237b5783140f",
+    "coordinator_observation": "Build/short, full and race jobs all fail the same stale cursor expected22012 versus actual55000 assertion. Aggregate fails correctly. Differential, fuzz and govulncheck succeed; no new proof attributed."
+  }
+}

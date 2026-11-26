@@ -1,0 +1,50 @@
+{
+  "head": "969c5fed22572686e4d838ae341d237b5783140f",
+  "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+  "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+  "privacy": "Private repository, private source and private artifacts only.",
+  "status": "Frozen baseline; no production-source edits.",
+  "bounded_pr_corpus": [
+    "alter_generic",
+    "bit",
+    "brin_bloom",
+    "collate.windows.win1252",
+    "compression",
+    "create_am",
+    "date",
+    "dbsize",
+    "hash_func",
+    "inherit",
+    "insert_conflict",
+    "int8",
+    "json",
+    "largeobject",
+    "merge",
+    "misc_sanity",
+    "oid",
+    "partition_aggregate",
+    "portals_p2",
+    "prepare",
+    "regproc",
+    "select_distinct_on",
+    "select_into",
+    "sqljson_jsontable",
+    "test_setup",
+    "tidrangescan",
+    "time",
+    "transactions",
+    "tsdicts"
+  ],
+  "proof_sha256": {
+    ".github/workflows/supersql-pr15-review-r23.yml": "d3534d4a3fd39a26afeea88ac5ee9c9a700c8cb7ee80fbf002bb866e8beb37f7",
+    "ci-tools/supersql-pr15-review-r23/baseline.py": "ef5646bb90b44d6743de4ecca6fa0cb69d8f3fe251a5cb8b307fec11e5aa1d24",
+    "ci-tools/supersql-pr15-review-r23/witness_test.go.txt": "c5ec43e67845a51bcca9baf3b06a92c8f2fcaa64c069b74b962e43eb19cdb266",
+    "ci-tools/supersql-pr15-review-r23/oracle.sql": "ded1bdac199dc552021aefe639af63089d84ac5e14f19d56e1461b1bd94dc864"
+  },
+  "threads": [
+    "PRRT_kwDOUjIs1c68jxC_",
+    "PRRT_kwDOUjIs1c68jxD2",
+    "PRRT_kwDOUjIs1c68jxFR",
+    "PRRT_kwDOUjIs1c68jxG5"
+  ]
+}
