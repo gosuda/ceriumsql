@@ -283,7 +283,8 @@
     "regression_psql_boundary_test.go"
   ],
   "generated_paths": [
-    "docs/reference/sql-compatibility.md"
+    "docs/reference/sql-compatibility.md",
+    "docs/reference/sqlstates.md"
   ],
   "baseline_overlay_paths": [
     "jsonpath_temporal_output_test.go",
@@ -317,11 +318,20 @@
   },
   "proof_sha256": {
     ".github/workflows/supersql-pr15-repair-focused-r24.yml": "98a8c9b3719341960a1bc230949d5b8513393394abdfa7044cb12ea3e966d868",
-    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "751e20d7d00c4a1a72b10594aca238d7f7bd109e5c718bffa94b1fa3839b661d",
+    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "e419ef3f6f24bc72c29e172840558a0526d0c5813115d764d2379d0dee255503",
     "ci-tools/supersql-pr15-repair-focused-r24/observe_test.go.txt": "283b9829ac8e914f9af620ad24324982151adbf5eb1097543648d52a455d45df",
     "ci-tools/supersql-pr15-repair-focused-r24/formats.json": "84bd2109b6d1a64870d440fc9dd19fc23a42dc2cdbf7e69f25b351d2a2c04a8d",
     "ci-tools/supersql-pr15-review-r23-extra/plpgsql-echo.sql": "430a97cbd4274c89a90893ac358e2a0d3ea9db09c915f02c6dc518230ea977f2",
     "ci-tools/supersql-pr15-review-r23-extra/dependency.sql": "323b1d5a2474afa846793ff136abd2737f2f1108750dd3b6d9808e7e9f0301d5",
     "ci-tools/supersql-pr15-review-r23-extra/dependency-trigger-only.sql": "7a1483a066569b6ba468d16d324b1f90e8915e7f3218881497679884a67ae2b8"
+  },
+  "previous_preparation": {
+    "producer": "3d53dfb7f641e2030e21c80dd718d03046467a77",
+    "run": 45911793659,
+    "job": 140221650960,
+    "status": "failure before source tests; both source trees and231baseline hashes restored",
+    "artifact": 15161145057,
+    "sha256": "a01290afcbafc1dced853bd6011efc4f6202f86dfcdc2a95387be548e94537af",
+    "correction": "Permit prescribed docgen output docs/reference/sqlstates.md as well as sql-compatibility.md. Source and test contracts unchanged."
   }
 }

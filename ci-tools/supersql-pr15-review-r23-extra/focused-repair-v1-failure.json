@@ -1,0 +1,30 @@
+{
+  "producer": "3d53dfb7f641e2030e21c80dd718d03046467a77",
+  "run": 45911793659,
+  "job": 140221650960,
+  "status": "failure before source tests; both source trees and231baseline hashes restored",
+  "artifact": 15161145057,
+  "sha256": "a01290afcbafc1dced853bd6011efc4f6202f86dfcdc2a95387be548e94537af",
+  "correction": "Permit prescribed docgen output docs/reference/sqlstates.md as well as sql-compatibility.md. Source and test contracts unchanged.",
+  "source": [
+    {
+      "name": "baseline",
+      "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+      "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
+    },
+    {
+      "name": "candidate",
+      "head": "a0e745ec41922fb59aea75d35a67065bdef7b92c",
+      "tree": "592c0fb3afdc286bb615b5652622b6ba4a3b1f33"
+    }
+  ],
+  "decoded_log_sha256": "82676275a400de69adab72c194f19831412f40d7e236f2f4b38105c18025e21d",
+  "failed_assertion": [
+    "docs/reference/sql-compatibility.md",
+    "docs/reference/sqlstates.md",
+    "jsonpath_temporal_output_test.go",
+    "jsonpath_timezone_test.go",
+    "regression_echo_test.go",
+    "role_grant_lifecycle_test.go"
+  ]
+}

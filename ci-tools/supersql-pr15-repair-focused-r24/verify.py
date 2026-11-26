@@ -202,6 +202,9 @@ try:
     assert git(candidate, "diff", "--name-only") == ""
     assert git(candidate, "write-tree") == string(prepared["prepared_tree"])
     print("PREPARED_SOURCE_UNCHANGED " + string(prepared["prepared_tree"]), flush=True)
+except BaseException as error:
+    failures.append("focused-exception: " + type(error).__name__ + ": " + str(error))
+    raise
 finally:
     for path in overlaid:
         path.unlink(missing_ok=True)
