@@ -22,9 +22,9 @@
 54 pass
 56 pass
 66 pass
-67 failed
+67 expected_error
 68 pass
-71 failed
+71 expected_error
 72 expected_error
 73 expected_error
 74 expected_error

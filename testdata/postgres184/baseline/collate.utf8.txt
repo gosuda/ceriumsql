@@ -8,7 +8,7 @@
 22 failed
 25 client
 27 pass
-33 failed
+33 expected_error
 35 pass
 37 pass
 38 pass
@@ -31,7 +31,7 @@
 82 unsupported
 83 unsupported
 86 unsupported
-92 failed
+92 expected_error
 94 pass
 97 pass
 100 pass

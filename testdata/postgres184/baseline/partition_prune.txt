@@ -219,7 +219,7 @@
 295 pass
 296 pass
 297 pass
-298 failed
+298 expected_error
 299 pass
 300 failed
 301 failed
@@ -701,7 +701,7 @@
 1354 dependent
 1356 dependent
 1357 unsupported
-1358 failed
+1358 dependent
 1360 pass
 1363 pass
 1364 pass

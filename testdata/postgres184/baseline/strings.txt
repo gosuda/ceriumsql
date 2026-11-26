@@ -145,7 +145,7 @@
 266 pass
 267 pass
 268 pass
-269 failed
+269 expected_error
 272 pass
 273 pass
 274 pass

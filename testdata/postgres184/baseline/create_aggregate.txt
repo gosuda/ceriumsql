@@ -17,10 +17,10 @@
 65 dependent
 70 dependent
 76 pass
-79 dependent
+79 expected_error
 83 pass
 85 dependent
-89 dependent
+89 expected_error
 93 dependent
 97 failed
 100 dependent
