@@ -91,6 +91,15 @@ func (cursor *namedCursor) close() error {
 
 type cursorSettingsRuntime struct{ owner *Transactions }
 
+var _ catalogrel.RoleProvider = cursorSettingsRuntime{}
+
+func (runtime cursorSettingsRuntime) CurrentRole() string {
+	if runtime.owner == nil || runtime.owner.settings == nil {
+		return ""
+	}
+	return runtime.owner.settings.CurrentRole()
+}
+
 func (runtime cursorSettingsRuntime) current(ctx context.Context) (settingRuntime, error) {
 	operation, ok := ctx.Value(sessionTransactionKey{}).(*sessionTransactionOperation)
 	if !ok || operation.owner != runtime.owner || !operation.active.Load() {
@@ -228,6 +237,9 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 			}
 			dependencies = append(dependencies, discovery...)
 		}
+		if boundHasCatalogScan(compiled.bound) {
+			dependencies = append(dependencies, catalogScanDependencies(options.Catalog, options.Environment.Catalog)...)
+		}
 		view, runErr := openPreparedTransactionReadView(statementContext, transactions.transaction, compiled, dependencies)
 		if runErr != nil {
 			return errors.Join(runErr, spool.Close(), spoolQuery.Close(), sourceQuery.Close())
@@ -259,6 +271,7 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 			if runErr != nil {
 				return errors.Join(runErr, view.Close(), spool.Close(), spoolQuery.Close(), sourceQuery.Close())
 			}
+			environment.Native.Database, _ = environment.Catalog.(model.DatabaseRuntime)
 		}
 		scope := &preparedMutationScope{transaction: transactions.transaction, ambient: true}
 		environment.Modify.Transaction = scope
@@ -344,7 +357,7 @@ func (transactions *Transactions) prepareCursorsForCommit(ctx context.Context) e
 	if transactions.transaction == nil {
 		return nil
 	}
-	return transactions.routineAtomicStatement(ctx, func(statementContext context.Context) error {
+	return transactions.routineAtomicStatement(txn.WithLockTimeout(ctx, transactions.settings.Resources().LockTimeout), func(statementContext context.Context) error {
 		var err error
 		for name, cursor := range transactions.named.cursors {
 			if cursor.transaction != transactions.transaction {
@@ -444,7 +457,7 @@ func (transactions *Transactions) fetchCursor(ctx context.Context, command bind.
 	if cursor.transaction != nil && cursor.transaction != transactions.transaction {
 		err = &model.Error{Code: "34000", Message: "cursor does not exist in this transaction"}
 	} else {
-		err = transactions.routineAtomicStatement(ctx, func(statementContext context.Context) error {
+		err = transactions.routineAtomicStatement(txn.WithLockTimeout(ctx, transactions.settings.Resources().LockTimeout), func(statementContext context.Context) error {
 			source, sourceErr := cursor.newFetchSource(statementContext, command)
 			if sourceErr != nil {
 				return sourceErr

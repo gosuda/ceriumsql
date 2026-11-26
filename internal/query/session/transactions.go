@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/notify"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -116,6 +117,7 @@ type Transactions struct {
 	randomState   [2]uint64
 
 	active                  bool
+	implicitReadOnly        bool
 	historical              model.Timestamp
 	transaction             *txn.Transaction
 	generation              uint64
@@ -280,7 +282,11 @@ func (transactions *Transactions) enter(ctx context.Context) (context.Context, f
 func (transactions *Transactions) enterOperation(ctx context.Context, recovery bool) (context.Context, func(), error) {
 	if token, ok := ctx.Value(sessionTransactionKey{}).(*sessionTransactionOperation); ok && token.owner == transactions && token.active.Load() {
 		if _, allowed := transactions.routineReentry(ctx); allowed && !recovery {
-			return ctx, func() {}, nil
+			previousTypes := transactions.statementTypes
+			transactions.statementTypes = nil
+			return ctx, func() {
+				transactions.statementTypes = previousTypes
+			}, nil
 		}
 		return nil, nil, errSessionTransactionReentry
 	}
@@ -319,8 +325,11 @@ func (transactions *Transactions) enterOperation(ctx context.Context, recovery b
 	token := &sessionTransactionOperation{owner: transactions}
 	token.active.Store(true)
 	operation := context.WithValue(ctx, sessionTransactionKey{}, token)
+	previousTypes := transactions.statementTypes
+	transactions.statementTypes = nil
 	if recovery && transactions.closed {
 		return operation, func() {
+			transactions.statementTypes = previousTypes
 			token.active.Store(false)
 			<-transactions.gate
 		}, nil
@@ -346,6 +355,7 @@ func (transactions *Transactions) enterOperation(ctx context.Context, recovery b
 		if transactions.active && !transactions.closed && context.Cause(transactions.life) == nil {
 			transactions.idleTimer = transactions.startTimeout(transactions.settings.Resources().IdleInTransactionTimeout, "25P03", "terminating connection due to idle-in-transaction timeout")
 		}
+		transactions.statementTypes = previousTypes
 		token.active.Store(false)
 		if stop() {
 			close(joined)
@@ -393,6 +403,14 @@ func (transactions *Transactions) MarkFailed(err error) {
 	transactions.gate <- struct{}{}
 	defer func() { <-transactions.gate }()
 	transactions.markFailed(err)
+}
+
+func (transactions *Transactions) markFailedIn(ctx context.Context, err error) {
+	if token, ok := ctx.Value(sessionTransactionKey{}).(*sessionTransactionOperation); ok && token.owner == transactions && token.active.Load() {
+		transactions.markFailed(err)
+		return
+	}
+	transactions.MarkFailed(err)
 }
 
 func (transactions *Transactions) markFailed(err error) {
@@ -513,6 +531,7 @@ func (transactions *Transactions) begin(ctx context.Context, start TransactionSt
 	}
 	transactions.settings.commitStaged(staged)
 	transactions.active, transactions.transaction = true, transaction
+	transactions.implicitReadOnly = start.ImplicitReadOnly
 	transactions.generation++
 	clear(transactions.advisoryMarks)
 	transactions.advisoryMarks = transactions.advisoryMarks[:0]
@@ -548,6 +567,59 @@ func (transactions *Transactions) Commit(ctx context.Context, chain bool) (EndRe
 	return transactions.commit(operation, chain)
 }
 
+func (transactions *Transactions) hasHoldableCursorsForCommit() bool {
+	if transactions == nil || transactions.transaction == nil {
+		return false
+	}
+	for _, cursor := range transactions.named.cursors {
+		if cursor.transaction == transactions.transaction && cursor.holdable && !cursor.sealed {
+			return true
+		}
+	}
+	return false
+}
+
+// activateTransactionDeclaredTypes pins declared types and custom collations
+// from the active transaction's catalog snapshot (plus any session-temporary
+// overlay) onto transactions.statementTypes. Paths such as COMMIT (holdable
+// cursor materialization and deferred constraint validation) do not run
+// statementPlanning, so without this step sessionTypeResolver would see nil
+// statementTypes. Callers must hold the session gate; enterOperation restores
+// transactions.statementTypes on exit.
+func (transactions *Transactions) activateTransactionDeclaredTypes(ctx context.Context) error {
+	if transactions == nil || transactions.typeRuntime == nil || transactions.transaction == nil {
+		return nil
+	}
+	if transactions.sequences == nil || transactions.sequences.config.Catalog == nil {
+		return nil
+	}
+	store := transactions.sequences.config.Catalog
+	readCtx := txn.WithLockTimeout(ctx, transactions.settings.Resources().LockTimeout)
+	view, err := transactions.transaction.ReadView(readCtx, catalogLayoutDependencies(store))
+	if err != nil {
+		return err
+	}
+	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
+	if err != nil {
+		return errors.Join(err, view.Close())
+	}
+	activateErr := func() error {
+		if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
+			return err
+		}
+		base := transactions.typeRuntime.Expressions.Builtin
+		builtins := transactions.settings.BuiltinOptions(base.Collation, base.DefaultCollation)
+		if builtins.InformationSchemaTypes == nil {
+			builtins.InformationSchemaTypes = base.InformationSchemaTypes
+		}
+		if builtins.InformationSchemaFunctions == nil {
+			builtins.InformationSchemaFunctions = base.InformationSchemaFunctions
+		}
+		return transactions.activateDeclaredTypes(ctx, snapshot, builtins)
+	}()
+	return errors.Join(activateErr, snapshot.Close(), view.Close())
+}
+
 func (transactions *Transactions) commit(ctx context.Context, chain bool) (EndResult, error) {
 	if !transactions.active {
 		return EndResult{}, settingError("25P01", "no active transaction")
@@ -577,6 +649,11 @@ func (transactions *Transactions) commit(ctx context.Context, chain bool) (EndRe
 		return EndResult{}, errors.Join(commitErr, rollbackErr)
 	}
 	if transactions.transaction.State() == txn.Active {
+		if transactions.hasHoldableCursorsForCommit() || transactions.selectedDeferredEvents(nil, true) {
+			if err := transactions.activateTransactionDeclaredTypes(ctx); err != nil {
+				return abortFailedCommit(err)
+			}
+		}
 		if err := transactions.prepareCursorsForCommit(ctx); err != nil {
 			return abortFailedCommit(err)
 		}
@@ -674,6 +751,7 @@ func (transactions *Transactions) finishSettings(committed bool) error {
 		transactions.fence = errors.Join(transactions.fence, errSessionTransactionState, err)
 	}
 	transactions.active, transactions.transaction = false, nil
+	transactions.implicitReadOnly = false
 	transactions.historical = 0
 	transactions.temporal.transaction = sqlMoment{}
 	transactions.failure = nil
