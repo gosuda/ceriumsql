@@ -74,6 +74,16 @@ if sys.argv[1] == "proof":
     run("source-restored", ["git", "diff", "--exit-code"])
     identity()
     print("SUPERSQL_PROOF_COMPLETE " + json.dumps(results, sort_keys=True), flush=True)
+elif sys.argv[1] == "docs":
+    run("docgen-refresh", ["go", "run", "./internal/tools/docgen"])
+    changed = subprocess.check_output(["git", "diff", "--name-only"], cwd=source, text=True).splitlines()
+    assert changed == ["docs/reference/sqlstates.md"], changed
+    run("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
+    path = source / changed[0]
+    data = path.read_text()
+    print("DOCGEN_FILE " + json.dumps({"path": changed[0], "sha256": hashlib.sha256(data.encode()).hexdigest(), "content": data}, sort_keys=True), flush=True)
+    subprocess.run(["git", "add", "--", changed[0]], cwd=source, check=True)
+    print("DOCGEN_TREE " + subprocess.check_output(["git", "write-tree"], cwd=source, text=True).strip(), flush=True)
 elif sys.argv[1] == "ratchet":
     selected = "test_setup,int8,oid,bit,regproc,date,time,misc_sanity,insert_conflict,inherit,create_am,hash_func,select_into,select_distinct_on,transactions,brin_bloom,alter_generic,dbsize,merge,tidrangescan,collate.windows.win1252,portals_p2,tsdicts,json,sqljson_jsontable,prepare,largeobject,partition_aggregate,compression"
     updates = {"NEOSEPIA_POSTGRES_REGRESS": "1", "SUPERSQL_REGRESS_CORPORA": "postgres184", "SUPERSQL_REGRESS_FILES": selected, "SUPERSQL_REGRESS_DUMP": str(evidence / "dump")}

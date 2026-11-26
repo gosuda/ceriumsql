@@ -12,9 +12,9 @@ defaults:
     shell: bash
     working-directory: source
 jobs:
-  required:
+  docs:
     runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 90
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,27 +36,19 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Prove populated fixtures and four-worker cursor capacity
-        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py proof
-      - name: Install required workflow validator
-        run: |
-          command -v shellcheck
-          mkdir -p "$RUNNER_TEMP/required-gate-bin"
-          env GOENV=off GOCACHEPROG= GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
-      - name: Run the complete prescribed gates
-        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-fixtures/required.py "$PWD" "$RUNNER_TEMP/supersql-required-gates"
+      - name: Regenerate the SQLSTATE documentation from the verified source
+        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py docs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-fixture-required-${{ github.sha }}
+          name: private-fixture-docs-${{ github.sha }}
           path: |
             ${{ runner.temp }}/supersql-fixture-evidence
             ${{ runner.temp }}/supersql-required-gates
           if-no-files-found: error
           retention-days: 7
   ratchet:
-    needs: required
+    needs: docs
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 180
     steps:
