@@ -243,6 +243,11 @@ otherwise the database's live encryption key is used, if configured. Without
 either key, new segments remain plaintext. The PITR reader accepts mixed
 plaintext and encrypted segments when supplied the archive key.
 
+Changing the key does not re-encrypt existing segments. A replacement key
+is rejected if backfill encounters an encrypted segment it cannot decrypt;
+the previous archiver remains active. A PITR replay accepts one archive
+key, so all encrypted segments needed for that replay must use that key.
+
 
 #### `func (database *Catalog) MaintenanceError() error`
 
