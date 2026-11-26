@@ -1,0 +1,1278 @@
+﻿2026-11-26T18:25:43.0692679Z Current runner version: '2.338.0'
+2026-11-26T18:25:43.0792930Z Runner name: 'depot-v5fxb3c33s'
+2026-11-26T18:25:43.0794254Z Runner group name: 'default'
+2026-11-26T18:25:43.0795026Z Machine name: 'depot-machine'
+2026-11-26T18:25:43.0796818Z ##[group]GITHUB_TOKEN Permissions
+2026-11-26T18:25:43.0798455Z Actions: read
+2026-11-26T18:25:43.0799118Z Contents: read
+2026-11-26T18:25:43.0799505Z Metadata: read
+2026-11-26T18:25:43.0799967Z ##[endgroup]
+2026-11-26T18:25:43.0800443Z Secret source: Actions
+2026-11-26T18:25:43.0802982Z Cache mode: write
+2026-11-26T18:25:43.0803611Z Prepare workflow directory
+2026-11-26T18:25:43.1088516Z Prepare all required actions
+2026-11-26T18:25:43.1122944Z Getting action download info
+2026-11-26T18:25:43.2655416Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-11-26T18:25:43.3107470Z Download action repository 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' (SHA:d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
+2026-11-26T18:25:43.4515657Z Download action repository 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d' (SHA:1db35dd8eee11c5894872e0b383ae6c406cf738d)
+2026-11-26T18:25:43.6009950Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-11-26T18:25:43.7145422Z Complete job name: required
+2026-11-26T18:25:43.7481060Z ##[group]Checking docker version
+2026-11-26T18:25:43.7490564Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-11-26T18:25:43.7826169Z '1.48'
+2026-11-26T18:25:43.7833998Z Docker daemon API version: '1.48'
+2026-11-26T18:25:43.7835805Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-11-26T18:25:43.7936163Z '1.48'
+2026-11-26T18:25:43.7948327Z Docker client API version: '1.48'
+2026-11-26T18:25:43.7954348Z ##[endgroup]
+2026-11-26T18:25:43.7956193Z ##[group]Clean up resources from previous jobs
+2026-11-26T18:25:43.7959989Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=5647a4"
+2026-11-26T18:25:43.8057800Z ##[command]/usr/bin/docker network prune --force --filter "label=5647a4"
+2026-11-26T18:25:43.8146320Z ##[endgroup]
+2026-11-26T18:25:43.8148156Z ##[group]Create local container network
+2026-11-26T18:25:43.8155515Z ##[command]/usr/bin/docker network create --label 5647a4 github_network_a91051ec693248f392042d8e59f722cf
+2026-11-26T18:25:43.8407590Z 6aeeeaa771ef3276a722e3a85f60401f0f436e42e3b1890f7ce12d31f4bd3f4c
+2026-11-26T18:25:43.8418100Z ##[endgroup]
+2026-11-26T18:25:43.8440006Z ##[group]Starting postgres service container
+2026-11-26T18:25:43.8454274Z ##[command]/usr/bin/docker pull postgres:18.4
+2026-11-26T18:25:44.0807823Z 18.4: Pulling from library/postgres
+2026-11-26T18:25:44.3404401Z f90dd111f2e5: Pulling fs layer
+2026-11-26T18:25:44.3408278Z 39762d0b4bb2: Pulling fs layer
+2026-11-26T18:25:44.3409440Z f51baa0c6c0d: Pulling fs layer
+2026-11-26T18:25:44.3410192Z f7d54729e84b: Pulling fs layer
+2026-11-26T18:25:44.3410786Z 26c307b5e35a: Pulling fs layer
+2026-11-26T18:25:44.3411355Z 4e6c52c74256: Pulling fs layer
+2026-11-26T18:25:44.3411867Z 38639b9be6a6: Pulling fs layer
+2026-11-26T18:25:44.3412417Z a4dcdc0137d7: Pulling fs layer
+2026-11-26T18:25:44.3412890Z 8241f4a14319: Pulling fs layer
+2026-11-26T18:25:44.3413358Z 130549402290: Pulling fs layer
+2026-11-26T18:25:44.3413980Z d1052e262c2e: Pulling fs layer
+2026-11-26T18:25:44.3414482Z 88bb22edda9b: Pulling fs layer
+2026-11-26T18:25:44.3414974Z 5db2b7edf527: Pulling fs layer
+2026-11-26T18:25:44.4574494Z 38639b9be6a6: Download complete
+2026-11-26T18:25:44.4577370Z d1052e262c2e: Download complete
+2026-11-26T18:25:44.4612169Z 39762d0b4bb2: Download complete
+2026-11-26T18:25:44.4642414Z f90dd111f2e5: Download complete
+2026-11-26T18:25:44.4651216Z f51baa0c6c0d: Download complete
+2026-11-26T18:25:44.4670989Z f7d54729e84b: Download complete
+2026-11-26T18:25:44.4685314Z 88bb22edda9b: Download complete
+2026-11-26T18:25:44.4691874Z 5db2b7edf527: Download complete
+2026-11-26T18:25:44.5561370Z 8241f4a14319: Download complete
+2026-11-26T18:25:44.5564890Z 130549402290: Download complete
+2026-11-26T18:25:44.5565944Z a4dcdc0137d7: Download complete
+2026-11-26T18:25:44.7571529Z 26c307b5e35a: Download complete
+2026-11-26T18:25:45.1626107Z 5db2b7edf527: Pull complete
+2026-11-26T18:25:45.1677430Z 26c307b5e35a: Pull complete
+2026-11-26T18:25:45.2666938Z 8241f4a14319: Pull complete
+2026-11-26T18:25:45.2678340Z 130549402290: Pull complete
+2026-11-26T18:25:45.4581740Z 38639b9be6a6: Pull complete
+2026-11-26T18:25:45.4645118Z d1052e262c2e: Pull complete
+2026-11-26T18:25:45.4645657Z 39762d0b4bb2: Pull complete
+2026-11-26T18:25:45.4674256Z a4dcdc0137d7: Pull complete
+2026-11-26T18:25:45.6560142Z 4e6c52c74256: Download complete
+2026-11-26T18:25:46.6456132Z f90dd111f2e5: Pull complete
+2026-11-26T18:25:46.6485664Z f51baa0c6c0d: Pull complete
+2026-11-26T18:25:46.6486805Z f7d54729e84b: Pull complete
+2026-11-26T18:25:46.6519451Z 88bb22edda9b: Pull complete
+2026-11-26T18:25:46.6520712Z 4e6c52c74256: Pull complete
+2026-11-26T18:25:46.6521181Z Digest: sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+2026-11-26T18:25:46.6521608Z Status: Downloaded newer image for postgres:18.4
+2026-11-26T18:25:46.6521894Z docker.io/library/postgres:18.4
+2026-11-26T18:25:46.6566125Z ##[command]/usr/bin/docker create --name d502713801884f129d93163025d1c934_postgres184_bf36b8 --label 5647a4 --network github_network_a91051ec693248f392042d8e59f722cf --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 -e "POSTGRES_PASSWORD=pw" -e GITHUB_ACTIONS=true -e CI=true postgres:18.4
+2026-11-26T18:25:46.7939624Z 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:46.7958859Z ##[command]/usr/bin/docker start 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:46.9136691Z 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:46.9143873Z ##[command]/usr/bin/docker ps --all --filter id=8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7 --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-11-26T18:25:46.9301266Z 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7 Up Less than a second (health: starting)
+2026-11-26T18:25:46.9316892Z ##[command]/usr/bin/docker port 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:46.9403398Z 5432/tcp -> 0.0.0.0:5432
+2026-11-26T18:25:46.9404600Z 5432/tcp -> [::]:5432
+2026-11-26T18:25:46.9486104Z ##[endgroup]
+2026-11-26T18:25:46.9494286Z ##[group]Waiting for all services to be ready
+2026-11-26T18:25:46.9504867Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:46.9588833Z starting
+2026-11-26T18:25:46.9607004Z postgres service is starting, waiting 2 seconds before checking again.
+2026-11-26T18:25:48.9590973Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:48.9671608Z starting
+2026-11-26T18:25:48.9678836Z postgres service is starting, waiting 3 seconds before checking again.
+2026-11-26T18:25:52.5895550Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:25:52.5980322Z healthy
+2026-11-26T18:25:52.5992220Z postgres service is healthy.
+2026-11-26T18:25:52.5993321Z ##[endgroup]
+2026-11-26T18:25:52.6156663Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-26T18:25:52.6157501Z with:
+2026-11-26T18:25:52.6157744Z   ref: 101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:25:52.6157944Z   path: proof
+2026-11-26T18:25:52.6158158Z   sparse-checkout: .github/workflows
+ci-tools/supersql-pr8-integration
+
+2026-11-26T18:25:52.6158527Z   persist-credentials: false
+2026-11-26T18:25:52.6158719Z   repository: gosuda/supersql-alpha
+2026-11-26T18:25:52.6160093Z   token: ***
+2026-11-26T18:25:52.6160244Z   ssh-strict: true
+2026-11-26T18:25:52.6160394Z   ssh-user: git
+2026-11-26T18:25:52.6160549Z   clean: true
+2026-11-26T18:25:52.6160700Z   sparse-checkout-cone-mode: true
+2026-11-26T18:25:52.6160873Z   fetch-depth: 1
+2026-11-26T18:25:52.6161013Z   fetch-tags: false
+2026-11-26T18:25:52.6161160Z   show-progress: true
+2026-11-26T18:25:52.6161315Z   lfs: false
+2026-11-26T18:25:52.6161451Z   submodules: false
+2026-11-26T18:25:52.6161593Z   set-safe-directory: true
+2026-11-26T18:25:52.6161796Z   allow-unsafe-pr-checkout: false
+2026-11-26T18:25:52.6162064Z env:
+2026-11-26T18:25:52.6162343Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:25:52.6162564Z ##[endgroup]
+2026-11-26T18:25:52.7445399Z Syncing repository: gosuda/supersql-alpha
+2026-11-26T18:25:52.7446997Z ##[group]Getting Git version info
+2026-11-26T18:25:52.7447367Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/proof'
+2026-11-26T18:25:52.7447728Z [command]/usr/bin/git version
+2026-11-26T18:25:52.7447908Z git version 2.56.1
+2026-11-26T18:25:52.7450436Z ##[endgroup]
+2026-11-26T18:25:52.7456697Z Temporarily overriding HOME='/home/runner/work/_temp/9c1d699a-605b-4fff-a83b-6ad3fedd0212' before making global git config changes
+2026-11-26T18:25:52.7457306Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T18:25:52.7459607Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T18:25:52.7480368Z ##[group]Determining repository object format
+2026-11-26T18:25:52.7481320Z ##[endgroup]
+2026-11-26T18:25:52.7481583Z ##[group]Initializing the repository
+2026-11-26T18:25:52.7484089Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T18:25:52.7515058Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-26T18:25:52.7515675Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-26T18:25:52.7516095Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-26T18:25:52.7516404Z hint: call:
+2026-11-26T18:25:52.7516606Z hint:
+2026-11-26T18:25:52.7517428Z hint: 	git config --global init.defaultBranch <name>
+2026-11-26T18:25:52.7517643Z hint:
+2026-11-26T18:25:52.7517845Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-26T18:25:52.7518139Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-26T18:25:52.7518401Z hint:
+2026-11-26T18:25:52.7518551Z hint: 	git branch -m <name>
+2026-11-26T18:25:52.7518709Z hint:
+2026-11-26T18:25:52.7518906Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-26T18:25:52.7519245Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/proof/.git/
+2026-11-26T18:25:52.7519963Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-26T18:25:52.7541073Z ##[endgroup]
+2026-11-26T18:25:52.7541591Z ##[group]Disabling automatic garbage collection
+2026-11-26T18:25:52.7541924Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-26T18:25:52.7557058Z ##[endgroup]
+2026-11-26T18:25:52.7557481Z ##[group]Setting up auth
+2026-11-26T18:25:52.7557803Z Removing SSH command configuration
+2026-11-26T18:25:52.7561227Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:25:52.7578076Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:25:52.7732171Z Removing HTTP extra header
+2026-11-26T18:25:52.7737561Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:25:52.7755331Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:25:52.7857518Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:25:52.7861085Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:25:52.7878848Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:25:52.7998746Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-26T18:25:52.8021817Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path /home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:52.8038696Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:52.8054931Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git.path /github/runner_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:52.8071083Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git/worktrees/*.path /github/runner_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:52.8085795Z ##[endgroup]
+2026-11-26T18:25:52.8086355Z ##[group]Fetching the repository
+2026-11-26T18:25:52.8089918Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin 101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:25:52.9884951Z From https://github.com/gosuda/supersql-alpha
+2026-11-26T18:25:52.9886050Z  * branch            101f988c253d1acce0ef0cda8920825e81325200 -> FETCH_HEAD
+2026-11-26T18:25:52.9893127Z [command]/usr/bin/git rev-parse --verify --quiet 101f988c253d1acce0ef0cda8920825e81325200^{object}
+2026-11-26T18:25:52.9911394Z 101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:25:52.9917072Z ##[endgroup]
+2026-11-26T18:25:52.9917581Z ##[group]Determining the checkout info
+2026-11-26T18:25:52.9917892Z ##[endgroup]
+2026-11-26T18:25:52.9918141Z ##[group]Setting up sparse checkout
+2026-11-26T18:25:52.9918466Z [command]/usr/bin/git sparse-checkout set .github/workflows ci-tools/supersql-pr8-integration
+2026-11-26T18:25:52.9937202Z ##[endgroup]
+2026-11-26T18:25:52.9937634Z ##[group]Checking out the ref
+2026-11-26T18:25:52.9939900Z [command]/usr/bin/git checkout --progress --force 101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:25:53.2488185Z Note: switching to '101f988c253d1acce0ef0cda8920825e81325200'.
+2026-11-26T18:25:53.2489253Z 
+2026-11-26T18:25:53.2489479Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-26T18:25:53.2489822Z changes and commit them, and you can discard any commits you make in this
+2026-11-26T18:25:53.2490133Z state without impacting any branches by switching back to a branch.
+2026-11-26T18:25:53.2490318Z 
+2026-11-26T18:25:53.2490492Z If you want to create a new branch to retain commits you create, you may
+2026-11-26T18:25:53.2490786Z do so (now or later) by using -c with the switch command. Example:
+2026-11-26T18:25:53.2490957Z 
+2026-11-26T18:25:53.2491066Z   git switch -c <new-branch-name>
+2026-11-26T18:25:53.2491214Z 
+2026-11-26T18:25:53.2491314Z Or undo this operation with:
+2026-11-26T18:25:53.2491549Z 
+2026-11-26T18:25:53.2491640Z   git switch -
+2026-11-26T18:25:53.2491759Z 
+2026-11-26T18:25:53.2491927Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-26T18:25:53.2492129Z 
+2026-11-26T18:25:53.2492334Z HEAD is now at 101f988 ci: verify private PR8 integration with native gates and workflow controls
+2026-11-26T18:25:53.2496827Z ##[endgroup]
+2026-11-26T18:25:53.2520322Z [command]/usr/bin/git log -1 --format=%H
+2026-11-26T18:25:53.2537052Z 101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:25:53.2541745Z ##[group]Removing auth
+2026-11-26T18:25:53.2541987Z Removing SSH command configuration
+2026-11-26T18:25:53.2544260Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:25:53.2560611Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:25:53.2675654Z Removing HTTP extra header
+2026-11-26T18:25:53.2677803Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:25:53.2695318Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:25:53.2812224Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:25:53.2814286Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:25:53.2827875Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-26T18:25:53.2828692Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-26T18:25:53.2829059Z includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-26T18:25:53.2829341Z includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-26T18:25:53.2832366Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-26T18:25:53.2845791Z /home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:53.2853525Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-a574df85\-adb8\-46f0\-a813\-3099662a661e\.config
+2026-11-26T18:25:53.2871306Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-26T18:25:53.2883261Z /home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:53.2887464Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-a574df85\-adb8\-46f0\-a813\-3099662a661e\.config
+2026-11-26T18:25:53.2905073Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-26T18:25:53.2916583Z /github/runner_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:53.2919821Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git.path \/github\/runner_temp\/git\-credentials\-a574df85\-adb8\-46f0\-a813\-3099662a661e\.config
+2026-11-26T18:25:53.2936757Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-26T18:25:53.2956079Z /github/runner_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config
+2026-11-26T18:25:53.2957714Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-a574df85\-adb8\-46f0\-a813\-3099662a661e\.config
+2026-11-26T18:25:53.2969536Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:25:53.3094130Z Removing credentials config '/home/runner/work/_temp/git-credentials-a574df85-adb8-46f0-a813-3099662a661e.config'
+2026-11-26T18:25:53.3099600Z ##[endgroup]
+2026-11-26T18:25:53.3251027Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-26T18:25:53.3251796Z with:
+2026-11-26T18:25:53.3251997Z   ref: 383083aa576949343562207bc2c1f04f62b979e8
+2026-11-26T18:25:53.3252206Z   fetch-depth: 0
+2026-11-26T18:25:53.3252362Z   path: source
+2026-11-26T18:25:53.3252525Z   persist-credentials: false
+2026-11-26T18:25:53.3272738Z   repository: gosuda/supersql-alpha
+2026-11-26T18:25:53.3274382Z   token: ***
+2026-11-26T18:25:53.3274550Z   ssh-strict: true
+2026-11-26T18:25:53.3274707Z   ssh-user: git
+2026-11-26T18:25:53.3274890Z   clean: true
+2026-11-26T18:25:53.3275051Z   sparse-checkout-cone-mode: true
+2026-11-26T18:25:53.3275236Z   fetch-tags: false
+2026-11-26T18:25:53.3275390Z   show-progress: true
+2026-11-26T18:25:53.3275545Z   lfs: false
+2026-11-26T18:25:53.3275704Z   submodules: false
+2026-11-26T18:25:53.3275860Z   set-safe-directory: true
+2026-11-26T18:25:53.3276041Z   allow-unsafe-pr-checkout: false
+2026-11-26T18:25:53.3276220Z env:
+2026-11-26T18:25:53.3276540Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:25:53.3276779Z ##[endgroup]
+2026-11-26T18:25:53.3781417Z Syncing repository: gosuda/supersql-alpha
+2026-11-26T18:25:53.3782521Z ##[group]Getting Git version info
+2026-11-26T18:25:53.3782965Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/source'
+2026-11-26T18:25:53.3802991Z [command]/usr/bin/git version
+2026-11-26T18:25:53.3826917Z git version 2.56.1
+2026-11-26T18:25:53.3870905Z ##[endgroup]
+2026-11-26T18:25:53.3876776Z Temporarily overriding HOME='/home/runner/work/_temp/903a597a-f4ef-49b3-99a1-68f05f6f6107' before making global git config changes
+2026-11-26T18:25:53.3877353Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T18:25:53.3880420Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T18:25:53.3899895Z ##[group]Determining repository object format
+2026-11-26T18:25:53.3900805Z ##[endgroup]
+2026-11-26T18:25:53.3901095Z ##[group]Initializing the repository
+2026-11-26T18:25:53.3903676Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T18:25:53.3928169Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-26T18:25:53.3928824Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-26T18:25:53.3929511Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-26T18:25:53.3929788Z hint: call:
+2026-11-26T18:25:53.3929934Z hint:
+2026-11-26T18:25:53.3930127Z hint: 	git config --global init.defaultBranch <name>
+2026-11-26T18:25:53.3930348Z hint:
+2026-11-26T18:25:53.3930558Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-26T18:25:53.3930940Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-26T18:25:53.3931182Z hint:
+2026-11-26T18:25:53.3931374Z hint: 	git branch -m <name>
+2026-11-26T18:25:53.3931554Z hint:
+2026-11-26T18:25:53.3931785Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-26T18:25:53.3932165Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/source/.git/
+2026-11-26T18:25:53.3934348Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-26T18:25:53.3957790Z ##[endgroup]
+2026-11-26T18:25:53.3958108Z ##[group]Disabling automatic garbage collection
+2026-11-26T18:25:53.3962066Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-26T18:25:53.3980535Z ##[endgroup]
+2026-11-26T18:25:53.3980889Z ##[group]Setting up auth
+2026-11-26T18:25:53.3981193Z Removing SSH command configuration
+2026-11-26T18:25:53.3985634Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:25:53.4005747Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:25:53.4113271Z Removing HTTP extra header
+2026-11-26T18:25:53.4126002Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:25:53.4149089Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:25:53.4263878Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:25:53.4267693Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:25:53.4292338Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:25:53.4412357Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-26T18:25:53.4436467Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path /home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:53.4454477Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:53.4472414Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/source/.git.path /github/runner_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:53.4485336Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/source/.git/worktrees/*.path /github/runner_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:53.4502767Z ##[endgroup]
+2026-11-26T18:25:53.4503374Z ##[group]Fetching the repository
+2026-11-26T18:25:53.4508153Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-11-26T18:25:54.0254779Z From https://github.com/gosuda/supersql-alpha
+2026-11-26T18:25:54.0256350Z  * [new branch]      ci/faster-cheaper-ci   -> origin/ci/faster-cheaper-ci
+2026-11-26T18:25:54.0256890Z  * [new branch]      ci/org-runner-inventory-20261126-r11 -> origin/ci/org-runner-inventory-20261126-r11
+2026-11-26T18:25:54.0257468Z  * [new branch]      ci/supersql-cursor-review-source-20261126-r12 -> origin/ci/supersql-cursor-review-source-20261126-r12
+2026-11-26T18:25:54.0258073Z  * [new branch]      ci/supersql-fixture-proof-20261126-r9 -> origin/ci/supersql-fixture-proof-20261126-r9
+2026-11-26T18:25:54.0258595Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r14 -> origin/ci/supersql-pr15-candidate-20261126-r14
+2026-11-26T18:25:54.0259126Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r15 -> origin/ci/supersql-pr15-candidate-20261126-r15
+2026-11-26T18:25:54.0259649Z  * [new branch]      ci/supersql-pr15-integration-20261126-r14 -> origin/ci/supersql-pr15-integration-20261126-r14
+2026-11-26T18:25:54.0260210Z  * [new branch]      ci/supersql-pr15-ratchet-triage-20261126-r14 -> origin/ci/supersql-pr15-ratchet-triage-20261126-r14
+2026-11-26T18:25:54.0260846Z  * [new branch]      ci/supersql-pr8-candidate-20261126-r16 -> origin/ci/supersql-pr8-candidate-20261126-r16
+2026-11-26T18:25:54.0261342Z  * [new branch]      ci/supersql-pr8-integration-20261126-r16 -> origin/ci/supersql-pr8-integration-20261126-r16
+2026-11-26T18:25:54.0261823Z  * [new branch]      ci/verify-archive-rename-5-20261126 -> origin/ci/verify-archive-rename-5-20261126
+2026-11-26T18:25:54.0262252Z  * [new branch]      ci/verify-orphan-wal-4-20261126 -> origin/ci/verify-orphan-wal-4-20261126
+2026-11-26T18:25:54.0262681Z  * [new branch]      ci/verify-required-gates-20261126-r7 -> origin/ci/verify-required-gates-20261126-r7
+2026-11-26T18:25:54.0263189Z  * [new branch]      fix/hash-catalog-joins-135 -> origin/fix/hash-catalog-joins-135
+2026-11-26T18:25:54.0263645Z  * [new branch]      fix/postgres184-regression-reds -> origin/fix/postgres184-regression-reds
+2026-11-26T18:25:54.0264794Z  * [new branch]      fix/stabilize-alpha    -> origin/fix/stabilize-alpha
+2026-11-26T18:25:54.0265992Z  * [new branch]      followup/hardlink-fallback-1 -> origin/followup/hardlink-fallback-1
+2026-11-26T18:25:54.0266344Z  * [new branch]      followup/pr1-wal-limit -> origin/followup/pr1-wal-limit
+2026-11-26T18:25:54.0266643Z  * [new branch]      followup/resolve-ssa-1 -> origin/followup/resolve-ssa-1
+2026-11-26T18:25:54.0266924Z  * [new branch]      followup/resolve-ssa-2 -> origin/followup/resolve-ssa-2
+2026-11-26T18:25:54.0267197Z  * [new branch]      main                   -> origin/main
+2026-11-26T18:25:54.0267484Z  * [new branch]      review/ci-regression-fixtures -> origin/review/ci-regression-fixtures
+2026-11-26T18:25:54.0268320Z [command]/usr/bin/git rev-parse --verify --quiet 383083aa576949343562207bc2c1f04f62b979e8^{object}
+2026-11-26T18:25:54.0276318Z 383083aa576949343562207bc2c1f04f62b979e8
+2026-11-26T18:25:54.0281352Z ##[endgroup]
+2026-11-26T18:25:54.0281859Z ##[group]Determining the checkout info
+2026-11-26T18:25:54.0282153Z ##[endgroup]
+2026-11-26T18:25:54.0285836Z [command]/usr/bin/git sparse-checkout disable
+2026-11-26T18:25:54.0301090Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-26T18:25:54.0319939Z ##[group]Checking out the ref
+2026-11-26T18:25:54.0323920Z [command]/usr/bin/git checkout --progress --force 383083aa576949343562207bc2c1f04f62b979e8
+2026-11-26T18:25:54.2263222Z Note: switching to '383083aa576949343562207bc2c1f04f62b979e8'.
+2026-11-26T18:25:54.2264270Z 
+2026-11-26T18:25:54.2264535Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-26T18:25:54.2264837Z changes and commit them, and you can discard any commits you make in this
+2026-11-26T18:25:54.2265231Z state without impacting any branches by switching back to a branch.
+2026-11-26T18:25:54.2265426Z 
+2026-11-26T18:25:54.2265617Z If you want to create a new branch to retain commits you create, you may
+2026-11-26T18:25:54.2265913Z do so (now or later) by using -c with the switch command. Example:
+2026-11-26T18:25:54.2267404Z 
+2026-11-26T18:25:54.2267908Z   git switch -c <new-branch-name>
+2026-11-26T18:25:54.2268060Z 
+2026-11-26T18:25:54.2268173Z Or undo this operation with:
+2026-11-26T18:25:54.2268300Z 
+2026-11-26T18:25:54.2268383Z   git switch -
+2026-11-26T18:25:54.2268488Z 
+2026-11-26T18:25:54.2268650Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-26T18:25:54.2268850Z 
+2026-11-26T18:25:54.2269018Z HEAD is now at 383083a ci: integrate current main while preserving regression scheduling
+2026-11-26T18:25:54.2272334Z ##[endgroup]
+2026-11-26T18:25:54.2297099Z [command]/usr/bin/git log -1 --format=%H
+2026-11-26T18:25:54.2313318Z 383083aa576949343562207bc2c1f04f62b979e8
+2026-11-26T18:25:54.2320375Z ##[group]Removing auth
+2026-11-26T18:25:54.2320766Z Removing SSH command configuration
+2026-11-26T18:25:54.2321859Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:25:54.2343640Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:25:54.2453188Z Removing HTTP extra header
+2026-11-26T18:25:54.2456200Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:25:54.2477735Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:25:54.2587060Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:25:54.2590263Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:25:54.2606001Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path
+2026-11-26T18:25:54.2606843Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path
+2026-11-26T18:25:54.2607268Z includeif.gitdir:/github/workspace/source/.git.path
+2026-11-26T18:25:54.2607609Z includeif.gitdir:/github/workspace/source/.git/worktrees/*.path
+2026-11-26T18:25:54.2609812Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path
+2026-11-26T18:25:54.2623234Z /home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:54.2629653Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-d322e69c\-8aa2\-4d81\-90b8\-520cab331e23\.config
+2026-11-26T18:25:54.2649449Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path
+2026-11-26T18:25:54.2659893Z /home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:54.2664639Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-d322e69c\-8aa2\-4d81\-90b8\-520cab331e23\.config
+2026-11-26T18:25:54.2679408Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/source/.git.path
+2026-11-26T18:25:54.2694737Z /github/runner_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:54.2700521Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/source/.git.path \/github\/runner_temp\/git\-credentials\-d322e69c\-8aa2\-4d81\-90b8\-520cab331e23\.config
+2026-11-26T18:25:54.2718678Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/source/.git/worktrees/*.path
+2026-11-26T18:25:54.2729300Z /github/runner_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config
+2026-11-26T18:25:54.2733109Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/source/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-d322e69c\-8aa2\-4d81\-90b8\-520cab331e23\.config
+2026-11-26T18:25:54.2752152Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:25:54.2865109Z Removing credentials config '/home/runner/work/_temp/git-credentials-d322e69c-8aa2-4d81-90b8-520cab331e23.config'
+2026-11-26T18:25:54.2870571Z ##[endgroup]
+2026-11-26T18:25:54.2975415Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-11-26T18:25:54.2976053Z with:
+2026-11-26T18:25:54.2976253Z   go-version-file: source/go.mod
+2026-11-26T18:25:54.2976429Z   cache: false
+2026-11-26T18:25:54.2976572Z   check-latest: false
+2026-11-26T18:25:54.2977853Z   token: ***
+2026-11-26T18:25:54.2977993Z env:
+2026-11-26T18:25:54.2978246Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:25:54.2978480Z ##[endgroup]
+2026-11-26T18:25:54.3650850Z ##[group]Installed version
+2026-11-26T18:25:54.3651708Z Setup go version spec 1.27.3
+2026-11-26T18:25:54.3655087Z Attempting to download 1.27.3...
+2026-11-26T18:25:54.9192976Z matching 1.27.3...
+2026-11-26T18:25:54.9207502Z Acquiring 1.27.3 from https://github.com/actions/go-versions/releases/download/1.27.3-39437817176/go-1.27.3-linux-x64.tar.gz
+2026-11-26T18:25:55.3837506Z Extracting Go...
+2026-11-26T18:25:55.3940241Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/0e30ad59-460c-47ce-8e3c-4e6770d0cc8f -f /home/runner/work/_temp/4c13600e-ad2a-469f-8d59-af200f35a11e
+2026-11-26T18:25:56.5330519Z Successfully extracted go to /home/runner/work/_temp/0e30ad59-460c-47ce-8e3c-4e6770d0cc8f
+2026-11-26T18:25:56.5331612Z Adding to the cache ...
+2026-11-26T18:25:58.1710303Z Successfully cached go to /opt/hostedtoolcache/go/1.27.3/x64
+2026-11-26T18:25:58.1711490Z Added go to the path
+2026-11-26T18:25:58.1711701Z Successfully set up Go version 1.27.3
+2026-11-26T18:25:58.1712116Z ##[endgroup]
+2026-11-26T18:25:58.6880519Z go version go1.27.3 linux/amd64
+2026-11-26T18:25:58.6881325Z 
+2026-11-26T18:25:58.6881638Z ##[group]go env
+2026-11-26T18:25:58.7080420Z AR='ar'
+2026-11-26T18:25:58.7081450Z CC='gcc'
+2026-11-26T18:25:58.7081632Z CGO_CFLAGS='-O2 -g'
+2026-11-26T18:25:58.7081966Z CGO_CPPFLAGS=''
+2026-11-26T18:25:58.7082124Z CGO_CXXFLAGS='-O2 -g'
+2026-11-26T18:25:58.7082292Z CGO_ENABLED='1'
+2026-11-26T18:25:58.7082441Z CGO_FFLAGS='-O2 -g'
+2026-11-26T18:25:58.7082618Z CGO_LDFLAGS='-O2 -g'
+2026-11-26T18:25:58.7082786Z CXX='g++'
+2026-11-26T18:25:58.7082928Z GCCGO='gccgo'
+2026-11-26T18:25:58.7083071Z GO111MODULE=''
+2026-11-26T18:25:58.7083212Z GOAMD64='v1'
+2026-11-26T18:25:58.7083362Z GOARCH='amd64'
+2026-11-26T18:25:58.7083510Z GOAUTH='netrc'
+2026-11-26T18:25:58.7083663Z GOBIN='/home/runner/go/bin'
+2026-11-26T18:25:58.7083849Z GOCACHE='/home/runner/.cache/go-build'
+2026-11-26T18:25:58.7084067Z GOCACHEPROG='/usr/local/bin/depot gocache'
+2026-11-26T18:25:58.7084269Z GODEBUG=''
+2026-11-26T18:25:58.7084425Z GOENV='/home/runner/.config/go/env'
+2026-11-26T18:25:58.7084601Z GOEXE=''
+2026-11-26T18:25:58.7084742Z GOEXPERIMENT=''
+2026-11-26T18:25:58.7084902Z GOFIPS140='off'
+2026-11-26T18:25:58.7085045Z GOFLAGS=''
+2026-11-26T18:25:58.7085437Z GOGCCFLAGS='-fPIC -m64 -pthread -Wl,--no-gc-sections -fmessage-length=0 -ffile-prefix-map=/tmp/go-build2173882713=/tmp/go-build -gno-record-gcc-switches'
+2026-11-26T18:25:58.7085842Z GOHOSTARCH='amd64'
+2026-11-26T18:25:58.7086015Z GOHOSTOS='linux'
+2026-11-26T18:25:58.7086163Z GOINSECURE=''
+2026-11-26T18:25:58.7086307Z GOMOD='/dev/null'
+2026-11-26T18:25:58.7086470Z GOMODCACHE='/home/runner/go/pkg/mod'
+2026-11-26T18:25:58.7086650Z GONOPROXY=''
+2026-11-26T18:25:58.7086797Z GONOSUMDB=''
+2026-11-26T18:25:58.7086935Z GOOS='linux'
+2026-11-26T18:25:58.7087074Z GOPACKAGESDRIVER=''
+2026-11-26T18:25:58.7087232Z GOPATH='/home/runner/go'
+2026-11-26T18:25:58.7087543Z GOPRIVATE=''
+2026-11-26T18:25:58.7087764Z GOPROXY='https://proxy.golang.org,direct'
+2026-11-26T18:25:58.7087986Z GOROOT='/opt/hostedtoolcache/go/1.27.3/x64'
+2026-11-26T18:25:58.7088187Z GOSUMDB='sum.golang.org'
+2026-11-26T18:25:58.7088349Z GOTELEMETRY='local'
+2026-11-26T18:25:58.7088540Z GOTELEMETRYDIR='/home/runner/.config/go/telemetry'
+2026-11-26T18:25:58.7088744Z GOTMPDIR=''
+2026-11-26T18:25:58.7088882Z GOTOOLCHAIN='local'
+2026-11-26T18:25:58.7089182Z GOTOOLDIR='/opt/hostedtoolcache/go/1.27.3/x64/pkg/tool/linux_amd64'
+2026-11-26T18:25:58.7089471Z GOVCS=''
+2026-11-26T18:25:58.7089973Z GOVERSION='go1.27.3'
+2026-11-26T18:25:58.7090133Z GOWORK=''
+2026-11-26T18:25:58.7090279Z PKG_CONFIG='pkg-config'
+2026-11-26T18:25:58.7090412Z 
+2026-11-26T18:25:58.7090687Z ##[endgroup]
+2026-11-26T18:25:58.7237438Z ##[group]Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+2026-11-26T18:25:58.7238094Z with:
+2026-11-26T18:25:58.7238265Z   version: 0.13.9
+2026-11-26T18:25:58.7238452Z   python-version: 3.15
+2026-11-26T18:25:58.7238619Z   enable-cache: false
+2026-11-26T18:25:58.7238782Z   activate-environment: false
+2026-11-26T18:25:58.7238955Z   no-project: false
+2026-11-26T18:25:58.7239177Z   working-directory: /home/runner/work/supersql-alpha/supersql-alpha
+2026-11-26T18:25:58.7239417Z   require-checksums: false
+2026-11-26T18:25:58.7240750Z   github-token: ***
+2026-11-26T18:25:58.7241084Z   cache-dependency-glob: **/*requirements*.txt
+**/*requirements*.in
+**/*constraints*.txt
+**/*constraints*.in
+**/pyproject.toml
+**/uv.lock
+**/*.py.lock
+
+2026-11-26T18:25:58.7241466Z   restore-cache: true
+2026-11-26T18:25:58.7241627Z   save-cache: auto
+2026-11-26T18:25:58.7241779Z   prune-cache: false
+2026-11-26T18:25:58.7241933Z   cache-python: false
+2026-11-26T18:25:58.7242126Z   ignore-nothing-to-cache: false
+2026-11-26T18:25:58.7242328Z   ignore-empty-workdir: false
+2026-11-26T18:25:58.7242511Z   download-from-astral-mirror: true
+2026-11-26T18:25:58.7242699Z   add-problem-matchers: true
+2026-11-26T18:25:58.7242864Z   quiet: false
+2026-11-26T18:25:58.7243112Z   resolution-strategy: highest
+2026-11-26T18:25:58.7243283Z env:
+2026-11-26T18:25:58.7243527Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:25:58.7243752Z   GOTOOLCHAIN: local
+2026-11-26T18:25:58.7243904Z ##[endgroup]
+2026-11-26T18:25:58.8220993Z Fetching manifest data from https://releases.astral.sh/github/versions/main/v1/uv.ndjson ...
+2026-11-26T18:25:58.8649953Z Downloading uv from "https://releases.astral.sh/github/uv/releases/download/0.13.9/uv-x86_64-unknown-linux-gnu.tar.gz" ...
+2026-11-26T18:25:58.9828202Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/46f38f98-4a6a-49ba-911c-0cc9af301eeb -f /home/runner/work/_temp/e26ffbdf-e098-4ea2-9d31-15a56f0dfc43
+2026-11-26T18:25:59.2016138Z Added /home/runner/.local/bin to the path
+2026-11-26T18:25:59.2017252Z Added /opt/hostedtoolcache/uv/0.13.9/x86_64 to the path
+2026-11-26T18:25:59.2017561Z Set UV_PYTHON_INSTALL_DIR to /home/runner/.local/share/uv/python
+2026-11-26T18:25:59.2017841Z Added /home/runner/.local/share/uv/python to the path
+2026-11-26T18:25:59.2018054Z Set UV_PYTHON to 3.15
+2026-11-26T18:25:59.2024740Z Successfully installed uv version 0.13.9
+2026-11-26T18:25:59.3081981Z ##[group]Run uv run --no-project --python 3.15 ../proof/ci-tools/supersql-pr8-integration/identity.py
+2026-11-26T18:25:59.3082916Z [36;1muv run --no-project --python 3.15 ../proof/ci-tools/supersql-pr8-integration/identity.py[0m
+2026-11-26T18:25:59.3099218Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-26T18:25:59.3099664Z env:
+2026-11-26T18:25:59.3100080Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:25:59.3100307Z   GOTOOLCHAIN: local
+2026-11-26T18:25:59.3100502Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-26T18:25:59.3100713Z   UV_PYTHON: 3.15
+2026-11-26T18:25:59.3100881Z ##[endgroup]
+2026-11-26T18:25:59.4322443Z Downloading cpython-3.15.2-linux-x86_64-gnu (download) (36.6MiB)
+2026-11-26T18:25:59.7791437Z  Downloaded cpython-3.15.2-linux-x86_64-gnu (download)
+2026-11-26T18:26:00.1509282Z Preparing worktree (detached HEAD b541282)
+2026-11-26T18:26:00.3354938Z HEAD is now at b541282 ci: retain required gates and run exhaustive SQL corpus manually
+2026-11-26T18:26:01.0252538Z PR8_NATIVE_IDENTITY {"feature_only_paths": [".github/workflows/postgres-regression.yml"], "main_different_paths": [".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml"], "main_only_paths": ["backup_pitr.go", "bootstrap.go", "catalog.go", "connector.go", "docs/reference/api.md", "docs/reference/configuration.md", "docs/reference/sql-compatibility.md", "docs/reference/sqlstates.md", "docs/reference/storage-format.md", "grant_security_test.go", "internal/controlplane/maintenance/encryption.go", "internal/controlplane/schema/index_policy.go", "internal/controlplane/schema/index_runner_steps.go", "internal/controlplane/schema/relational_loader.go", "internal/controlplane/schema/relational_policy.go", "internal/controlplane/schema/transactional_rewrite.go", "internal/dataplane/runtime/worker.go", "internal/dataplane/storage/neosepia/backend.go", "internal/dataplane/storage/neosepia/backend_directory.go", "internal/dataplane/storage/neosepia/backend_maintenance.go", "internal/dataplane/storage/neosepia/backend_mutation.go", "internal/dataplane/storage/neosepia/backend_read.go", "internal/dataplane/storage/neosepia/base_manifest.go", "internal/dataplane/storage/neosepia/block_cache.go", "internal/dataplane/storage/neosepia/checkpoint_builder.go", "internal/dataplane/storage/neosepia/checkpoint_cleanup.go", "internal/dataplane/storage/neosepia/checkpoint_handle.go", "internal/dataplane/storage/neosepia/checkpoint_verify_decision.go", "internal/dataplane/storage/neosepia/commit_group.go", "internal/dataplane/storage/neosepia/compact_tiers.go", "internal/dataplane/storage/neosepia/compact_tiers_test.go", "internal/dataplane/storage/neosepia/encryption_archive.go", "internal/dataplane/storage/neosepia/group_commit_dup_test.go", "internal/dataplane/storage/neosepia/mem_cursor.go", "internal/dataplane/storage/neosepia/mem_cursor_reverse_test.go", "internal/dataplane/storage/neosepia/memtable.go", "internal/dataplane/storage/neosepia/memtable_block_budget_test.go", "internal/dataplane/storage/neosepia/pax_decode.go", "internal/dataplane/storage/neosepia/phase4_runs_checkpoint_p1_test.go", "internal/dataplane/storage/neosepia/phase4_storage_p1_test.go", "internal/dataplane/storage/neosepia/phase7_cache_verify_test.go", "internal/dataplane/storage/neosepia/phase7_crypto_archive_test.go", "internal/dataplane/storage/neosepia/phase7_pitr_recovery_test.go", "internal/dataplane/storage/neosepia/prepare_runs.go", "internal/dataplane/storage/neosepia/publish_runs.go", "internal/dataplane/storage/neosepia/recover_runs.go", "internal/dataplane/storage/neosepia/run_cleanup.go", "internal/dataplane/storage/neosepia/run_manifest.go", "internal/dataplane/storage/neosepia/run_manifest_atomic_test.go", "internal/dataplane/storage/neosepia/run_pin_checkpoint.go", "internal/dataplane/storage/neosepia/sst_read.go", "internal/dataplane/txn/locks.go", "internal/dataplane/txn/manager_read_view.go", "internal/dataplane/txn/mutation_log.go", "internal/dataplane/txn/phase8_metadata_budget_test.go", "internal/dataplane/txn/sequencer.go", "internal/dataplane/txn/transaction_insert.go", "internal/dataplane/txn/transaction_savepoint.go", "internal/dataplane/txn/transaction_write.go", "internal/model/definition.go", "internal/model/descriptor.go", "internal/model/descriptor_update.go", "internal/model/descriptor_validate.go", "internal/model/principal.go", "internal/query/bind/catalog_relation.go", "internal/query/bind/comment_object.go", "internal/query/bind/declaration.go", "internal/query/bind/declaration_constraint.go", "internal/query/bind/definition_declaration.go", "internal/query/bind/grant_auth.go", "internal/query/bind/grant_ddl.go", "internal/query/bind/inheritance_declaration.go", "internal/query/bind/object_declaration.go", "internal/query/bind/ordinary_reindex.go", "internal/query/bind/rls_auth.go", "internal/query/bind/rls_ddl.go", "internal/query/bind/rls_inject.go", "internal/query/bind/routine_lifecycle.go", "internal/query/bind/row_lock.go", "internal/query/bind/schema_ddl.go", "internal/query/bind/sequence_declaration.go", "internal/query/bind/statistics_declaration.go", "internal/query/bind/table_lock.go", "internal/query/bind/text_search_declaration.go", "internal/query/bind/text_search_lifecycle.go", "internal/query/bind/trigger.go", "internal/query/bind/type_declaration.go", "internal/query/bind/utility.go", "internal/query/bind/utility_merge.go", "internal/query/bind/view_mutation.go", "internal/query/builtin/jsonb_canonical.go", "internal/query/builtin/jsonb_subscript.go", "internal/query/builtin/jsonb_subscript_depth_test.go", "internal/query/catalogrel/rls_views_test.go", "internal/query/catalogrel/rows.go", "internal/query/catalogrel/rows_descriptors.go", "internal/query/catalogrel/rows_statistics.go", "internal/query/catalogrel/source.go", "internal/query/exec/modify/conflict.go", "internal/query/exec/modify/cursor.go", "internal/query/exec/modify/options.go", "internal/query/exec/modify_compile.go", "internal/query/exec/mutation.go", "internal/query/ir/effects.go", "internal/query/ir/traversal.go", "internal/query/ir/types.go", "internal/query/ir/verify_rel.go", "internal/query/ir/verify_stateful.go", "internal/query/normalize/constant_columns.go", "internal/query/normalize/constant_columns_safety_test.go", "internal/query/normalize/predicate_join.go", "internal/query/normalize/predicate_join_barrier_test.go", "internal/query/normalize/relation.go", "internal/query/normalize/scalar.go", "internal/query/normalize/scope_clone.go", "internal/query/opt/dependencies.go", "internal/query/physical/scalar_subplan.go", "internal/query/procedural/execute.go", "internal/query/procedural/row_source.go", "internal/query/procedural/types.go", "internal/query/session/cursor.go", "internal/query/session/declaration.go", "internal/query/session/deferred_constraint.go", "internal/query/session/execute_prepared.go", "internal/query/session/execute_statement.go", "internal/query/session/named_commands.go", "internal/query/session/named_objects.go", "internal/query/session/notify.go", "internal/query/session/phase8_notify_test.go", "internal/query/session/routine_execution.go", "internal/query/session/setting_command.go", "internal/query/session/settings.go", "internal/query/session/temporary_catalog.go", "internal/query/session/transactions.go", "internal/zpgparse/internal/genyacc/main.go", "internal/zpgparse/internal/neoparse/y.go", "internal/zpgparse/internal/plpgsql/y.go", "internal/zpgparse/parser_stack_cap_test.go", "maintenance.go", "native_backup.go", "notify.go", "observability.go", "open_targets.go", "pgwire/analyze.go", "pgwire/conn.go", "pgwire/doc.go", "pgwire/pgwire_test.go", "pgwire/phase3_security_test.go", "pgwire/phase4_security_p1_test.go", "pgwire/phase6_server_security_test.go", "pgwire/phase6_types_security_test.go", "pgwire/protocol.go", "pgwire/scram.go", "pgwire/server.go", "pgwire/types.go", "pgx/pgx.go", "pgx/phase2_driver_integrity_test.go", "pgx/phase8_pgx_p1_test.go", "phase2_txn_integrity_test.go", "phase3_rbac_security_test.go", "phase3_stats_security_test.go", "phase4_catalog_p1_test.go", "phase4_ddl_ownership_security_test.go", "phase4_lock_trigger_security_test.go", "phase4_perf_test.go", "phase4_session_runtime_p1_test.go", "phase5_fk_integrity_test.go", "phase5_modify_trigger_test.go", "phase5_plpgsql_test.go", "phase5_temp_commit_test.go", "phase6_ddl_grant_security_test.go", "phase6_rls_default_deny_test.go", "phase6_session_catalog_security_test.go", "phase7_backup_restore_test.go", "phase7_maintenance_bootstrap_test.go", "phase8_connector_plancache_test.go", "phase8_session_p1_test.go", "rls_test.go", "schema_wiring.go", "session_scope.go"], "manifest": {"base": "75e68728e6f2ae0a0c0304cd4552a567614ea31b", "base_race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... .", "baseline_policy": "No corpus or product baseline is edited. Only the generated scan.rl unreachable-code vet baseline is eligible for the exact prescribed filter.", "expected_feature_only": 1, "expected_main_only": 180, "expected_required_decisions": 42, "head": "383083aa576949343562207bc2c1f04f62b979e8", "main": "0a73924fee87b744c9a25da84b1ee170d16ee18a", "main_different_paths": [".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml"], "manual_corpus_limit": "The unchanged exhaustive ordered corpus is manual-only with a 360-minute job bound. Prior run45754127530 exceeded that bound without a summary. This routine CI conflict proof does not rerun the six-hour corpus or claim throughput is repaired.", "old_race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... .", "overlap": [".github/workflows/ci.yml"], "parents": ["b541282844743cba3a0c09ea4b99bf44847d9ea7", "0a73924fee87b744c9a25da84b1ee170d16ee18a"], "pr": 8, "pr_head": "b541282844743cba3a0c09ea4b99bf44847d9ea7", "privacy": "Private source, metadata, logs and Actions artifacts remain in gosuda/supersql-alpha only.", "proof_branch": "ci/supersql-pr8-integration-20261126-r16", "proof_files": [{"path": ".github/workflows/supersql-pr8-integration.yml", "sha256": "5d0782642611a781c7c2c61f0bd3bb6eab2cafb259a8ff9a51e2d6e0f9f63a08"}, {"path": "ci-tools/supersql-pr8-integration/identity.py", "sha256": "0ddb2d8ee72008f692c0dc44719b66a5cd62b4fc73f1773f74c18565c6ddc9bc"}, {"path": "ci-tools/supersql-pr8-integration/required.py", "sha256": "086293c8bf0e173152c5da9399dc4d5f647dc75e3bc70bda9c71e40c22229fe2"}], "race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... .", "repository": "gosuda/supersql-alpha", "runner": "depot-ubuntu-24.04-4", "source_branch": "ci/supersql-pr8-candidate-20261126-r16", "tree": "def514dfb6bc56e8be789a11847e0a803a847695", "workflow_sha256": {".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723", ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"}}, "native_conflicts": [".github/workflows/ci.yml"], "native_merge_exit": 1, "native_merge_tree": "def514dfb6bc56e8be789a11847e0a803a847695", "overlap_paths": [".github/workflows/ci.yml"], "parents": ["b541282844743cba3a0c09ea4b99bf44847d9ea7", "0a73924fee87b744c9a25da84b1ee170d16ee18a"], "source_clean": true}
+2026-11-26T18:26:01.0334347Z ##[group]Run command -v shellcheck
+2026-11-26T18:26:01.0335111Z [36;1mcommand -v shellcheck[0m
+2026-11-26T18:26:01.0335358Z [36;1mmkdir -p "$RUNNER_TEMP/required-gate-bin"[0m
+2026-11-26T18:26:01.0335593Z [36;1mexport GOENV=off GOCACHEPROG=''[0m
+2026-11-26T18:26:01.0335802Z [36;1mcache_program=$(go env GOCACHEPROG)[0m
+2026-11-26T18:26:01.0336031Z [36;1mtest -z "$cache_program"[0m
+2026-11-26T18:26:01.0336336Z [36;1mGOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12[0m
+2026-11-26T18:26:01.0336690Z [36;1mecho "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"[0m
+2026-11-26T18:26:01.0349812Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-26T18:26:01.0350096Z env:
+2026-11-26T18:26:01.0350551Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:26:01.0350780Z   GOTOOLCHAIN: local
+2026-11-26T18:26:01.0350973Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-26T18:26:01.0351212Z   UV_PYTHON: 3.15
+2026-11-26T18:26:01.0351376Z ##[endgroup]
+2026-11-26T18:26:01.0398126Z /usr/bin/shellcheck
+2026-11-26T18:26:01.0671104Z go: downloading github.com/rhysd/actionlint v1.7.12
+2026-11-26T18:26:01.2309010Z go: downloading github.com/bmatcuk/doublestar/v4 v4.10.0
+2026-11-26T18:26:01.2323846Z go: downloading github.com/fatih/color v1.19.0
+2026-11-26T18:26:01.2324497Z go: downloading github.com/mattn/go-colorable v0.1.14
+2026-11-26T18:26:01.2342759Z go: downloading github.com/mattn/go-runewidth v0.0.21
+2026-11-26T18:26:01.2598916Z go: downloading github.com/mattn/go-shellwords v1.0.12
+2026-11-26T18:26:01.2636899Z go: downloading github.com/robfig/cron/v3 v3.0.1
+2026-11-26T18:26:01.2682992Z go: downloading go.yaml.in/yaml/v4 v4.0.0-rc.3
+2026-11-26T18:26:01.2685012Z go: downloading golang.org/x/sync v0.20.0
+2026-11-26T18:26:01.2891248Z go: downloading golang.org/x/sys v0.42.0
+2026-11-26T18:26:01.3223152Z go: downloading github.com/mattn/go-isatty v0.0.20
+2026-11-26T18:26:01.3249796Z go: downloading github.com/clipperhouse/uax29/v2 v2.7.0
+2026-11-26T18:26:06.2217461Z ##[group]Run uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr8-integration/required.py "$PWD" "$RUNNER_TEMP/supersql-pr8-required"
+2026-11-26T18:26:06.2218589Z [36;1muv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr8-integration/required.py "$PWD" "$RUNNER_TEMP/supersql-pr8-required"[0m
+2026-11-26T18:26:06.2231386Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-26T18:26:06.2231756Z env:
+2026-11-26T18:26:06.2232171Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:26:06.2232394Z   GOTOOLCHAIN: local
+2026-11-26T18:26:06.2232589Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-26T18:26:06.2232795Z   UV_PYTHON: 3.15
+2026-11-26T18:26:06.2232951Z ##[endgroup]
+2026-11-26T18:26:06.5491448Z    Building pyyaml==6.0.3
+2026-11-26T18:26:12.3364787Z       Built pyyaml==6.0.3
+2026-11-26T18:26:12.3415973Z Installed 1 package in 0.96ms
+2026-11-26T18:26:12.4236057Z SOURCE_IDENTITY {"head": "383083aa576949343562207bc2c1f04f62b979e8", "tree": "def514dfb6bc56e8be789a11847e0a803a847695", "workflows": {".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723", ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"}}
+2026-11-26T18:26:12.4237821Z COMMAND cache-program: ["go", "env", "GOCACHEPROG"]
+2026-11-26T18:26:12.4258657Z 
+2026-11-26T18:26:12.4259101Z EXIT cache-program 0
+2026-11-26T18:26:12.4259296Z COMMAND go-version: ["go", "version"]
+2026-11-26T18:26:12.4279518Z go version go1.27.3 linux/amd64
+2026-11-26T18:26:12.4280515Z EXIT go-version 0
+2026-11-26T18:26:12.4280817Z COMMAND build-cgo-disabled: ["go", "build", "./..."]
+2026-11-26T18:26:35.1476533Z go: downloading gosuda.org/gstime v0.0.0-20260908153116-1c48069c0996
+2026-11-26T18:26:35.1477659Z go: downloading github.com/zeebo/xxh3 v1.1.0
+2026-11-26T18:26:35.1477972Z go: downloading google.golang.org/protobuf v1.36.12
+2026-11-26T18:26:35.1478286Z go: downloading golang.org/x/text v0.43.0
+2026-11-26T18:26:35.1478526Z go: downloading github.com/klauspost/cpuid/v2 v2.4.0
+2026-11-26T18:26:35.1478753Z EXIT build-cgo-disabled 0
+2026-11-26T18:26:35.1478967Z COMMAND mod-download: ["go", "mod", "download"]
+2026-11-26T18:26:35.4301839Z EXIT mod-download 0
+2026-11-26T18:26:35.4303007Z COMMAND vet-raw: ["go", "vet", "./..."]
+2026-11-26T18:26:55.0013732Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code
+2026-11-26T18:26:55.0015249Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:308: unreachable code
+2026-11-26T18:26:55.0015770Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:377: unreachable code
+2026-11-26T18:26:55.0016345Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:284: unreachable code
+2026-11-26T18:26:55.0016829Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code
+2026-11-26T18:26:55.0017287Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:324: unreachable code
+2026-11-26T18:26:55.0017743Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:436: unreachable code
+2026-11-26T18:26:55.0018206Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:435: unreachable code
+2026-11-26T18:26:55.0018665Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:358: unreachable code
+2026-11-26T18:26:55.0019122Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:155: unreachable code
+2026-11-26T18:26:55.0019755Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:72: unreachable code
+2026-11-26T18:26:55.0020233Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:99: unreachable code
+2026-11-26T18:26:55.0020687Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:182: unreachable code
+2026-11-26T18:26:55.0021146Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:220: unreachable code
+2026-11-26T18:26:55.0021606Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:171: unreachable code
+2026-11-26T18:26:55.0022078Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:210: unreachable code
+2026-11-26T18:26:55.0022531Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:159: unreachable code
+2026-11-26T18:26:55.0022992Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:215: unreachable code
+2026-11-26T18:26:55.0023450Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:203: unreachable code
+2026-11-26T18:26:55.0023905Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:196: unreachable code
+2026-11-26T18:26:55.0024367Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:189: unreachable code
+2026-11-26T18:26:55.0024912Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:92: unreachable code
+2026-11-26T18:26:55.0025367Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:106: unreachable code
+2026-11-26T18:26:55.0025829Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:378: unreachable code
+2026-11-26T18:26:55.0026307Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:257: unreachable code
+2026-11-26T18:26:55.0026758Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:232: unreachable code
+2026-11-26T18:26:55.0027213Z /home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:331: unreachable code
+2026-11-26T18:26:55.0027525Z EXIT vet-raw 1
+2026-11-26T18:26:55.0027736Z VET_DECISION raw_exit=1 accepted=True diagnostic_count=27
+2026-11-26T18:26:55.0028007Z COMMAND licensecheck: ["go", "run", "./internal/tools/licensecheck"]
+2026-11-26T18:26:55.1569558Z EXIT licensecheck 0
+2026-11-26T18:26:55.1570645Z COMMAND short-tests: ["go", "test", "-short", "-count=1", "./..."]
+2026-11-26T18:28:17.4303173Z ok  	github.com/gosuda/supersql-alpha	76.256s
+2026-11-26T18:28:17.4304453Z ok  	github.com/gosuda/supersql-alpha/clock	0.002s
+2026-11-26T18:28:17.4304740Z ok  	github.com/gosuda/supersql-alpha/clock/gstime	0.040s
+2026-11-26T18:28:17.4305021Z ok  	github.com/gosuda/supersql-alpha/clock/local	0.011s
+2026-11-26T18:28:17.4305273Z ok  	github.com/gosuda/supersql-alpha/internal/columnar	0.006s
+2026-11-26T18:28:17.4305568Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/catalog	0.281s
+2026-11-26T18:28:17.4305881Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/maintenance	0.303s
+2026-11-26T18:28:17.4306182Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/schema	0.538s
+2026-11-26T18:28:17.4306481Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/statistics	0.014s
+2026-11-26T18:28:17.4306780Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/notify	0.038s
+2026-11-26T18:28:17.4307072Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/routing	0.104s
+2026-11-26T18:28:17.4307349Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/runtime	0.009s
+2026-11-26T18:28:17.4307623Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage	0.013s
+2026-11-26T18:28:17.4308068Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia	2.708s
+2026-11-26T18:28:17.4308372Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/txn	1.765s
+2026-11-26T18:28:17.4308633Z ok  	github.com/gosuda/supersql-alpha/internal/decimalint	0.045s
+2026-11-26T18:28:17.4308926Z ok  	github.com/gosuda/supersql-alpha/internal/locks	0.002s
+2026-11-26T18:28:17.4309167Z ok  	github.com/gosuda/supersql-alpha/internal/model	0.005s
+2026-11-26T18:28:17.4309416Z ok  	github.com/gosuda/supersql-alpha/internal/ordered	0.032s
+2026-11-26T18:28:17.4309668Z ok  	github.com/gosuda/supersql-alpha/internal/query/bind	0.337s
+2026-11-26T18:28:17.4309958Z ok  	github.com/gosuda/supersql-alpha/internal/query/bind/internal/genfeatures	0.031s
+2026-11-26T18:28:17.4310261Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin	0.931s
+2026-11-26T18:28:17.4310567Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/gentimezone	0.005s
+2026-11-26T18:28:17.4310966Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/gentsdictionary	[no test files]
+2026-11-26T18:28:17.4311346Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/genunicode	0.945s
+2026-11-26T18:28:17.4311678Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule	0.005s
+2026-11-26T18:28:17.4312018Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/arabic	[no test files]
+2026-11-26T18:28:17.4312382Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/armenian	[no test files]
+2026-11-26T18:28:17.4312853Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/basque	[no test files]
+2026-11-26T18:28:17.4313210Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/catalan	[no test files]
+2026-11-26T18:28:17.4313580Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/danish	[no test files]
+2026-11-26T18:28:17.4313931Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/dutch	[no test files]
+2026-11-26T18:28:17.4314294Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/english	[no test files]
+2026-11-26T18:28:17.4314672Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/estonian	[no test files]
+2026-11-26T18:28:17.4315022Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/finnish	[no test files]
+2026-11-26T18:28:17.4315373Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/french	[no test files]
+2026-11-26T18:28:17.4315729Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/german	[no test files]
+2026-11-26T18:28:17.4316078Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/greek	[no test files]
+2026-11-26T18:28:17.4316429Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/hindi	[no test files]
+2026-11-26T18:28:17.4316787Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/hungarian	[no test files]
+2026-11-26T18:28:17.4317167Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/indonesian	[no test files]
+2026-11-26T18:28:17.4317520Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/irish	[no test files]
+2026-11-26T18:28:17.4318086Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/italian	[no test files]
+2026-11-26T18:28:17.4334315Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/lithuanian	[no test files]
+2026-11-26T18:28:17.4338301Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/nepali	[no test files]
+2026-11-26T18:28:17.4338945Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/norwegian	[no test files]
+2026-11-26T18:28:17.4339326Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/portuguese	[no test files]
+2026-11-26T18:28:17.4339695Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/romanian	[no test files]
+2026-11-26T18:28:17.4340163Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/runtime	[no test files]
+2026-11-26T18:28:17.4340532Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/russian	[no test files]
+2026-11-26T18:28:17.4340886Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/serbian	[no test files]
+2026-11-26T18:28:17.4341238Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/spanish	[no test files]
+2026-11-26T18:28:17.4341593Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/swedish	[no test files]
+2026-11-26T18:28:17.4341962Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/tamil	[no test files]
+2026-11-26T18:28:17.4342316Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/turkish	[no test files]
+2026-11-26T18:28:17.4342673Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/yiddish	[no test files]
+2026-11-26T18:28:17.4343000Z ok  	github.com/gosuda/supersql-alpha/internal/query/catalogrel	0.025s
+2026-11-26T18:28:17.4343281Z ok  	github.com/gosuda/supersql-alpha/internal/query/copy	0.002s
+2026-11-26T18:28:17.4343549Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec	5.123s
+2026-11-26T18:28:17.4343828Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/aggregate	0.275s
+2026-11-26T18:28:17.4344116Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/apply	0.004s
+2026-11-26T18:28:17.4344412Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/distinctset	0.066s
+2026-11-26T18:28:17.4344718Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/exchange	0.008s
+2026-11-26T18:28:17.4345080Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/expr	0.069s
+2026-11-26T18:28:17.4345369Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/groupingset	0.006s
+2026-11-26T18:28:17.4345654Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/join	0.208s
+2026-11-26T18:28:17.4345935Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/modify	6.321s
+2026-11-26T18:28:17.4346286Z ?   	github.com/gosuda/supersql-alpha/internal/query/exec/projectset	[no test files]
+2026-11-26T18:28:17.4346597Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/recursive	0.015s
+2026-11-26T18:28:17.4346886Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/resume	0.003s
+2026-11-26T18:28:17.4347167Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/rowsfrom	0.005s
+2026-11-26T18:28:17.4347466Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/rowstore	0.041s
+2026-11-26T18:28:17.4347744Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/series	0.010s
+2026-11-26T18:28:17.4348026Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/setop	0.028s
+2026-11-26T18:28:17.4348299Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/sort	0.052s
+2026-11-26T18:28:17.4348574Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/unnest	0.006s
+2026-11-26T18:28:17.4348850Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/window	0.166s
+2026-11-26T18:28:17.4349125Z ok  	github.com/gosuda/supersql-alpha/internal/query/explain	0.005s
+2026-11-26T18:28:17.4349396Z ok  	github.com/gosuda/supersql-alpha/internal/query/fragment	0.066s
+2026-11-26T18:28:17.4349661Z ok  	github.com/gosuda/supersql-alpha/internal/query/ir	0.008s
+2026-11-26T18:28:17.4349936Z ok  	github.com/gosuda/supersql-alpha/internal/query/normalize	0.055s
+2026-11-26T18:28:17.4350198Z ok  	github.com/gosuda/supersql-alpha/internal/query/opt	0.230s
+2026-11-26T18:28:17.4350464Z ok  	github.com/gosuda/supersql-alpha/internal/query/opt/span	0.007s
+2026-11-26T18:28:17.4350745Z ok  	github.com/gosuda/supersql-alpha/internal/query/partition	0.002s
+2026-11-26T18:28:17.4351024Z ok  	github.com/gosuda/supersql-alpha/internal/query/physical	0.003s
+2026-11-26T18:28:17.4351297Z ok  	github.com/gosuda/supersql-alpha/internal/query/procedural	0.081s
+2026-11-26T18:28:17.4351570Z ok  	github.com/gosuda/supersql-alpha/internal/query/session	0.206s
+2026-11-26T18:28:17.4351862Z ?   	github.com/gosuda/supersql-alpha/internal/query/viewmutation	[no test files]
+2026-11-26T18:28:17.4352197Z ok  	github.com/gosuda/supersql-alpha/internal/tools/docgen	3.090s
+2026-11-26T18:28:17.4352480Z ok  	github.com/gosuda/supersql-alpha/internal/tools/licensecheck	0.003s
+2026-11-26T18:28:17.4352755Z ok  	github.com/gosuda/supersql-alpha/internal/zpgparse	7.010s
+2026-11-26T18:28:17.4353060Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/cmd/genapi	[no test files]
+2026-11-26T18:28:17.4353416Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/cmd/genast	[no test files]
+2026-11-26T18:28:17.4353773Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/genyacc	[no test files]
+2026-11-26T18:28:17.4354116Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse	[no test files]
+2026-11-26T18:28:17.4354504Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse/internal/genkeywords	[no test files]
+2026-11-26T18:28:17.4354884Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto	[no test files]
+2026-11-26T18:28:17.4355236Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/plpgsql	[no test files]
+2026-11-26T18:28:17.4355559Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/parser	[no test files]
+2026-11-26T18:28:17.4355828Z ok  	github.com/gosuda/supersql-alpha/pgwire	11.093s
+2026-11-26T18:28:17.4356055Z ok  	github.com/gosuda/supersql-alpha/pgx	7.425s
+2026-11-26T18:28:17.4356259Z EXIT short-tests 0
+2026-11-26T18:28:17.4356668Z COMMAND race-tests: ["go", "test", "-race", "-count=1", "./internal/dataplane/...", "./internal/controlplane/...", "./clock/...", "./pgwire/...", "./pgx/...", "./internal/query/session/...", "."]
+2026-11-26T18:35:53.9160566Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/notify	1.043s
+2026-11-26T18:35:53.9161687Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/routing	1.378s
+2026-11-26T18:35:53.9162008Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/runtime	1.026s
+2026-11-26T18:35:53.9162352Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage	1.045s
+2026-11-26T18:35:53.9162660Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia	7.576s
+2026-11-26T18:35:53.9162951Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/txn	7.875s
+2026-11-26T18:35:53.9163233Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/catalog	1.784s
+2026-11-26T18:35:53.9163530Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/maintenance	1.594s
+2026-11-26T18:35:53.9163838Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/schema	2.211s
+2026-11-26T18:35:53.9164140Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/statistics	1.038s
+2026-11-26T18:35:53.9164400Z ok  	github.com/gosuda/supersql-alpha/clock	1.005s
+2026-11-26T18:35:53.9164629Z ok  	github.com/gosuda/supersql-alpha/clock/gstime	1.028s
+2026-11-26T18:35:53.9164872Z ok  	github.com/gosuda/supersql-alpha/clock/local	1.032s
+2026-11-26T18:35:53.9165096Z ok  	github.com/gosuda/supersql-alpha/pgwire	84.719s
+2026-11-26T18:35:53.9165310Z ok  	github.com/gosuda/supersql-alpha/pgx	62.841s
+2026-11-26T18:35:53.9165550Z ok  	github.com/gosuda/supersql-alpha/internal/query/session	1.811s
+2026-11-26T18:35:53.9165787Z ok  	github.com/gosuda/supersql-alpha	400.988s
+2026-11-26T18:35:53.9165987Z EXIT race-tests 0
+2026-11-26T18:35:53.9166173Z COMMAND full-tests: ["go", "test", "-count=1", "./..."]
+2026-11-26T18:37:14.4359480Z ok  	github.com/gosuda/supersql-alpha	79.541s
+2026-11-26T18:37:14.4360634Z ok  	github.com/gosuda/supersql-alpha/clock	0.001s
+2026-11-26T18:37:14.4361023Z ok  	github.com/gosuda/supersql-alpha/clock/gstime	0.012s
+2026-11-26T18:37:14.4361271Z ok  	github.com/gosuda/supersql-alpha/clock/local	0.014s
+2026-11-26T18:37:14.4361515Z ok  	github.com/gosuda/supersql-alpha/internal/columnar	0.006s
+2026-11-26T18:37:14.4361787Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/catalog	0.294s
+2026-11-26T18:37:14.4362106Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/maintenance	0.352s
+2026-11-26T18:37:14.4362544Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/schema	0.763s
+2026-11-26T18:37:14.4362841Z ok  	github.com/gosuda/supersql-alpha/internal/controlplane/statistics	0.021s
+2026-11-26T18:37:14.4363129Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/notify	0.042s
+2026-11-26T18:37:14.4363405Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/routing	0.075s
+2026-11-26T18:37:14.4363691Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/runtime	0.007s
+2026-11-26T18:37:14.4363970Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage	0.010s
+2026-11-26T18:37:14.4364263Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia	2.374s
+2026-11-26T18:37:14.4364551Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/txn	1.596s
+2026-11-26T18:37:14.4364809Z ok  	github.com/gosuda/supersql-alpha/internal/decimalint	0.034s
+2026-11-26T18:37:14.4365107Z ok  	github.com/gosuda/supersql-alpha/internal/locks	0.002s
+2026-11-26T18:37:14.4365350Z ok  	github.com/gosuda/supersql-alpha/internal/model	0.002s
+2026-11-26T18:37:14.4365588Z ok  	github.com/gosuda/supersql-alpha/internal/ordered	0.031s
+2026-11-26T18:37:14.4365833Z ok  	github.com/gosuda/supersql-alpha/internal/query/bind	0.299s
+2026-11-26T18:37:14.4366177Z ok  	github.com/gosuda/supersql-alpha/internal/query/bind/internal/genfeatures	0.015s
+2026-11-26T18:37:14.4366475Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin	0.885s
+2026-11-26T18:37:14.4366835Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/gentimezone	0.004s
+2026-11-26T18:37:14.4367321Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/gentsdictionary	[no test files]
+2026-11-26T18:37:14.4367741Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/genunicode	0.860s
+2026-11-26T18:37:14.4368070Z ok  	github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule	0.002s
+2026-11-26T18:37:14.4368413Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/arabic	[no test files]
+2026-11-26T18:37:14.4368767Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/armenian	[no test files]
+2026-11-26T18:37:14.4369268Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/basque	[no test files]
+2026-11-26T18:37:14.4369647Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/catalan	[no test files]
+2026-11-26T18:37:14.4369995Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/danish	[no test files]
+2026-11-26T18:37:14.4370348Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/dutch	[no test files]
+2026-11-26T18:37:14.4370698Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/english	[no test files]
+2026-11-26T18:37:14.4371060Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/estonian	[no test files]
+2026-11-26T18:37:14.4371409Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/finnish	[no test files]
+2026-11-26T18:37:14.4371762Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/french	[no test files]
+2026-11-26T18:37:14.4372105Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/german	[no test files]
+2026-11-26T18:37:14.4372460Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/greek	[no test files]
+2026-11-26T18:37:14.4372806Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/hindi	[no test files]
+2026-11-26T18:37:14.4373160Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/hungarian	[no test files]
+2026-11-26T18:37:14.4373524Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/indonesian	[no test files]
+2026-11-26T18:37:14.4373876Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/irish	[no test files]
+2026-11-26T18:37:14.4374233Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/italian	[no test files]
+2026-11-26T18:37:14.4374656Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/lithuanian	[no test files]
+2026-11-26T18:37:14.4375017Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/nepali	[no test files]
+2026-11-26T18:37:14.4375392Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/norwegian	[no test files]
+2026-11-26T18:37:14.4375770Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/portuguese	[no test files]
+2026-11-26T18:37:14.4376128Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/romanian	[no test files]
+2026-11-26T18:37:14.4376484Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/runtime	[no test files]
+2026-11-26T18:37:14.4376833Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/russian	[no test files]
+2026-11-26T18:37:14.4377193Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/serbian	[no test files]
+2026-11-26T18:37:14.4377547Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/spanish	[no test files]
+2026-11-26T18:37:14.4377896Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/swedish	[no test files]
+2026-11-26T18:37:14.4378244Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/tamil	[no test files]
+2026-11-26T18:37:14.4378594Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/turkish	[no test files]
+2026-11-26T18:37:14.4378955Z ?   	github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/yiddish	[no test files]
+2026-11-26T18:37:14.4379429Z ok  	github.com/gosuda/supersql-alpha/internal/query/catalogrel	0.043s
+2026-11-26T18:37:14.4379696Z ok  	github.com/gosuda/supersql-alpha/internal/query/copy	0.005s
+2026-11-26T18:37:14.4379948Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec	3.860s
+2026-11-26T18:37:14.4380227Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/aggregate	0.197s
+2026-11-26T18:37:14.4380509Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/apply	0.003s
+2026-11-26T18:37:14.4380800Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/distinctset	0.033s
+2026-11-26T18:37:14.4381090Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/exchange	0.005s
+2026-11-26T18:37:14.4381371Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/expr	0.056s
+2026-11-26T18:37:14.4381663Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/groupingset	0.006s
+2026-11-26T18:37:14.4381947Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/join	0.198s
+2026-11-26T18:37:14.4382221Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/modify	6.581s
+2026-11-26T18:37:14.4382526Z ?   	github.com/gosuda/supersql-alpha/internal/query/exec/projectset	[no test files]
+2026-11-26T18:37:14.4382844Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/recursive	0.016s
+2026-11-26T18:37:14.4383126Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/resume	0.004s
+2026-11-26T18:37:14.4383402Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/rowsfrom	0.004s
+2026-11-26T18:37:14.4383684Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/rowstore	0.026s
+2026-11-26T18:37:14.4383957Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/series	0.012s
+2026-11-26T18:37:14.4384239Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/setop	0.026s
+2026-11-26T18:37:14.4384504Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/sort	0.477s
+2026-11-26T18:37:14.4384771Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/unnest	0.006s
+2026-11-26T18:37:14.4385045Z ok  	github.com/gosuda/supersql-alpha/internal/query/exec/window	0.129s
+2026-11-26T18:37:14.4385320Z ok  	github.com/gosuda/supersql-alpha/internal/query/explain	0.005s
+2026-11-26T18:37:14.4385582Z ok  	github.com/gosuda/supersql-alpha/internal/query/fragment	0.058s
+2026-11-26T18:37:14.4385838Z ok  	github.com/gosuda/supersql-alpha/internal/query/ir	0.015s
+2026-11-26T18:37:14.4386093Z ok  	github.com/gosuda/supersql-alpha/internal/query/normalize	0.042s
+2026-11-26T18:37:14.4386400Z ok  	github.com/gosuda/supersql-alpha/internal/query/opt	0.194s
+2026-11-26T18:37:14.4386658Z ok  	github.com/gosuda/supersql-alpha/internal/query/opt/span	0.005s
+2026-11-26T18:37:14.4386928Z ok  	github.com/gosuda/supersql-alpha/internal/query/partition	0.005s
+2026-11-26T18:37:14.4387191Z ok  	github.com/gosuda/supersql-alpha/internal/query/physical	0.010s
+2026-11-26T18:37:14.4387457Z ok  	github.com/gosuda/supersql-alpha/internal/query/procedural	0.070s
+2026-11-26T18:37:14.4387731Z ok  	github.com/gosuda/supersql-alpha/internal/query/session	0.191s
+2026-11-26T18:37:14.4388020Z ?   	github.com/gosuda/supersql-alpha/internal/query/viewmutation	[no test files]
+2026-11-26T18:37:14.4388307Z ok  	github.com/gosuda/supersql-alpha/internal/tools/docgen	3.231s
+2026-11-26T18:37:14.4388577Z ok  	github.com/gosuda/supersql-alpha/internal/tools/licensecheck	0.006s
+2026-11-26T18:37:14.4388875Z ok  	github.com/gosuda/supersql-alpha/internal/zpgparse	6.863s
+2026-11-26T18:37:14.4389178Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/cmd/genapi	[no test files]
+2026-11-26T18:37:14.4389528Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/cmd/genast	[no test files]
+2026-11-26T18:37:14.4389867Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/genyacc	[no test files]
+2026-11-26T18:37:14.4390207Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse	[no test files]
+2026-11-26T18:37:14.4390603Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse/internal/genkeywords	[no test files]
+2026-11-26T18:37:14.4391020Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto	[no test files]
+2026-11-26T18:37:14.4391355Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/internal/plpgsql	[no test files]
+2026-11-26T18:37:14.4391672Z ?   	github.com/gosuda/supersql-alpha/internal/zpgparse/parser	[no test files]
+2026-11-26T18:37:14.4391944Z ok  	github.com/gosuda/supersql-alpha/pgwire	10.392s
+2026-11-26T18:37:14.4392167Z ok  	github.com/gosuda/supersql-alpha/pgx	7.014s
+2026-11-26T18:37:14.4392362Z EXIT full-tests 0
+2026-11-26T18:37:14.4392568Z COMMAND docgen-check: ["go", "run", "./internal/tools/docgen", "-check"]
+2026-11-26T18:37:15.6344646Z EXIT docgen-check 0
+2026-11-26T18:37:15.6345843Z COMMAND regenerate-docs: ["go", "run", "./internal/tools/docgen"]
+2026-11-26T18:37:16.5955430Z api: 1 examples with output
+2026-11-26T18:37:16.5956480Z api: 1 consts, 3 vars, 3 funcs, 25 types
+2026-11-26T18:37:16.5956730Z api (pgx): 0 consts, 1 vars, 15 funcs, 38 types
+2026-11-26T18:37:16.5957049Z api (pgwire): 0 consts, 0 vars, 0 funcs, 4 types
+2026-11-26T18:37:16.5957256Z api (clock): 1 consts, 2 vars, 2 funcs, 7 types
+2026-11-26T18:37:16.5957466Z api (clock/local): 0 consts, 0 vars, 0 funcs, 2 types
+2026-11-26T18:37:16.5957686Z api (clock/gstime): 0 consts, 0 vars, 1 funcs, 2 types
+2026-11-26T18:37:16.5957893Z wrote docs/reference/api.md (77253 bytes)
+2026-11-26T18:37:16.5958151Z sql-compatibility: 25 features, 134 additional 0A000 rejection sites
+2026-11-26T18:37:16.5958422Z wrote docs/reference/sql-compatibility.md (32536 bytes)
+2026-11-26T18:37:16.5958759Z functions: 3397 signatures, 799 operators, 235 casts, 193 types, 7 collations, 177 operator classes, 6 range families
+2026-11-26T18:37:16.5959073Z wrote docs/reference/functions.md (396308 bytes)
+2026-11-26T18:37:16.5959340Z sqlstates: 119 distinct codes, 4239 occurrences, 0 malformed, 30 non-literal
+2026-11-26T18:37:16.5959593Z wrote docs/reference/sqlstates.md (17370 bytes)
+2026-11-26T18:37:16.5959822Z configuration: CompactionConfig 34 fields, 34 with defaults
+2026-11-26T18:37:16.5960090Z configuration: MaintenanceConfig documented from maintenance.go
+2026-11-26T18:37:16.5960317Z configuration: 38 internal limit structs
+2026-11-26T18:37:16.5960527Z wrote docs/reference/configuration.md (17365 bytes)
+2026-11-26T18:37:16.5960768Z storage-format: 28 constants, 5 name patterns, 6 legacy magics
+2026-11-26T18:37:16.5961002Z wrote docs/reference/storage-format.md (7327 bytes)
+2026-11-26T18:37:16.5961306Z updated README.md example region (14516 bytes)
+2026-11-26T18:37:16.5961508Z EXIT regenerate-docs 0
+2026-11-26T18:37:16.5961832Z COMMAND generated-files: ["go", "generate", "./internal/query/bind", "./internal/query/builtin"]
+2026-11-26T18:37:17.5092499Z EXIT generated-files 0
+2026-11-26T18:37:17.5093570Z COMMAND source-unchanged: ["git", "diff", "--exit-code"]
+2026-11-26T18:37:17.5231774Z EXIT source-unchanged 0
+2026-11-26T18:37:17.5232950Z COMMAND whitespace: ["git", "diff", "--check", "b541282844743cba3a0c09ea4b99bf44847d9ea7"]
+2026-11-26T18:37:17.5557544Z EXIT whitespace 0
+2026-11-26T18:37:17.5726287Z COMMAND old-race-coverage: ["/home/runner/.cache/uv/builds-v0/.tmpqttrCH/bin/python", "/home/runner/work/_temp/supersql-pr8-required/race-coverage.py", "[\"./internal/dataplane/...\", \"./internal/controlplane/...\", \"./clock/...\", \"./pgx/...\", \".\"]", "[\"./internal/dataplane/...\", \"./internal/controlplane/...\", \"./clock/...\", \"./pgwire/...\", \"./pgx/...\", \"./internal/query/session/...\", \".\"]"]
+2026-11-26T18:37:17.5846259Z {"missing": ["./internal/query/session/...", "./pgwire/..."]}
+2026-11-26T18:37:17.5847164Z EXIT old-race-coverage 1
+2026-11-26T18:37:17.5848033Z COMMAND current-race-coverage: ["/home/runner/.cache/uv/builds-v0/.tmpqttrCH/bin/python", "/home/runner/work/_temp/supersql-pr8-required/race-coverage.py", "[\"./internal/dataplane/...\", \"./internal/controlplane/...\", \"./clock/...\", \"./pgwire/...\", \"./pgx/...\", \"./internal/query/session/...\", \".\"]", "[\"./internal/dataplane/...\", \"./internal/controlplane/...\", \"./clock/...\", \"./pgwire/...\", \"./pgx/...\", \"./internal/query/session/...\", \".\"]"]
+2026-11-26T18:37:17.5962513Z {"missing": []}
+2026-11-26T18:37:17.5963126Z EXIT current-race-coverage 0
+2026-11-26T18:37:17.5975195Z COMMAND fuzz-control-all-success: ["bash", "-euo", "pipefail", "-c", "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"]
+2026-11-26T18:37:17.6479845Z EXIT fuzz-control-all-success 0
+2026-11-26T18:37:17.6481819Z COMMAND fuzz-control-FuzzEncodedBatchFraming: ["bash", "-euo", "pipefail", "-c", "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"]
+2026-11-26T18:37:17.6985293Z EXIT fuzz-control-FuzzEncodedBatchFraming 7
+2026-11-26T18:37:17.6987516Z COMMAND fuzz-control-FuzzDecodeMutation: ["bash", "-euo", "pipefail", "-c", "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"]
+2026-11-26T18:37:17.7493325Z EXIT fuzz-control-FuzzDecodeMutation 7
+2026-11-26T18:37:17.7495477Z COMMAND fuzz-control-FuzzReverseMVCCVisibility: ["bash", "-euo", "pipefail", "-c", "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"]
+2026-11-26T18:37:17.8052570Z EXIT fuzz-control-FuzzReverseMVCCVisibility 7
+2026-11-26T18:37:17.8054550Z COMMAND fuzz-control-FuzzPAXColumnDecoding: ["bash", "-euo", "pipefail", "-c", "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"]
+2026-11-26T18:37:17.8620028Z EXIT fuzz-control-FuzzPAXColumnDecoding 7
+2026-11-26T18:37:17.8622199Z COMMAND aggregate-all-success: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8641282Z build-vet=success race=success full-tests=success differential=success
+2026-11-26T18:37:17.8641840Z Required repository gates, driver regressions, and the pg184 differential passed.
+2026-11-26T18:37:17.8642124Z EXIT aggregate-all-success 0
+2026-11-26T18:37:17.8643164Z COMMAND aggregate-build-vet-failure: ["bash", "-euo", "pipefail", "-c", "build_vet=\"failure\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8659355Z build-vet=failure race=success full-tests=success differential=success
+2026-11-26T18:37:17.8659754Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8659987Z EXIT aggregate-build-vet-failure 1
+2026-11-26T18:37:17.8661067Z COMMAND aggregate-build-vet-cancelled: ["bash", "-euo", "pipefail", "-c", "build_vet=\"cancelled\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8676302Z build-vet=cancelled race=success full-tests=success differential=success
+2026-11-26T18:37:17.8676577Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8676797Z EXIT aggregate-build-vet-cancelled 1
+2026-11-26T18:37:17.8677990Z COMMAND aggregate-build-vet-skipped: ["bash", "-euo", "pipefail", "-c", "build_vet=\"skipped\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8696498Z build-vet=skipped race=success full-tests=success differential=success
+2026-11-26T18:37:17.8697702Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8697967Z EXIT aggregate-build-vet-skipped 1
+2026-11-26T18:37:17.8699202Z COMMAND aggregate-race-failure: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"failure\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8713275Z build-vet=success race=failure full-tests=success differential=success
+2026-11-26T18:37:17.8713578Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8713819Z EXIT aggregate-race-failure 1
+2026-11-26T18:37:17.8714869Z COMMAND aggregate-race-cancelled: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"cancelled\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8729335Z build-vet=success race=cancelled full-tests=success differential=success
+2026-11-26T18:37:17.8730038Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8730356Z EXIT aggregate-race-cancelled 1
+2026-11-26T18:37:17.8732038Z COMMAND aggregate-race-skipped: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"skipped\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8747429Z build-vet=success race=skipped full-tests=success differential=success
+2026-11-26T18:37:17.8748025Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8748266Z EXIT aggregate-race-skipped 1
+2026-11-26T18:37:17.8749370Z COMMAND aggregate-test-full-failure: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"failure\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8760981Z build-vet=success race=success full-tests=failure differential=success
+2026-11-26T18:37:17.8761261Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8761489Z EXIT aggregate-test-full-failure 1
+2026-11-26T18:37:17.8762665Z COMMAND aggregate-test-full-cancelled: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"cancelled\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8773873Z build-vet=success race=success full-tests=cancelled differential=success
+2026-11-26T18:37:17.8774680Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8775002Z EXIT aggregate-test-full-cancelled 1
+2026-11-26T18:37:17.8776197Z COMMAND aggregate-test-full-skipped: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"skipped\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8785146Z build-vet=success race=success full-tests=skipped differential=success
+2026-11-26T18:37:17.8785608Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8785854Z EXIT aggregate-test-full-skipped 1
+2026-11-26T18:37:17.8786961Z COMMAND aggregate-pg184-differential-failure: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"failure\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8798473Z build-vet=success race=success full-tests=success differential=failure
+2026-11-26T18:37:17.8798751Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8798986Z EXIT aggregate-pg184-differential-failure 1
+2026-11-26T18:37:17.8800037Z COMMAND aggregate-pg184-differential-cancelled: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"cancelled\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8810114Z build-vet=success race=success full-tests=success differential=cancelled
+2026-11-26T18:37:17.8810413Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8810647Z EXIT aggregate-pg184-differential-cancelled 1
+2026-11-26T18:37:17.8811678Z COMMAND aggregate-pg184-differential-skipped: ["bash", "-euo", "pipefail", "-c", "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"skipped\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"]
+2026-11-26T18:37:17.8821445Z build-vet=success race=success full-tests=success differential=skipped
+2026-11-26T18:37:17.8821707Z Required gates or pg184 checks did not succeed.
+2026-11-26T18:37:17.8821927Z EXIT aggregate-pg184-differential-skipped 1
+2026-11-26T18:37:17.8824293Z COMMAND actionlint: ["actionlint", "-color", "-config-file", "/home/runner/work/_temp/supersql-pr8-required/actionlint.yml", ".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml"]
+2026-11-26T18:37:17.9102144Z EXIT actionlint 0
+2026-11-26T18:37:17.9104002Z COMMAND pg184-differential: ["go", "test", "-count=1", "-timeout=0", "-run", "^TestPG184Differential$", "-v", "."]
+2026-11-26T18:37:20.4127339Z === RUN   TestPG184Differential
+2026-11-26T18:37:20.4128980Z     pg184_differential_test.go:121: step 109 exclusion "SET TRANSACTION ISOLATION LEVEL READ COMMITTED": embedded="0A000" reference=""
+2026-11-26T18:37:20.4129892Z     pg184_differential_test.go:121: step 110 exclusion "BEGIN ISOLATION LEVEL REPEATABLE READ": embedded="0A000" reference=""
+2026-11-26T18:37:20.4130404Z     pg184_differential_test.go:121: step 111 exclusion "VACUUM diff_t": embedded="0A000" reference=""
+2026-11-26T18:37:20.4130859Z     pg184_differential_test.go:121: step 112 exclusion "CREATE EXTENSION hstore": embedded="0A000" reference=""
+2026-11-26T18:37:20.4131345Z     pg184_differential_test.go:121: step 113 exclusion "SELECT xmin FROM diff_t": embedded="0A000" reference=""
+2026-11-26T18:37:20.4131847Z     pg184_differential_test.go:121: step 114 exclusion "PREPARE TRANSACTION 'diff_xact'": embedded="0A000" reference=""
+2026-11-26T18:37:20.4132271Z     pg184_differential_test.go:133: differential script: 115 steps, 0 mismatches
+2026-11-26T18:37:20.4132546Z --- PASS: TestPG184Differential (1.45s)
+2026-11-26T18:37:20.4132754Z PASS
+2026-11-26T18:37:20.4132924Z ok  	github.com/gosuda/supersql-alpha	1.451s
+2026-11-26T18:37:20.4133135Z EXIT pg184-differential 0
+2026-11-26T18:37:20.4133416Z COMMAND install-govulncheck: ["go", "install", "golang.org/x/vuln/cmd/govulncheck@v1.7.0"]
+2026-11-26T18:37:24.3705213Z go: downloading golang.org/x/vuln v1.7.0
+2026-11-26T18:37:24.3706387Z go: downloading golang.org/x/telemetry v0.0.0-20260811182544-a038080d80e5
+2026-11-26T18:37:24.3706675Z go: downloading golang.org/x/mod v0.39.0
+2026-11-26T18:37:24.3706872Z go: downloading golang.org/x/tools v0.49.0
+2026-11-26T18:37:24.3707060Z go: downloading golang.org/x/sync v0.22.0
+2026-11-26T18:37:24.3707261Z EXIT install-govulncheck 0
+2026-11-26T18:37:24.3707567Z COMMAND govulncheck: ["/home/runner/work/_temp/supersql-pr8-required/bin/govulncheck", "./..."]
+2026-11-26T18:37:26.9940164Z === Symbol Results ===
+2026-11-26T18:37:26.9941517Z 
+2026-11-26T18:37:26.9941794Z No vulnerabilities found.
+2026-11-26T18:37:26.9942148Z 
+2026-11-26T18:37:26.9942343Z Your code is affected by 0 vulnerabilities.
+2026-11-26T18:37:26.9942667Z This scan also found 0 vulnerabilities in packages you import and 1
+2026-11-26T18:37:26.9943056Z vulnerability in modules you require, but your code doesn't appear to call these
+2026-11-26T18:37:26.9943404Z vulnerabilities.
+2026-11-26T18:37:26.9943647Z Use '-show verbose' for more details.
+2026-11-26T18:37:26.9944184Z EXIT govulncheck 0
+2026-11-26T18:37:26.9944792Z COMMAND fuzz-FuzzEncodedBatchFraming: ["go", "test", "-run", "^$", "-fuzz", "^FuzzEncodedBatchFraming$", "-fuzztime", "30s", "./internal/dataplane/storage"]
+2026-11-26T18:38:01.9228466Z fuzz: elapsed: 0s, gathering baseline coverage: 0/1 completed
+2026-11-26T18:38:01.9229751Z fuzz: elapsed: 0s, gathering baseline coverage: 1/1 completed, now fuzzing with 4 workers
+2026-11-26T18:38:01.9230107Z fuzz: elapsed: 3s, execs: 973454 (324433/sec), new interesting: 18 (total: 19)
+2026-11-26T18:38:01.9230416Z fuzz: elapsed: 6s, execs: 2038652 (355010/sec), new interesting: 32 (total: 33)
+2026-11-26T18:38:01.9230697Z fuzz: elapsed: 9s, execs: 3023904 (328410/sec), new interesting: 37 (total: 38)
+2026-11-26T18:38:01.9230992Z fuzz: elapsed: 12s, execs: 4024473 (333581/sec), new interesting: 41 (total: 42)
+2026-11-26T18:38:01.9231291Z fuzz: elapsed: 15s, execs: 4945495 (306969/sec), new interesting: 43 (total: 44)
+2026-11-26T18:38:01.9231573Z fuzz: elapsed: 18s, execs: 5903963 (319498/sec), new interesting: 45 (total: 46)
+2026-11-26T18:38:01.9231852Z fuzz: elapsed: 21s, execs: 6859763 (318652/sec), new interesting: 49 (total: 50)
+2026-11-26T18:38:01.9232130Z fuzz: elapsed: 24s, execs: 7826480 (322188/sec), new interesting: 53 (total: 54)
+2026-11-26T18:38:01.9232514Z fuzz: elapsed: 27s, execs: 8752675 (308719/sec), new interesting: 54 (total: 55)
+2026-11-26T18:38:01.9232791Z fuzz: elapsed: 30s, execs: 9708178 (318578/sec), new interesting: 55 (total: 56)
+2026-11-26T18:38:01.9233066Z fuzz: elapsed: 30s, execs: 9708178 (0/sec), new interesting: 55 (total: 56)
+2026-11-26T18:38:01.9233280Z PASS
+2026-11-26T18:38:01.9233501Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage	30.085s
+2026-11-26T18:38:01.9233762Z EXIT fuzz-FuzzEncodedBatchFraming 0
+2026-11-26T18:38:01.9234120Z COMMAND fuzz-FuzzDecodeMutation: ["go", "test", "-run", "^$", "-fuzz", "^FuzzDecodeMutation$", "-fuzztime", "30s", "./internal/dataplane/storage"]
+2026-11-26T18:38:32.1360070Z fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+2026-11-26T18:38:32.1361264Z fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 4 workers
+2026-11-26T18:38:32.1361690Z fuzz: elapsed: 3s, execs: 965353 (321578/sec), new interesting: 32 (total: 34)
+2026-11-26T18:38:32.1361998Z fuzz: elapsed: 6s, execs: 1874489 (303148/sec), new interesting: 40 (total: 42)
+2026-11-26T18:38:32.1362277Z fuzz: elapsed: 9s, execs: 2805496 (310416/sec), new interesting: 47 (total: 49)
+2026-11-26T18:38:32.1362557Z fuzz: elapsed: 12s, execs: 3717899 (304093/sec), new interesting: 51 (total: 53)
+2026-11-26T18:38:32.1362856Z fuzz: elapsed: 15s, execs: 4633551 (305270/sec), new interesting: 56 (total: 58)
+2026-11-26T18:38:32.1363133Z fuzz: elapsed: 18s, execs: 5519422 (295229/sec), new interesting: 57 (total: 59)
+2026-11-26T18:38:32.1363407Z fuzz: elapsed: 21s, execs: 6396437 (292390/sec), new interesting: 59 (total: 61)
+2026-11-26T18:38:32.1363821Z fuzz: elapsed: 24s, execs: 7302011 (301827/sec), new interesting: 62 (total: 64)
+2026-11-26T18:38:32.1364112Z fuzz: elapsed: 27s, execs: 8177851 (291799/sec), new interesting: 63 (total: 65)
+2026-11-26T18:38:32.1364386Z fuzz: elapsed: 30s, execs: 9066068 (296224/sec), new interesting: 64 (total: 66)
+2026-11-26T18:38:32.1364659Z fuzz: elapsed: 30s, execs: 9066068 (0/sec), new interesting: 64 (total: 66)
+2026-11-26T18:38:32.1364874Z PASS
+2026-11-26T18:38:32.1365087Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage	30.096s
+2026-11-26T18:38:32.1365361Z EXIT fuzz-FuzzDecodeMutation 0
+2026-11-26T18:38:32.1365770Z COMMAND fuzz-FuzzReverseMVCCVisibility: ["go", "test", "-run", "^$", "-fuzz", "^FuzzReverseMVCCVisibility$", "-fuzztime", "30s", "./internal/dataplane/storage/neosepia"]
+2026-11-26T18:39:36.9057734Z fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+2026-11-26T18:39:36.9058894Z fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 4 workers
+2026-11-26T18:39:36.9059429Z fuzz: elapsed: 3s, execs: 8495 (2831/sec), new interesting: 48 (total: 50)
+2026-11-26T18:39:36.9059725Z fuzz: elapsed: 6s, execs: 15662 (2388/sec), new interesting: 66 (total: 68)
+2026-11-26T18:39:36.9060085Z fuzz: elapsed: 9s, execs: 21599 (1979/sec), new interesting: 82 (total: 84)
+2026-11-26T18:39:36.9060517Z fuzz: elapsed: 12s, execs: 24674 (1025/sec), new interesting: 85 (total: 87)
+2026-11-26T18:39:36.9060854Z fuzz: elapsed: 15s, execs: 24674 (0/sec), new interesting: 85 (total: 87)
+2026-11-26T18:39:36.9061214Z fuzz: elapsed: 18s, execs: 24674 (0/sec), new interesting: 85 (total: 87)
+2026-11-26T18:39:36.9061524Z fuzz: elapsed: 21s, execs: 24674 (0/sec), new interesting: 85 (total: 87)
+2026-11-26T18:39:36.9072563Z fuzz: elapsed: 24s, execs: 44648 (6662/sec), new interesting: 86 (total: 88)
+2026-11-26T18:39:36.9072970Z fuzz: elapsed: 27s, execs: 69393 (8247/sec), new interesting: 94 (total: 96)
+2026-11-26T18:39:36.9073302Z fuzz: elapsed: 30s, execs: 73484 (1364/sec), new interesting: 101 (total: 103)
+2026-11-26T18:39:36.9073586Z fuzz: elapsed: 31s, execs: 73484 (0/sec), new interesting: 101 (total: 103)
+2026-11-26T18:39:36.9073805Z PASS
+2026-11-26T18:39:36.9074048Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia	31.007s
+2026-11-26T18:39:36.9074332Z EXIT fuzz-FuzzReverseMVCCVisibility 0
+2026-11-26T18:39:36.9074844Z COMMAND fuzz-FuzzPAXColumnDecoding: ["go", "test", "-run", "^$", "-fuzz", "^FuzzPAXColumnDecoding$", "-fuzztime", "30s", "./internal/dataplane/storage/neosepia"]
+2026-11-26T18:40:08.1894710Z fuzz: elapsed: 0s, gathering baseline coverage: 0/1 completed
+2026-11-26T18:40:08.1895981Z fuzz: elapsed: 0s, gathering baseline coverage: 1/1 completed, now fuzzing with 4 workers
+2026-11-26T18:40:08.1896360Z fuzz: elapsed: 3s, execs: 8 (3/sec), new interesting: 0 (total: 1)
+2026-11-26T18:40:08.1896734Z fuzz: elapsed: 6s, execs: 8 (0/sec), new interesting: 0 (total: 1)
+2026-11-26T18:40:08.1897031Z fuzz: elapsed: 9s, execs: 739926 (246645/sec), new interesting: 8 (total: 9)
+2026-11-26T18:40:08.1897317Z fuzz: elapsed: 12s, execs: 739926 (0/sec), new interesting: 8 (total: 9)
+2026-11-26T18:40:08.1897607Z fuzz: elapsed: 15s, execs: 1430054 (230056/sec), new interesting: 13 (total: 14)
+2026-11-26T18:40:08.1897910Z fuzz: elapsed: 18s, execs: 1459023 (9647/sec), new interesting: 15 (total: 16)
+2026-11-26T18:40:08.1898203Z fuzz: elapsed: 21s, execs: 1957877 (166447/sec), new interesting: 20 (total: 21)
+2026-11-26T18:40:08.1898505Z fuzz: elapsed: 24s, execs: 2125402 (55844/sec), new interesting: 21 (total: 22)
+2026-11-26T18:40:08.1898793Z fuzz: elapsed: 27s, execs: 2291241 (55280/sec), new interesting: 23 (total: 24)
+2026-11-26T18:40:08.1899081Z fuzz: elapsed: 30s, execs: 2795573 (168096/sec), new interesting: 27 (total: 28)
+2026-11-26T18:40:08.1899451Z fuzz: elapsed: 31s, execs: 2795573 (0/sec), new interesting: 27 (total: 28)
+2026-11-26T18:40:08.1899675Z PASS
+2026-11-26T18:40:08.1899913Z ok  	github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia	31.009s
+2026-11-26T18:40:08.1900335Z EXIT fuzz-FuzzPAXColumnDecoding 0
+2026-11-26T18:40:08.1900598Z COMMAND final-source-unchanged: ["git", "diff", "--exit-code"]
+2026-11-26T18:40:08.1962531Z EXIT final-source-unchanged 0
+2026-11-26T18:40:08.1974247Z PR8_REQUIRED_GATE_RESULT {"aggregate_controls": 13, "fuzz_controls": 5, "identity": {"head": "383083aa576949343562207bc2c1f04f62b979e8", "tree": "def514dfb6bc56e8be789a11847e0a803a847695", "workflows": {".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723", ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"}}, "manual_corpus_only": true, "normal_job_count": 7, "old_missing_race_packages": ["./internal/query/session/...", "./pgwire/..."], "results": [{"accepted": true, "detail": "exact command", "name": "go-version", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "build-cgo-disabled", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "mod-download", "raw_exit": 0}, {"accepted": true, "detail": "only generated scan.rl unreachable-code diagnostics accepted", "name": "vet", "raw_exit": 1}, {"accepted": true, "detail": "exact command", "name": "licensecheck", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "short-tests", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "race-tests", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "full-tests", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "docgen-check", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "regenerate-docs", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "generated-files", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "source-unchanged", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "whitespace", "raw_exit": 0}, {"accepted": true, "detail": "the published old workflow omits both packages added on current main", "name": "old-race-coverage", "raw_exit": 1}, {"accepted": true, "detail": "exact command", "name": "current-race-coverage", "raw_exit": 0}, {"accepted": true, "detail": "actual workflow shell executes all four targets and preserves a failing final exit", "name": "fuzz-control-all-success", "raw_exit": 0}, {"accepted": true, "detail": "actual workflow shell executes all four targets and preserves a failing final exit", "name": "fuzz-control-FuzzEncodedBatchFraming", "raw_exit": 7}, {"accepted": true, "detail": "actual workflow shell executes all four targets and preserves a failing final exit", "name": "fuzz-control-FuzzDecodeMutation", "raw_exit": 7}, {"accepted": true, "detail": "actual workflow shell executes all four targets and preserves a failing final exit", "name": "fuzz-control-FuzzReverseMVCCVisibility", "raw_exit": 7}, {"accepted": true, "detail": "actual workflow shell executes all four targets and preserves a failing final exit", "name": "fuzz-control-FuzzPAXColumnDecoding", "raw_exit": 7}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-all-success", "raw_exit": 0}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-build-vet-failure", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-build-vet-cancelled", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-build-vet-skipped", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-race-failure", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-race-cancelled", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-race-skipped", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-test-full-failure", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-test-full-cancelled", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-test-full-skipped", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-pg184-differential-failure", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-pg184-differential-cancelled", "raw_exit": 1}, {"accepted": true, "detail": "actual aggregate shell with substituted GitHub result enums", "name": "aggregate-pg184-differential-skipped", "raw_exit": 1}, {"accepted": true, "detail": "exact command", "name": "actionlint", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "pg184-differential", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "install-govulncheck", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "govulncheck", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "fuzz-FuzzEncodedBatchFraming", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "fuzz-FuzzDecodeMutation", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "fuzz-FuzzReverseMVCCVisibility", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "fuzz-FuzzPAXColumnDecoding", "raw_exit": 0}, {"accepted": true, "detail": "exact command", "name": "final-source-unchanged", "raw_exit": 0}]}
+2026-11-26T18:40:08.2147629Z ##[group]Run test "$(git rev-parse HEAD)" = 383083aa576949343562207bc2c1f04f62b979e8
+2026-11-26T18:40:08.2148498Z [36;1mtest "$(git rev-parse HEAD)" = 383083aa576949343562207bc2c1f04f62b979e8[0m
+2026-11-26T18:40:08.2148857Z [36;1mtest "$(git rev-parse HEAD^{tree})" = def514dfb6bc56e8be789a11847e0a803a847695[0m
+2026-11-26T18:40:08.2149140Z [36;1mgit diff --exit-code[0m
+2026-11-26T18:40:08.2149370Z [36;1mtest -z "$(git ls-files --others --exclude-standard)"[0m
+2026-11-26T18:40:08.2161833Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-26T18:40:08.2162155Z env:
+2026-11-26T18:40:08.2162520Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:40:08.2162737Z   GOTOOLCHAIN: local
+2026-11-26T18:40:08.2162942Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-26T18:40:08.2163147Z   UV_PYTHON: 3.15
+2026-11-26T18:40:08.2163293Z ##[endgroup]
+2026-11-26T18:40:08.2363358Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-11-26T18:40:08.2364125Z with:
+2026-11-26T18:40:08.2364359Z   name: private-pr8-integration-101f988c253d1acce0ef0cda8920825e81325200
+2026-11-26T18:40:08.2364719Z   path: /home/runner/work/_temp/supersql-pr8-identity
+/home/runner/work/_temp/supersql-pr8-required
+
+2026-11-26T18:40:08.2365037Z   if-no-files-found: error
+2026-11-26T18:40:08.2365197Z   retention-days: 14
+2026-11-26T18:40:08.2365359Z   compression-level: 6
+2026-11-26T18:40:08.2365509Z   overwrite: false
+2026-11-26T18:40:08.2365660Z   include-hidden-files: false
+2026-11-26T18:40:08.2365820Z   archive: true
+2026-11-26T18:40:08.2365970Z env:
+2026-11-26T18:40:08.2366316Z   SUPERSQL_PG184_DSN: ***localhost:5432/postgres?sslmode=disable
+2026-11-26T18:40:08.2366529Z   GOTOOLCHAIN: local
+2026-11-26T18:40:08.2366711Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-26T18:40:08.2366921Z   UV_PYTHON: 3.15
+2026-11-26T18:40:08.2367093Z ##[endgroup]
+2026-11-26T18:40:08.3172701Z Multiple search paths detected. Calculating the least common ancestor of all paths
+2026-11-26T18:40:08.3174130Z The least common ancestor is /home/runner/work/_temp. This will be the root directory of the artifact
+2026-11-26T18:40:08.3175043Z With the provided path, there will be 58 files uploaded
+2026-11-26T18:40:08.3177396Z Artifact name is valid!
+2026-11-26T18:40:08.3177580Z Root directory input is valid!
+2026-11-26T18:40:08.4961931Z Uploading artifact: private-pr8-integration-101f988c253d1acce0ef0cda8920825e81325200.zip
+2026-11-26T18:40:08.4981781Z Beginning upload of artifact content to blob storage
+2026-11-26T18:40:09.0353199Z Uploaded bytes 8388608
+2026-11-26T18:40:09.0578449Z Uploaded bytes 9047181
+2026-11-26T18:40:09.0710361Z Finished uploading artifact content to blob storage!
+2026-11-26T18:40:09.0711205Z SHA256 digest of uploaded artifact is 2d5600a934b28c5c2d92bcc0480a8ed1e1a8f828a8b70e5233192665d7f09c21
+2026-11-26T18:40:09.0711558Z Finalizing artifact upload
+2026-11-26T18:40:09.4285655Z Artifact private-pr8-integration-101f988c253d1acce0ef0cda8920825e81325200 successfully finalized. Artifact ID 15145796364
+2026-11-26T18:40:09.4287079Z Artifact private-pr8-integration-101f988c253d1acce0ef0cda8920825e81325200 has been successfully uploaded! Final size is 9047181 bytes. Artifact ID is 15145796364
+2026-11-26T18:40:09.4288357Z Artifact download URL: https://github.com/gosuda/supersql-alpha/actions/runs/45875820484/artifacts/15145796364
+2026-11-26T18:40:09.4396099Z Post job cleanup.
+2026-11-26T18:40:09.5042281Z UV_PYTHON_INSTALL_DIR is already set to /home/runner/.local/share/uv/python
+2026-11-26T18:40:09.5126525Z Post job cleanup.
+2026-11-26T18:40:09.5829152Z Post job cleanup.
+2026-11-26T18:40:09.6300484Z [command]/usr/bin/git version
+2026-11-26T18:40:09.6327040Z git version 2.56.1
+2026-11-26T18:40:09.6346645Z Temporarily overriding HOME='/home/runner/work/_temp/c3651774-343c-4179-a609-9a8893a75d36' before making global git config changes
+2026-11-26T18:40:09.6347734Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T18:40:09.6350358Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T18:40:09.6370773Z Removing SSH command configuration
+2026-11-26T18:40:09.6394155Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:40:09.6395150Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:40:09.6513087Z Removing HTTP extra header
+2026-11-26T18:40:09.6515620Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:40:09.6534489Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:40:09.6646778Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:40:09.6650841Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:40:09.6668743Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:40:09.6876568Z Post job cleanup.
+2026-11-26T18:40:09.7367980Z [command]/usr/bin/git version
+2026-11-26T18:40:09.7394411Z git version 2.56.1
+2026-11-26T18:40:09.7414232Z Temporarily overriding HOME='/home/runner/work/_temp/cac856ec-dbef-460a-b728-bc1d17c154f9' before making global git config changes
+2026-11-26T18:40:09.7414982Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T18:40:09.7419225Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T18:40:09.7439617Z Removing SSH command configuration
+2026-11-26T18:40:09.7443048Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T18:40:09.7461832Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T18:40:09.7581900Z Removing HTTP extra header
+2026-11-26T18:40:09.7584715Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T18:40:09.7601968Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T18:40:09.7704558Z Removing includeIf entries pointing to credentials config files
+2026-11-26T18:40:09.7707493Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T18:40:09.7724459Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T18:40:09.7912527Z Print service container logs: d502713801884f129d93163025d1c934_postgres184_bf36b8
+2026-11-26T18:40:09.7915446Z ##[command]/usr/bin/docker logs --details 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:40:09.7996195Z  The files belonging to this database system will be owned by user "postgres".
+2026-11-26T18:40:09.7997770Z  initdb: warning: enabling "trust" authentication for local connections
+2026-11-26T18:40:09.7998251Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-26T18:40:09.7998955Z  2026-11-26 18:25:47.498 UTC [1] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-26T18:40:09.7999406Z  This user must also own the server process.
+2026-11-26T18:40:09.7999749Z  2026-11-26 18:25:47.498 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-26T18:40:09.8000012Z  
+2026-11-26T18:40:09.8000244Z  2026-11-26 18:25:47.498 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-26T18:40:09.8000529Z  The database cluster will be initialized with locale "en_US.utf8".
+2026-11-26T18:40:09.8000891Z  The default database encoding has accordingly been set to "UTF8".
+2026-11-26T18:40:09.8001208Z  The default text search configuration will be set to "english".
+2026-11-26T18:40:09.8001477Z  
+2026-11-26T18:40:09.8001682Z  Data page checksums are enabled.
+2026-11-26T18:40:09.8001902Z  
+2026-11-26T18:40:09.8002144Z  fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+2026-11-26T18:40:09.8002449Z  creating subdirectories ... ok
+2026-11-26T18:40:09.8002697Z  selecting dynamic shared memory implementation ... posix
+2026-11-26T18:40:09.8002960Z  selecting default "max_connections" ... 100
+2026-11-26T18:40:09.8003208Z  selecting default "shared_buffers" ... 128MB
+2026-11-26T18:40:09.8003440Z  selecting default time zone ... Etc/UTC
+2026-11-26T18:40:09.8003672Z  creating configuration files ... ok
+2026-11-26T18:40:09.8003895Z  running bootstrap script ... ok
+2026-11-26T18:40:09.8004139Z  performing post-bootstrap initialization ... ok
+2026-11-26T18:40:09.8004379Z  syncing data to disk ... ok
+2026-11-26T18:40:09.8004571Z  
+2026-11-26T18:40:09.8004730Z  
+2026-11-26T18:40:09.8004936Z  Success. You can now start the database server using:
+2026-11-26T18:40:09.8005174Z  
+2026-11-26T18:40:09.8005381Z      pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+2026-11-26T18:40:09.8005615Z  
+2026-11-26T18:40:09.8006031Z  waiting for server to start....2026-11-26 18:25:47.274 UTC [53] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-26T18:40:09.8006605Z  2026-11-26 18:25:47.274 UTC [53] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-26T18:40:09.8007005Z  2026-11-26 18:25:47.276 UTC [59] LOG:  database system was shut down at 2026-11-26 18:25:47 UTC
+2026-11-26T18:40:09.8007367Z  2026-11-26 18:25:47.277 UTC [53] LOG:  database system is ready to accept connections
+2026-11-26T18:40:09.8007828Z  2026-11-26 18:25:47.498 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-26T18:40:09.8008279Z  2026-11-26 18:25:47.500 UTC [73] LOG:  database system was shut down at 2026-11-26 18:25:47 UTC
+2026-11-26T18:40:09.8008579Z  2026-11-26 18:25:47.501 UTC [1] LOG:  database system is ready to accept connections
+2026-11-26T18:40:09.8008873Z  2026-11-26 18:27:32.116 UTC [241] ERROR:  result of range union would not be contiguous
+2026-11-26T18:40:09.8010430Z  2026-11-26 18:27:32.116 UTC [241] STATEMENT:  SELECT r::text, lower(r), upper(r), r && int4range(2, 6), r @> 4, isempty(r), int4range(1, 5, '[]')::text, (r * int4range(3, 9))::text, (r + int4range(7, 9))::text FROM diff_t WHERE id = 1
+2026-11-26T18:40:09.8010930Z  2026-11-26 18:27:33.122 UTC [241] ERROR:  division by zero
+2026-11-26T18:40:09.8011289Z  2026-11-26 18:27:33.122 UTC [241] STATEMENT:  SELECT 1/0
+2026-11-26T18:40:09.8011577Z  2026-11-26 18:27:33.135 UTC [241] ERROR:  duplicate key value violates unique constraint "diff_t_pkey"
+2026-11-26T18:40:09.8011889Z  2026-11-26 18:27:33.135 UTC [241] DETAIL:  Key (id)=(1) already exists.
+2026-11-26T18:40:09.8012168Z  2026-11-26 18:27:33.135 UTC [241] STATEMENT:  INSERT INTO diff_t (id) VALUES (1)
+2026-11-26T18:40:09.8012478Z  2026-11-26 18:27:33.182 UTC [241] ERROR:  relation "diff_missing_table" does not exist at character 15
+2026-11-26T18:40:09.8012789Z  2026-11-26 18:27:33.182 UTC [241] STATEMENT:  SELECT * FROM diff_missing_table
+2026-11-26T18:40:09.8013100Z  2026-11-26 18:27:33.190 UTC [241] ERROR:  function nosuchfunction(integer) does not exist at character 8
+2026-11-26T18:40:09.8013520Z  2026-11-26 18:27:33.190 UTC [241] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-11-26T18:40:09.8013885Z  2026-11-26 18:27:33.190 UTC [241] STATEMENT:  SELECT nosuchfunction(1)
+2026-11-26T18:40:09.8014195Z  2026-11-26 18:27:33.196 UTC [241] ERROR:  invalid input syntax for type integer: "notanint" at character 8
+2026-11-26T18:40:09.8014499Z  2026-11-26 18:27:33.196 UTC [241] STATEMENT:  SELECT 'notanint'::int
+2026-11-26T18:40:09.8014776Z  2026-11-26 18:27:33.199 UTC [241] ERROR:  syntax error at or near "SELEC" at character 1
+2026-11-26T18:40:09.8015051Z  2026-11-26 18:27:33.199 UTC [241] STATEMENT:  SELEC bogus
+2026-11-26T18:40:09.8015244Z   done
+2026-11-26T18:40:09.8015527Z  2026-11-26 18:27:33.200 UTC [241] ERROR:  value for domain diff_posint violates check constraint "diff_posint_check"
+2026-11-26T18:40:09.8015872Z  2026-11-26 18:27:33.200 UTC [241] STATEMENT:  INSERT INTO diff_dom VALUES (2, -1)
+2026-11-26T18:40:09.8016187Z  2026-11-26 18:27:33.248 UTC [241] WARNING:  SET TRANSACTION can only be used in transaction blocks
+2026-11-26T18:40:09.8016493Z  2026-11-26 18:27:33.248 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8016768Z  2026-11-26 18:27:33.250 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8017038Z  2026-11-26 18:27:33.255 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8017320Z  2026-11-26 18:27:33.264 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8017586Z  2026-11-26 18:27:33.264 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8017852Z  2026-11-26 18:27:33.264 UTC [241] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8018111Z  2026-11-26 18:30:47.597 UTC [71] LOG:  checkpoint starting: time
+2026-11-26T18:40:09.8018757Z  2026-11-26 18:31:09.950 UTC [71] LOG:  checkpoint complete: wrote 223 buffers (1.4%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=22.352 s, sync=0.001 s, total=22.354 s; sync files=119, longest=0.001 s, average=0.001 s; distance=1452 kB, estimate=1452 kB; lsn=0/18CAA48, redo lsn=0/18CA9B8
+2026-11-26T18:40:09.8019479Z  2026-11-26 18:31:23.615 UTC [614] ERROR:  result of range union would not be contiguous
+2026-11-26T18:40:09.8019975Z  2026-11-26 18:31:23.615 UTC [614] STATEMENT:  SELECT r::text, lower(r), upper(r), r && int4range(2, 6), r @> 4, isempty(r), int4range(1, 5, '[]')::text, (r * int4range(3, 9))::text, (r + int4range(7, 9))::text FROM diff_t WHERE id = 1
+2026-11-26T18:40:09.8020494Z  2026-11-26 18:31:31.020 UTC [614] ERROR:  division by zero
+2026-11-26T18:40:09.8020737Z  2026-11-26 18:31:31.020 UTC [614] STATEMENT:  SELECT 1/0
+2026-11-26T18:40:09.8021020Z  2026-11-26 18:31:31.139 UTC [614] ERROR:  duplicate key value violates unique constraint "diff_t_pkey"
+2026-11-26T18:40:09.8021325Z  2026-11-26 18:31:31.139 UTC [614] DETAIL:  Key (id)=(1) already exists.
+2026-11-26T18:40:09.8021592Z  2026-11-26 18:31:31.139 UTC [614] STATEMENT:  INSERT INTO diff_t (id) VALUES (1)
+2026-11-26T18:40:09.8021940Z  2026-11-26 18:31:31.622 UTC [614] ERROR:  relation "diff_missing_table" does not exist at character 15
+2026-11-26T18:40:09.8022293Z  2026-11-26 18:31:31.622 UTC [614] STATEMENT:  SELECT * FROM diff_missing_table
+2026-11-26T18:40:09.8022605Z  2026-11-26 18:31:31.698 UTC [614] ERROR:  function nosuchfunction(integer) does not exist at character 8
+2026-11-26T18:40:09.8023013Z  2026-11-26 18:31:31.698 UTC [614] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-11-26T18:40:09.8023388Z  2026-11-26 18:31:31.698 UTC [614] STATEMENT:  SELECT nosuchfunction(1)
+2026-11-26T18:40:09.8023692Z  2026-11-26 18:31:31.752 UTC [614] ERROR:  invalid input syntax for type integer: "notanint" at character 8
+2026-11-26T18:40:09.8023998Z  2026-11-26 18:31:31.752 UTC [614] STATEMENT:  SELECT 'notanint'::int
+2026-11-26T18:40:09.8024269Z  2026-11-26 18:31:31.796 UTC [614] ERROR:  syntax error at or near "SELEC" at character 1
+2026-11-26T18:40:09.8024533Z  2026-11-26 18:31:31.796 UTC [614] STATEMENT:  SELEC bogus
+2026-11-26T18:40:09.8024850Z  2026-11-26 18:31:31.796 UTC [614] ERROR:  value for domain diff_posint violates check constraint "diff_posint_check"
+2026-11-26T18:40:09.8025192Z  2026-11-26 18:31:31.796 UTC [614] STATEMENT:  INSERT INTO diff_dom VALUES (2, -1)
+2026-11-26T18:40:09.8025497Z  2026-11-26 18:31:32.274 UTC [614] WARNING:  SET TRANSACTION can only be used in transaction blocks
+2026-11-26T18:40:09.8025804Z  2026-11-26 18:31:32.275 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8026088Z  2026-11-26 18:31:32.277 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8026359Z  2026-11-26 18:31:32.283 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8026627Z  2026-11-26 18:31:32.364 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8026894Z  2026-11-26 18:31:32.365 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8027173Z  2026-11-26 18:31:32.365 UTC [614] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8027431Z  2026-11-26 18:35:48.048 UTC [71] LOG:  checkpoint starting: time
+2026-11-26T18:40:09.8028032Z  2026-11-26 18:36:04.593 UTC [71] LOG:  checkpoint complete: wrote 165 buffers (1.0%), wrote 2 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=16.543 s, sync=0.002 s, total=16.545 s; sync files=97, longest=0.001 s, average=0.001 s; distance=1206 kB, estimate=1427 kB; lsn=0/19F82B8, redo lsn=0/19F8228
+2026-11-26T18:40:09.8028668Z  2026-11-26 18:36:23.966 UTC [1103] ERROR:  result of range union would not be contiguous
+2026-11-26T18:40:09.8029168Z  2026-11-26 18:36:23.966 UTC [1103] STATEMENT:  SELECT r::text, lower(r), upper(r), r && int4range(2, 6), r @> 4, isempty(r), int4range(1, 5, '[]')::text, (r * int4range(3, 9))::text, (r + int4range(7, 9))::text FROM diff_t WHERE id = 1
+2026-11-26T18:40:09.8029624Z  2026-11-26 18:36:25.054 UTC [1103] ERROR:  division by zero
+2026-11-26T18:40:09.8029851Z  2026-11-26 18:36:25.054 UTC [1103] STATEMENT:  SELECT 1/0
+2026-11-26T18:40:09.8030136Z  2026-11-26 18:36:25.067 UTC [1103] ERROR:  duplicate key value violates unique constraint "diff_t_pkey"
+2026-11-26T18:40:09.8030525Z  2026-11-26 18:36:25.067 UTC [1103] DETAIL:  Key (id)=(1) already exists.
+2026-11-26T18:40:09.8030801Z  2026-11-26 18:36:25.067 UTC [1103] STATEMENT:  INSERT INTO diff_t (id) VALUES (1)
+2026-11-26T18:40:09.8031142Z  2026-11-26 18:36:25.118 UTC [1103] ERROR:  relation "diff_missing_table" does not exist at character 15
+2026-11-26T18:40:09.8031450Z  2026-11-26 18:36:25.118 UTC [1103] STATEMENT:  SELECT * FROM diff_missing_table
+2026-11-26T18:40:09.8031773Z  2026-11-26 18:36:25.127 UTC [1103] ERROR:  function nosuchfunction(integer) does not exist at character 8
+2026-11-26T18:40:09.8032185Z  2026-11-26 18:36:25.127 UTC [1103] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-11-26T18:40:09.8032553Z  2026-11-26 18:36:25.127 UTC [1103] STATEMENT:  SELECT nosuchfunction(1)
+2026-11-26T18:40:09.8032861Z  2026-11-26 18:36:25.133 UTC [1103] ERROR:  invalid input syntax for type integer: "notanint" at character 8
+2026-11-26T18:40:09.8033207Z  2026-11-26 18:36:25.133 UTC [1103] STATEMENT:  SELECT 'notanint'::int
+2026-11-26T18:40:09.8033482Z  2026-11-26 18:36:25.138 UTC [1103] ERROR:  syntax error at or near "SELEC" at character 1
+2026-11-26T18:40:09.8033754Z  2026-11-26 18:36:25.138 UTC [1103] STATEMENT:  SELEC bogus
+2026-11-26T18:40:09.8034066Z  2026-11-26 18:36:25.138 UTC [1103] ERROR:  value for domain diff_posint violates check constraint "diff_posint_check"
+2026-11-26T18:40:09.8034409Z  2026-11-26 18:36:25.138 UTC [1103] STATEMENT:  INSERT INTO diff_dom VALUES (2, -1)
+2026-11-26T18:40:09.8034734Z  2026-11-26 18:36:25.191 UTC [1103] WARNING:  SET TRANSACTION can only be used in transaction blocks
+2026-11-26T18:40:09.8035042Z  2026-11-26 18:36:25.191 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8035316Z  2026-11-26 18:36:25.193 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8035590Z  2026-11-26 18:36:25.198 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8035881Z  2026-11-26 18:36:25.208 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8036152Z  2026-11-26 18:36:25.208 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8036423Z  2026-11-26 18:36:25.209 UTC [1103] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8036707Z  2026-11-26 18:37:19.277 UTC [1196] ERROR:  result of range union would not be contiguous
+2026-11-26T18:40:09.8037202Z  2026-11-26 18:37:19.277 UTC [1196] STATEMENT:  SELECT r::text, lower(r), upper(r), r && int4range(2, 6), r @> 4, isempty(r), int4range(1, 5, '[]')::text, (r * int4range(3, 9))::text, (r + int4range(7, 9))::text FROM diff_t WHERE id = 1
+2026-11-26T18:40:09.8037656Z  2026-11-26 18:37:20.234 UTC [1196] ERROR:  division by zero
+2026-11-26T18:40:09.8037883Z  2026-11-26 18:37:20.234 UTC [1196] STATEMENT:  SELECT 1/0
+2026-11-26T18:40:09.8038167Z  2026-11-26 18:37:20.247 UTC [1196] ERROR:  duplicate key value violates unique constraint "diff_t_pkey"
+2026-11-26T18:40:09.8038496Z  2026-11-26 18:37:20.247 UTC [1196] DETAIL:  Key (id)=(1) already exists.
+2026-11-26T18:40:09.8038765Z  2026-11-26 18:37:20.247 UTC [1196] STATEMENT:  INSERT INTO diff_t (id) VALUES (1)
+2026-11-26T18:40:09.8039083Z  2026-11-26 18:37:20.295 UTC [1196] ERROR:  relation "diff_missing_table" does not exist at character 15
+2026-11-26T18:40:09.8039394Z  2026-11-26 18:37:20.295 UTC [1196] STATEMENT:  SELECT * FROM diff_missing_table
+2026-11-26T18:40:09.8039719Z  2026-11-26 18:37:20.303 UTC [1196] ERROR:  function nosuchfunction(integer) does not exist at character 8
+2026-11-26T18:40:09.8040129Z  2026-11-26 18:37:20.303 UTC [1196] HINT:  No function matches the given name and argument types. You might need to add explicit type casts.
+2026-11-26T18:40:09.8040494Z  2026-11-26 18:37:20.303 UTC [1196] STATEMENT:  SELECT nosuchfunction(1)
+2026-11-26T18:40:09.8040803Z  2026-11-26 18:37:20.309 UTC [1196] ERROR:  invalid input syntax for type integer: "notanint" at character 8
+2026-11-26T18:40:09.8041125Z  2026-11-26 18:37:20.309 UTC [1196] STATEMENT:  SELECT 'notanint'::int
+2026-11-26T18:40:09.8041400Z  2026-11-26 18:37:20.313 UTC [1196] ERROR:  syntax error at or near "SELEC" at character 1
+2026-11-26T18:40:09.8041700Z  2026-11-26 18:37:20.313 UTC [1196] STATEMENT:  SELEC bogus
+2026-11-26T18:40:09.8042011Z  2026-11-26 18:37:20.314 UTC [1196] ERROR:  value for domain diff_posint violates check constraint "diff_posint_check"
+2026-11-26T18:40:09.8042360Z  2026-11-26 18:37:20.314 UTC [1196] STATEMENT:  INSERT INTO diff_dom VALUES (2, -1)
+2026-11-26T18:40:09.8042684Z  2026-11-26 18:37:20.366 UTC [1196] WARNING:  SET TRANSACTION can only be used in transaction blocks
+2026-11-26T18:40:09.8042995Z  2026-11-26 18:37:20.366 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8043329Z  2026-11-26 18:37:20.368 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8043672Z  2026-11-26 18:37:20.372 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8044118Z  2026-11-26 18:37:20.381 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8056468Z  2026-11-26 18:37:20.382 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8056840Z  2026-11-26 18:37:20.382 UTC [1196] WARNING:  there is no transaction in progress
+2026-11-26T18:40:09.8057074Z  server started
+2026-11-26T18:40:09.8057256Z  
+2026-11-26T18:40:09.8057469Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-26T18:40:09.8057709Z  
+2026-11-26T18:40:09.8057935Z  waiting for server to shut down....2026-11-26 18:25:47.386 UTC [53] LOG:  received fast shutdown request
+2026-11-26T18:40:09.8058261Z  2026-11-26 18:25:47.386 UTC [53] LOG:  aborting any active transactions
+2026-11-26T18:40:09.8058601Z  2026-11-26 18:25:47.388 UTC [53] LOG:  background worker "logical replication launcher" (PID 62) exited with exit code 1
+2026-11-26T18:40:09.8058923Z  2026-11-26 18:25:47.388 UTC [57] LOG:  shutting down
+2026-11-26T18:40:09.8059173Z  2026-11-26 18:25:47.388 UTC [57] LOG:  checkpoint starting: shutdown immediate
+2026-11-26T18:40:09.8059845Z  2026-11-26 18:25:47.389 UTC [57] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/175F8E0, redo lsn=0/175F8E0
+2026-11-26T18:40:09.8060452Z  2026-11-26 18:25:47.392 UTC [53] LOG:  database system is shut down
+2026-11-26T18:40:09.8060663Z   done
+2026-11-26T18:40:09.8060799Z  server stopped
+2026-11-26T18:40:09.8060938Z  
+2026-11-26T18:40:09.8061111Z  PostgreSQL init process complete; ready for start up.
+2026-11-26T18:40:09.8061304Z  
+2026-11-26T18:40:09.8064533Z Stop and remove container: d502713801884f129d93163025d1c934_postgres184_bf36b8
+2026-11-26T18:40:09.8067660Z ##[command]/usr/bin/docker rm --force 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:40:09.9771359Z 8ffff26e7f055253cb5d6e7b72a2c3c8a8d17521d65876cc039415dd46cb47b7
+2026-11-26T18:40:09.9790156Z Remove container network: github_network_a91051ec693248f392042d8e59f722cf
+2026-11-26T18:40:09.9793505Z ##[command]/usr/bin/docker network rm github_network_a91051ec693248f392042d8e59f722cf
+2026-11-26T18:40:10.2507185Z github_network_a91051ec693248f392042d8e59f722cf
+2026-11-26T18:40:10.2556637Z Cleaning up orphan processes
