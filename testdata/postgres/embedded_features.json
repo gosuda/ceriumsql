@@ -74516,6 +74516,289 @@
       "resolved_objects": [],
       "sqlstate": "",
       "regression_statements": []
+    },
+    {
+      "id": "composite_routine_dependency",
+      "disposition": "unsupported",
+      "reason": "Routine default expressions that reference a composite type whose dependency version changed (for example after ALTER TYPE ... ALTER ATTRIBUTE) are not re-planned; cached defaults report a version mismatch.",
+      "ast_match": [
+        "routine default dependency version changed"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/domain.sql",
+          "line": 212
+        },
+        {
+          "file": "testdata/postgres184/sql/domain.sql",
+          "line": 214
+        },
+        {
+          "file": "testdata/postgres184/sql/domain.sql",
+          "line": 215
+        }
+      ]
+    },
+    {
+      "id": "updatable_view_columns",
+      "disposition": "unsupported",
+      "reason": "Writes that target view columns the view cannot propagate to its base tables are rejected.",
+      "ast_match": [
+        "cannot insert into a non-updatable view column",
+        "cannot update a non-updatable view column"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/updatable_views.sql",
+          "line": 99
+        },
+        {
+          "file": "testdata/postgres184/sql/updatable_views.sql",
+          "line": 112
+        }
+      ]
+    },
+    {
+      "id": "view_instead_of_mix",
+      "disposition": "unsupported",
+      "reason": "Statements combining INSTEAD OF triggers with automatic view updates are rejected.",
+      "ast_match": [
+        "cannot mix INSTEAD OF triggers and automatic view updates"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/updatable_views.sql",
+          "line": 554
+        }
+      ]
+    },
+    {
+      "id": "target_srf",
+      "disposition": "unsupported",
+      "reason": "Set-returning functions in write-target value contexts (for example VALUES lists) are not expanded by the executor.",
+      "ast_match": [
+        "set-returning functions are not allowed in this context"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/vacuum.sql",
+          "line": 159
+        },
+        {
+          "file": "testdata/postgres184/sql/psql.sql",
+          "line": 1273
+        },
+        {
+          "file": "testdata/postgres184/sql/tsrf.sql",
+          "line": 110
+        }
+      ]
+    },
+    {
+      "id": "list_partition_key_arity",
+      "disposition": "unsupported",
+      "reason": "LIST partitioning on more than one key column is rejected.",
+      "ast_match": [
+        "LIST partitioning requires exactly one key"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/create_table.sql",
+          "line": 125
+        }
+      ]
+    },
+    {
+      "id": "identity_sequence_ownership",
+      "disposition": "unsupported",
+      "reason": "ALTER SEQUENCE ... OWNED BY on the backing sequence of an identity column is rejected.",
+      "ast_match": [
+        "cannot change ownership of identity sequence"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/identity.sql",
+          "line": 260
+        }
+      ]
+    },
+    {
+      "id": "statistics_catalog_mutation",
+      "disposition": "unsupported",
+      "reason": "The pg_clear_*_stats functions need a mutable statistics catalog, which the embedded profile does not provide.",
+      "ast_match": [
+        "requires a mutable statistics-catalog context"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/stats_import.sql",
+          "line": 36
+        },
+        {
+          "file": "testdata/postgres184/sql/stats_import.sql",
+          "line": 226
+        },
+        {
+          "file": "testdata/postgres184/sql/stats_import.sql",
+          "line": 984
+        }
+      ]
+    },
+    {
+      "id": "index_key_ordering",
+      "disposition": "unsupported",
+      "reason": "Index operator classes without an equivalent SQL key ordering, equality, or key representation are rejected.",
+      "ast_match": [
+        "has no equivalent SQL key ordering and equality",
+        "requires a different SQL key representation"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/btree_index.sql",
+          "line": 55
+        },
+        {
+          "file": "testdata/postgres184/sql/create_index.sql",
+          "line": 22
+        },
+        {
+          "file": "testdata/postgres184/sql/aggregates.sql",
+          "line": 548
+        }
+      ]
+    },
+    {
+      "id": "text_search_parser",
+      "disposition": "unsupported",
+      "reason": "Text search parsers other than the native default parser are rejected.",
+      "ast_match": [
+        "only the native default text search parser is supported"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/alter_table.sql",
+          "line": 1923
+        }
+      ]
+    },
+    {
+      "id": "multidim_array_remove",
+      "disposition": "unsupported",
+      "reason": "Removing elements from multidimensional arrays is rejected.",
+      "ast_match": [
+        "removing elements from multidimensional arrays is not supported"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/arrays.sql",
+          "line": 707
+        }
+      ]
+    },
+    {
+      "id": "partitioned_unique_key",
+      "disposition": "unsupported",
+      "reason": "Unique indexes on partitioned tables that do not include every partition key column are rejected.",
+      "ast_match": [
+        "unique index on partitioned table must include every partition key column"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/indexing.sql",
+          "line": 853
+        }
+      ]
+    },
+    {
+      "id": "inherited_constraint_recursion",
+      "disposition": "unsupported",
+      "reason": "Constraint DDL with recursion or CASCADE that needs inherited constraint planning is rejected.",
+      "ast_match": [
+        "constraint recursion or CASCADE requires inherited constraint planning"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/foreign_data.sql",
+          "line": 741
+        },
+        {
+          "file": "testdata/postgres184/sql/foreign_data.sql",
+          "line": 742
+        }
+      ]
+    },
+    {
+      "id": "gin_index_limits",
+      "disposition": "unsupported",
+      "reason": "GIN indexes on multiple columns or on expressions are rejected.",
+      "ast_match": [
+        "GIN indexes on multiple columns are not supported",
+        "GIN indexes on expressions are not supported"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/gin.sql",
+          "line": 56
+        },
+        {
+          "file": "testdata/postgres184/sql/jsonb.sql",
+          "line": 906
+        },
+        {
+          "file": "testdata/postgres184/sql/create_index.sql",
+          "line": 328
+        }
+      ]
+    },
+    {
+      "id": "jsonpath_timezone",
+      "disposition": "unsupported",
+      "reason": "jsonpath datetime conversions that require a time zone context are rejected.",
+      "ast_match": [
+        "jsonpath datetime conversion requires time zone usage"
+      ],
+      "resolved_objects": [],
+      "sqlstate": "0A000",
+      "regression_statements": [
+        {
+          "file": "testdata/postgres184/sql/jsonb_jsonpath.sql",
+          "line": 605
+        },
+        {
+          "file": "testdata/postgres184/sql/jsonb_jsonpath.sql",
+          "line": 736
+        },
+        {
+          "file": "testdata/postgres184/sql/jsonb_jsonpath.sql",
+          "line": 739
+        }
+      ]
     }
   ]
 }

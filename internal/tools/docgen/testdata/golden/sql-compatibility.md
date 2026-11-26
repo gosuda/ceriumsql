@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 26 |
+| features | 40 |
 
 ## Feature dispositions
 
@@ -46,6 +46,20 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | anonymous_record | unsupported | 0A000 | 1 | 0 | JSON record functions need a determinable row type. |
 | required_sql | required |  | 1 | 0 | All SQL outside the fixed exclusions is required. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input. |
+| composite_routine_dependency | unsupported | 0A000 | 1 | 0 | Routine default version tracking for altered composite types. |
+| updatable_view_columns | unsupported | 0A000 | 1 | 0 | Writes to non-propagatable view columns. |
+| view_instead_of_mix | unsupported | 0A000 | 1 | 0 | INSTEAD OF triggers mixed with automatic view updates. |
+| target_srf | unsupported | 0A000 | 1 | 0 | Set-returning functions in write-target contexts. |
+| list_partition_key_arity | unsupported | 0A000 | 1 | 0 | Multi-key LIST partitioning. |
+| identity_sequence_ownership | unsupported | 0A000 | 1 | 0 | OWNED BY changes on identity backing sequences. |
+| statistics_catalog_mutation | unsupported | 0A000 | 1 | 0 | Mutable statistics catalog functions. |
+| index_key_ordering | unsupported | 0A000 | 1 | 0 | Opclasses without SQL key ordering. |
+| text_search_parser | unsupported | 0A000 | 1 | 0 | Non-default text search parsers. |
+| multidim_array_remove | unsupported | 0A000 | 1 | 0 | Element removal on multidimensional arrays. |
+| partitioned_unique_key | unsupported | 0A000 | 1 | 0 | Unique indexes missing partition key columns. |
+| inherited_constraint_recursion | unsupported | 0A000 | 1 | 0 | Recursive/CASCADE constraint planning. |
+| gin_index_limits | unsupported | 0A000 | 1 | 0 | Multi-column or expression GIN indexes. |
+| jsonpath_timezone | unsupported | 0A000 | 1 | 0 | Timezone-dependent jsonpath datetime conversions. |
 
 ## Feature details
 
@@ -468,6 +482,230 @@ psql backslash commands are test-client input.
 | disposition | client_command |
 | sqlstate |  |
 | regression_statements | 0 |
+
+No resolved catalog objects.
+
+### `composite_routine_dependency`
+
+Routine default version tracking for altered composite types.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `routine default dependency version changed`
+
+No resolved catalog objects.
+
+### `updatable_view_columns`
+
+Writes to non-propagatable view columns.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `non-updatable view column`
+
+No resolved catalog objects.
+
+### `view_instead_of_mix`
+
+INSTEAD OF triggers mixed with automatic view updates.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `cannot mix INSTEAD OF triggers`
+
+No resolved catalog objects.
+
+### `target_srf`
+
+Set-returning functions in write-target contexts.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `set-returning functions are not allowed in this context`
+
+No resolved catalog objects.
+
+### `list_partition_key_arity`
+
+Multi-key LIST partitioning.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `LIST partitioning requires exactly one key`
+
+No resolved catalog objects.
+
+### `identity_sequence_ownership`
+
+OWNED BY changes on identity backing sequences.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `cannot change ownership of identity sequence`
+
+No resolved catalog objects.
+
+### `statistics_catalog_mutation`
+
+Mutable statistics catalog functions.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `mutable statistics-catalog context`
+
+No resolved catalog objects.
+
+### `index_key_ordering`
+
+Opclasses without SQL key ordering.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `equivalent SQL key ordering`
+
+No resolved catalog objects.
+
+### `text_search_parser`
+
+Non-default text search parsers.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `native default text search parser`
+
+No resolved catalog objects.
+
+### `multidim_array_remove`
+
+Element removal on multidimensional arrays.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `multidimensional arrays is not supported`
+
+No resolved catalog objects.
+
+### `partitioned_unique_key`
+
+Unique indexes missing partition key columns.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `must include every partition key column`
+
+No resolved catalog objects.
+
+### `inherited_constraint_recursion`
+
+Recursive/CASCADE constraint planning.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `inherited constraint planning`
+
+No resolved catalog objects.
+
+### `gin_index_limits`
+
+Multi-column or expression GIN indexes.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `GIN indexes on`
+
+No resolved catalog objects.
+
+### `jsonpath_timezone`
+
+Timezone-dependent jsonpath datetime conversions.
+
+| Field | Value |
+| --- | --- |
+| disposition | unsupported |
+| sqlstate | 0A000 |
+| regression_statements | 0 |
+
+AST match strings:
+
+- `time zone usage`
 
 No resolved catalog objects.
 
