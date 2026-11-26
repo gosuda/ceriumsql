@@ -99,20 +99,22 @@ jobs:
           cache: true
       - name: Test
         run: go test -count=1 ./...
-      - name: Check every committed PostgreSQL 18.4 baseline
+      - name: Check bounded PostgreSQL 18.4 PR baselines
         env:
           NEOSEPIA_POSTGRES_REGRESS: "1"
           SUPERSQL_REGRESS_CORPORA: postgres184
         run: |
           set -euo pipefail
-          baselines=(testdata/postgres184/baseline/*.txt)
-          test -f "${baselines[0]}"
+          # Pin the validated 29-file PR slice; new manual baselines cannot
+          # silently expand the ten-minute pull-request budget.
+          printf '%s  %s\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \
+            testdata/postgres184/pr_baselines.txt | sha256sum --check --status
           selected=""
-          for baseline in "${baselines[@]}"; do
-            name="${baseline##*/}"
-            name="${name%.txt}"
+          while IFS= read -r name; do
+            test -f "testdata/postgres184/baseline/$name.txt"
             selected="${selected:+$selected,}$name"
-          done
+          done < testdata/postgres184/pr_baselines.txt
+          printf 'PR corpus selection: %s\n' "$selected"
           export SUPERSQL_REGRESS_FILES="$selected"
           go test -count=1 -timeout 10m -run '^TestPostgres18OfficialRegression$' -v .
           git diff --exit-code -- testdata/postgres184/baseline
@@ -165,7 +167,7 @@ jobs:
 
   pg184-verdict:
     # Preserve the existing aggregate context. It requires the repository
-    # gates, every committed corpus baseline, and the live differential check.
+    # gates, the bounded PR corpus, and the live differential check.
     # The exhaustive ordered corpus is an explicit manual workflow.
     name: postgres 18.4 differential + regression
     runs-on: depot-ubuntu-24.04-4
@@ -184,4 +186,4 @@ jobs:
             echo 'Required gates or pg184 checks did not succeed.'
             exit 1
           fi
-          echo 'Required repository gates, committed corpus baselines, and the pg184 differential passed.'
+          echo 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'

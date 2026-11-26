@@ -683,68 +683,103 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 	if err != nil {
 		return expected
 	}
-	// Matching runs in collapsed space so an echo whose line wrapping differs
-	// from the .sql source still locates; positions stay consistent because
-	// every index is taken against the same collapsed text. Trailing same-line
-	// SQL comments after ';' (e.g. "; -- should fail") are stripped from each
-	// line first so they do not sit between ';' and the following ERROR: line.
-	out := collapseWhitespace(stripTrailingLineComments(string(data)))
+	out := string(data)
 	pos := 0
 	for i, statement := range statements {
 		if statement.kind != regSQL {
 			continue
 		}
-		needle := collapseWhitespace(stripLeadingComments(statement.text))
-		if needle == "" {
+		source := strings.TrimSpace(stripLeadingComments(statement.text))
+		if source == "" {
 			continue
 		}
-		idx := strings.Index(out[pos:], needle)
-		if idx < 0 {
+		// Match the complete echoed statement and its outer terminator. SQL
+		// wrapping may differ, but literal and comment contents stay exact.
+		// Only comments after that terminator may precede the ERROR line.
+		pattern, err := regexp.Compile(regressionEchoPattern(source) + `[[:space:]]*;`)
+		if err != nil {
+			t.Fatalf("compile expected SQL echo: %v", err)
+		}
+		match := pattern.FindStringIndex(out[pos:])
+		if match == nil {
 			continue
 		}
-		idx += pos
-		rest := strings.TrimLeft(out[idx+len(needle):], " ;")
-		expected[i] = strings.HasPrefix(rest, "ERROR:")
-		pos = idx + len(needle)
+		pos += match[1]
+		expected[i] = strings.HasPrefix(stripLeadingComments(out[pos:]), "ERROR:")
 	}
 	return expected
 }
 
-// stripTrailingLineComments removes same-line "-- ..." comments that follow a
-// semicolon outside single-quoted literals, preserving the semicolon and line
-// breaks so expectedErrorSet sees "ERROR:" immediately after the echoed query.
-func stripTrailingLineComments(text string) string {
-	lines := strings.Split(text, "\n")
-	for idx, line := range lines {
-		semi := strings.IndexByte(line, ';')
-		if semi < 0 || !strings.Contains(line[semi:], "--") {
+// regressionEchoPattern permits whitespace wrapping outside SQL literals and
+// comments. In particular, a semicolon followed by "--" inside a DO body or
+// string is part of the query identity, not an output annotation to remove.
+func regressionEchoPattern(source string) string {
+	var pattern strings.Builder
+	for i := 0; i < len(source); {
+		start := i
+		switch {
+		case strings.ContainsRune(" \t\r\n\v\f", rune(source[i])):
+			for i < len(source) && strings.ContainsRune(" \t\r\n\v\f", rune(source[i])) {
+				i++
+			}
+			pattern.WriteString(`[[:space:]]+`)
 			continue
-		}
-		inQuote := false
-		for i := 0; i < len(line); i++ {
-			switch line[i] {
-			case '\'':
-				if inQuote && i+1 < len(line) && line[i+1] == '\'' {
+		case strings.HasPrefix(source[i:], "--"):
+			if end := strings.IndexByte(source[i:], '\n'); end >= 0 {
+				i += end
+			} else {
+				i = len(source)
+			}
+		case strings.HasPrefix(source[i:], "/*"):
+			i += 2
+			for depth := 1; i < len(source) && depth > 0; {
+				switch {
+				case strings.HasPrefix(source[i:], "/*"):
+					depth++
+					i += 2
+				case strings.HasPrefix(source[i:], "*/"):
+					depth--
+					i += 2
+				default:
 					i++
-					continue
-				}
-				inQuote = !inQuote
-			case ';':
-				if inQuote {
-					continue
-				}
-				j := i + 1
-				for j < len(line) && (line[j] == ' ' || line[j] == '\t' || line[j] == '\r') {
-					j++
-				}
-				if j+1 < len(line) && line[j] == '-' && line[j+1] == '-' {
-					lines[idx] = line[:i+1]
-					i = len(line)
 				}
 			}
+		case source[i] == '\'' || source[i] == '"':
+			quote := source[i]
+			i++
+			for i < len(source) {
+				if source[i] == quote {
+					i++
+					if i < len(source) && source[i] == quote {
+						i++
+						continue
+					}
+					break
+				}
+				if quote == '\'' && source[i] == '\\' && i+1 < len(source) {
+					i += 2
+				} else {
+					i++
+				}
+			}
+		case source[i] == '$':
+			tagEnd := i + 1
+			for tagEnd < len(source) && isDollarTagByte(source[tagEnd]) {
+				tagEnd++
+			}
+			i++
+			if tagEnd < len(source) && source[tagEnd] == '$' {
+				tag := source[start : tagEnd+1]
+				if end := strings.Index(source[tagEnd+1:], tag); end >= 0 {
+					i = tagEnd + 1 + end + len(tag)
+				}
+			}
+		default:
+			i++
 		}
+		pattern.WriteString(regexp.QuoteMeta(source[start:i]))
 	}
-	return strings.Join(lines, "\n")
+	return pattern.String()
 }
 
 // stripLeadingComments drops leading whitespace and SQL comments from a
@@ -883,9 +918,17 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	for i < len(source) {
 		c := source[i]
 		if c == '\n' {
+			// A psql backslash command ends at its physical line. Keep the
+			// following SQL statement outside the skipped client buffer.
+			if bufClient {
+				emitSQL(buf.String(), stmtLine)
+				buf.Reset()
+				stmtLine = 0
+			} else {
+				buf.WriteByte(c)
+			}
 			line++
 			atLineStart = true
-			buf.WriteByte(c)
 			i++
 			continue
 		}
@@ -1100,7 +1143,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			// ALSO (stmt; stmt)). Comments and literals never reach
 			// here: their cases consume them whole. Parentheses inside
 			// client input (mid-line psql commands) do not count: the
-			// client blob always ends at its semicolon.
+			// client blob ends at its newline or semicolon.
 			mark()
 			atLineStart = false
 			if !bufClient {
