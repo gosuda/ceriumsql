@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-11-26 16:00:15 UTC",
+  "privacy": "PRIVATE: retain this record, source, metadata, logs and artifacts only in gosuda/supersql-alpha; never publish to public evidence repositories.",
+  "task": "Reconcile PR15 with actual main using an additive two-parent candidate, then required native gates and authorized additive publication.",
+  "repository": "gosuda/supersql-alpha",
+  "pr": 15,
+  "pr_branch": "fix/postgres184-regression-reds",
+  "maintained_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+  "maintained_tree": "06693b5cba45fe9f19f7825298e9398d86709fd6",
+  "raw_pr_state": "open",
+  "raw_mergeable": false,
+  "raw_mergeable_state": "dirty",
+  "old_included_main": "f5c56a95f69639c16c711cdbe4f4c4f7f719c407",
+  "initial_reported_main": "b0d9ef30b51f715746e463bc50b1fd920c8058b3",
+  "fresh_actual_main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+  "actual_main_tree": "f9ac0b4383461d2fc6c42c9557ef43bb12543769",
+  "instructions": {
+    "path": "AGENTS.md",
+    "blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
+    "same_on_both_sources": true,
+    "nested_agents": [],
+    "required": "CGO0 build, module download, vet accepting only generated scan.rl unreachable-code baseline, license, full short tests, listed full race package set; generation/docgen for SQL/API changes."
+  },
+  "candidate": {
+    "commit": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+    "tree": "130723db262788b2cbcbc50ff95690ae432871af",
+    "branch": "ci/supersql-pr15-candidate-20261126-r14",
+    "parents": [
+      "bfc1ad96d53921d93115b9208d87da280ed240af",
+      "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+    ],
+    "source_only": true,
+    "maintained_pr_updated": false
+  },
+  "merge": {
+    "main_changed_paths": 121,
+    "feature_changed_paths": 40,
+    "main_only_preserved_exact": 119,
+    "feature_only_preserved_exact": 38,
+    "overlap": [
+      "internal/query/session/cursor.go",
+      "docs/reference/sqlstates.md"
+    ],
+    "decisions": [
+      "Retain all main role-provider, catalog-scan dependency, native Database and lock-timeout changes.",
+      "Retain all feature failed-cursor state, close-on-error, failed-holdable commit handling and still-propagated healthy materialization errors.",
+      "Reconcile generated SQLSTATE occurrences and location references; native docgen check plus actual regeneration must confirm exact bytes.",
+      "Preserve all 29 committed corpus baselines unchanged; no update flag or regenerated compatibility ratchet."
+    ],
+    "resolved_sha256": {
+      "docs/reference/sqlstates.md": "492cab03f8f8c315360698d154ff8d4e2a611dc84c21bae28589c63bbeb3e298",
+      "internal/query/session/cursor.go": "4a8c715704ce08383087ab133e9dcb632c1efa969d7e7901c1407fc40bad02a2"
+    },
+    "native_git_reproduction": "Passed in job140028396424 before any test controls."
+  },
+  "producer": {
+    "commit": "1eb5cbfebf32dd0b62affdd2d308851a7a292986",
+    "tree": "660ac450e948611e86590a21f1c626d6429bbdcf",
+    "branch": "ci/supersql-pr15-integration-20261126-r14",
+    "workflow": ".github/workflows/supersql-pr15-integration.yml",
+    "directory": "ci-tools/supersql-pr15-integration",
+    "run": 45854264211,
+    "job": 140028396424,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45854264211",
+    "runner": "depot-ubuntu-24.04-8",
+    "timeout_minutes": 95,
+    "permissions": {
+      "contents": "read",
+      "actions": "read"
+    },
+    "status": "in_progress",
+    "current_step": "Prove recovered cursor commits and fixture COPY clauses"
+  },
+  "proof_scope": [
+    "Native Git two-parent merge/tree and complete per-path preservation",
+    "PostgreSQL 18.4 oracle in dedicated disposable database",
+    "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
+    "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
+    "Full short, required race package set, full non-short tests",
+    "Docgen check, actual docgen and go generate, tracked/untracked source cleanliness, whitespace",
+    "All 29 committed PostgreSQL18.4 corpus baselines without update",
+    "Live PostgreSQL18.4 differential",
+    "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
+    "Pinned govulncheck and all four authentic 30-second fuzz targets"
+  ],
+  "negative_controls": {
+    "cursor_commit": "Replace only the failed-holdable condition, retaining every newly integrated main change.",
+    "materialization": "Suppress only the healthy cursor materialization error; require the targeted regression to fail.",
+    "copy": "Use historical fixture resolver from c918d7f; require targeted optional-column/WHERE regression to fail.",
+    "restoration": "Every source mutation is within try/finally, followed by restored focused GREEN and exact source checks.",
+    "postgres": "PostgreSQL18.4 oracle uses a dedicated disposable cursor_oracle database; live differential retains its own default database."
+  },
+  "results_at_checkpoint": {
+    "initialization": "success",
+    "source_checkout": "success",
+    "go_setup": "success",
+    "python_setup": "success",
+    "native_merge_identity": "success",
+    "oracle_controls": "in_progress",
+    "required_build_tests_generation_ci": "pending",
+    "artifact": "pending",
+    "overall_success_claim": false
+  },
+  "prior_proof": {
+    "producer": "54cb519dec4ebfe80f03be28aff39e018f265285",
+    "run": 45825634773,
+    "job": 139928942250,
+    "conclusion": "success for previous source only",
+    "reuse": "Immutable private helper/oracle source adapted to new exact candidate; prior retired branch not changed."
+  },
+  "next": [
+    "Monitor private run45854264211/job140028396424 and retain actual exits/artifact digest. Native setup success is not gate success.",
+    "Investigate concrete failures; do not silently regenerate compatibility baselines or weaken required gates.",
+    "Only after applicable gates pass, re-read raw PR head, actual main ref and true commit trees. If unchanged, expected-head additive update may publish candidatea71dd790 to fix/postgres184-regression-reds. Do not force/amend/merge/auto-merge.",
+    "Preserve existing PR body and prior proof history when appending new source/proof identities and current conflict disposition.",
+    "Retire only this completed private probe workflow additively after fresh probe-branch checks. This checkpoint lies outside workflow trigger paths and must not restart gates.",
+    "Reactivate this agent for concrete findings/publication if needed; release slot now for mandatory independent Flats review."
+  ]
+}
