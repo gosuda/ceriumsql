@@ -53,49 +53,53 @@ func TestArchiveRenameRejectsLateDestination(t *testing.T) {
 }
 
 func TestArchiveRenameUnsupportedFlagFallsBackToChecked(t *testing.T) {
-	for _, occupied := range []bool{false, true} {
-		directory := t.TempDir()
-		root, err := os.OpenRoot(directory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := root.Close(); err != nil {
-				t.Error(err)
+	for _, flagErr := range []error{unix.EINVAL, unix.ENOSYS} {
+		t.Run(flagErr.Error(), func(t *testing.T) {
+			for _, occupied := range []bool{false, true} {
+				directory := t.TempDir()
+				root, err := os.OpenRoot(directory)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					if err := root.Close(); err != nil {
+						t.Error(err)
+					}
+				})
+				const pending, final = ".00000000000000000001.wal.pending", "00000000000000000001.wal"
+				if err := os.WriteFile(filepath.Join(directory, pending), []byte("pending"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				if occupied {
+					if err := os.WriteFile(filepath.Join(directory, final), []byte("original"), 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				previousLink, previousRename := archiveLink, renameNoReplaceFunc
+				archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
+				renameNoReplaceFunc = func(int, string, int, string, uint) error { return flagErr }
+				err = publishArchivedFile(root, pending, final)
+				archiveLink, renameNoReplaceFunc = previousLink, previousRename
+				got, readErr := os.ReadFile(filepath.Join(directory, final))
+				if occupied {
+					if !errors.Is(err, os.ErrExist) {
+						t.Fatalf("occupied unsupported-flag publication = %v, want already exists", err)
+					}
+					if readErr != nil || string(got) != "original" {
+						t.Fatalf("existing publication changed: %q, %v", got, readErr)
+					}
+					continue
+				}
+				if err != nil {
+					t.Fatalf("unsupported-flag publication into an empty archive = %v, want success", err)
+				}
+				if readErr != nil || string(got) != "pending" {
+					t.Fatalf("fallback wrote %q, %v, want pending bytes", got, readErr)
+				}
+				if _, err := os.Stat(filepath.Join(directory, pending)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("successful fallback left the pending file: %v", err)
+				}
 			}
 		})
-		const pending, final = ".00000000000000000001.wal.pending", "00000000000000000001.wal"
-		if err := os.WriteFile(filepath.Join(directory, pending), []byte("pending"), 0600); err != nil {
-			t.Fatal(err)
-		}
-		if occupied {
-			if err := os.WriteFile(filepath.Join(directory, final), []byte("original"), 0600); err != nil {
-				t.Fatal(err)
-			}
-		}
-		previousLink, previousRename := archiveLink, renameNoReplaceFunc
-		archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
-		renameNoReplaceFunc = func(int, string, int, string, uint) error { return unix.EINVAL }
-		err = publishArchivedFile(root, pending, final)
-		archiveLink, renameNoReplaceFunc = previousLink, previousRename
-		got, readErr := os.ReadFile(filepath.Join(directory, final))
-		if occupied {
-			if !errors.Is(err, os.ErrExist) {
-				t.Fatalf("occupied unsupported-flag publication = %v, want already exists", err)
-			}
-			if readErr != nil || string(got) != "original" {
-				t.Fatalf("existing publication changed: %q, %v", got, readErr)
-			}
-			continue
-		}
-		if err != nil {
-			t.Fatalf("unsupported-flag publication into an empty archive = %v, want success", err)
-		}
-		if readErr != nil || string(got) != "pending" {
-			t.Fatalf("fallback wrote %q, %v, want pending bytes", got, readErr)
-		}
-		if _, err := os.Stat(filepath.Join(directory, pending)); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("successful fallback left the pending file: %v", err)
-		}
 	}
 }
