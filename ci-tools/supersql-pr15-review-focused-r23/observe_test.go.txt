@@ -149,7 +149,7 @@ func TestPR15FocusedAggregateDependency(t *testing.T) {
 				} {
 					if strings.Contains(statement.text, "'"+label+"'") && (len(reference.rows) != 1 || len(reference.rows[0]) != 2 || reference.rows[0][1] != want) { nativeViolations++; t.Errorf("native lifecycle row %s=%v want%s", id, reference.rows, want) }
 				}
-				if strings.Contains(statement.text, "'TRIGGER_PRIVILEGES_AFTER_REVOKE'") && (len(reference.rows) != 1 || len(reference.rows[0]) != 3 || reference.rows[0][1] != "true" || reference.rows[0][2] != "false") { nativeViolations++; t.Errorf("remaining native privileges=%v want TRIGGER true/SELECT false", reference.rows) }
+				if strings.Contains(statement.text, "'TRIGGER_PRIVILEGES_AFTER_REVOKE'") && (len(reference.rows) != 1 || len(reference.rows[0]) != 3 || reference.rows[0][1] != "t" || reference.rows[0][2] != "f") { nativeViolations++; t.Errorf("remaining native privileges=%v want TRIGGER t/SELECT f", reference.rows) }
 				if reason := compareDiffOutcome(reference, actual, true); reason != "" { mismatches++; t.Errorf("lifecycle mismatch %s: %s native=%s embedded=%s", id, reason, reference.summary(), actual.summary()) }
 			}
 		})

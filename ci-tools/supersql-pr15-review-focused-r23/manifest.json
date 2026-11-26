@@ -257,11 +257,11 @@
     "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141",
     "testdata/postgres184/baseline/dependency.txt": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6"
   },
-  "go_witness_sha256": "f5f0b8f0322a6c56ac9a1a490e811573e3ce12e2cb982d322743814b04d2a108",
+  "go_witness_sha256": "1e2b85d712a9fcdbbecb0db3c8912e49ae443724b165abf9026a51992d538466",
   "proof_sha256": {
     ".github/workflows/supersql-pr15-review-focused-r23.yml": "d5c095bac356a672c2b12dce1155f0fc0217ae3bcb8e119f9e7fdc67ebad4d26",
     "ci-tools/supersql-pr15-review-focused-r23/observe.py": "579acbf64b753f2396563b14993b5f66c9902cc46efa975f08c8045b9b81c645",
-    "ci-tools/supersql-pr15-review-focused-r23/observe_test.go.txt": "f5f0b8f0322a6c56ac9a1a490e811573e3ce12e2cb982d322743814b04d2a108",
+    "ci-tools/supersql-pr15-review-focused-r23/observe_test.go.txt": "1e2b85d712a9fcdbbecb0db3c8912e49ae443724b165abf9026a51992d538466",
     "ci-tools/supersql-pr15-review-focused-r23/formats.json": "84bd2109b6d1a64870d440fc9dd19fc23a42dc2cdbf7e69f25b351d2a2c04a8d",
     "ci-tools/supersql-pr15-review-r23-extra/dependency-trigger-only.sql": "7a1483a066569b6ba468d16d324b1f90e8915e7f3218881497679884a67ae2b8",
     "ci-tools/supersql-pr15-review-r23-extra/plpgsql-echo.sql": "430a97cbd4274c89a90893ac358e2a0d3ea9db09c915f02c6dc518230ea977f2",
@@ -362,5 +362,14 @@
     "thread": "PRRT_kwDOUjIs1c68lP1P",
     "steps_per_source": 24,
     "contract": "Native 22012 and both 55000 failures followed by harmless SELECT expecting25P02; successful SELECT after each savepoint rollback; healthy cursor retained."
+  },
+  "harness_correction": {
+    "previous_producer": "ac75074b9456ff93f9412d92ce71d1f30ae4f12c",
+    "run": 45908520650,
+    "job": 140210987433,
+    "artifact": 15158772047,
+    "artifact_sha256": "0d599e2a72cd039da5f731c52d9551a31f43a763f015c34aa0ec065e0936a55f",
+    "reason": "Actual native reader output for Boolean columns is t/f, not the assumed true/false. Correct only this expectation; SQL and production sources unchanged.",
+    "previous_conclusion": "failure; stopped after current-source temporal and lifecycle suites; both source identities/cleanliness restored."
   }
 }
