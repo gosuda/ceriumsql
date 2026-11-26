@@ -19,8 +19,8 @@ concurrency:
 jobs:
   build-vet:
     name: build + vet
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -38,23 +38,21 @@ jobs:
             printf '%s\n' "$findings"
             exit 1
           fi
-
-  test-short:
-    name: test (short)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
       - name: Test
         run: go test -short -count=1 ./...
+      - name: licensecheck
+        run: go run ./internal/tools/licensecheck
+      - name: docgen check
+        run: go run ./internal/tools/docgen -check
+      - name: go generate + diff
+        run: |
+          set -eu
+          go generate ./internal/query/bind ./internal/query/builtin
+          git diff --exit-code
 
   race:
     name: race detector
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,7 +65,7 @@ jobs:
 
   govulncheck:
     name: govulncheck
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +82,7 @@ jobs:
 
   test-full:
     name: test (full)
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,42 +94,8 @@ jobs:
         run: go test -count=1 ./...
 
   fuzz-smoke:
-    name: fuzz smoke (${{ matrix.target }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { target: FuzzEncodedBatchFraming,    pkg: ./internal/dataplane/storage }
-          - { target: FuzzDecodeMutation,         pkg: ./internal/dataplane/storage }
-          - { target: FuzzReverseMVCCVisibility,  pkg: ./internal/dataplane/storage/neosepia }
-          - { target: FuzzPAXColumnDecoding,      pkg: ./internal/dataplane/storage/neosepia }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Fuzz ${{ matrix.target }}
-        run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s ${{ matrix.pkg }}
-
-  licensecheck:
-    name: licensecheck
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: licensecheck
-        run: go run ./internal/tools/licensecheck
-
-  docgen-drift:
-    name: docgen drift
-    runs-on: ubuntu-latest
+    name: fuzz smoke
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -139,28 +103,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: docgen check
-        run: go run ./internal/tools/docgen -check
-
-  generate-drift:
-    name: generate drift
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: go generate + diff
+      - name: Run all four bounded fuzz targets
         run: |
-          set -eu
-          go generate ./internal/query/bind ./internal/query/builtin
-          git diff --exit-code
+          go test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage
+          go test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage
+          go test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia
+          go test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia
 
   pg184-differential:
     name: postgres 18.4 differential
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 20
     services:
       postgres:
@@ -197,7 +149,7 @@ jobs:
     # the kill point reuse the measured mean (70.8s) as an upper-bound
     # estimate. Every schedule file appears in exactly one shard.
     name: postgres 18.4 regression (shard ${{ matrix.shard }} of 8)
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 180
     needs: [pg184-differential]
     strategy:
@@ -253,7 +205,7 @@ jobs:
     # any non-success in the differential gate or any regression shard keeps
     # the gate red. Runs even when a needed job is skipped or cancelled.
     name: postgres 18.4 differential + regression
-    runs-on: ubuntu-latest
+    runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 10
     needs: [pg184-differential, pg184-regression]
     if: always()
@@ -268,3 +220,4 @@ jobs:
             exit 1
           fi
           echo "pg184 gate green: differential passed and all 8 regression shards passed"
+
