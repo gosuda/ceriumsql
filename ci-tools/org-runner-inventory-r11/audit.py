@@ -12,7 +12,7 @@ ROOT = Path(__file__).parent
 MATRIX_RUNNER = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
 CONDITIONAL_JSON = re.compile(
     r"\$\{\{\s*fromJSON\(\(github\.event_name\s*==\s*'schedule'\s*\|\|\s*"
-    r"github\.event_name\s*==\s*'workflow_dispatch'\)\s*&&\s*'([^']*)'\s*"
+    r"github\.event_name\s*==\s*'workflow_dispatch'(?:\s*\|\|\s*github\.ref_type\s*==\s*'tag')?\)\s*&&\s*'([^']*)'\s*"
     r"\|\|\s*'([^']*)'\)\s*\}\}",
     re.IGNORECASE,
 )
@@ -63,19 +63,19 @@ def runner_values(runner: object, matrix: object) -> list[str]:
                 if not isinstance(axis, list) or not all(isinstance(label, str) for label in axis):
                     raise ValueError(f"invalid runner axis: {axis}")
                 labels.update(axis)
-        includes = branch.get("include", [])
-        if not isinstance(includes, list):
-            raise ValueError(f"unresolved includes: {includes}")
-        for row in includes:
-            if not isinstance(row, dict):
-                raise ValueError(f"invalid matrix row: {row}")
-            if key in row:
-                label = row[key]
-                if not isinstance(label, str) or "\u0024{{" in label:
-                    raise ValueError(f"unresolved included runner: {label}")
-                labels.add(label)
-            elif key not in branch:
-                raise ValueError(f"matrix row has no runner: {row}")
+        for includes in alternatives(branch.get("include", [])):
+            if not isinstance(includes, list):
+                raise ValueError(f"unresolved includes: {includes}")
+            for row in includes:
+                if not isinstance(row, dict):
+                    raise ValueError(f"invalid matrix row: {row}")
+                if key in row:
+                    label = row[key]
+                    if not isinstance(label, str) or "\u0024{{" in label:
+                        raise ValueError(f"unresolved included runner: {label}")
+                    labels.add(label)
+                elif key not in branch:
+                    raise ValueError(f"matrix row has no runner: {row}")
     if not labels:
         raise ValueError("runner axis has no possible values")
     return sorted(labels)
