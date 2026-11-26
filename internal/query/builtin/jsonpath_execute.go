@@ -799,6 +799,7 @@ func (execution *jsonPathExecution) castDatetime(value model.Value, source, targ
 	case source == 1266 && target == 1083: cast, timezone = 2046, true
 	case source == 1114 && target == 1082: cast = 2029
 	case source == 1114 && target == 1083: cast = 1316
+	case source == 1114 && target == 1184: cast, timezone = 2028, true
 	case source == 1184 && target == 1082: cast, timezone = 1178, true
 	case source == 1184 && target == 1083: cast, timezone = 2019, true
 	case source == 1184 && target == 1266: cast = 1388

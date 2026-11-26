@@ -883,9 +883,17 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	for i < len(source) {
 		c := source[i]
 		if c == '\n' {
+			// A psql backslash command ends at its physical line. Keep the
+			// following SQL statement outside the skipped client buffer.
+			if bufClient {
+				emitSQL(buf.String(), stmtLine)
+				buf.Reset()
+				stmtLine = 0
+			} else {
+				buf.WriteByte(c)
+			}
 			line++
 			atLineStart = true
-			buf.WriteByte(c)
 			i++
 			continue
 		}
@@ -1100,7 +1108,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			// ALSO (stmt; stmt)). Comments and literals never reach
 			// here: their cases consume them whole. Parentheses inside
 			// client input (mid-line psql commands) do not count: the
-			// client blob always ends at its semicolon.
+			// client blob ends at its newline or semicolon.
 			mark()
 			atLineStart = false
 			if !bufClient {

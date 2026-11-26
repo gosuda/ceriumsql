@@ -49,10 +49,9 @@ func TestPinnedParallelismAdmitsCursorBurst(t *testing.T) {
 	}
 }
 
-// TestCursorEvaluatesRowErrors pins that a cursor over populated rows
-// evaluates per-row errors and that a failed cursor stays unusable. The
-// transactions.txt ratchet records these FETCHes as passing only because the
-// skipped setup COPY leaves tenk1 empty, so the cursor never sees a row.
+// TestCursorEvaluatesRowErrors checks failures over populated rows. After
+// savepoint recovery, the failed portal stays unusable while a healthy
+// cursor remains available, matching PostgreSQL's cursor lifecycle.
 func TestCursorEvaluatesRowErrors(t *testing.T) {
 	ctx := t.Context()
 	db, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
@@ -92,13 +91,12 @@ func TestCursorEvaluatesRowErrors(t *testing.T) {
 			t.Fatalf("recover %q: %v", stmt, err)
 		}
 	}
-	// The failed cursor stays unusable: this engine re-evaluates the query
-	// instead of marking the portal dead (PostgreSQL would reject the portal
-	// itself), so the refetch fails with the row error again.
+	// A failed portal remains failed after savepoint recovery; it must not
+	// execute the row expression again.
 	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
 		t.Fatalf("expected failed cursor to stay unusable, got nil")
-	} else if got := regressionSQLState(err); got != "22012" {
-		t.Fatalf("dead-cursor refetch state = %q, want 22012 (%v)", got, err)
+	} else if got := regressionSQLState(err); got != "55000" {
+		t.Fatalf("dead-cursor refetch state = %q, want 55000 (%v)", got, err)
 	}
 	for _, stmt := range []string{
 		`ROLLBACK TO SAVEPOINT s2;`,
