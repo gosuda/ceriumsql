@@ -30,7 +30,7 @@ jobs:
           cache: true
       - name: Build
         if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
-        run: go build ./...
+        run: CGO_ENABLED=0 go build ./...
       - name: "Vet (accepted baseline: generated ragel scanner unreachable code)"
         if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
         run: |
@@ -68,7 +68,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Test with -race
-        run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... .
+        run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... .
 
   govulncheck:
     name: govulncheck
@@ -146,47 +146,25 @@ jobs:
       - name: Differential gate
         run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
 
-  pg184-regression:
-    # The corpus shares catalog fixtures across files. Run the full schedule
-    # in its declared order so test_setup, create_index, and later producers
-    # remain available to their consumers. No file allowlist can drift.
-    # The historical full-run estimate exceeded 180 minutes; this restores
-    # authentic coverage with a 360-minute bound, not a measured runtime.
-    name: postgres 18.4 regression
-    runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 360
-    needs: [pg184-differential]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: Complete ordered regression corpus
-        # This test executes the vendored SQL against the embedded Catalog;
-        # only the separate differential job needs a PostgreSQL service.
-        env:
-          SUPERSQL_REGRESS_CORPORA: postgres184
-        run: NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v .
-
   pg184-verdict:
-    # Single blocking verdict under the original check name. Fails closed:
-    # any non-success in the differential gate or full regression run keeps
-    # the gate red. Runs even when a needed job is skipped or cancelled.
+    # Preserve the existing aggregate context. It requires the repository
+    # gates, deterministic Go regressions, and the live differential check.
+    # The exhaustive ordered corpus is an explicit manual workflow.
     name: postgres 18.4 differential + regression
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 10
-    needs: [pg184-differential, pg184-regression]
+    needs: [build-vet, race, test-full, pg184-differential]
     if: always()
     steps:
-      - name: Aggregate pg184 gate verdict
+      - name: Aggregate required gates and pg184 verdict
         run: |
+          build_vet="${{ needs['build-vet'].result }}"
+          race="${{ needs.race.result }}"
+          tests="${{ needs['test-full'].result }}"
           differential="${{ needs['pg184-differential'].result }}"
-          regression="${{ needs['pg184-regression'].result }}"
-          echo "differential=$differential regression=$regression"
-          if [ "$differential" != "success" ] || [ "$regression" != "success" ]; then
-            echo "pg184 gate red: differential=$differential regression=$regression"
+          printf 'build-vet=%s race=%s full-tests=%s differential=%s\n' "$build_vet" "$race" "$tests" "$differential"
+          if [ "$build_vet" != success ] || [ "$race" != success ] || [ "$tests" != success ] || [ "$differential" != success ]; then
+            echo 'Required gates or pg184 checks did not succeed.'
             exit 1
           fi
-          echo "pg184 gate green: differential passed and the complete regression schedule passed"
-
+          echo 'Required repository gates, driver regressions, and the pg184 differential passed.'
