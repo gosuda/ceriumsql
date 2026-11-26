@@ -1,0 +1,125 @@
+package supersql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"testing"
+	"time"
+)
+
+func pr15ScanConnections(t *testing.T) (*sql.Conn, *sql.Conn) {
+	t.Helper()
+	ctx := t.Context()
+	nativeDB, err := sql.Open("pgx", os.Getenv("SUPERSQL_PG184_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := nativeDB.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	native, err := nativeDB.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := native.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	var version string
+	if err := native.QueryRowContext(ctx, "SHOW server_version_num").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if version != "180004" {
+		t.Fatalf("native version = %s, want 180004", version)
+	}
+	t.Logf("PR15_SCAN_NATIVE_VERSION %s", version)
+	embeddedDB := sql.OpenDB(mustConnector(t, ctx))
+	t.Cleanup(func() {
+		if err := embeddedDB.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	embedded, err := embeddedDB.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := embedded.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return native, embedded
+}
+
+func pr15ScanObserve(t *testing.T, native, embedded *sql.Conn, id, query string, returnsRows bool) (diffOutcome, diffOutcome) {
+	t.Helper()
+	step := diffStep{sql: query, query: returnsRows, ordered: true}
+	read := func(conn *sql.Conn) diffOutcome {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		return runDiffStep(ctx, conn, step)
+	}
+	reference, actual := read(native), read(embedded)
+	value := func(result diffOutcome) map[string]any {
+		return map[string]any{"state": result.state, "rows": result.rows, "columns": result.columns, "affected": result.affected, "error": result.errText}
+	}
+	record, err := json.Marshal(map[string]any{
+		"id": id, "sql": query, "native": value(reference), "embedded": value(actual),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("PR15_SCAN_RECORD %s", record)
+	return reference, actual
+}
+
+func TestPR15AggregateScanPlanLifetime(t *testing.T) {
+	native, embedded := pr15ScanConnections(t)
+	for i, query := range []string{
+		"CREATE TABLE tenk1(unique1 integer, unique2 integer)",
+		"INSERT INTO tenk1 SELECT i, i FROM generate_series(0, 99) AS s(i)",
+		"CREATE TABLE onek(unique1 integer)",
+		"INSERT INTO onek SELECT i FROM generate_series(0, 99) AS s(i)",
+	} {
+		reference, actual := pr15ScanObserve(t, native, embedded, "setup", query, false)
+		if reference.state != "" || actual.state != "" || compareDiffOutcome(reference, actual, true) != "" {
+			t.Fatalf("setup %d: native=%s embedded=%s", i, reference.summary(), actual.summary())
+		}
+	}
+	cases := []struct {
+		name  string
+		query string
+		want  string
+		state string
+	}{
+		{"direct-filter", "SELECT sum(unique1) FILTER (WHERE unique1 < 100) FROM tenk1", "4950", ""},
+		{"original-filter", "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1", "4950", ""},
+		{"all-matches", "SELECT count(*) FILTER (WHERE unique1 IN (SELECT unique1 FROM onek)) FROM tenk1", "100", ""},
+		{"no-matches", "SELECT count(*) FILTER (WHERE unique1 NOT IN (SELECT unique1 FROM onek)) FROM tenk1", "0", ""},
+		{"null-preserving-filter", "SELECT sum(unique1) FILTER (WHERE unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 50 UNION ALL SELECT NULL::integer)) FROM tenk1", "1225", ""},
+		{"correlated-exists", "SELECT sum(o.unique1) FILTER (WHERE EXISTS (SELECT 1 FROM onek i WHERE i.unique1 = o.unique1 AND i.unique1 < 50)) FROM tenk1 o", "1225", ""},
+		{"scalar-sum", "SELECT sum((SELECT i.unique1 FROM onek i WHERE i.unique1 = o.unique1)) FROM tenk1 o", "4950", ""},
+		{"early-exists", "SELECT count(*) FILTER (WHERE EXISTS (SELECT 1 FROM onek i WHERE i.unique1 = tenk1.unique1 LIMIT 1)) FROM tenk1", "100", ""},
+		{"division-error", "SELECT sum(unique1) FILTER (WHERE unique1 IN (SELECT unique1 / (unique1 - 1) FROM onek)) FROM tenk1", "", "22012"},
+		{"after-error", "SELECT sum(unique1) FILTER (WHERE unique1 IN (SELECT unique1 FROM onek)) FROM tenk1", "4950", ""},
+	}
+	nativeFailures := 0
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			reference, actual := pr15ScanObserve(t, native, embedded, test.name, test.query, true)
+			if reference.state != test.state || test.state == "" && (len(reference.rows) != 1 || len(reference.rows[0]) != 1 || reference.rows[0][0] != test.want) {
+				nativeFailures++
+				t.Errorf("native contract %s: %s, want value %s state %s", test.name, reference.summary(), test.want, test.state)
+			}
+			if reason := compareDiffOutcome(reference, actual, true); reason != "" {
+				t.Errorf("aggregate scan lifetime: %s; native=%s embedded=%s", reason, reference.summary(), actual.summary())
+			}
+		})
+	}
+	t.Logf("PR15_SCAN_NATIVE_CONTRACTS failures=%d cases=%d", nativeFailures, len(cases))
+}

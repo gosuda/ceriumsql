@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "purpose": "Frozen native PostgreSQL 18.4 versus exact current source; isolate issued scan-plan lifetime without changing budgets or aggregate ownership.",
+  "source": {
+    "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+    "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
+  },
+  "actual_base": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+  "path": "internal/query/exec/scan_parallel.go",
+  "baseline_sha256": "3ea630e1dfa8c3fbb55c06d9ee2f7bc2b70f28f36218c5eb3931543990ea2353",
+  "candidate_sha256": "066d3ba230cb210cfe927d409debf8647f918517d84a3d6887def12462e96b47",
+  "witness_sha256": "8cab7ec091962604999c57ad02b2dabfafc3c7ffaf995d2df7f9231de28b5807",
+  "original_witness_fixture_sha256": "d1de1ac29b28426dd322297d852e272b33dd53eb045b551654679625b82ad048",
+  "stages": [
+    "unchanged-source-red",
+    "retained-plan-diagnostic-red",
+    "release-owned-plan-green",
+    "restore-original-mutant-red",
+    "restore-candidate-race-green"
+  ],
+  "limits": "Targeted proof only. Correlated aggregate ownership and full application gates remain separate.",
+  "privacy": "private",
+  "source_index_sha256": "6eb7650354fbe42897b1ad6cf4d1a6eb14255676dee1dccaa431d8de01e8ad10",
+  "diagnostic_baseline_sha256": "5f5a1054901fcd16dc91d1047061ead8a34f8763ca06fffa47127943aa947acb",
+  "diagnostic_sha256": "6df02e8fdbd2f09570c5ff7d7be62eeec77da2d663abb98cba4d35d64aca1226",
+  "driver_sha256": "edf32acd0ea6df4c27b757273267620a6119329c85372abe9902136a5a853d0d"
+}
