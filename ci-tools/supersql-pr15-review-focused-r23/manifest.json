@@ -1,18 +1,12 @@
 {
   "schema": 1,
-  "status": "Native observations and causal triage only; no repaired-source acceptance.",
+  "status": "Ordered native echo and uncached temporal observation only. Prior complete lifecycle, cursor and corpus observations are preserved.",
   "sources": [
     {
       "name": "baseline",
       "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
       "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a",
       "role": "Current maintained source; external cursor assertions preserved."
-    },
-    {
-      "name": "candidate",
-      "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
-      "tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
-      "role": "Historical failed candidate; not proof of current maintained source. Production code differs only by the already frozen JSONPath cast repair and splitter repair."
     }
   ],
   "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
@@ -260,7 +254,7 @@
   "go_witness_sha256": "1e2b85d712a9fcdbbecb0db3c8912e49ae443724b165abf9026a51992d538466",
   "proof_sha256": {
     ".github/workflows/supersql-pr15-review-focused-r23.yml": "d5c095bac356a672c2b12dce1155f0fc0217ae3bcb8e119f9e7fdc67ebad4d26",
-    "ci-tools/supersql-pr15-review-focused-r23/observe.py": "579acbf64b753f2396563b14993b5f66c9902cc46efa975f08c8045b9b81c645",
+    "ci-tools/supersql-pr15-review-focused-r23/observe.py": "e5b4cad2799121b13079a4f95b453218391894c2c4fbb025c86e9822d998a4cd",
     "ci-tools/supersql-pr15-review-focused-r23/observe_test.go.txt": "1e2b85d712a9fcdbbecb0db3c8912e49ae443724b165abf9026a51992d538466",
     "ci-tools/supersql-pr15-review-focused-r23/formats.json": "84bd2109b6d1a64870d440fc9dd19fc23a42dc2cdbf7e69f25b351d2a2c04a8d",
     "ci-tools/supersql-pr15-review-r23-extra/dependency-trigger-only.sql": "7a1483a066569b6ba468d16d324b1f90e8915e7f3218881497679884a67ae2b8",
@@ -371,5 +365,22 @@
     "artifact_sha256": "0d599e2a72cd039da5f731c52d9551a31f43a763f015c34aa0ec065e0936a55f",
     "reason": "Actual native reader output for Boolean columns is t/f, not the assumed true/false. Correct only this expectation; SQL and production sources unchanged.",
     "previous_conclusion": "failure; stopped after current-source temporal and lifecycle suites; both source identities/cleanliness restored."
+  },
+  "previous_complete_observation": {
+    "producer": "979be97c44cd476009a12ff87fc539645db77c37",
+    "run": 45908781371,
+    "job": 140211828743,
+    "artifact": 15158987234,
+    "artifact_sha256": "a26955f3eae78b0dc31cbead1a42d385fa7a5be7154aba9aed49911e92248dcd",
+    "decoded_log_sha256": "36e2c859fe940505a6907bd031a126cdbc912145620ccde3def96daccfbf48ab"
+  },
+  "observation_refinement": {
+    "echo": "Merge stderr into stdout inside the Docker service and use unbuffered psql output before Docker multiplexing; retain the original reordered stream as historical evidence.",
+    "temporal": "Use pgx simple_protocol for native queries so TimeZone changes cannot reuse literals folded into an earlier prepared statement. Ordinary SQL formatter bytes remain unchanged.",
+    "excluded_reruns": [
+      "lifecycle",
+      "cursor",
+      "corpus"
+    ]
   }
 }

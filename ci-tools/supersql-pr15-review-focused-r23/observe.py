@@ -92,7 +92,7 @@ for path, expected in mapping(manifest["proof_sha256"]).items():
 print("FOCUSED_OBSERVATION_MANIFEST " + json.dumps(manifest, sort_keys=True), flush=True)
 container = os.environ["PG_ORACLE_CONTAINER"]
 run("create-native-echo-database", ["docker", "exec", container, "createdb", "-U", "postgres", "pr15_focused_echo"])
-echo = run("native-echo", ["docker", "exec", "-i", container, "psql", "-X", "-q", "-a", "-P", "pager=off", "-U", "postgres", "-d", "pr15_focused_echo"], stdin=(fixtures / "plpgsql-echo.sql").read_text(encoding="utf-8"), required=("PL_COMMENT ", "PL_REPEAT_MISSING_AFTER "))
+echo = run("native-echo", ["docker", "exec", "-i", container, "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_focused_echo 2>&1"], stdin=(fixtures / "plpgsql-echo.sql").read_text(encoding="utf-8"), required=("PL_COMMENT ", "PL_REPEAT_MISSING_AFTER "))
 echo_output = output / "native-echo.log"
 native_markers: dict[str, str] = {}
 for line in echo.stdout.splitlines():
@@ -117,7 +117,7 @@ for item in sequence(manifest["sources"]):
     database = "pr15_focused_" + label
     run(label + "-create-oracle", ["docker", "exec", container, "createdb", "-U", "postgres", database])
     updates = {
-        "SUPERSQL_PG184_DSN": "postgres://postgres:pw@localhost:5432/" + database + "?sslmode=disable",
+        "SUPERSQL_PG184_DSN": "postgres://postgres:pw@localhost:5432/" + database + "?sslmode=disable&default_query_exec_mode=simple_protocol",
         "PR15_FOCUSED_FIXTURES": str(fixtures),
         "PR15_FORMAT_CASES": str(proof / "formats.json"),
         "PR15_ECHO_OUTPUT": str(echo_output),
@@ -135,7 +135,7 @@ for item in sequence(manifest["sources"]):
         print("FORMATTED_WITNESS " + json.dumps(formatted, sort_keys=True), flush=True)
         all_records: list[dict[str, object]] = []
         all_echo: list[dict[str, object]] = []
-        for suite, test_name in (("temporal", "TestPR15FocusedTemporalFormats"), ("lifecycle", "TestPR15FocusedAggregateDependency"), ("echo", "TestPR15FocusedEchoClassification"), ("cursor", "TestPR15FocusedCursorAbort")):
+        for suite, test_name in (("temporal", "TestPR15FocusedTemporalFormats"), ("echo", "TestPR15FocusedEchoClassification")):
             observed = run(label + "-" + suite, ["go", "test", "-count=1", "-timeout=10m", "-run", "^" + test_name + "$", "-v", "."], cwd=source, updates=updates, expected=(0, 1) if suite == "cursor" else 1, required=("PR15_FOCUSED_SUITE " + suite,) if suite == "cursor" else ("PR15_FOCUSED_SUITE " + suite, "FAIL: " + test_name))
             summaries = re.findall(r"PR15_FOCUSED_SUITE " + suite + r" count=(\d+) native_violations=(\d+) mismatches=(\d+)", observed.stdout)
             assert len(summaries) == 1, (label, suite, summaries)
@@ -156,21 +156,7 @@ for item in sequence(manifest["sources"]):
         assert any(record["id"] == "PL_COMMENT" and record["expected_error"] is True and record["matched_error"] is False for record in all_echo)
         write_json(output / (label + "-native-observations.json"), all_records)
         write_json(output / (label + "-echo-observations.json"), all_echo)
-        corpus_env = {"NEOSEPIA_POSTGRES_REGRESS": "1", "SUPERSQL_REGRESS_CORPORA": "postgres184", "SUPERSQL_REGRESS_FILES": ",".join(selected)}
-        run(label + "-scoped-corpus-observation", ["go", "test", "-count=1", "-timeout=10m", "-run", "^TestPostgres18OfficialRegression$", "-v", ".", "-args", "-update"], cwd=source, updates=corpus_env)
-        changed = subprocess.check_output(["git", "diff", "--name-only"], cwd=source, text=True).splitlines()
-        allowed = {"testdata/postgres184/baseline/" + name + ".txt" for name in selected}
-        assert set(changed) <= allowed, changed
-        corpus_records: dict[str, object] = {}
-        for name in selected:
-            path = source / ("testdata/postgres184/baseline/" + name + ".txt")
-            before = saved[name].decode("utf-8")
-            after = path.read_text(encoding="utf-8")
-            corpus_records[name] = {"before": before, "observed": after, "before_sha256": hashlib.sha256(saved[name]).hexdigest(), "observed_sha256": sha(path), "diff": "".join(difflib.unified_diff(before.splitlines(keepends=True), after.splitlines(keepends=True), fromfile="committed/" + name, tofile=label + "/observed/" + name))}
-        record = {"source": label, "source_identity": initial, "mode": "scoped observation with -update, not a ratchet-pass claim", "files": corpus_records}
-        write_json(output / (label + "-corpus-observations.json"), record)
-        print("SCOPED_CORPUS_OBSERVATION " + json.dumps(record, sort_keys=True), flush=True)
-        observations[label] = {"identity": initial, "native_record_count": len(all_records), "echo_record_count": len(all_echo), "scoped_corpus": record}
+        observations[label] = {"identity": initial, "native_record_count": len(all_records), "echo_record_count": len(all_echo)}
     finally:
         overlay.unlink(missing_ok=True)
         for name, content in saved.items():
