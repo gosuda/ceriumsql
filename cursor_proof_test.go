@@ -48,3 +48,70 @@ func TestPinnedParallelismAdmitsCursorBurst(t *testing.T) {
 		t.Fatalf("commit: %v", err)
 	}
 }
+
+// TestCursorEvaluatesRowErrors pins that a cursor over populated rows
+// evaluates per-row errors and that a failed cursor stays unusable. The
+// transactions.txt ratchet records these FETCHes as passing only because the
+// skipped setup COPY leaves tenk1 empty, so the cursor never sees a row.
+func TestCursorEvaluatesRowErrors(t *testing.T) {
+	ctx := t.Context()
+	db, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	scope, err := db.newSession(ctx)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	defer scope.close()
+	for _, stmt := range []string{
+		`CREATE TABLE div_probe(n int);`,
+		`INSERT INTO div_probe VALUES (10), (20), (30);`,
+		`BEGIN;`,
+		`DECLARE dead CURSOR FOR SELECT n/0 FROM div_probe ORDER BY n;`,
+		`DECLARE live CURSOR FOR SELECT n FROM div_probe ORDER BY n;`,
+		`FETCH 10 FROM live;`,
+		`SAVEPOINT s1;`,
+	} {
+		if _, err := db.execIn(ctx, scope, stmt, 10000); err != nil {
+			t.Fatalf("setup %q: %v", stmt, err)
+		}
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
+		t.Fatalf("expected division-by-zero on populated fetch, got nil")
+	} else if got := regressionSQLState(err); got != "22012" {
+		t.Fatalf("fetch state = %q, want 22012 (%v)", got, err)
+	}
+	for _, stmt := range []string{
+		`ROLLBACK TO SAVEPOINT s1;`,
+		`RELEASE SAVEPOINT s1;`,
+		`SAVEPOINT s2;`,
+	} {
+		if _, err := db.execIn(ctx, scope, stmt, 10000); err != nil {
+			t.Fatalf("recover %q: %v", stmt, err)
+		}
+	}
+	// The failed cursor stays unusable: this engine re-evaluates the query
+	// instead of marking the portal dead (PostgreSQL would reject the portal
+	// itself), so the refetch fails with the row error again.
+	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
+		t.Fatalf("expected failed cursor to stay unusable, got nil")
+	} else if got := regressionSQLState(err); got != "22012" {
+		t.Fatalf("dead-cursor refetch state = %q, want 22012 (%v)", got, err)
+	}
+	for _, stmt := range []string{
+		`ROLLBACK TO SAVEPOINT s2;`,
+		`RELEASE SAVEPOINT s2;`,
+	} {
+		if _, err := db.execIn(ctx, scope, stmt, 10000); err != nil {
+			t.Fatalf("recover %q: %v", stmt, err)
+		}
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM live;`, 10000); err != nil {
+		t.Fatalf("healthy cursor fetch after recover: %v", err)
+	}
+	if _, err := db.execIn(ctx, scope, `ROLLBACK;`, 10000); err != nil {
+		t.Fatalf("rollback: %v", err)
+	}
+}
