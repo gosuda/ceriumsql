@@ -1,0 +1,98 @@
+name: Verify no-replace WAL publication
+
+on:
+  push:
+    branches: [ci/verify-archive-rename-5-20261126]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  archive-publication:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [depot-ubuntu-24.04-8, depot-macos-latest, depot-windows-2025-4]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      GOENV: 'off'
+      GOCACHEPROG: ''
+      GOFLAGS: '-p=4'
+      GOMAXPROCS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Record exact source
+        run: |
+          mkdir review-evidence
+          git rev-parse HEAD > review-evidence/source.txt
+          git rev-parse HEAD^{tree} >> review-evidence/source.txt
+          go mod download
+      - name: Prove ordinary rename loses the competing publication
+        if: runner.os == 'Linux'
+        run: |
+          source=internal/dataplane/storage/neosepia/archive_rename_linux.go
+          saved="$RUNNER_TEMP/archive-rename-fixed.go"
+          cp "$source" "$saved"
+          trap 'cp "$saved" "$source"' EXIT
+          sed -i 's/unix.RENAME_NOREPLACE/0/' "$source"
+          status=0
+          go test -race -count=1 -v ./internal/dataplane/storage/neosepia -run '^TestArchiveRenameRejectsLateDestination$' > review-evidence/ordinary-rename.log 2>&1 || status=$?
+          cat review-evidence/ordinary-rename.log
+          test "$status" -ne 0
+          grep -F -- '--- FAIL: TestArchiveRenameRejectsLateDestination/00000000000000000001.wal ' review-evidence/ordinary-rename.log
+          grep -F -- '--- FAIL: TestArchiveRenameRejectsLateDestination/00000000000000000001.meta ' review-evidence/ordinary-rename.log
+          cp "$saved" "$source"
+          trap - EXIT
+          git diff --exit-code
+      - name: Native publication and PITR regressions
+        if: ${{ !cancelled() }}
+        run: go test -race -count=1 -v ./internal/dataplane/storage/neosepia -run '^TestArchive(PublishesViaRenameWhenLinkUnsupported|PreservesNoOverwriteWhenLinkUnsupported|RenameRejectsLateDestination|FailsClosedWithoutNoReplace|FallbackPITR)$' 2>&1 | tee review-evidence/native.log
+      - name: CGO-free build and module hygiene
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          CGO_ENABLED=0 go build ./... 2>&1 | tee review-evidence/build.log
+          go mod tidy
+          git diff --exit-code
+      - name: Vet with only the documented generated scanner baseline
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          status=0
+          go vet ./... > review-evidence/vet.log 2>&1 || status=$?
+          cat review-evidence/vet.log
+          if [ "$status" -ne 0 ]; then
+            findings=$(sed -E '/^#/d; /^go: downloading /d; /scan\.rl:[0-9]+: unreachable code$/d' review-evidence/vet.log)
+            test -z "$findings" || { printf '%s\n' "$findings"; exit 1; }
+            grep -E 'scan\.rl:[0-9]+: unreachable code$' review-evidence/vet.log
+          fi
+      - name: Full short suite
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: go test -short -count=1 ./... 2>&1 | tee review-evidence/short.log
+      - name: Required race suites
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... . 2>&1 | tee review-evidence/race.log
+      - name: License, generated documentation, and formatting
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          go run ./internal/tools/licensecheck
+          go run ./internal/tools/docgen -check
+          files=$(gofmt -l internal/dataplane/storage/neosepia/encryption_archive.go internal/dataplane/storage/neosepia/archive_*rename*.go internal/dataplane/storage/neosepia/archive_*fallback*.go internal/dataplane/storage/neosepia/archive_link_export_linux_test.go)
+          test -z "$files" || { printf '%s\n' "$files"; exit 1; }
+          git diff --exit-code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: archive-rename-${{ matrix.os }}-${{ github.sha }}
+          path: review-evidence/
+          if-no-files-found: error
+          retention-days: 7
