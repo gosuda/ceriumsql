@@ -1,4 +1,4 @@
-name: Private required-gate proof
+name: Private required-gate baseline comparison
 
 on:
   push:
@@ -9,11 +9,12 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  required-gates:
+  baseline-and-required-gate:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 90
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -27,28 +28,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: b541282844743cba3a0c09ea4b99bf44847d9ea7
+          fetch-depth: 2
           path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 75e68728e6f2ae0a0c0304cd4552a567614ea31b
+          path: baseline
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: source/go.mod
           cache: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
-      - name: Install workflow validators
+      - name: Fetch private immutable gate evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          command -v shellcheck
-          mkdir -p "$RUNNER_TEMP/required-gate-bin"
-          env GOENV=off GOCACHEPROG= GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
-      - name: Verify all prescribed gates and CI scheduling
+          curl --fail --location --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15110436274/zip -o "$RUNNER_TEMP/prior-required-gates.zip"
+      - name: Compare unchanged source and complete the remaining gate
         run: |
           set -euo pipefail
-          uv run --no-project --with PyYAML==6.0.3 python ../proof/ci-tools/verify-required-gates-r7.py "$PWD" "$RUNNER_TEMP/supersql-required-gates"
+          uv run --no-project python ../proof/ci-tools/verify-required-gates-r7.py "$PWD" "$PWD/../baseline" "$RUNNER_TEMP/supersql-gate-comparison" "$RUNNER_TEMP/prior-required-gates.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-required-gates-r7
-          path: ${{ runner.temp }}/supersql-required-gates
+          name: private-required-gates-comparison-r7
+          path: ${{ runner.temp }}/supersql-gate-comparison
           if-no-files-found: error
           retention-days: 7

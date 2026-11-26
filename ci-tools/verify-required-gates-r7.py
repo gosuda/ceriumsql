@@ -1,196 +1,75 @@
 from __future__ import annotations
 
-import dataclasses
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
 import sys
-from typing import cast
+from zipfile import ZipFile
 
-import yaml
-
-EXPECTED_HEAD = "b541282844743cba3a0c09ea4b99bf44847d9ea7"
-EXPECTED_TREE = "7ad070d5d0742968a83a9333d3f7d9349746a9d8"
-
-
-@dataclasses.dataclass(frozen=True)
-class Outcome:
-    name: str
-    raw_exit: int
-    accepted: bool
-    detail: str
-
-
-def mapping(value: object) -> dict[str, object]:
-    if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError(f"expected string-key mapping, got {type(value).__name__}")
-    return cast(dict[str, object], value)
-
-
-def sequence(value: object) -> list[object]:
-    if not isinstance(value, list):
-        raise TypeError(f"expected list, got {type(value).__name__}")
-    return cast(list[object], value)
-
-
-def string(value: object) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"expected string, got {type(value).__name__}")
-    return value
+CANDIDATE = "b541282844743cba3a0c09ea4b99bf44847d9ea7"
+CANDIDATE_TREE = "7ad070d5d0742968a83a9333d3f7d9349746a9d8"
+BASE = "75e68728e6f2ae0a0c0304cd4552a567614ea31b"
+BASE_TREE = "4846808235a4cb7a678bf9a2edbd08610a800f87"
+ARTIFACT_SHA = "3c11d93fe222352e8093762536579cf3126469c79e6d89890567a1d7bf3db8d8"
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        raise ValueError("usage: verify-required-gates-r7.py SOURCE OUTPUT")
-    source, output = (Path(argument).resolve() for argument in sys.argv[1:])
+    source, baseline, output, artifact = (Path(argument).resolve() for argument in sys.argv[1:])
     output.mkdir(parents=True, exist_ok=False)
-    base_env = dict(os.environ)
-    base_env.update(
-        GOENV="off", GOCACHEPROG="", GOTOOLCHAIN="local",
-        GOMAXPROCS="4", GOFLAGS="-p=4",
-    )
-    outcomes: list[Outcome] = []
+    assert hashlib.sha256(artifact.read_bytes()).hexdigest() == ARTIFACT_SHA
+    with ZipFile(artifact) as archive:
+        prior = json.loads(archive.read("results.json"))
+    assert prior["identity"]["head"] == CANDIDATE
+    assert prior["identity"]["tree"] == CANDIDATE_TREE
+    prior_failed = [item for item in prior["results"] if not item["accepted"]]
+    assert {item["name"] for item in prior_failed} == {"short-tests", "whitespace"}
+    assert prior["aggregate_controls"] == 13 and prior["normal_job_count"] == 7 and prior["manual_corpus_only"]
+    for relative, expected in prior["identity"]["workflows"].items():
+        assert hashlib.sha256((source / relative).read_bytes()).hexdigest() == expected
+    for directory, head, tree in ((source, CANDIDATE, CANDIDATE_TREE), (baseline, BASE, BASE_TREE)):
+        assert subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=directory, text=True).strip() == head
+        assert subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=directory, text=True).strip() == tree
+    changed = subprocess.check_output(["git", "diff", "--name-only", BASE, "HEAD"], cwd=source, text=True).splitlines()
+    assert changed == [".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml"], changed
+    print(f"IDENTITY candidate={CANDIDATE} tree={CANDIDATE_TREE} base={BASE} base_tree={BASE_TREE}", flush=True)
+    print(f"VERIFIED_PREVIOUS_ARTIFACT id=15110436274 sha256={ARTIFACT_SHA}", flush=True)
+    print(f"PRIOR_FAILURES {json.dumps(prior_failed, sort_keys=True)}", flush=True)
+    print(f"SOURCE_DIFF {json.dumps(changed)}", flush=True)
+    results: list[dict[str, object]] = []
+    environment = dict(os.environ)
+    environment.update(GOENV="off", GOCACHEPROG="", GOTOOLCHAIN="local", GOMAXPROCS="4", GOFLAGS="-p=4")
 
-    def execute(
-        name: str, command: list[str], updates: dict[str, str] | None = None,
-    ) -> subprocess.CompletedProcess[str]:
-        environment = base_env | (updates or {})
-        print(f"COMMAND {name}: {json.dumps(command)}", flush=True)
-        try:
-            result = subprocess.run(
-                command, cwd=source, env=environment, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                errors="replace", check=False, timeout=2700,
-            )
-        except subprocess.TimeoutExpired as error:
-            captured = error.stdout or b""
-            captured_text = captured.decode("utf-8", errors="replace") if isinstance(captured, bytes) else captured
-            result = subprocess.CompletedProcess(command, 124, f"{captured_text}\nCOMMAND TIMEOUT after 2700 seconds\n")
+    def run(name: str, directory: Path, arguments: list[str]) -> int:
+        print(f"COMMAND {name}: {json.dumps(arguments)}", flush=True)
+        result = subprocess.run(
+            arguments, cwd=directory, env=environment, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+            check=False, timeout=1800,
+        )
         (output / f"{name}.log").write_text(result.stdout, encoding="utf-8")
         print(result.stdout, end="", flush=True)
         print(f"EXIT {name} {result.returncode}", flush=True)
-        return result
+        results.append({"name": name, "raw_exit": result.returncode})
+        return result.returncode
 
-    def gate(name: str, command: list[str], updates: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        result = execute(name, command, updates)
-        outcomes.append(Outcome(name, result.returncode, result.returncode == 0, "exact command"))
-        return result
-
-    identity = {
-        "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip(),
-        "tree": subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=source, text=True).strip(),
-        "workflows": {
-            path: hashlib.sha256((source / path).read_bytes()).hexdigest()
-            for path in (".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml")
-        },
-    }
-    assert identity["head"] == EXPECTED_HEAD, identity
-    assert identity["tree"] == EXPECTED_TREE, identity
-    print(f"SOURCE_IDENTITY {json.dumps(identity, sort_keys=True)}", flush=True)
-    (output / "identity.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
-    gate("go-version", ["go", "version"])
-    gate("build-cgo-disabled", ["go", "build", "./..."], {"CGO_ENABLED": "0"})
-    gate("mod-download", ["go", "mod", "download"])
-
-    vet = execute("vet-raw", ["go", "vet", "./..."])
-    diagnostics = [
-        line for line in vet.stdout.splitlines()
-        if line and not line.startswith("# ") and not line.startswith("go: downloading ")
-    ]
-    accepted_scanner = bool(diagnostics) and all(
-        re.fullmatch(r"(?:[^\n]+[/\\])?scan\.rl:\d+(?::\d+)?: unreachable code", line)
-        for line in diagnostics
-    )
-    vet_accepted = vet.returncode == 0 or (vet.returncode == 1 and accepted_scanner)
-    outcomes.append(Outcome(
-        "vet", vet.returncode, vet_accepted,
-        "only generated scan.rl unreachable-code diagnostics accepted" if vet.returncode else "no diagnostics",
-    ))
-    print(f"VET_DECISION raw_exit={vet.returncode} accepted={vet_accepted} diagnostic_count={len(diagnostics)}", flush=True)
-    gate("licensecheck", ["go", "run", "./internal/tools/licensecheck"])
-    gate("short-tests", ["go", "test", "-short", "-count=1", "./..."])
-    gate("race-tests", [
-        "go", "test", "-race", "-count=1",
-        "./internal/dataplane/...", "./internal/controlplane/...",
-        "./clock/...", "./pgx/...", ".",
-    ], {"CGO_ENABLED": "1"})
-    gate("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
-    gate("generated-files", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
-    gate("source-unchanged", ["git", "diff", "--exit-code"])
-    gate("whitespace", ["git", "diff", "--check", "75e68728e6f2ae0a0c0304cd4552a567614ea31b"])
-
-    ci = mapping(yaml.load((source / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader))
-    corpus = mapping(yaml.load((source / ".github/workflows/postgres-regression.yml").read_text(), Loader=yaml.BaseLoader))
-    jobs = mapping(ci["jobs"])
-    expected_jobs = {"build-vet", "race", "govulncheck", "test-full", "fuzz-smoke", "pg184-differential", "pg184-verdict"}
-    assert set(jobs) == expected_jobs, set(jobs)
-    assert set(mapping(ci["on"])) == {"push", "pull_request"}
-    assert set(mapping(corpus["on"])) == {"workflow_dispatch"}
-    assert all(mapping(job)["runs-on"] == "depot-ubuntu-24.04-4" for job in jobs.values())
-    corpus_jobs = mapping(corpus["jobs"])
-    assert set(corpus_jobs) == {"regression"}
-    regression = mapping(corpus_jobs["regression"])
-    assert regression["runs-on"] == "depot-ubuntu-24.04-4"
-    assert regression["timeout-minutes"] == "360"
-    assert "services" not in regression
-    corpus_step = mapping(sequence(regression["steps"])[-1])
-    assert mapping(corpus_step["env"]) == {"SUPERSQL_REGRESS_CORPORA": "postgres184"}
-    assert string(corpus_step["run"]) == "NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v ."
-    assert "SUPERSQL_REGRESS_FILES" not in (source / ".github/workflows/postgres-regression.yml").read_text()
-    race_step = mapping(sequence(mapping(jobs["race"])["steps"])[-1])
-    assert string(race_step["run"]) == "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... ."
-    aggregate = mapping(jobs["pg184-verdict"])
-    dependencies = ("build-vet", "race", "test-full", "pg184-differential")
-    assert set(sequence(aggregate["needs"])) == set(dependencies)
-    assert aggregate["name"] == "postgres 18.4 differential + regression"
-    assert aggregate["if"] == "always()"
-    aggregate_script = string(mapping(sequence(aggregate["steps"])[0])["run"])
-    expressions = {
-        "build-vet": "$" + "{{ needs['build-vet'].result }}",
-        "race": "$" + "{{ needs.race.result }}",
-        "test-full": "$" + "{{ needs['test-full'].result }}",
-        "pg184-differential": "$" + "{{ needs['pg184-differential'].result }}",
-    }
-    scenarios: list[tuple[str, dict[str, str], bool]] = [
-        ("all-success", {name: "success" for name in dependencies}, True),
-    ]
-    for dependency in dependencies:
-        for status in ("failure", "cancelled", "skipped"):
-            statuses = {name: "success" for name in dependencies}
-            statuses[dependency] = status
-            scenarios.append((f"{dependency}-{status}", statuses, False))
-    for name, statuses, expected_success in scenarios:
-        script = aggregate_script
-        for dependency, expression in expressions.items():
-            assert expression in script, expression
-            script = script.replace(expression, statuses[dependency])
-        assert "$" + "{{" not in script
-        result = execute(f"aggregate-{name}", ["bash", "-euo", "pipefail", "-c", script])
-        outcomes.append(Outcome(
-            f"aggregate-{name}", result.returncode,
-            (result.returncode == 0) == expected_success,
-            "actual aggregate shell with substituted GitHub result enums",
-        ))
-    config = output / "actionlint.yml"
-    config.write_text("self-hosted-runner:\n  labels:\n    - depot-ubuntu-24.04-4\n", encoding="utf-8")
-    if shutil.which("shellcheck") is None:
-        raise FileNotFoundError("ShellCheck must be installed for workflow validation")
-    gate("actionlint", ["actionlint", "-color", "-config-file", str(config),
-                        ".github/workflows/ci.yml", ".github/workflows/postgres-regression.yml"])
+    run("baseline-full-short", baseline, ["go", "test", "-short", "-count=1", "./..."])
+    run("baseline-pool-repeat", baseline, ["go", "test", "-short", "-count=10", "-run", "^TestConcurrentPgxPool$", "./pgwire"])
+    focused = run("candidate-pool-repeat", source, ["go", "test", "-short", "-count=10", "-run", "^TestConcurrentPgxPool$", "./pgwire"])
+    short = run("candidate-full-short", source, ["go", "test", "-short", "-count=1", "./..."])
+    whitespace = run("committed-whitespace", source, ["git", "diff", "--check", BASE, "HEAD"])
+    clean = run("source-unchanged", source, ["git", "diff", "--exit-code"])
     report = {
-        "identity": identity,
-        "normal_job_count": len(jobs),
-        "manual_corpus_only": True,
-        "aggregate_controls": len(scenarios),
-        "results": [dataclasses.asdict(outcome) for outcome in outcomes],
+        "candidate": CANDIDATE, "candidate_tree": CANDIDATE_TREE,
+        "base": BASE, "base_tree": BASE_TREE,
+        "prior_artifact": {"id": 15110436274, "sha256": ARTIFACT_SHA},
+        "prior_results": prior, "current_results": results,
+        "retained_passes": [item for item in prior["results"] if item["accepted"]],
     }
     (output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"REQUIRED_GATE_RESULT {json.dumps(report, sort_keys=True)}", flush=True)
-    return int(any(not outcome.accepted for outcome in outcomes))
+    print(f"BASELINE_COMPARISON_RESULT {json.dumps(report, sort_keys=True)}", flush=True)
+    return int(any(code != 0 for code in (focused, short, whitespace, clean)))
 
 
 if __name__ == "__main__":
