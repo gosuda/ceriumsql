@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-26 22:24:01 UTC",
+  "updated_at": "2026-11-26 22:25:40 UTC",
   "status": "Private native proof in progress; new review-control step failed. No maintained publication.",
   "scope": "Four new PR15 findings on the external merge, distinct from the historical 3c587356 proof.",
   "privacy": "PRIVATE repository only; no public mirror, source, metadata, evidence or artifact transfer.",
@@ -511,11 +511,830 @@
     "Wait for terminal native job result and fetch its complete decoded log plus artifact metadata.",
     "Record every actual command exit and distinguish expected mutation failures from unexpected failures; inspect the failed review-control step before source publication.",
     "Triage any txid/jsonb_jsonpath saved-outcome differences against the existing ratchet policy and native witnesses; never wholesale refresh baselines.",
+    "Read and triage new analysis threads PRRT_kwDOUjIs1c68k2Qu, PRRT_kwDOUjIs1c68k2Rf and PRRT_kwDOUjIs1c68k2S3 independently. Preserve their causal evidence and do not mark external baseline changes behaviorally verified merely because blobs are unchanged.",
     "Require all mandatory source gates and every causal control to pass on an exact final candidate; preserve the honest failed initial run.",
     "Before maintained publication, reread raw maintained head and actual main. Expected values remain 92eb9243224c58ea37b28372b71f30a82dfe7843 and 0a73924fee87b744c9a25da84b1ee170d16ee18a.",
     "Update maintained source additively only after current-source proof succeeds; then update private PR evidence, resolve only evidenced findings, monitor ordinary CI and retire the owned temporary workflow additively."
   ],
   "ownership": "This worker owns PR15; root may monitor during yielded slot. Do not edit other paused scopes.",
   "handoff_path": "ci-tools/supersql-pr15-review-r23-handoff.json",
-  "trigger_note": "This handoff file is outside the proof workflow paths. Normal CI push is main-only; manual exhaustive workflow is workflow_dispatch-only."
+  "trigger_note": "This handoff file is outside the proof workflow paths. Normal CI push is main-only; manual exhaustive workflow is workflow_dispatch-only.",
+  "review_snapshot": {
+    "read_at": "2026-11-26T22:24:32Z",
+    "total": 17,
+    "unresolved_count": 6,
+    "threads": [
+      {
+        "id": "PRRT_kwDOUjIs1c68SFrj",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "testdata/postgres/embedded_features.json",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": null,
+        "original_line": 16892,
+        "original_start_line": null,
+        "resolved_by": {
+          "login": "devin-ai-integration[bot]",
+          "name": "devin-ai-integration[bot]",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHswTg",
+            "database_id": 4705693774,
+            "body": "<!-- devin-review-comment {\"id\": \"BUG_pr-review-job-ed9d0d8dd4274401809a5b1a076dcddb_0001\", \"file_path\": \"testdata/postgres/embedded_features.json\", \"start_line\": 16892, \"end_line\": 16892, \"side\": \"RIGHT\", \"based_on_repo_rules\": true, \"kind\": \"bug\"} -->\n\n🟡 **New exclusion breaks required generation**\n\nThe `anonymous_record` entry makes [validateFeature](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/internal/query/bind/internal/genfeatures/profile.go#L5-L23 \"internal/query/bind/internal/genfeatures/profile.go:5-23\") reject the manifest. Both generators still require 25 entries, so CI also rejects the updated manifest during the documentation check.\n\n<details>\n<summary>Learn more</summary>\n\nThe feature manifest drives both the builtin catalog generator and the SQL compatibility reference. The [generation checks](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/.github/workflows/ci.yml#L45-L51 \".github/workflows/ci.yml:45-51\") run both tools in CI. The catalog generator calls [validateFeature](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/internal/query/bind/internal/genfeatures/profile.go#L5-L23 \"internal/query/bind/internal/genfeatures/profile.go:5-23\") for each entry and also [checks the total](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/internal/query/bind/internal/genfeatures/main.go#L100-L130 \"internal/query/bind/internal/genfeatures/main.go:100-130\"). The documentation generator [checks the total independently](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/internal/tools/docgen/compat.go#L180-L203 \"internal/tools/docgen/compat.go:180-203\"). The new manifest has 26 entries, and the catalog generator does not recognize the new ID.\n\n**Example:** `go generate ./internal/query/bind ./internal/query/builtin` encounters `unknown feature anonymous_record`; `go run ./internal/tools/docgen -check` encounters `26 features, want 25`.\n\n**Recommended fix:** Add `anonymous_record` to the catalog generator’s supported IDs and update both count checks and the docgen fixture. Regenerate the artifacts, then rerun both CI checks.\n\n</details>\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T08:37:02Z",
+            "updated_at": "2026-11-26T08:37:07Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHw2ZA",
+            "database_id": 4705760868,
+            "body": "✅ **Resolved**: The manifest validator, generated-profile count, and docgen expected count now accept 26 entries; the previously reported mismatch is fixed. The fixture still has a separate independent mismatch, reported as the current new finding.",
+            "created_at": "2026-11-26T08:44:14Z",
+            "updated_at": "2026-11-26T08:44:15Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68SFs-",
+        "is_resolved": true,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "regression_test.go",
+        "line": 453,
+        "diff_side": "RIGHT",
+        "start_line": 446,
+        "start_diff_side": "RIGHT",
+        "original_line": 435,
+        "original_start_line": 428,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHsw4Q",
+            "database_id": 4705693921,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-ed9d0d8dd4274401809a5b1a076dcddb_0001\", \"file_path\": \"regression_test.go\", \"start_line\": 428, \"end_line\": 435, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Shard baselines reject full runs**\n\nIn a full run, `checkRegressionBaseline` compares against outcomes recorded without the required setup. That setup creates `INT8_TBL`, so the [first table read](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/testdata/postgres184/sql/int8.sql#L17 \"testdata/postgres184/sql/int8.sql:17\") passes instead of matching its `dependent` baseline.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T08:37:03Z",
+            "updated_at": "2026-11-26T08:37:07Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIWCDg",
+            "database_id": 4706370062,
+            "body": "Fixed in 9b3b054: `test_setup` is now prepended to shards 2-8 in ci.yml (shard 1 already had it; the schedule runs it first), and the 7 affected shard-2 baselines are regenerated. Full shard-2 scope with setup now exits 0 with zero baseline mismatches (374s local run). The only non-improving row is select_into:95, now honestly failed with 21000 (SQL-function CTAS gap previously masked as dependent). No test_setup.txt baseline is committed, so setup stays unratcheted as in shard 1.",
+            "created_at": "2026-11-26T09:37:42Z",
+            "updated_at": "2026-11-26T09:37:42Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIfvRg",
+            "database_id": 4706529094,
+            "body": "Follow-up in 0b3ad57: CI shard 2 (4-core runner) failed portals_p2 with 53200 `admit query task group` while local runs passed. Root cause: `prepareWorkers` capped pool groups at `max(16, parallelism*4)` (16 on 4 cores), but cursor-heavy transactions hold groups per open portal independent of core count. Floored at the runtime default 1024. Proof: reproduced locally with `GOMAXPROCS=4` (identical 32-mismatch signature); with the fix, portals and the full shard-2 scope pass at `GOMAXPROCS=4` with zero mismatches against the committed baselines.",
+            "created_at": "2026-11-26T09:51:56Z",
+            "updated_at": "2026-11-26T09:51:56Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68SFuY",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "regression_test.go",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": "RIGHT",
+        "original_line": 915,
+        "original_start_line": 913,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHsxeQ",
+            "database_id": 4705694073,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-ed9d0d8dd4274401809a5b1a076dcddb_0002\", \"file_path\": \"regression_test.go\", \"start_line\": 913, \"end_line\": 915, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Multi-command COPY misclassified as SQL**\n\nFor [psql batches starting with COPY](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/testdata/postgres184/sql/copyselect.sql#L84-L87 \"testdata/postgres184/sql/copyselect.sql:84-87\"), `splitRegressionSQL` overwrites the client classification. [copyIn](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/execution.go \"execution.go\") rejects the batch because it accepts one statement.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T08:37:04Z",
+            "updated_at": "2026-11-26T08:37:07Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIWKEQ",
+            "database_id": 4706372113,
+            "body": "Fixed in 25c4e0a: the COPY content-sniff now runs only when `stmt.kind == regSQL`, so backslash-quoted multi-command batches stay `regClientCommand`; `TestSplitRegressionCopyBatchClient` pins both copyselect shapes. Proof: with the guard reverted the test fails (got kind 3 `regCopyOut`); with it, the COPY, backslash, and expected-error tests pass.",
+            "created_at": "2026-11-26T09:37:53Z",
+            "updated_at": "2026-11-26T09:37:53Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68SFw-",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "regression_proof_test.go",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": "RIGHT",
+        "original_line": 65,
+        "original_start_line": 59,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHsydg",
+            "database_id": 4705694326,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-ed9d0d8dd4274401809a5b1a076dcddb_0003\", \"file_path\": \"regression_proof_test.go\", \"start_line\": 59, \"end_line\": 65, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Cascade proof bypasses schedule classification**\n\n`TestDependent25P02Cascade` repeats the mapping with `broken` set to true. It still passes if [runRegressionSchedule](https://github.com/gosuda/supersql-alpha/blob/689af24be19e48cd6fd5a5a3ff6ca4ae007832bf/regression_test.go#L241-L263 \"regression_test.go:241-263\") stops classifying transaction cascades as dependent.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T08:37:05Z",
+            "updated_at": "2026-11-26T08:37:07Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIWRmQ",
+            "database_id": 4706374041,
+            "body": "Fixed in 2c74601: added `mapCascadeToDependent`, now called by both `runRegressionSchedule` and `TestDependent25P02Cascade`. Proof: with the production mapping neutered the old test still passed (bypass reproduced); with the helper neutered the new test fails (`schedule-mapped outcome = 6, want regDependent (2)`); restored, cascade plus splitter tests pass and gofmt is clean.",
+            "created_at": "2026-11-26T09:38:02Z",
+            "updated_at": "2026-11-26T09:38:02Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68SPwo",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "internal/tools/docgen/compat.go",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": null,
+        "original_line": 62,
+        "original_start_line": null,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGHw57w",
+            "database_id": 4705761775,
+            "body": "<!-- devin-review-comment {\"id\": \"BUG_pr-review-job-08322d624af2420f8577e9bd5b6a11a3_0001\", \"file_path\": \"internal/tools/docgen/compat.go\", \"start_line\": 62, \"end_line\": 62, \"side\": \"RIGHT\", \"based_on_repo_rules\": true, \"kind\": \"bug\"} -->\n\n🟡 **Docgen fixture test fails at 26 features**\n\n`expectedFeatureCount` is now 26, but the docgen fixture manifest still lists 25 features. The manifest loader rejects it with \"25 features, want 26\". `TestRenderFixtureDocuments` then fails under `go test -short`, which AGENTS.md requires to pass.\n\n<details>\n<summary>Learn more</summary>\n\nThe docgen tests render the documents twice. One run uses the real repository. The other uses a small fixture module in `internal/tools/docgen/testdata/fixture`. Both go through the same manifest check in [loadFeatureManifest](https://github.com/gosuda/supersql-alpha/blob/4b476b3d58653131633536a7ee5ce69093acd967/internal/tools/docgen/compat.go#L200-L202 \"internal/tools/docgen/compat.go:200-202\"), which requires exactly `expectedFeatureCount` features. The fixture's [embedded_features.json](https://github.com/gosuda/supersql-alpha/blob/4b476b3d58653131633536a7ee5ce69093acd967/testdata/postgres/embedded_features.json \"testdata/postgres/embedded_features.json\") still has 25 entries. The golden file `internal/tools/docgen/testdata/golden/sql-compatibility.md` also still shows `| features | 25 |`.\n\n**Example:** `go test -short ./internal/tools/docgen` → TestRenderFixtureDocuments → `sql-compatibility.md: invalid manifest: 25 features, want 26`.\n\n**Recommended fix:** Add an `anonymous_record` entry to the fixture manifest, shaped like the other entries. Then regenerate the golden files with `go test -run TestRenderFixtureDocuments -update ./internal/tools/docgen`.\n\n</details>\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T08:44:19Z",
+            "updated_at": "2026-11-26T08:44:21Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIWYag",
+            "database_id": 4706375786,
+            "body": "Fixed in 7460d4b: added the `anonymous_record` entry to the docgen fixture manifest (fixture style, same relative order as the real manifest) and regenerated the golden; the golden diff is only the new feature row. Proof: red was `invalid embedded feature manifest: 25 features, want 26`; green is `go test -short ./internal/tools/docgen/` ok.",
+            "created_at": "2026-11-26T09:38:12Z",
+            "updated_at": "2026-11-26T09:38:12Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68TuDr",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "testdata/postgres184/baseline/transactions.txt",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": "RIGHT",
+        "original_line": 226,
+        "original_start_line": 221,
+        "resolved_by": {
+          "login": "devin-ai-integration[bot]",
+          "name": "devin-ai-integration[bot]",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIXUsw",
+            "database_id": 4706391219,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-39873b5de1ca4c01a16ce0b604c0fb85_0001\", \"file_path\": \"testdata/postgres184/baseline/transactions.txt\", \"start_line\": 221, \"end_line\": 226, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Empty fixture masks cursor errors**\n\nThe ratchet records `FETCH` as passing, but [runRegressionStatement](https://github.com/gosuda/supersql-alpha/blob/9b3b054318645be7a2efb2020118213ba44c45c0/regression_test.go#L335-L357 \"regression_test.go:335-357\") skips the setup command that populates `tenk1`. With no rows, the cursor never evaluates division by zero or tests whether the failed cursor stays unusable.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T09:39:34Z",
+            "updated_at": "2026-11-26T09:39:36Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKA1fg",
+            "database_id": 4708119934,
+            "body": "Covered by local commit 3382c90 (not yet pushed; shards lane owns the branch): `TestCursorEvaluatesRowErrors` uses a populated table — FETCH surfaces 22012 division-by-zero, the failed cursor stays unusable on refetch (re-evaluated 22012, not a dead-portal code), and a healthy cursor still fetches after savepoint recovery. Proof: an empty-table scratch passes vacuously (masking demonstrated, scratch removed); populated green. The baseline rows stay as-is (they record the empty-fixture reality). Commits handed to the shards lane via receipts; will resolve once the fix is on the remote.",
+            "created_at": "2026-11-26T12:06:45Z",
+            "updated_at": "2026-11-26T12:06:45Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKTedg",
+            "database_id": 4708425334,
+            "body": "✅ **Resolved**: The harness now loads declared local fixture COPY data, and the cursor test explicitly checks the populated failure and unusable-cursor behavior.",
+            "created_at": "2026-11-26T12:36:02Z",
+            "updated_at": "2026-11-26T12:36:03Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68UEhE",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "bootstrap.go",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": null,
+        "original_line": 198,
+        "original_start_line": null,
+        "resolved_by": {
+          "login": "devin-ai-integration[bot]",
+          "name": "devin-ai-integration[bot]",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGIgcNg",
+            "database_id": 4706540598,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-fadbdb33049e4b409e635faa2d5aa028_0001\", \"file_path\": \"bootstrap.go\", \"start_line\": 198, \"end_line\": 198, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Cursor coverage tied to runner size**\n\nA passing [cursor regression](https://github.com/gosuda/supersql-alpha/blob/0b3ad57d6bfe48ef26aa7769291f1e4ae025120a/testdata/postgres184/sql/portals_p2.sql \"testdata/postgres184/sql/portals_p2.sql\") on a larger runner does not prove `prepareWorkers` admits all 13 cursors with four workers. A test pinned to `Parallelism: 4` would catch a regression regardless of runner size.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T09:53:00Z",
+            "updated_at": "2026-11-26T09:53:02Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKAu9A",
+            "database_id": 4708118260,
+            "body": "Covered by local commit 716b7df (not yet pushed; shards lane owns the branch): `TestPinnedParallelismAdmitsCursorBurst` opens with `Parallelism: 4` regardless of runner GOMAXPROCS and declares plus fetches 13 cursors in one transaction. Proof: red with the group floor reverted (declare 7 fails `admit query task group`, the CI 53200 signature); green with the 1024 floor. Commits handed to the shards lane via receipts; will resolve once the fix is on the remote.",
+            "created_at": "2026-11-26T12:06:35Z",
+            "updated_at": "2026-11-26T12:06:35Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKTbWA",
+            "database_id": 4708424536,
+            "body": "✅ **Resolved**: A fixed Parallelism 4 test now executes the portals_p2 flow and verifies the thirteen fetched rows, so the runner-size coverage gap no longer applies.",
+            "created_at": "2026-11-26T12:35:57Z",
+            "updated_at": "2026-11-26T12:35:58Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68Yfss",
+        "is_resolved": true,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "internal/query/session/cursor.go",
+        "line": 410,
+        "diff_side": "RIGHT",
+        "start_line": 408,
+        "start_diff_side": "RIGHT",
+        "original_line": 397,
+        "original_start_line": 395,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKTiLQ",
+            "database_id": 4708426285,
+            "body": "<!-- devin-review-comment {\"id\": \"BUG_pr-review-job-e96669d379574adbb32706b73d88520f_0001\", \"file_path\": \"internal/query/session/cursor.go\", \"start_line\": 395, \"end_line\": 397, \"side\": \"RIGHT\", \"based_on_repo_rules\": false, \"kind\": \"bug\"} -->\n\n🔴 **Failed holdable cursor aborts commit**\n\nAfter savepoint recovery, `materialize` rejects a failed `WITH HOLD` cursor declared before the savepoint. [Commit](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/internal/query/session/transactions.go#L571-L582 \"internal/query/session/transactions.go:571-582\") then rolls back the entire transaction, discarding writes that survived savepoint recovery.\n\n<details>\n<summary>Learn more</summary>\n\nA cursor declared `WITH HOLD` can survive commit, so [prepareCursorsForCommit](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/internal/query/session/cursor.go#L343-L366 \"internal/query/session/cursor.go:343-366\") materializes it before committing. [rollbackCursorsTo](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/internal/query/session/cursor.go#L331-L340 \"internal/query/session/cursor.go:331-340\") closes only cursors declared after the savepoint. If a fetch failed on an older cursor, savepoint recovery leaves the cursor registered and failed. Trying to materialize that unusable cursor returns `55000`, and [commit](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/internal/query/session/transactions.go#L571-L582 \"internal/query/session/transactions.go:571-582\") rolls back the whole transaction.\n\n**Example:** Begin a transaction, insert a row, and declare a `NO SCROLL CURSOR WITH HOLD` over three rows. Fetch two rows, create a savepoint, and attempt `FETCH BACKWARD 1`. After rolling back to the savepoint, `COMMIT` reports `55000` and discards the insert instead of committing it and dropping the failed cursor.\n\n**Recommended fix:** Preserve only non-failed holdable cursors in `prepareCursorsForCommit`. Route already failed cursors through the existing close-and-remove path, while still propagating errors from materializing healthy cursors. Add a test that verifies the failed cursor disappears and the earlier insert commits after savepoint recovery.\n\n</details>\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T12:36:07Z",
+            "updated_at": "2026-11-26T12:36:10Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKzYYw",
+            "database_id": 4708948067,
+            "body": "Fixed in bfc1ad96d53921d93115b9208d87da280ed240af. Commit preserves only non-failed holdable cursors; an already failed cursor follows the existing close/remove path. Errors while materializing healthy cursors still abort commit. Native PostgreSQL 18.4 confirms both cases, and the focused test verifies the surviving insert, failed-cursor removal and healthy-cursor retention. Both the old behavior and a mutation that suppresses healthy materialization errors fail the frozen regression (exit 1); restored source and the full short/race/generation gates pass. Evidence: https://github.com/gosuda/supersql-alpha/actions/runs/45825634773/job/139928942250 .",
+            "created_at": "2026-11-26T13:21:31Z",
+            "updated_at": "2026-11-26T13:21:31Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68YfuQ",
+        "is_resolved": true,
+        "is_outdated": true,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "regression_fixture_test.go",
+        "line": null,
+        "diff_side": "RIGHT",
+        "start_line": null,
+        "start_diff_side": null,
+        "original_line": 14,
+        "original_start_line": null,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKTi0g",
+            "database_id": 4708426450,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-e96669d379574adbb32706b73d88520f_0001\", \"file_path\": \"regression_fixture_test.go\", \"start_line\": 14, \"end_line\": 14, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Two fixture COPY tests skipped**\n\n`regFixtureCopy` misses the [filtered load](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/testdata/postgres184/sql/copy.sql#L222-L224 \"testdata/postgres184/sql/copy.sql:222-224\") and the [load with a column list](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/testdata/postgres184/sql/copy.sql#L349-L350 \"testdata/postgres184/sql/copy.sql:349-350\"). [runRegressionStatement](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/regression_test.go#L351-L355 \"regression_test.go:351-355\") counts both as client commands without executing them.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T12:36:08Z",
+            "updated_at": "2026-11-26T12:36:10Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKza3g",
+            "database_id": 4708948702,
+            "body": "Fixed in bfc1ad96d53921d93115b9208d87da280ed240af. The resolver preserves the COPY column list and WHERE clause while replacing only the declared local filename with stdin. Tests execute the stream and assert rows/defaults for filtered, column-list and combined forms. The previous resolver fails all three frozen cases (exit 1); restored source passes, and all 29 committed baselines still pass unchanged. Evidence: https://github.com/gosuda/supersql-alpha/actions/runs/45825634773/job/139928942250 .",
+            "created_at": "2026-11-26T13:21:34Z",
+            "updated_at": "2026-11-26T13:21:34Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68Yfv3",
+        "is_resolved": true,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": ".github/workflows/ci.yml",
+        "line": 173,
+        "diff_side": "RIGHT",
+        "start_line": 173,
+        "start_diff_side": null,
+        "original_line": 156,
+        "original_start_line": null,
+        "resolved_by": {
+          "login": "metaphoric-dev",
+          "name": "metaphoric-dev",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKTjcQ",
+            "database_id": 4708426609,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-e96669d379574adbb32706b73d88520f_0002\", \"file_path\": \".github/workflows/ci.yml\", \"start_line\": 156, \"end_line\": 156, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Committed baselines lack pull request coverage**\n\n`pg184-verdict` can pass without checking any committed corpus baseline. [TestPostgres18OfficialRegression](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/regression_test.go#L41-L48 \"regression_test.go:41-48\") skips unless explicitly enabled, and the [fixture schedule test](https://github.com/gosuda/supersql-alpha/blob/c918d7f31f5cdae3d71637333c167c27b1c54c5c/regression_fixture_test.go#L187-L207 \"regression_fixture_test.go:187-207\") checks only a temporary baseline.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T12:36:09Z",
+            "updated_at": "2026-11-26T12:36:11Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGKzeBA",
+            "database_id": 4708949508,
+            "body": "Fixed in bfc1ad96d53921d93115b9208d87da280ed240af. The existing test-full job now derives the file set from every committed PostgreSQL 18.4 baseline and explicitly enables TestPostgres18OfficialRegression without an update flag. Its failure propagates through the existing required aggregate; no extra job was added. The native proof ran that exact command against all 29 baselines, passed with every baseline unchanged, and checked all 13 aggregate success/failure/cancel/skip cases. Evidence: https://github.com/gosuda/supersql-alpha/actions/runs/45825634773/job/139928942250 .",
+            "created_at": "2026-11-26T13:21:38Z",
+            "updated_at": "2026-11-26T13:21:38Z",
+            "author": {
+              "login": "metaphoric-dev",
+              "name": "metaphoric-dev",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+              "id": null
+            },
+            "viewer_did_author": true
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68jxC_",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "internal/query/builtin/jsonpath_execute.go",
+        "line": 795,
+        "diff_side": "LEFT",
+        "start_line": 795,
+        "start_diff_side": null,
+        "original_line": 795,
+        "original_start_line": null,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGO-sMw",
+            "database_id": 4713327667,
+            "body": "<!-- devin-review-comment {\"id\": \"BUG_pr-review-job-aeda85ee99884693a02af7c3c415f8fa_0001\", \"file_path\": \"internal/query/builtin/jsonpath_execute.go\", \"start_line\": 795, \"end_line\": 795, \"side\": \"LEFT\", \"based_on_repo_rules\": false, \"kind\": \"bug\"} -->\n\n🔴 **JSONPath rejects valid timestamp conversions**\n\nWhen a JSONPath `_tz` query converts a timestamp without an offset, `castDatetime` rejects it instead of applying the session zone. Non-`_tz` queries get an incompatible-types error instead of a time-zone-required error, which silent evaluation can now suppress.\n\n<details>\n<summary>Learn more</summary>\n\n[datetimeMethod](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/internal/query/builtin/jsonpath_execute.go#L740-L758 \"internal/query/builtin/jsonpath_execute.go:740-758\") infers the input type from the JSON string and sends conversions to `castDatetime`. A timestamp without an offset has type 1114, and `.timestamp_tz()` requests type 1184. Without the removed case, that pair falls through to `22031` before the time-zone check runs, even when [the `_tz` row function](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/internal/query/builtin/jsonpath_rows.go#L87-L96 \"internal/query/builtin/jsonpath_rows.go:87-96\") enables time-zone use. [Mixed timestamp comparisons](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/internal/query/builtin/jsonpath_execute.go#L509-L512 \"internal/query/builtin/jsonpath_execute.go:509-512\") also use this conversion. The replacement error is suppressible in silent mode, unlike the original `0A000`.\n\n**Example:** [The corpus's `_tz` query](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/testdata/postgres184/sql/jsonb_jsonpath.sql#L605-L606 \"testdata/postgres184/sql/jsonb_jsonpath.sql:605-606\") converts `2023-08-15 12:34:56` with `.timestamp_tz().string()`. It now errors instead of formatting a timestamp in the session zone.\n\n**Recommended fix:** Restore the 1114-to-1184 arm using cast 2028 and `timezone = true`. Keep the guard for calls without time-zone support, and test that the `_tz` call succeeds while its non-`_tz` counterpart reports `0A000`.\n\n</details>\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T21:01:20Z",
+            "updated_at": "2026-11-26T21:01:24Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68jxD2",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": ".github/workflows/ci.yml",
+        "line": 108,
+        "diff_side": "RIGHT",
+        "start_line": 108,
+        "start_diff_side": null,
+        "original_line": 108,
+        "original_start_line": null,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGO-smw",
+            "database_id": 4713327771,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-aeda85ee99884693a02af7c3c415f8fa_0001\", \"file_path\": \".github/workflows/ci.yml\", \"start_line\": 108, \"end_line\": 108, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Near-exhaustive corpus in pull-request CI**\n\nThe `baselines` glob selects 230 of 231 scheduled files, not the 29 covered by the verification. The [manual workflow](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/.github/workflows/postgres-regression.yml#L13-L19 \".github/workflows/postgres-regression.yml:13-19\") records an ordered run exceeding six hours; the pull-request check allows ten minutes.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T21:01:21Z",
+            "updated_at": "2026-11-26T21:01:25Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68jxFR",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "regression_test.go",
+        "line": 1125,
+        "diff_side": "RIGHT",
+        "start_line": 1121,
+        "start_diff_side": "RIGHT",
+        "original_line": 1125,
+        "original_start_line": 1121,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGO-tJw",
+            "database_id": 4713327911,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-aeda85ee99884693a02af7c3c415f8fa_0002\", \"file_path\": \"regression_test.go\", \"start_line\": 1121, \"end_line\": 1125, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Standalone commits skipped after psql commands**\n\nAfter `\\gset`, `splitRegressionSQL` absorbs the next standalone `COMMIT;` in the [transaction ID fixture](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/testdata/postgres184/sql/txid.sql#L66-L75 \"testdata/postgres184/sql/txid.sql:66-75\"). The [runner](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/regression_test.go#L343-L346 \"regression_test.go:343-346\") skips the combined buffer, so the next `BEGIN` runs without the preceding commit.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T21:01:22Z",
+            "updated_at": "2026-11-26T21:01:25Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68jxG5",
+        "is_resolved": true,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "cursor_proof_test.go",
+        "line": 101,
+        "diff_side": "RIGHT",
+        "start_line": 95,
+        "start_diff_side": "RIGHT",
+        "original_line": 101,
+        "original_start_line": 95,
+        "resolved_by": {
+          "login": "devin-ai-integration[bot]",
+          "name": "devin-ai-integration[bot]",
+          "email": null,
+          "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+          "id": null
+        },
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGO-txw",
+            "database_id": 4713328071,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-aeda85ee99884693a02af7c3c415f8fa_0003\", \"file_path\": \"cursor_proof_test.go\", \"start_line\": 95, \"end_line\": 101, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Cursor proof expects the wrong error**\n\nAfter savepoint recovery, `TestCursorEvaluatesRowErrors` expects another `22012` from the failed cursor. [newFetchSource](https://github.com/gosuda/supersql-alpha/blob/969c5fed22572686e4d838ae341d237b5783140f/internal/query/session/cursor.go#L536-L541 \"internal/query/session/cursor.go:536-541\") returns `55000` without rerunning the query, so the proof fails on the intended behavior.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T21:01:23Z",
+            "updated_at": "2026-11-26T21:01:25Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          },
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGPbXNg",
+            "database_id": 4713797430,
+            "body": "✅ **Resolved**: The cursor proof now expects the failed cursor's unusable-state error after recovery, resolving the reported mismatch.",
+            "created_at": "2026-11-26T22:18:31Z",
+            "updated_at": "2026-11-26T22:18:32Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68k2Qu",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "testdata/postgres184/baseline/plpgsql.txt",
+        "line": 539,
+        "diff_side": "RIGHT",
+        "start_line": 539,
+        "start_diff_side": null,
+        "original_line": 539,
+        "original_start_line": null,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGPbY6Q",
+            "database_id": 4713797865,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-006b5048d75e4ac49c9032db7fe96cef_0001\", \"file_path\": \"testdata/postgres184/baseline/plpgsql.txt\", \"start_line\": 539, \"end_line\": 539, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Rejected PL/pgSQL block marked passing**\n\nPostgreSQL [rejects the assignment](https://github.com/gosuda/supersql-alpha/blob/92eb9243224c58ea37b28372b71f30a82dfe7843/testdata/postgres184/expected/plpgsql.out \"testdata/postgres184/expected/plpgsql.out\"), but `expectedErrorSet` misses the rejection. It strips comments inside the echoed block but keeps them in the source, so accepting invalid SQL counts as passing.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T22:18:36Z",
+            "updated_at": "2026-11-26T22:18:40Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68k2Rf",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "testdata/postgres184/baseline/aggregates.txt",
+        "line": 354,
+        "diff_side": "RIGHT",
+        "start_line": 354,
+        "start_diff_side": null,
+        "original_line": 354,
+        "original_start_line": null,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGPbZRQ",
+            "database_id": 4713797957,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-006b5048d75e4ac49c9032db7fe96cef_0002\", \"file_path\": \"testdata/postgres184/baseline/aggregates.txt\", \"start_line\": 354, \"end_line\": 354, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Aggregate errors accepted by CI**\n\nPostgreSQL [returns results for both aggregates](https://github.com/gosuda/supersql-alpha/blob/92eb9243224c58ea37b28372b71f30a82dfe7843/testdata/postgres184/expected/aggregates.out \"testdata/postgres184/expected/aggregates.out\"), including 4950 for the filtered sum. `checkRegressionBaseline` accepts failures for both, including the correlated aggregate, so CI no longer requires either query to execute successfully.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T22:18:37Z",
+            "updated_at": "2026-11-26T22:18:40Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68k2S3",
+        "is_resolved": false,
+        "is_outdated": false,
+        "head_sha": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+        "path": "testdata/postgres184/baseline/dependency.txt",
+        "line": 13,
+        "diff_side": "RIGHT",
+        "start_line": 13,
+        "start_diff_side": null,
+        "original_line": 13,
+        "original_start_line": null,
+        "resolved_by": null,
+        "comments": [
+          {
+            "id": "PRRC_kwDOUjIs1c8AAAABGPbZ0w",
+            "database_id": 4713798099,
+            "body": "<!-- devin-review-comment {\"id\": \"ANALYSIS_pr-review-job-006b5048d75e4ac49c9032db7fe96cef_0003\", \"file_path\": \"testdata/postgres184/baseline/dependency.txt\", \"start_line\": 13, \"end_line\": 13, \"side\": \"RIGHT\", \"kind\": \"analysis\"} -->\n\n🔍 **Missing role counted as dependency rejection**\n\nThe first `DROP USER` succeeds, leaving no role for the second drop. `runRegressionSchedule` counts that missing-role error as expected, but [PostgreSQL rejects the drop](https://github.com/gosuda/supersql-alpha/blob/92eb9243224c58ea37b28372b71f30a82dfe7843/testdata/postgres184/expected/dependency.out#L19-L25 \"testdata/postgres184/expected/dependency.out:19-25\") because grants remain.\n\n<!-- devin-review-badge-begin -->\n<a href=\"https://app.devin.ai/review/gosuda/supersql-alpha/pull/15\" target=\"_blank\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://static.devin.ai/assets/gh-devin-review-dark.svg?v=4\"><img src=\"https://static.devin.ai/assets/gh-devin-review-light.svg?v=4\" alt=\"Devin Review\"></picture></a>\n<!-- devin-review-badge-end -->\n\n---\n*Was this helpful? React with 👍 or 👎 to provide feedback.*",
+            "created_at": "2026-11-26T22:18:39Z",
+            "updated_at": "2026-11-26T22:18:40Z",
+            "author": {
+              "login": "devin-ai-integration",
+              "name": "devin-ai-integration",
+              "email": null,
+              "avatar_url": "https://avatars.githubusercontent.com/in/811515?v=4",
+              "id": null
+            },
+            "viewer_did_author": false
+          }
+        ]
+      }
+    ],
+    "notice": "Three new baseline analysis findings appeared on external 92eb9243. They are not resolved by baseline byte preservation or the original four-finding proof. Cursor thread was marked resolved externally; candidate still retains the native-proven cursor assertion repair."
+  },
+  "fresh_refs": {
+    "read_at": "2026-11-26T22:24:32Z",
+    "maintained": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+    "mergeable": true,
+    "mergeable_state": "unstable"
+  }
 }
