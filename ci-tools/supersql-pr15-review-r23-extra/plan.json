@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "created_at": "2026-11-26 22:38:19 UTC",
+  "privacy": "PRIVATE gosuda/supersql-alpha only; fixture SQL is intended exclusively for a disposable PostgreSQL 18.4 service and isolated embedded catalogs.",
+  "status": "Frozen proposal and fixture inputs only. No additional job has run; all expected native outcomes below are hypotheses to verify before source changes.",
+  "source": {
+    "maintained_head": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+    "maintained_tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+    "isolated_candidate": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+    "candidate_tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a"
+  },
+  "existing_proof": {
+    "producer": "f500160c8bdd20b667a4837a7146bece1a90a80c",
+    "run": 45904179367,
+    "job": 140196848573,
+    "status": "New review-control step failed; full prescribed gates still running. This fixture packet does not modify that proof."
+  },
+  "cases": [
+    {
+      "id": "plpgsql-echo",
+      "thread": "PRRT_kwDOUjIs1c68k2Qu",
+      "comment": 4713797865,
+      "sql_lines": [
+        2697,
+        2703
+      ],
+      "expected_output_lines": [
+        3174,
+        3184
+      ],
+      "source_blob": "d413d995d17e0a44867fcc11a060535da7e5335b",
+      "expected_blob": "d8ce39dba3c16b062121b0af397ef7945b542a8a",
+      "frozen_fixture": "plpgsql-echo.sql",
+      "observed_native": null,
+      "native_hypothesis": {
+        "commented": "error; record actual SQLSTATE",
+        "uncommented": "same error state",
+        "valid_two_column": "00000",
+        "dollar_literal": "same rejection as uncommented",
+        "quoted_literal": "same rejection as uncommented",
+        "valid_trailing_comment": "00000",
+        "rejected_trailing_comment": "22012",
+        "quoted_text": "00000; returned text preserves semicolon and dashes",
+        "dollar_text": "00000; returned text preserves semicolon and dashes",
+        "multiline_text": "00000; returned text preserves all newlines and literal comment-like text",
+        "multiline_rejection": "22P02; actual diagnostic must be recorded",
+        "nested_comment": "same strict assignment rejection as uncommented",
+        "repeated_identical_statement": [
+          "42P01",
+          "00000 with row7",
+          "42P01"
+        ]
+      },
+      "matcher_observation": "expectedErrorSet removes semicolon-following comments from the whole expected output but not from statement.text. The original DO block keeps its inner comment in the source needle, so its expected ERROR is not found.",
+      "verification": "Capture actual psql echo and merged diagnostics with -X -q -a on stdin. Preserve raw SQL and output digests. Run the current splitter/matcher against that captured output and assert native error presence for every executed SQL statement; separately exercise the exact vendored original case. Do not normalize comment text inside quoted or dollar-quoted data as a blanket repair.",
+      "counterexamples": [
+        "semicolon plus '--' inside single-quoted data",
+        "semicolon plus '--' inside dollar-quoted data",
+        "multiline literals, both valid and rejected casts",
+        "nested block comments within the echoed DO body",
+        "identical SELECT statements before table creation, while present, and after drop",
+        "line comments after the outer statement terminator"
+      ],
+      "design_constraint": "Freeze real native outputs before choosing a symmetric normalization or a suffix-local matcher. A repair must preserve quoted/dollar-quoted data and statement ordering; source/echo symmetry alone does not demonstrate query identity preservation."
+    },
+    {
+      "id": "aggregates",
+      "thread": "PRRT_kwDOUjIs1c68k2Rf",
+      "comment": 4713797957,
+      "sql_lines": [
+        [
+          200,
+          202
+        ],
+        [
+          952,
+          953
+        ]
+      ],
+      "expected_output_lines": [
+        [
+          707,
+          713
+        ],
+        [
+          2370,
+          2375
+        ]
+      ],
+      "source_blob": "b751783e833f9fdf61a12402ffc92699325f36de",
+      "expected_blob": "cdb4ecf288f902e6ea3930f889e1876ff28376b9",
+      "frozen_fixture": "aggregates.sql",
+      "observed_native": null,
+      "native_hypothesis": {
+        "correlated_fixture_rows": 3,
+        "direct_max": "9999",
+        "correlated_aggregate": {
+          "state": "00000",
+          "rows": [
+            [
+              "9999"
+            ]
+          ]
+        },
+        "filter_fixture_rows": 100,
+        "direct_filtered_sum": "4950",
+        "subquery_filter": {
+          "state": "00000",
+          "rows": [
+            [
+              "4950"
+            ]
+          ]
+        }
+      },
+      "verification": "Run the original query shapes with explicit small populated fixtures in fresh native/embedded sessions, recording SQLSTATE, rows, timing and fixture counts. Do not infer that any failure on an unpopulated or isolated full corpus is an engine semantic regression. If both reduced cases pass, inspect the exact scheduled data/resource context before claiming these pass-to-failed ratchets justified."
+    },
+    {
+      "id": "role-grant-dependency",
+      "thread": "PRRT_kwDOUjIs1c68k2S3",
+      "comment": 4713798099,
+      "sql_lines": [
+        5,
+        29
+      ],
+      "expected_output_lines": [
+        4,
+        28
+      ],
+      "source_blob": "8d74ed7122c249494d677f3acbc8ca97892d6517",
+      "expected_blob": "75a078ada9e15685c7cf76a7f4e7e11de136bc68",
+      "frozen_fixture": "dependency.sql",
+      "observed_native": null,
+      "native_hypothesis": {
+        "first_drop": "2BP01",
+        "role_after_first_drop": 1,
+        "partial_revoke": "00000",
+        "drop_with_trigger": "2BP01",
+        "role_after_second_drop": 1,
+        "final_revoke": "00000",
+        "final_drop": "00000",
+        "role_after_final_drop": 0,
+        "missing_role_control": "42704"
+      },
+      "verification": "Compare the actual native SQLSTATE and role-existence invariants at every step. Capture complete messages too. Observe current runRegressionStatement and expected-error bucket mapping separately, without assuming any error is the required dependency error. Do not change global cascade/expected-error precedence based only on this one case."
+    }
+  ],
+  "budgets": {
+    "new_full_jobs": 0,
+    "production_mutations": 0,
+    "maintained_writes": 0,
+    "baseline_updates": 0
+  },
+  "fixture_sha256": {
+    "plpgsql-echo.sql": "430a97cbd4274c89a90893ac358e2a0d3ea9db09c915f02c6dc518230ea977f2",
+    "aggregates.sql": "d1de1ac29b28426dd322297d852e272b33dd53eb045b551654679625b82ad048",
+    "dependency.sql": "323b1d5a2474afa846793ff136abd2737f2f1108750dd3b6d9808e7e9f0301d5"
+  }
+}

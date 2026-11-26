@@ -1,0 +1,2290 @@
+{
+  "source": {
+    "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+    "tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+    "workflows": {
+      ".github/workflows/ci.yml": "1d4346e2af686b291f35e7552231749137893e7af554e83fdac67a8fa14fb929",
+      ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+    }
+  },
+  "producer": "f500160c8bdd20b667a4837a7146bece1a90a80c",
+  "run": 45904179367,
+  "job": 140196848573,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 15157853171,
+    "node_id": "MDg6QXJ0aWZhY3QxNTE1Nzg1MzE3MQ==",
+    "name": "private-pr15-review-gates-f500160c8bdd20b667a4837a7146bece1a90a80c",
+    "size_in_bytes": 9099513,
+    "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15157853171",
+    "archive_download_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15157853171/zip",
+    "expired": false,
+    "digest": "sha256:c34ff531d8e047f8672502835a63c431fb6c7159cc8731f4b348f30e783f7bd2",
+    "created_at": "2026-11-26T22:37:07Z",
+    "updated_at": "2026-11-26T22:37:07Z",
+    "expires_at": "2026-12-10T22:37:06Z",
+    "workflow_run": {
+      "id": 45904179367,
+      "repository_id": 1379019989,
+      "head_repository_id": 1379019989,
+      "head_branch": "ci/supersql-pr15-review-20261126-r23",
+      "head_sha": "f500160c8bdd20b667a4837a7146bece1a90a80c"
+    }
+  },
+  "decoded_log_sha256": "133d6dbae1631da6837368e77b4e665682d55f7b9a4fc42410ede284f6c61188",
+  "controls": {
+    "failures": [
+      "frozen-live-differentials",
+      "permanent-regressions",
+      "restored-permanent-regressions"
+    ],
+    "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0018397339999971507
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "1c963dbd2ac78eeea5812abeeeaba2a7855116ddbc87730b383788a85929d6fa",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_review_oracle"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "create-review-oracle",
+        "raw_exit": 0,
+        "seconds": 0.05567485000000261
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "1c963dbd2ac78eeea5812abeeeaba2a7855116ddbc87730b383788a85929d6fa",
+          "psql",
+          "-X",
+          "-U",
+          "postgres",
+          "-d",
+          "pr15_review_oracle",
+          "-At",
+          "-v",
+          "ON_ERROR_STOP=1"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "8655b2508b5ef7ab63c4c1bed492fdbac9d2cc35651703a46321bcad7bb5122b",
+        "name": "postgres-18.4-psql-oracle",
+        "raw_exit": 0,
+        "seconds": 0.04448762900000247
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=10m",
+          "-run",
+          "^TestPR15Review(JSONPathTimezoneDifferential|CursorOracle|SplitterKeepsStatementsAfterPsql)$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "2a2cf947273a7e87396d938ef548b69ae3ee3c76366d396fbba814e97e981761",
+        "name": "frozen-live-differentials",
+        "raw_exit": 1,
+        "seconds": 27.38743725
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=10m",
+          "-run",
+          "^(TestJSONPathTimestampTimezoneConversions|TestRegressionPsqlCommand.*|TestCursorEvaluatesRowErrors)$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "cb6d047a11ad56da5f359503f44ce02f4ae4972652d11201b06f7450b66071e6",
+        "name": "permanent-regressions",
+        "raw_exit": 1,
+        "seconds": 2.5021793460000055
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=5m",
+          "-run",
+          "^TestJSONPathTimestampTimezoneConversions$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "f9ba5df65af82969c65f10e746f6ad9d401179b146866258885c4baa6bf3028b",
+        "name": "old-jsonpath-missing-cast",
+        "raw_exit": 1,
+        "seconds": 11.276900171999998
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=5m",
+          "-run",
+          "^TestRegressionPsqlCommand",
+          "-v",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "3c45a9ee5dc7b0a73c84ea6af094388e96c4f2bd24ffa26a4bba30f74bffdecf",
+        "name": "old-client-newline",
+        "raw_exit": 1,
+        "seconds": 2.1393509079999973
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=5m",
+          "-run",
+          "^TestCursorEvaluatesRowErrors$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e0aa076603757ffe4c00d41579908d7aab9637c3a419d8f2dc8647fbaaa727d4",
+        "name": "old-cursor-proof-expectation",
+        "raw_exit": 1,
+        "seconds": 2.333054407000006
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "91bc7fd1e755fb4f022c8dac0785f810907dc97214bd45609fd11d1c5162c883",
+        "name": "bounded-selection-positive",
+        "raw_exit": 0,
+        "seconds": 0.00256567299999233
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "expanded-selection",
+        "raw_exit": 1,
+        "seconds": 0.001555128000006789
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "replaced-selection",
+        "raw_exit": 1,
+        "seconds": 0.0015361470000101463
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "duplicate-selection",
+        "raw_exit": 1,
+        "seconds": 0.0015023580000104175
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "missing-selected-baseline",
+        "raw_exit": 1,
+        "seconds": 0.0014973269999956074
+      },
+      {
+        "accepted": true,
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\n"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "91bc7fd1e755fb4f022c8dac0785f810907dc97214bd45609fd11d1c5162c883",
+        "name": "restored-selection",
+        "raw_exit": 0,
+        "seconds": 0.0017202290000000175
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=10m",
+          "-run",
+          "^(TestJSONPathTimestampTimezoneConversions|TestRegressionPsqlCommand.*|TestCursorEvaluatesRowErrors)$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "904ff929aa871cb936923f806c4e1af78aabaff0f9d72ba99f9616c714ca04d8",
+        "name": "restored-permanent-regressions",
+        "raw_exit": 1,
+        "seconds": 0.9760200869999949
+      }
+    ],
+    "tree": "8412df9bad7adf02d22c215a73b2f9660a885431"
+  },
+  "required": {
+    "affected_manual_corpora": [
+      "txid",
+      "jsonb_jsonpath"
+    ],
+    "aggregate_controls": 13,
+    "available_baseline_count": 231,
+    "identity": {
+      "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+      "tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+      "workflows": {
+        ".github/workflows/ci.yml": "1d4346e2af686b291f35e7552231749137893e7af554e83fdac67a8fa14fb929",
+        ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+      }
+    },
+    "manual_corpus_only": true,
+    "normal_job_count": 7,
+    "results": [
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "go-version",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "build-cgo-disabled",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "mod-download",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "only generated scan.rl unreachable-code diagnostics accepted",
+        "name": "vet",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "licensecheck",
+        "raw_exit": 0
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "short-tests",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "race-tests",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "full-tests",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "docgen-check",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "regenerate-docs",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "generated-files",
+        "raw_exit": 0
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "source-unchanged",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "whitespace",
+        "raw_exit": 0
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "committed-corpus-baselines",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "affected-manual-corpus-txid",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "affected-manual-corpus-jsonb_jsonpath",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-all-success",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-build-vet-failure",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-build-vet-cancelled",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-build-vet-skipped",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-race-failure",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-race-cancelled",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-race-skipped",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-test-full-failure",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-test-full-cancelled",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-test-full-skipped",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-pg184-differential-failure",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-pg184-differential-cancelled",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "actual aggregate shell with substituted GitHub result enums",
+        "name": "aggregate-pg184-differential-skipped",
+        "raw_exit": 1
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "actionlint",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "pg184-differential",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "install-govulncheck",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "govulncheck",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "fuzz-FuzzEncodedBatchFraming",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "fuzz-FuzzDecodeMutation",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "fuzz-FuzzReverseMVCCVisibility",
+        "raw_exit": 0
+      },
+      {
+        "accepted": true,
+        "detail": "exact command",
+        "name": "fuzz-FuzzPAXColumnDecoding",
+        "raw_exit": 0
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "final-source-unchanged",
+        "raw_exit": 1
+      },
+      {
+        "accepted": false,
+        "detail": "exact command",
+        "name": "final-source-clean",
+        "raw_exit": 1
+      }
+    ],
+    "selected_corpus_count": 29,
+    "selected_corpus_files": [
+      "alter_generic",
+      "bit",
+      "brin_bloom",
+      "collate.windows.win1252",
+      "compression",
+      "create_am",
+      "date",
+      "dbsize",
+      "hash_func",
+      "inherit",
+      "insert_conflict",
+      "int8",
+      "json",
+      "largeobject",
+      "merge",
+      "misc_sanity",
+      "oid",
+      "partition_aggregate",
+      "portals_p2",
+      "prepare",
+      "regproc",
+      "select_distinct_on",
+      "select_into",
+      "sqljson_jsontable",
+      "test_setup",
+      "tidrangescan",
+      "time",
+      "transactions",
+      "tsdicts"
+    ],
+    "timings": [
+      {
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "name": "cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0017801510000055032
+      },
+      {
+        "command": [
+          "go",
+          "version"
+        ],
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.0015255190000118546
+      },
+      {
+        "command": [
+          "go",
+          "build",
+          "./..."
+        ],
+        "name": "build-cgo-disabled",
+        "raw_exit": 0,
+        "seconds": 2.3485888649999964
+      },
+      {
+        "command": [
+          "go",
+          "mod",
+          "download"
+        ],
+        "name": "mod-download",
+        "raw_exit": 0,
+        "seconds": 0.3547855949999956
+      },
+      {
+        "command": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "name": "vet-raw",
+        "raw_exit": 1,
+        "seconds": 14.723463637000009
+      },
+      {
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/licensecheck"
+        ],
+        "name": "licensecheck",
+        "raw_exit": 0,
+        "seconds": 0.1547344620000075
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-short",
+          "-count=1",
+          "./..."
+        ],
+        "name": "short-tests",
+        "raw_exit": 1,
+        "seconds": 85.25993666
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "./internal/dataplane/...",
+          "./internal/controlplane/...",
+          "./clock/...",
+          "./pgwire/...",
+          "./pgx/...",
+          "./internal/query/session/...",
+          "."
+        ],
+        "name": "race-tests",
+        "raw_exit": 1,
+        "seconds": 476.36247501699995
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "./..."
+        ],
+        "name": "full-tests",
+        "raw_exit": 1,
+        "seconds": 79.134265981
+      },
+      {
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen",
+          "-check"
+        ],
+        "name": "docgen-check",
+        "raw_exit": 1,
+        "seconds": 1.2175349810000853
+      },
+      {
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen"
+        ],
+        "name": "regenerate-docs",
+        "raw_exit": 0,
+        "seconds": 0.9371259179999925
+      },
+      {
+        "command": [
+          "go",
+          "generate",
+          "./internal/query/bind",
+          "./internal/query/builtin"
+        ],
+        "name": "generated-files",
+        "raw_exit": 0,
+        "seconds": 0.9015970810000908
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--exit-code"
+        ],
+        "name": "source-unchanged",
+        "raw_exit": 1,
+        "seconds": 0.015118564999966111
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check",
+          "92eb9243224c58ea37b28372b71f30a82dfe7843"
+        ],
+        "name": "whitespace",
+        "raw_exit": 0,
+        "seconds": 0.0037282069999946543
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\nexport SUPERSQL_REGRESS_FILES=\"$selected\"\ngo test -count=1 -timeout 10m -run '^TestPostgres18OfficialRegression$' -v .\ngit diff --exit-code -- testdata/postgres184/baseline\n"
+        ],
+        "name": "committed-corpus-baselines",
+        "raw_exit": 1,
+        "seconds": 64.41108295099991
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=10m",
+          "-run",
+          "^TestPostgres18OfficialRegression$",
+          "-v",
+          "."
+        ],
+        "name": "affected-manual-corpus-txid",
+        "raw_exit": 1,
+        "seconds": 0.6901363150000179
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=10m",
+          "-run",
+          "^TestPostgres18OfficialRegression$",
+          "-v",
+          "."
+        ],
+        "name": "affected-manual-corpus-jsonb_jsonpath",
+        "raw_exit": 1,
+        "seconds": 1.7561993190000749
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-all-success",
+        "raw_exit": 0,
+        "seconds": 0.0011779560001059508
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"failure\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-build-vet-failure",
+        "raw_exit": 1,
+        "seconds": 0.0008960150000802969
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"cancelled\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-build-vet-cancelled",
+        "raw_exit": 1,
+        "seconds": 0.0008203539999840359
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"skipped\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-build-vet-skipped",
+        "raw_exit": 1,
+        "seconds": 0.0008065130000431964
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"failure\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-race-failure",
+        "raw_exit": 1,
+        "seconds": 0.0007469239999409183
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"cancelled\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-race-cancelled",
+        "raw_exit": 1,
+        "seconds": 0.000739444000032563
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"skipped\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-race-skipped",
+        "raw_exit": 1,
+        "seconds": 0.0007447540000384834
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"failure\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-test-full-failure",
+        "raw_exit": 1,
+        "seconds": 0.0007688640000651503
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"cancelled\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-test-full-cancelled",
+        "raw_exit": 1,
+        "seconds": 0.0007271939999782262
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"skipped\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-test-full-skipped",
+        "raw_exit": 1,
+        "seconds": 0.0006941340000139462
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"failure\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-pg184-differential-failure",
+        "raw_exit": 1,
+        "seconds": 0.0007118639999816878
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"cancelled\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-pg184-differential-cancelled",
+        "raw_exit": 1,
+        "seconds": 0.0007313539999813656
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"skipped\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'\n"
+        ],
+        "name": "aggregate-pg184-differential-skipped",
+        "raw_exit": 1,
+        "seconds": 0.0007296340000948476
+      },
+      {
+        "command": [
+          "actionlint",
+          "-color",
+          "-config-file",
+          "/home/runner/work/_temp/supersql-pr15-review-r23-required/actionlint.yml",
+          ".github/workflows/ci.yml",
+          ".github/workflows/postgres-regression.yml"
+        ],
+        "name": "actionlint",
+        "raw_exit": 0,
+        "seconds": 0.042487134999987575
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=0",
+          "-run",
+          "^TestPG184Differential$",
+          "-v",
+          "."
+        ],
+        "name": "pg184-differential",
+        "raw_exit": 0,
+        "seconds": 1.5553854839999985
+      },
+      {
+        "command": [
+          "go",
+          "install",
+          "golang.org/x/vuln/cmd/govulncheck@v1.7.0"
+        ],
+        "name": "install-govulncheck",
+        "raw_exit": 0,
+        "seconds": 3.5136639739999964
+      },
+      {
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-required/bin/govulncheck",
+          "./..."
+        ],
+        "name": "govulncheck",
+        "raw_exit": 0,
+        "seconds": 2.5312005839999756
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzEncodedBatchFraming$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage"
+        ],
+        "name": "fuzz-FuzzEncodedBatchFraming",
+        "raw_exit": 0,
+        "seconds": 34.963531441999976
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzDecodeMutation$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage"
+        ],
+        "name": "fuzz-FuzzDecodeMutation",
+        "raw_exit": 0,
+        "seconds": 30.186573566999982
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzReverseMVCCVisibility$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage/neosepia"
+        ],
+        "name": "fuzz-FuzzReverseMVCCVisibility",
+        "raw_exit": 0,
+        "seconds": 60.09039981300009
+      },
+      {
+        "command": [
+          "go",
+          "test",
+          "-run",
+          "^$",
+          "-fuzz",
+          "^FuzzPAXColumnDecoding$",
+          "-fuzztime",
+          "30s",
+          "./internal/dataplane/storage/neosepia"
+        ],
+        "name": "fuzz-FuzzPAXColumnDecoding",
+        "raw_exit": 0,
+        "seconds": 31.271637319999968
+      },
+      {
+        "command": [
+          "git",
+          "diff",
+          "--exit-code"
+        ],
+        "name": "final-source-unchanged",
+        "raw_exit": 1,
+        "seconds": 0.003725275000078909
+      },
+      {
+        "command": [
+          "bash",
+          "-euo",
+          "pipefail",
+          "-c",
+          "test -z \"$(git status --porcelain)\""
+        ],
+        "name": "final-source-clean",
+        "raw_exit": 1,
+        "seconds": 0.006512067000016941
+      }
+    ]
+  },
+  "native_records": [
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56+00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/array-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56+00:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56+00\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/rows-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56+00:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "false"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/comparison-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "false"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/array-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/rows-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/comparison-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56+00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/array-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56+00:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56+00\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/rows-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56+00:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "false"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/comparison-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "false"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/array-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/rows-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "UTC/comparison-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56-04\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/array-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56-04:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56-04\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/rows-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56-04:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "true"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/comparison-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "true"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/array-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/rows-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/comparison-plain-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56-04\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/array-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56-04:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56-04\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/rows-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56-04:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "true"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/comparison-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "true"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/array-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/rows-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "jsonpath datetime conversion requires time zone usage",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "America/New_York/comparison-plain-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/create",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE pr15_review_div(n int)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/populate",
+      "reference": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO pr15_review_div VALUES (10), (20), (30)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/begin",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "BEGIN"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/dead",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "DECLARE dead CURSOR FOR SELECT n/0 FROM pr15_review_div ORDER BY n"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/live",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "DECLARE live CURSOR FOR SELECT n FROM pr15_review_div ORDER BY n"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "cursor/healthy-first",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "FETCH 1 FROM live"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/save",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "SAVEPOINT s1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "division by zero",
+        "rows": null,
+        "state": "22012"
+      },
+      "id": "cursor/first-error",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: division by zero (SQLSTATE 22012)",
+        "rows": null,
+        "state": "22012"
+      },
+      "sql": "FETCH 10 FROM dead"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/recover",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "ROLLBACK TO SAVEPOINT s1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/release",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "RELEASE SAVEPOINT s1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/save-again",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "SAVEPOINT s2"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "portal \"dead\" cannot be run",
+        "rows": null,
+        "state": "55000"
+      },
+      "id": "cursor/failed-refetch",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: portal \"dead\" cannot be run (SQLSTATE 55000)",
+        "rows": null,
+        "state": "55000"
+      },
+      "sql": "FETCH 10 FROM dead"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/recover-again",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "ROLLBACK TO SAVEPOINT s2"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/release-again",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "RELEASE SAVEPOINT s2"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "20"
+          ],
+          [
+            "30"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "cursor/healthy-after",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "20"
+          ],
+          [
+            "30"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "FETCH 10 FROM live"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "cursor/rollback",
+      "reference": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "ROLLBACK"
+    }
+  ],
+  "semantic_mismatches": [
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56+00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/array-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56+00:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56+00\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/rows-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56+00:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56+00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/array-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56+00:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56+00\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "UTC/rows-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56+00:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56-04\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/array-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56-04:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56-04\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/rows-tz-silent-false",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56-04:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15 12:34:56-04\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/array-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[\"2023-08-15T12:34:56-04:00\"]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15 12:34:56-04\""
+          ]
+        ],
+        "state": ""
+      },
+      "id": "America/New_York/rows-tz-silent-true",
+      "reference": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "\"2023-08-15T12:34:56-04:00\""
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"
+    }
+  ],
+  "triage": {
+    "native": "Eight temporal .string() exact-row mismatches: SQL timestamp display syntax instead of native JSONPath XSD syntax. All 24 SQLSTATEs and timezone comparisons otherwise match; cursor oracle and splitter pass.",
+    "generated_source": "Only docs/reference/sql-compatibility.md changes, jsonpath_execute.go rejection line 808 to 809. Git HEAD/tree remain pinned; generation leaves this tracked file dirty.",
+    "bounded_corpus": "Only collate.windows.win1252 row count mismatch (179 to 180); command elapsed64.41108295099991s.",
+    "affected_txid": "Row count43 to47; raw exit1.",
+    "affected_jsonpath": "13 baseline mismatches; first five observed failed to pass. All13 must be enumerated and triaged before a narrow baseline edit.",
+    "negative_controls": "All old-jsonpath/old-splitter/old-cursor and selection mutations had the expected exits. Retained cursor/COPY mutation controls passed and restored source before the required-gate stage.",
+    "full_test_failures": "short/race/full fail only the eight new JSONPath formatting rows.",
+    "vet": "raw1 accepted only27 generated scan.rl unreachable diagnostics.",
+    "unchanged_scope": "No maintained source or thread writes. This failed run is never a completed repair proof."
+  },
+  "additional_fixtures": {
+    "schema": 1,
+    "created_at": "2026-11-26 22:38:19 UTC",
+    "privacy": "PRIVATE gosuda/supersql-alpha only; fixture SQL is intended exclusively for a disposable PostgreSQL 18.4 service and isolated embedded catalogs.",
+    "status": "Frozen proposal and fixture inputs only. No additional job has run; all expected native outcomes below are hypotheses to verify before source changes.",
+    "source": {
+      "maintained_head": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+      "maintained_tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+      "isolated_candidate": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+      "candidate_tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+      "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a"
+    },
+    "existing_proof": {
+      "producer": "f500160c8bdd20b667a4837a7146bece1a90a80c",
+      "run": 45904179367,
+      "job": 140196848573,
+      "status": "New review-control step failed; full prescribed gates still running. This fixture packet does not modify that proof."
+    },
+    "cases": [
+      {
+        "id": "plpgsql-echo",
+        "thread": "PRRT_kwDOUjIs1c68k2Qu",
+        "comment": 4713797865,
+        "sql_lines": [
+          2697,
+          2703
+        ],
+        "expected_output_lines": [
+          3174,
+          3184
+        ],
+        "source_blob": "d413d995d17e0a44867fcc11a060535da7e5335b",
+        "expected_blob": "d8ce39dba3c16b062121b0af397ef7945b542a8a",
+        "frozen_fixture": "plpgsql-echo.sql",
+        "observed_native": null,
+        "native_hypothesis": {
+          "commented": "error; record actual SQLSTATE",
+          "uncommented": "same error state",
+          "valid_two_column": "00000",
+          "dollar_literal": "same rejection as uncommented",
+          "quoted_literal": "same rejection as uncommented",
+          "valid_trailing_comment": "00000",
+          "rejected_trailing_comment": "22012",
+          "quoted_text": "00000; returned text preserves semicolon and dashes",
+          "dollar_text": "00000; returned text preserves semicolon and dashes",
+          "multiline_text": "00000; returned text preserves all newlines and literal comment-like text",
+          "multiline_rejection": "22P02; actual diagnostic must be recorded",
+          "nested_comment": "same strict assignment rejection as uncommented",
+          "repeated_identical_statement": [
+            "42P01",
+            "00000 with row7",
+            "42P01"
+          ]
+        },
+        "matcher_observation": "expectedErrorSet removes semicolon-following comments from the whole expected output but not from statement.text. The original DO block keeps its inner comment in the source needle, so its expected ERROR is not found.",
+        "verification": "Capture actual psql echo and merged diagnostics with -X -q -a on stdin. Preserve raw SQL and output digests. Run the current splitter/matcher against that captured output and assert native error presence for every executed SQL statement; separately exercise the exact vendored original case. Do not normalize comment text inside quoted or dollar-quoted data as a blanket repair.",
+        "counterexamples": [
+          "semicolon plus '--' inside single-quoted data",
+          "semicolon plus '--' inside dollar-quoted data",
+          "multiline literals, both valid and rejected casts",
+          "nested block comments within the echoed DO body",
+          "identical SELECT statements before table creation, while present, and after drop",
+          "line comments after the outer statement terminator"
+        ],
+        "design_constraint": "Freeze real native outputs before choosing a symmetric normalization or a suffix-local matcher. A repair must preserve quoted/dollar-quoted data and statement ordering; source/echo symmetry alone does not demonstrate query identity preservation."
+      },
+      {
+        "id": "aggregates",
+        "thread": "PRRT_kwDOUjIs1c68k2Rf",
+        "comment": 4713797957,
+        "sql_lines": [
+          [
+            200,
+            202
+          ],
+          [
+            952,
+            953
+          ]
+        ],
+        "expected_output_lines": [
+          [
+            707,
+            713
+          ],
+          [
+            2370,
+            2375
+          ]
+        ],
+        "source_blob": "b751783e833f9fdf61a12402ffc92699325f36de",
+        "expected_blob": "cdb4ecf288f902e6ea3930f889e1876ff28376b9",
+        "frozen_fixture": "aggregates.sql",
+        "observed_native": null,
+        "native_hypothesis": {
+          "correlated_fixture_rows": 3,
+          "direct_max": "9999",
+          "correlated_aggregate": {
+            "state": "00000",
+            "rows": [
+              [
+                "9999"
+              ]
+            ]
+          },
+          "filter_fixture_rows": 100,
+          "direct_filtered_sum": "4950",
+          "subquery_filter": {
+            "state": "00000",
+            "rows": [
+              [
+                "4950"
+              ]
+            ]
+          }
+        },
+        "verification": "Run the original query shapes with explicit small populated fixtures in fresh native/embedded sessions, recording SQLSTATE, rows, timing and fixture counts. Do not infer that any failure on an unpopulated or isolated full corpus is an engine semantic regression. If both reduced cases pass, inspect the exact scheduled data/resource context before claiming these pass-to-failed ratchets justified."
+      },
+      {
+        "id": "role-grant-dependency",
+        "thread": "PRRT_kwDOUjIs1c68k2S3",
+        "comment": 4713798099,
+        "sql_lines": [
+          5,
+          29
+        ],
+        "expected_output_lines": [
+          4,
+          28
+        ],
+        "source_blob": "8d74ed7122c249494d677f3acbc8ca97892d6517",
+        "expected_blob": "75a078ada9e15685c7cf76a7f4e7e11de136bc68",
+        "frozen_fixture": "dependency.sql",
+        "observed_native": null,
+        "native_hypothesis": {
+          "first_drop": "2BP01",
+          "role_after_first_drop": 1,
+          "partial_revoke": "00000",
+          "drop_with_trigger": "2BP01",
+          "role_after_second_drop": 1,
+          "final_revoke": "00000",
+          "final_drop": "00000",
+          "role_after_final_drop": 0,
+          "missing_role_control": "42704"
+        },
+        "verification": "Compare the actual native SQLSTATE and role-existence invariants at every step. Capture complete messages too. Observe current runRegressionStatement and expected-error bucket mapping separately, without assuming any error is the required dependency error. Do not change global cascade/expected-error precedence based only on this one case."
+      }
+    ],
+    "budgets": {
+      "new_full_jobs": 0,
+      "production_mutations": 0,
+      "maintained_writes": 0,
+      "baseline_updates": 0
+    },
+    "fixture_sha256": {
+      "plpgsql-echo.sql": "430a97cbd4274c89a90893ac358e2a0d3ea9db09c915f02c6dc518230ea977f2",
+      "aggregates.sql": "d1de1ac29b28426dd322297d852e272b33dd53eb045b551654679625b82ad048",
+      "dependency.sql": "323b1d5a2474afa846793ff136abd2737f2f1108750dd3b6d9808e7e9f0301d5"
+    }
+  }
+}
