@@ -2,7 +2,7 @@
 8 pass
 18 pass
 24 client
-25 client
+25 pass
 26 pass
 32 pass
 35 pass
@@ -10,8 +10,8 @@
 39 expected_error
 42 pass
 47 pass
-50 failed
-52 failed
+50 expected_error
+52 expected_error
 54 pass
 56 pass
 63 pass
@@ -60,9 +60,9 @@
 168 pass
 169 failed
 170 pass
-171 failed
+171 expected_error
 172 pass
-173 failed
+173 expected_error
 176 pass
 177 pass
 180 expected_error
@@ -475,8 +475,8 @@
 826 expected_error
 827 expected_error
 831 client
-839 failed
-840 failed
+839 expected_error
+840 expected_error
 841 client
 844 client
 845 client

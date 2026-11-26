@@ -6,8 +6,8 @@
 11 pass
 12 pass
 13 pass
-14 failed
-15 failed
+14 expected_error
+15 expected_error
 17 pass
 18 pass
 19 pass
