@@ -193,10 +193,73 @@ func TestWALArchiveRepairKeepsSidecarBeforeSync(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	var synced int
+	previousFault := archiveFault
+	archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			synced++
+		}
+		return nil
+	}
+	defer func() { archiveFault = previousFault }()
 	if err := reopened.EnableWALArchive(t.Context(), archive, nil); err != nil {
 		t.Fatalf("retry after publication before directory sync: %v", err)
 	}
+	if synced == 0 {
+		t.Fatal("retry published the repaired WAL without syncing the archive directory")
+	}
 	if err := reopened.Collect(t.Context(), storage.GCRequest{Boundary: 20}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWALArchiveRetryFailsWithoutDirectorySync(t *testing.T) {
+	fixture := openBackendFixture(t)
+	archive := t.TempDir()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	metaName, walName := walMetaName(1), commitName(1)
+	metadata, err := os.ReadFile(filepath.Join(archive, metaName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(archive, walName)); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("test archive directory sync failure")
+	previousFault := archiveFault
+	archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			return injected
+		}
+		return nil
+	}
+	defer func() { archiveFault = previousFault }()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); !errors.Is(err, injected) {
+		t.Fatalf("retry with failing directory sync = %v, want the injected failure", err)
+	}
+	got, err := os.ReadFile(filepath.Join(archive, metaName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, metadata) {
+		t.Fatal("failed retry changed the original archive identity")
+	}
+	var synced int
+	archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			synced++
+		}
+		return nil
+	}
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); err != nil {
+		t.Fatalf("retry after sync recovery: %v", err)
+	}
+	if synced == 0 {
+		t.Fatal("recovery retry published without syncing the archive directory")
 	}
 }
