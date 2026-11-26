@@ -1034,11 +1034,15 @@ const (
 // load-bearing rather than best-effort.
 var archiveFault func(archiveFaultPoint) error
 
+// archiveSyncDir fsyncs one archive directory. It is a variable so tests can
+// simulate a filesystem that fails to confirm durability.
+var archiveSyncDir = syncCommitDirectory
+
 // syncArchiveDirectory fsyncs the archive directory and reports the step to
 // the archive fault hook. Skipping this sync leaves a published segment
 // visible but not durable.
 func syncArchiveDirectory(archiveRoot *os.Root) error {
-	if err := syncCommitDirectory(archiveRoot); err != nil {
+	if err := archiveSyncDir(archiveRoot); err != nil {
 		return err
 	}
 	if archiveFault != nil {

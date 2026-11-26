@@ -263,3 +263,60 @@ func TestWALArchiveRetryFailsWithoutDirectorySync(t *testing.T) {
 		t.Fatal("recovery retry published without syncing the archive directory")
 	}
 }
+
+func TestWALArchiveRetryReportsSyncFailure(t *testing.T) {
+	fixture := openBackendFixture(t)
+	archive := t.TempDir()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	metaName, walName := walMetaName(1), commitName(1)
+	metadata, err := os.ReadFile(filepath.Join(archive, metaName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(archive, walName)); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("test archive directory sync failure")
+	previousSync, previousFault := archiveSyncDir, archiveFault
+	var hooked int
+	archiveSyncDir = func(*os.Root) error { return injected }
+	archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			hooked++
+		}
+		return nil
+	}
+	defer func() { archiveSyncDir, archiveFault = previousSync, previousFault }()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); !errors.Is(err, injected) {
+		t.Fatalf("retry with failing directory sync = %v, want the injected failure", err)
+	}
+	if hooked != 0 {
+		t.Fatalf("fault hook fired %d times despite the failed sync", hooked)
+	}
+	got, err := os.ReadFile(filepath.Join(archive, metaName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, metadata) {
+		t.Fatal("failed retry changed the original archive identity")
+	}
+	archiveSyncDir = previousSync
+	var synced int
+	archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			synced++
+		}
+		return nil
+	}
+	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); err != nil {
+		t.Fatalf("retry after sync recovery: %v", err)
+	}
+	if synced == 0 {
+		t.Fatal("recovery retry published without syncing the archive directory")
+	}
+}
