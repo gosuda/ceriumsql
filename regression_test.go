@@ -913,7 +913,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				if quoted {
 					stmt.kind = regClientCommand
 				}
-				if firstSQLWord(text) == "copy" {
+				if stmt.kind == regSQL && firstSQLWord(text) == "copy" {
 					if regCopyInPattern.MatchString(text) {
 						stmt.kind = regCopyIn
 					} else if regCopyOutPattern.MatchString(text) {

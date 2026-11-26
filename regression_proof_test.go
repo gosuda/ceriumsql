@@ -20,6 +20,28 @@ func TestSplitRegressionBackslashClient(t *testing.T) {
 	}
 }
 
+// TestSplitRegressionCopyBatchClient pins that psql multi-command COPY
+// batches (copyselect.sql: psql handling of COPY in multi-command strings)
+// are client input even though they start with COPY: content sniffing for
+// COPY must not overwrite the psql multi-statement classification.
+func TestSplitRegressionCopyBatchClient(t *testing.T) {
+	for _, src := range []string{
+		"copy (select 1) to stdout\\; select 1/0;\n",
+		"select 0\\; copy test3 from stdin\\; copy test3 from stdin\\; select 1;\n",
+	} {
+		stmts, err := splitRegressionSQL(src)
+		if err != nil {
+			t.Fatalf("split: %v", err)
+		}
+		if len(stmts) != 1 {
+			t.Fatalf("expected 1 statement, got %d: %+v", len(stmts), stmts)
+		}
+		if stmts[0].kind != regClientCommand {
+			t.Fatalf("expected client command, got kind %d text %q", stmts[0].kind, stmts[0].text)
+		}
+	}
+}
+
 // TestDependent25P02Cascade pins the session-aware dependent rule: after one
 // root failure in a session, later statements failing with 25P02 count as
 // dependent, not as their own failures.
