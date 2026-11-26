@@ -78,11 +78,7 @@ func TestDependent25P02Cascade(t *testing.T) {
 	if !dependentCodes[state] {
 		t.Fatalf("dependentCodes[%q] = false, want true: cascade must count as dependent", state)
 	}
-	mapped := outcome
-	broken := true
-	if mapped == regFailed && broken && dependentCodes[state] {
-		mapped = regDependent
-	}
+	mapped := mapCascadeToDependent(outcome, state, true)
 	if mapped != regDependent {
 		t.Fatalf("schedule-mapped outcome = %d, want regDependent (%d)", mapped, regDependent)
 	}

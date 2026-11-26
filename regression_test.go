@@ -253,9 +253,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 				unsupportedLeaks++
 				dump.recordLeak(name, statement, err)
 			}
-			if outcome == regFailed && broken && dependentCodes[state] {
-				outcome = regDependent
-			}
+			outcome = mapCascadeToDependent(outcome, state, broken)
 			counts.add(outcome)
 			observed = append(observed, regressionBucketName(outcome))
 			if outcome == regFailed || outcome == regUnsupported || outcome == regExpectedError {
@@ -377,6 +375,18 @@ func classifyRegressionError(err error, unsupported map[string]bool) regressionO
 		return regUnsupported
 	}
 	return regFailed
+}
+
+// mapCascadeToDependent is the schedule's session-aware dependent rule: after
+// one root failure in a file (broken), a later statement failing with a
+// dependent SQLSTATE counts as dependent, not as its own failure. Both
+// runRegressionSchedule and TestDependent25P02Cascade call it so the proof
+// pins the production mapping instead of repeating it.
+func mapCascadeToDependent(outcome regressionOutcome, state string, broken bool) regressionOutcome {
+	if outcome == regFailed && broken && dependentCodes[state] {
+		return regDependent
+	}
+	return outcome
 }
 
 // regressionBucketName names a final per-statement bucket for the baseline.
