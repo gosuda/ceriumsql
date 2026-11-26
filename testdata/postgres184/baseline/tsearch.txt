@@ -7,7 +7,7 @@
 37 failed
 46 pass
 51 client
-52 client
+52 pass
 54 pass
 58 pass
 59 pass

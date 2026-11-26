@@ -520,15 +520,15 @@
 674 pass
 675 pass
 676 pass
-677 pass
+677 unexpected_success
 678 pass
 679 pass
-680 dependent
+680 expected_error
 681 pass
 689 expected_error
 691 pass
 693 dependent
-695 dependent
+695 expected_error
 696 client
 697 failed
 698 client
@@ -544,7 +544,7 @@
 714 client
 715 pass
 716 unsupported
-717 pass
+717 unexpected_success
 719 pass
 720 failed
 721 pass
@@ -572,7 +572,7 @@
 766 dependent
 768 dependent
 772 dependent
-773 dependent
+773 expected_error
 775 failed
 778 dependent
 780 dependent
@@ -589,7 +589,7 @@
 809 pass
 810 pass
 816 dependent
-817 dependent
+817 expected_error
 819 dependent
 820 dependent
 826 pass

@@ -4,10 +4,10 @@
 18 pass
 23 pass
 28 client
-29 client
-30 client
-31 client
-32 client
+29 pass
+30 pass
+31 pass
+32 pass
 42 client
 43 pass
 44 pass

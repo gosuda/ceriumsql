@@ -72,7 +72,7 @@
 179 pass
 180 pass
 183 pass
-184 dependent
+184 expected_error
 185 pass
 186 pass
 193 pass
@@ -110,7 +110,7 @@
 317 failed
 320 failed
 324 pass
-325 dependent
+325 expected_error
 326 dependent
 329 pass
 330 unexpected_success

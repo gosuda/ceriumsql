@@ -114,8 +114,8 @@
 311 pass
 315 pass
 318 pass
-319 dependent
-320 failed
+319 expected_error
+320 expected_error
 325 pass
 326 unsupported
 327 expected_error

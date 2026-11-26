@@ -12,7 +12,7 @@
 21 expected_error
 22 pass
 23 expected_error
-25 dependent
+25 expected_error
 27 pass
 32 client
 34 pass
@@ -20,9 +20,9 @@
 41 expected_error
 46 expected_error
 47 pass
-49 failed
+49 expected_error
 51 pass
-52 failed
+52 expected_error
 53 pass
 55 pass
 60 pass

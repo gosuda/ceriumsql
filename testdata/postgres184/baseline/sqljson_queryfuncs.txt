@@ -6,7 +6,7 @@
 8 pass
 10 pass
 11 pass
-12 failed
+12 expected_error
 13 pass
 14 pass
 15 pass
@@ -70,7 +70,7 @@
 90 expected_error
 91 pass
 92 pass
-93 failed
+93 expected_error
 94 pass
 95 pass
 96 pass
@@ -82,8 +82,8 @@
 103 expected_error
 104 pass
 105 pass
-106 pass
-109 failed
+106 unexpected_success
+109 expected_error
 111 pass
 123 pass
 124 pass
@@ -145,7 +145,7 @@
 233 expected_error
 234 expected_error
 235 pass
-237 failed
+237 expected_error
 238 pass
 240 pass
 241 pass

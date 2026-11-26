@@ -71,9 +71,9 @@
 160 expected_error
 161 pass
 164 expected_error
-165 failed
+165 pass
 166 dependent
-168 failed
+168 dependent
 171 unsupported
 172 unsupported
 175 expected_error
@@ -126,7 +126,7 @@
 255 dependent
 256 dependent
 257 pass
-258 failed
+258 pass
 259 pass
 260 pass
 261 pass

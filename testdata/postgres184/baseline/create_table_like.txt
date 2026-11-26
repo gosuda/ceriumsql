@@ -81,7 +81,7 @@
 107 dependent
 109 pass
 110 pass
-111 failed
+111 expected_error
 112 pass
 114 failed
 115 pass
@@ -89,7 +89,7 @@
 118 pass
 119 pass
 120 pass
-121 failed
+121 expected_error
 122 pass
 123 pass
 126 pass
@@ -161,7 +161,7 @@
 220 pass
 225 failed
 227 pass
-228 dependent
+228 expected_error
 230 pass
 231 pass
 232 failed
