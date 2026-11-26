@@ -1,0 +1,521 @@
+{
+  "updated_at": "2026-11-26 22:24:01 UTC",
+  "status": "Private native proof in progress; new review-control step failed. No maintained publication.",
+  "scope": "Four new PR15 findings on the external merge, distinct from the historical 3c587356 proof.",
+  "privacy": "PRIVATE repository only; no public mirror, source, metadata, evidence or artifact transfer.",
+  "maintained": {
+    "head": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+    "tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+    "branch": "fix/postgres184-regression-reds",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a"
+  },
+  "probe": {
+    "branch": "ci/supersql-pr15-review-20261126-r23",
+    "workflow": ".github/workflows/supersql-pr15-review-r23.yml",
+    "producer_parent": "8266c11c02e6aab121ab16864ae5cda0468e4903",
+    "source": "c067930d96613cf87ac30d2a431d0706cf36dbe3",
+    "source_tree": "2c5d6e84ffe768690dbe110a4f0d82f3c8a33477",
+    "runner": "depot-ubuntu-24.04-4",
+    "run": null,
+    "job": null,
+    "status": "Full-gate successor files prepared; baseline producer retained.",
+    "parent": "8266c11c02e6aab121ab16864ae5cda0468e4903"
+  },
+  "instructions": {
+    "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
+    "local_executor": "Unavailable; do not retry",
+    "publication": "Additive only, after authentic required source-bound gates and fresh maintained/main refs. No force/amend/merge/auto-merge."
+  },
+  "threads": [
+    "PRRT_kwDOUjIs1c68jxC_",
+    "PRRT_kwDOUjIs1c68jxD2",
+    "PRRT_kwDOUjIs1c68jxFR",
+    "PRRT_kwDOUjIs1c68jxG5"
+  ],
+  "baseline_manifest": {
+    "head": "969c5fed22572686e4d838ae341d237b5783140f",
+    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+    "privacy": "Private repository, private source and private artifacts only.",
+    "status": "Frozen baseline; no production-source edits.",
+    "bounded_pr_corpus": [
+      "alter_generic",
+      "bit",
+      "brin_bloom",
+      "collate.windows.win1252",
+      "compression",
+      "create_am",
+      "date",
+      "dbsize",
+      "hash_func",
+      "inherit",
+      "insert_conflict",
+      "int8",
+      "json",
+      "largeobject",
+      "merge",
+      "misc_sanity",
+      "oid",
+      "partition_aggregate",
+      "portals_p2",
+      "prepare",
+      "regproc",
+      "select_distinct_on",
+      "select_into",
+      "sqljson_jsontable",
+      "test_setup",
+      "tidrangescan",
+      "time",
+      "transactions",
+      "tsdicts"
+    ],
+    "proof_sha256": {
+      ".github/workflows/supersql-pr15-review-r23.yml": "d3534d4a3fd39a26afeea88ac5ee9c9a700c8cb7ee80fbf002bb866e8beb37f7",
+      "ci-tools/supersql-pr15-review-r23/baseline.py": "ef5646bb90b44d6743de4ecca6fa0cb69d8f3fe251a5cb8b307fec11e5aa1d24",
+      "ci-tools/supersql-pr15-review-r23/witness_test.go.txt": "c5ec43e67845a51bcca9baf3b06a92c8f2fcaa64c069b74b962e43eb19cdb266",
+      "ci-tools/supersql-pr15-review-r23/oracle.sql": "ded1bdac199dc552021aefe639af63089d84ac5e14f19d56e1461b1bd94dc864"
+    },
+    "threads": [
+      "PRRT_kwDOUjIs1c68jxC_",
+      "PRRT_kwDOUjIs1c68jxD2",
+      "PRRT_kwDOUjIs1c68jxFR",
+      "PRRT_kwDOUjIs1c68jxG5"
+    ]
+  },
+  "plan": [
+    "Freeze live PostgreSQL18.4 JSONPath timezone/silent and cursor witnesses before production edits.",
+    "Freeze psql gset transaction-boundary failures and 230-of231 glob selection.",
+    "Preserve external feature work and all230 baseline files; restore bounded29-file PR selection with an exact guard; keep manual ordered corpus.",
+    "Repair demonstrated source/test sites only, preserve every required check and perform full native gates plus mutation controls.",
+    "Publish only verified candidate with fresh exact refs, account for all threads, retain private evidence and retire only owned proof workflow."
+  ],
+  "prior_proof": {
+    "source": "3c587356722c56374ccdd20fa3938a9edde21552",
+    "tree": "f8892bc6dc180e6a95b741c5d65194fa5d5ea864",
+    "run": 45867162825,
+    "ordinary_run": 45870008962,
+    "checkpoint_commit": "e241e7862d50b9aa1141135b86c6d702b4d2a0a7",
+    "limitation": "Success applies to previous source only, not current969c5fed."
+  },
+  "ordinary_current": {
+    "run": 45894820366,
+    "source": "969c5fed22572686e4d838ae341d237b5783140f",
+    "coordinator_observation": "Build/short, full and race jobs all fail the same stale cursor expected22012 versus actual55000 assertion. Aggregate fails correctly. Differential, fuzz and govulncheck succeed; no new proof attributed."
+  },
+  "baseline": {
+    "producer": "8266c11c02e6aab121ab16864ae5cda0468e4903",
+    "run": 45901540152,
+    "job": 140188239936,
+    "conclusion": "success",
+    "source": "969c5fed22572686e4d838ae341d237b5783140f",
+    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "artifact": 15156601027,
+    "artifact_sha256": "889abc7c70a37252164b642b738ae8687c12491bcf3cd553686c5296ea2d9f76",
+    "artifact_verification": "API digest and upload log match; archive not downloaded by connector",
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "go-cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0031820840000023054
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.001425502000000023
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_review_oracle"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "create-native-oracle-database",
+        "raw_exit": 0,
+        "seconds": 0.060419263
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b",
+          "psql",
+          "-X",
+          "-U",
+          "postgres",
+          "-d",
+          "pr15_review_oracle",
+          "-At",
+          "-v",
+          "ON_ERROR_STOP=1"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "13e9f7db88052ab67cdcc7ace29665a195e4a69b66e44991c19519416c692548",
+        "name": "postgres-18.4-psql-oracle",
+        "raw_exit": 0,
+        "seconds": 0.04592032400000079
+      },
+      {
+        "accepted": true,
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_review_witness_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "format-frozen-witness",
+        "raw_exit": 0,
+        "seconds": 0.0019825430000004474
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-c",
+          "-o",
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "9a5929929c10821f60122813de3f19c314eaae0f6f0427c9339c74c90dd9a07c",
+        "name": "compile-frozen-witnesses",
+        "raw_exit": 0,
+        "seconds": 28.372889136999998
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewJSONPathTimezoneDifferential$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "9e30437e1f76f32b0f7786ca8d1b06c40fca1ac3ab0b134b338b5d1ac4e240b8",
+        "name": "jsonpath-current-versus-postgres",
+        "raw_exit": 1,
+        "seconds": 0.27877162600000105
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewCursorOracle$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "c1229a4504ff407ad72068b8ad20d107719dd24712bed7c4044315ab9a692fdd",
+        "name": "cursor-current-versus-postgres",
+        "raw_exit": 0,
+        "seconds": 0.2374569589999993
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewSplitterKeepsStatementsAfterPsql$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "2d906991dff0387bdf3a480c5a2d51d820a7d92cba72dd30b8461b9aad483e11",
+        "name": "splitter-standalone-transaction-boundary",
+        "raw_exit": 1,
+        "seconds": 0.003705235999994727
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestCursorEvaluatesRowErrors$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "74c80424329c5296430cf7f03c49dd84069c820ea9a0faaea40f602924e2cdb6",
+        "name": "existing-stale-cursor-proof",
+        "raw_exit": 1,
+        "seconds": 0.20778483500000533
+      }
+    ],
+    "differential_records": 40,
+    "jsonpath_cases": 24,
+    "cursor_records": 16,
+    "source_restored": true,
+    "tooling": "Historical baseline used python3/unannotated helpers; kept unchanged at its immutable producer. New candidate driver uses pinned uv/Python and annotated helpers."
+  },
+  "candidate": {
+    "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+    "tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+    "branch": "ci/supersql-pr15-review-candidate-20261126-r23",
+    "chain": [
+      "969c5fed22572686e4d838ae341d237b5783140f",
+      "1dcc89986a279c1798512067d7885870751b8994",
+      "c067930d96613cf87ac30d2a431d0706cf36dbe3",
+      "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad"
+    ],
+    "changed_paths": [
+      ".github/workflows/ci.yml",
+      "cursor_proof_test.go",
+      "internal/query/builtin/jsonpath_execute.go",
+      "jsonpath_timezone_test.go",
+      "regression_psql_boundary_test.go",
+      "regression_test.go",
+      "testdata/postgres184/pr_baselines.txt"
+    ],
+    "baseline_blobs_preserved": 231,
+    "selection_count": 29,
+    "manifest_sha256": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
+    "status": "Unverified isolated candidate; maintained PR15 unchanged.",
+    "parents": [
+      "92eb9243224c58ea37b28372b71f30a82dfe7843",
+      "c067930d96613cf87ac30d2a431d0706cf36dbe3"
+    ],
+    "external_drift": {
+      "from": "969c5fed22572686e4d838ae341d237b5783140f",
+      "to": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+      "tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+      "baseline_paths": [
+        "testdata/postgres184/baseline/aggregates.txt",
+        "testdata/postgres184/baseline/alter_table.txt",
+        "testdata/postgres184/baseline/arrays.txt",
+        "testdata/postgres184/baseline/dependency.txt",
+        "testdata/postgres184/baseline/macaddr.txt",
+        "testdata/postgres184/baseline/plpgsql.txt",
+        "testdata/postgres184/baseline/portals.txt",
+        "testdata/postgres184/baseline/rowsecurity.txt"
+      ],
+      "preservation": "All 231 baseline bytes are preserved. Historical baseline proof observed 230 files at 969c5fed."
+    }
+  },
+  "current_limitations": [
+    "Full candidate gates have not completed; no maintained source or review thread has been updated.",
+    "The historical 969c5fed baseline observed 230 files; the new external 92eb9243 adds dependency.txt for 231. All external baseline bytes are preserved in the candidate.",
+    "The 29-file PR command remains fixed. The manual ordered exhaustive corpus remains available and is not covered by the bounded PR proof.",
+    "Only the two additional affected manual corpora txid/jsonb_jsonpath are added to this repair proof; no baseline update flag is used.",
+    "The completed baseline used python3 with unannotated helpers; that frozen historical result remains unchanged. The candidate driver uses pinned uv 0.13.9, Python 3.15 and annotated helpers."
+  ],
+  "proof": {
+    "producer": "f500160c8bdd20b667a4837a7146bece1a90a80c",
+    "producer_tree": "082a5505e34e6e280f2324fcac534d587db83095",
+    "run": 45904179367,
+    "job": 140196848573,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45904179367",
+    "runner": "depot-ubuntu-24.04-4",
+    "workflow": ".github/workflows/supersql-pr15-review-r23.yml",
+    "manifest": "ci-tools/supersql-pr15-review-r23/manifest.json",
+    "source_identity": "passed",
+    "preserved_baseline_identity": "231 passed",
+    "native_review_controls": "failed; decoded job log not yet available",
+    "retained_cursor_copy_controls": "passed",
+    "workflow_validator_install": "passed",
+    "full_required_gates": "in progress",
+    "expected_required_decisions_when_complete": 39,
+    "artifact": null,
+    "job_snapshot": [
+      {
+        "id": 140196848573,
+        "status": "in_progress",
+        "conclusion": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-26T22:20:51Z",
+            "completed_at": "2026-11-26T22:20:52Z"
+          },
+          {
+            "name": "Initialize containers",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-26T22:20:52Z",
+            "completed_at": "2026-11-26T22:21:01Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-26T22:21:01Z",
+            "completed_at": "2026-11-26T22:21:02Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-26T22:21:02Z",
+            "completed_at": "2026-11-26T22:21:03Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-26T22:21:03Z",
+            "completed_at": "2026-11-26T22:21:07Z"
+          },
+          {
+            "name": "Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-11-26T22:21:07Z",
+            "completed_at": "2026-11-26T22:21:07Z"
+          },
+          {
+            "name": "Verify exact source and every preserved baseline",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-11-26T22:21:07Z",
+            "completed_at": "2026-11-26T22:21:14Z"
+          },
+          {
+            "name": "Native review witnesses and causal controls",
+            "status": "completed",
+            "conclusion": "failure",
+            "number": 8,
+            "started_at": "2026-11-26T22:21:14Z",
+            "completed_at": "2026-11-26T22:22:01Z"
+          },
+          {
+            "name": "Retained cursor and COPY causal controls",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-26T22:22:01Z",
+            "completed_at": "2026-11-26T22:22:11Z"
+          },
+          {
+            "name": "Install required workflow validator",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-11-26T22:22:11Z",
+            "completed_at": "2026-11-26T22:22:13Z"
+          },
+          {
+            "name": "Run every prescribed gate and actual bounded CI command",
+            "status": "in_progress",
+            "conclusion": null,
+            "number": 11,
+            "started_at": "2026-11-26T22:22:13Z",
+            "completed_at": null
+          },
+          {
+            "name": "Confirm unchanged exact source after all controls",
+            "status": "pending",
+            "conclusion": null,
+            "number": 12,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "status": "pending",
+            "conclusion": null,
+            "number": 13,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Post Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+            "status": "pending",
+            "conclusion": null,
+            "number": 22,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "pending",
+            "conclusion": null,
+            "number": 23,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "pending",
+            "conclusion": null,
+            "number": 24,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "pending",
+            "conclusion": null,
+            "number": 25,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Stop containers",
+            "status": "pending",
+            "conclusion": null,
+            "number": 26,
+            "started_at": null,
+            "completed_at": null
+          }
+        ]
+      }
+    ]
+  },
+  "tree_preservation": {
+    "from": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+    "to": "8412df9bad7adf02d22c215a73b2f9660a885431",
+    "changed": [
+      ".github/workflows/ci.yml",
+      "cursor_proof_test.go",
+      "internal/query/builtin/jsonpath_execute.go",
+      "jsonpath_timezone_test.go",
+      "regression_psql_boundary_test.go",
+      "regression_test.go",
+      "testdata/postgres184/pr_baselines.txt"
+    ],
+    "preserved_baselines": 231,
+    "unchanged_other_blob_count": 3402
+  },
+  "next_actions": [
+    "Wait for terminal native job result and fetch its complete decoded log plus artifact metadata.",
+    "Record every actual command exit and distinguish expected mutation failures from unexpected failures; inspect the failed review-control step before source publication.",
+    "Triage any txid/jsonb_jsonpath saved-outcome differences against the existing ratchet policy and native witnesses; never wholesale refresh baselines.",
+    "Require all mandatory source gates and every causal control to pass on an exact final candidate; preserve the honest failed initial run.",
+    "Before maintained publication, reread raw maintained head and actual main. Expected values remain 92eb9243224c58ea37b28372b71f30a82dfe7843 and 0a73924fee87b744c9a25da84b1ee170d16ee18a.",
+    "Update maintained source additively only after current-source proof succeeds; then update private PR evidence, resolve only evidenced findings, monitor ordinary CI and retire the owned temporary workflow additively."
+  ],
+  "ownership": "This worker owns PR15; root may monitor during yielded slot. Do not edit other paused scopes.",
+  "handoff_path": "ci-tools/supersql-pr15-review-r23-handoff.json",
+  "trigger_note": "This handoff file is outside the proof workflow paths. Normal CI push is main-only; manual exhaustive workflow is workflow_dispatch-only."
+}
