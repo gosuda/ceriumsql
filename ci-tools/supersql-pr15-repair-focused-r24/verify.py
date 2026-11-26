@@ -155,23 +155,24 @@ try:
         observations["expected_error_map"] = {"old_count": len(old_map), "candidate_count": len(new_map), "changes": changes, "removed": removed}
         write_json(output / "expected-map-changes.json", observations["expected_error_map"])
         print("EXPECTED_ERROR_MAP_CHANGES " + json.dumps(observations["expected_error_map"], sort_keys=True), flush=True)
-    permanent = "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$"
+    permanent = "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|RegressionEchoKeepsEncodingBytes|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$"
     test(candidate, "candidate-permanent-regressions", permanent)
     run("candidate-role-binder-control", ["go", "test", "-count=1", "./internal/query/bind", "-run", "^TestHasObjectPrivilegeAndGrantOption$"], candidate)
     container = os.environ["PG_ORACLE_CONTAINER"]
     run("create-echo-database", ["docker", "exec", container, "createdb", "-U", "postgres", "pr15_repair_echo"], workspace)
-    native_echo = run("native-echo", ["docker", "exec", "-i", container, "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_repair_echo 2>&1"], workspace, stdin=(fixtures / "plpgsql-echo.sql").read_text(), required=("PL_COMMENT 42804", "PL_REPEAT_MISSING_AFTER 42P01"))
+    native_echo = run("native-echo-output", ["docker", "exec", "-i", container, "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_repair_echo 2>&1"], workspace, stdin=(fixtures / "plpgsql-echo.sql").read_text(), required=("PL_COMMENT 42804", "PL_REPEAT_MISSING_AFTER 42P01"))
     assert sha(native_echo.stdout.encode()) == string(manifest["ordered_echo_sha256"])
     run("create-candidate-oracle", ["docker", "exec", container, "createdb", "-U", "postgres", "pr15_repair_candidate"], workspace)
     updates = {
         "SUPERSQL_PG184_DSN": "postgres://postgres:pw@localhost:5432/pr15_repair_candidate?sslmode=disable&default_query_exec_mode=simple_protocol",
         "PR15_FOCUSED_FIXTURES": str(fixtures),
         "PR15_FORMAT_CASES": str(proof / "formats.json"),
-        "PR15_ECHO_OUTPUT": str(output / "native-echo.log"),
+        "PR15_ECHO_OUTPUT": str(output / "native-echo-output.log"),
+        "PR15_AFFECTED_JSONPATH": str(proof / "affected-jsonpath.json"),
     }
     native_records: list[dict[str, object]] = []
     echo_records: list[dict[str, object]] = []
-    for suite, name, count in (("temporal", "TestPR15FocusedTemporalFormats", 256), ("lifecycle", "TestPR15FocusedRoleDependency", 27), ("echo", "TestPR15FocusedEchoClassification", 15), ("cursor", "TestPR15FocusedCursorAbort", 24)):
+    for suite, name, count in (("temporal", "TestPR15FocusedTemporalFormats", 256), ("lifecycle", "TestPR15FocusedRoleDependency", 27), ("echo", "TestPR15FocusedEchoClassification", 15), ("cursor", "TestPR15FocusedCursorAbort", 24), ("affected-jsonpath", "TestPR15AffectedJSONPathRows", 13)):
         result = test(candidate, "native-" + suite, "^" + name + "$", updates=updates, required=("PR15_FOCUSED_SUITE " + suite + " count=" + str(count) + " native_violations=0 mismatches=0",))
         native_records.extend(parse_records(result.stdout, "PR15_FOCUSED_RECORD "))
         echo_records.extend(parse_records(result.stdout, "PR15_ECHO_RECORD "))

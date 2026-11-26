@@ -296,3 +296,35 @@ func TestPR15ExpectedErrorMaps(t *testing.T) {
 	if err := os.WriteFile(os.Getenv("PR15_EXPECTED_MAP"), raw, 0600); err != nil { t.Fatal(err) }
 	t.Logf("EXPECTED_MAP_COMPLETE files=%d statements=%d sha256=%x", len(files), len(entries), sha256.Sum256(raw))
 }
+
+func TestPR15AffectedJSONPathRows(t *testing.T) {
+	native, embedded := pr15FocusedConnections(t)
+	var fixtures []struct {
+		Line int `json:"line"`
+		Zone string `json:"zone"`
+		SQL string `json:"sql"`
+		Rows int `json:"rows"`
+	}
+	raw, err := os.ReadFile(os.Getenv("PR15_AFFECTED_JSONPATH"))
+	if err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(raw, &fixtures); err != nil { t.Fatal(err) }
+	if len(fixtures) != 13 { t.Fatalf("affected row fixtures=%d", len(fixtures)) }
+	nativeViolations, mismatches := 0, 0
+	for _, fixture := range fixtures {
+		for _, setting := range []string{"SET TimeZone = '" + fixture.Zone + "'", "SET DateStyle = 'ISO, MDY'"} {
+			reference, actual := pr15FocusedObserve(t, fmt.Sprintf("affected-setting/%d", fixture.Line), setting, false, native, embedded)
+			if reference.state != "" { nativeViolations++; t.Errorf("native setting: %s", reference.summary()) }
+			if reason := compareDiffOutcome(reference, actual, true); reason != "" { mismatches++; t.Errorf("setting mismatch: %s", reason) }
+		}
+		reference, actual := pr15FocusedObserve(t, fmt.Sprintf("affected-jsonpath/%d", fixture.Line), fixture.SQL, true, native, embedded)
+		if reference.state != "" || len(reference.rows) != fixture.Rows {
+			nativeViolations++
+			t.Errorf("native affected line%d rows=%v state=%s want%d rows", fixture.Line, reference.rows, reference.state, fixture.Rows)
+		}
+		if reason := compareDiffOutcome(reference, actual, true); reason != "" {
+			mismatches++
+			t.Errorf("affected line%d: %s native=%s embedded=%s", fixture.Line, reason, reference.summary(), actual.summary())
+		}
+	}
+	t.Logf("PR15_FOCUSED_SUITE affected-jsonpath count=%d native_violations=%d mismatches=%d", len(fixtures), nativeViolations, mismatches)
+}

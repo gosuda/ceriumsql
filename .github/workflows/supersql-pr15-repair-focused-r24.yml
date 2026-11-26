@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a0e745ec41922fb59aea75d35a67065bdef7b92c
+          ref: a20b60710afbed68d904b1167eb55b7faaa704a8
           path: candidate
           fetch-depth: 0
           persist-credentials: false
@@ -69,8 +69,8 @@ jobs:
         run: |
           test "$(git -C baseline rev-parse HEAD)" = 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
           test "$(git -C baseline rev-parse HEAD^{tree})" = 7f46e4576b3a818405d94de5a8f3dd637b10317a
-          test "$(git -C candidate rev-parse HEAD)" = a0e745ec41922fb59aea75d35a67065bdef7b92c
-          test "$(git -C candidate rev-parse HEAD^{tree})" = 592c0fb3afdc286bb615b5652622b6ba4a3b1f33
+          test "$(git -C candidate rev-parse HEAD)" = a20b60710afbed68d904b1167eb55b7faaa704a8
+          test "$(git -C candidate rev-parse HEAD^{tree})" = 9cb8a8c70f399ac80ccbb50fbea54aced077b644
           git -C baseline diff --exit-code
           git -C candidate diff --exit-code
           test -z "$(git -C baseline status --porcelain)"

@@ -11,32 +11,34 @@
     },
     {
       "name": "candidate",
-      "head": "a0e745ec41922fb59aea75d35a67065bdef7b92c",
-      "tree": "592c0fb3afdc286bb615b5652622b6ba4a3b1f33"
+      "head": "a20b60710afbed68d904b1167eb55b7faaa704a8",
+      "tree": "9cb8a8c70f399ac80ccbb50fbea54aced077b644"
     }
   ],
   "candidate_sha256": {
-    "internal/query/builtin/jsonpath_execute.go": "0f7a9f18fc23028164d34384feeff1569e28989aaffd1e9a100b84c1a49a4daa",
-    "regression_test.go": "cd58e30f76ac3648fe061a9e1dc39db8284bff2b08d1f671f24f24b3a63a8313",
-    "cursor_proof_test.go": "1e428827eb5e7e72cdde027f5e5ce486b7c26c83d36b9a9cb4ffe7fb0f165281",
-    "jsonpath_timezone_test.go": "30563fa2c4b3212254001bb093792675abb4fccf9e186912fe1a97d2d26aa9c7",
-    "regression_psql_boundary_test.go": "e275c3cfa2d71f9081ba3099991b5101155ad24e859726b381d5d990cb5c7cac",
-    "testdata/postgres184/pr_baselines.txt": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
-    ".github/workflows/ci.yml": "1d4346e2af686b291f35e7552231749137893e7af554e83fdac67a8fa14fb929",
-    "internal/query/builtin/jsonb_build_typed.go": "013e2abb7e4c3a48debf6ba305289133330393f0288163481e7d512c9f2cf26a",
-    "internal/query/builtin/json_datetime_output.go": "1dabba4021cf04a77f366316627f8643389b2ad1b5666e83ba9dcc1fa788fba0",
+    ".github/workflows/ci.yml": "2e2e37b9542e233cd6356505fc0791fe99b308c65bc88cb9b0174b789f23c070",
     "ci_regression_fix_test.go": "325d7d33d54f5d3cc1cc5fcd0303ca3b82165798871d3263914f829872d933ec",
-    "internal/query/bind/rls_ddl.go": "83b84087ac6b8c9d9bd75ca5bd761405893c1068b017eb6c857265cd1c63b789",
-    "internal/query/bind/role_grant_dependencies.go": "7ac36382bad768ef63cbe7447481fad169fc4c33a3e79252416b7b1867519367",
-    "internal/query/session/object_ddl.go": "31565894c908ed933142723344dc64c6246b64de14f4ad8748fc3b6ba7a43280",
+    "cursor_proof_test.go": "1e428827eb5e7e72cdde027f5e5ce486b7c26c83d36b9a9cb4ffe7fb0f165281",
+    "docs/reference/sql-compatibility.md": "9a220adadfa2f3bc1b26fc93712e735af7974fe95f23ee6197ed45a12924e09d",
+    "docs/reference/sqlstates.md": "9a628f0e487d9c5d6c046a19598d6349d475a8281640800ab15ff72b4fcf4a19",
     "internal/model/descriptor.go": "b0122ee5713bd49e3dd6dd945396f61337bb4e511006cb40f78d73a61359b590",
     "internal/query/bind/grant_ddl.go": "177291c75b40c0a3999eb501d3c9d627b1d057af8ab09f81251ba8641bffa4c4",
-    "testdata/postgres184/review/temporal.json": "60c5740f1f8cfb9a9b3ac01d6b396653549d18b2281a8888f6f809f1a6351d7a",
-    "testdata/postgres184/review/echo-cases.json": "190695ec5ccd27cb60d513dd6441f6829e5e1e10a8466c20cff00d52fa4a7510",
+    "internal/query/bind/rls_ddl.go": "83b84087ac6b8c9d9bd75ca5bd761405893c1068b017eb6c857265cd1c63b789",
+    "internal/query/bind/role_grant_dependencies.go": "7ac36382bad768ef63cbe7447481fad169fc4c33a3e79252416b7b1867519367",
+    "internal/query/builtin/json_datetime_output.go": "1dabba4021cf04a77f366316627f8643389b2ad1b5666e83ba9dcc1fa788fba0",
+    "internal/query/builtin/jsonb_build_typed.go": "013e2abb7e4c3a48debf6ba305289133330393f0288163481e7d512c9f2cf26a",
+    "internal/query/builtin/jsonpath_execute.go": "0f7a9f18fc23028164d34384feeff1569e28989aaffd1e9a100b84c1a49a4daa",
+    "internal/query/session/object_ddl.go": "31565894c908ed933142723344dc64c6246b64de14f4ad8748fc3b6ba7a43280",
+    "jsonpath_temporal_output_test.go": "835130ac99e24d6f4db8c924e08ac40f3b3cae36ce023b766464ffc2bdc2729c",
+    "jsonpath_timezone_test.go": "f4b0a66a9153e87fec0e81fbe712b7b567bbf8634a402e4c69d981250ad2d757",
+    "regression_echo_test.go": "88d748971531f889df486bb603f4a00dc4beda10b668ecbf9e85e5a9beef0382",
+    "regression_psql_boundary_test.go": "e275c3cfa2d71f9081ba3099991b5101155ad24e859726b381d5d990cb5c7cac",
+    "regression_test.go": "4bb22b92816bf395a589fc53783924ab67199d90e6a0d810e2ce53ac3bc250a3",
+    "role_grant_lifecycle_test.go": "4f20cac36d7d089168cbc2b18815bec813df301a61765f0c3679577334c68d4f",
+    "testdata/postgres184/pr_baselines.txt": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
+    "testdata/postgres184/review/echo-cases.json": "a15d842c51ae1227fb517e018ceaadf90292df8076951a42594117b67e77dd55",
     "testdata/postgres184/review/expected/echo.out": "8d30a95df38ba5eafab20d1f88dfc883c24ed9ea06a3c2f4583ec3efed695aca",
-    "jsonpath_temporal_output_test.go": "e355a1b05499cae8a102ff25d89d4ea7d77526f58c1679cc76c8c13f65a8672a",
-    "regression_echo_test.go": "b0d6a60d41dbf0526d3a11bf94e6cf42e865b4b7315cf7c6e525895da730585f",
-    "role_grant_lifecycle_test.go": "65325e5115aff8ddd696d27215f04c2eefea0dd8f177fccd69af6b22afdfb208"
+    "testdata/postgres184/review/temporal.json": "60c5740f1f8cfb9a9b3ac01d6b396653549d18b2281a8888f6f809f1a6351d7a"
   },
   "baseline_sha256": {
     "testdata/postgres184/baseline/advisory_lock.txt": "1d0b045a137e7e94cb6c031d4918a9d0728ec8ef8e9de141bf0202be53ca4429",
@@ -317,13 +319,14 @@
     "sha256": "025947534effa035ee52e027018047395ac29fa8347e773229aca79f8ebaf733"
   },
   "proof_sha256": {
-    ".github/workflows/supersql-pr15-repair-focused-r24.yml": "98a8c9b3719341960a1bc230949d5b8513393394abdfa7044cb12ea3e966d868",
-    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "e419ef3f6f24bc72c29e172840558a0526d0c5813115d764d2379d0dee255503",
-    "ci-tools/supersql-pr15-repair-focused-r24/observe_test.go.txt": "283b9829ac8e914f9af620ad24324982151adbf5eb1097543648d52a455d45df",
+    ".github/workflows/supersql-pr15-repair-focused-r24.yml": "502fe48a7c9e2750e965ce54b402a3b80f00357c1e59f321513cbda5a739e857",
+    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "0be8fdfad2b4043b204dc234017e605986b3a84dc1fb27ae956c791e8831e9f0",
+    "ci-tools/supersql-pr15-repair-focused-r24/observe_test.go.txt": "9980725b2eeae126a3ccee179a7349244ed384eea40a358442cc2742a5d1e9b6",
     "ci-tools/supersql-pr15-repair-focused-r24/formats.json": "84bd2109b6d1a64870d440fc9dd19fc23a42dc2cdbf7e69f25b351d2a2c04a8d",
     "ci-tools/supersql-pr15-review-r23-extra/plpgsql-echo.sql": "430a97cbd4274c89a90893ac358e2a0d3ea9db09c915f02c6dc518230ea977f2",
     "ci-tools/supersql-pr15-review-r23-extra/dependency.sql": "323b1d5a2474afa846793ff136abd2737f2f1108750dd3b6d9808e7e9f0301d5",
-    "ci-tools/supersql-pr15-review-r23-extra/dependency-trigger-only.sql": "7a1483a066569b6ba468d16d324b1f90e8915e7f3218881497679884a67ae2b8"
+    "ci-tools/supersql-pr15-review-r23-extra/dependency-trigger-only.sql": "7a1483a066569b6ba468d16d324b1f90e8915e7f3218881497679884a67ae2b8",
+    "ci-tools/supersql-pr15-repair-focused-r24/affected-jsonpath.json": "4e508ae70cd984be103eebc3e32da5ef75c2c640c2562e935a4ac5b1424b2fa9"
   },
   "previous_preparation": {
     "producer": "3d53dfb7f641e2030e21c80dd718d03046467a77",
@@ -333,5 +336,119 @@
     "artifact": 15161145057,
     "sha256": "a01290afcbafc1dced853bd6011efc4f6202f86dfcdc2a95387be548e94537af",
     "correction": "Permit prescribed docgen output docs/reference/sqlstates.md as well as sql-compatibility.md. Source and test contracts unchanged."
+  },
+  "previous_failed_candidate": {
+    "producer": "f7443a3df1c980a04fcc22fbe98ba8e32ae8ec39",
+    "run": 45912037792,
+    "job": 140222442503,
+    "artifact": 15161210237,
+    "artifact_sha256": "3de352cd5c2a5f03711ce1dbf495963d3b6cf10f2b8b0abc29fd3cd865bc68ce",
+    "conclusion": "failure",
+    "prepared_tree": "3735f95029b10615080e51920a6f37d31d904fc5",
+    "all_native_primary_suites_passed": true,
+    "failed_decisions": [
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^TestPR15ExpectedErrorMaps$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "348ff1caa6c5998226f7fb47b0a767faea28ce06368cdbbd3e90caf2afb0c3f7",
+        "name": "candidate-expected-map",
+        "raw_exit": 1,
+        "seconds": 9.257308789000007
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "f3ef64ec45e560fd7f72e808bac1a112d6f0b0cdcf356b99ee666a7d9d7d81b4",
+        "name": "candidate-permanent-regressions",
+        "raw_exit": 1,
+        "seconds": 1.475577443000006
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "496caf6002c57e254cbf31e7743627c06bc19050637216de98f068873dba089c",
+        "name": "candidate-focused-race",
+        "raw_exit": 1,
+        "seconds": 56.611585670999986
+      },
+      {
+        "accepted": false,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=15m",
+          "-run",
+          "^TestPostgres18OfficialRegression$",
+          "-v",
+          ".",
+          "-args",
+          "-update"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "23180e0fd83cd4d3e853c858b89d50f01d79508712ef223a9686f157b182adf1",
+        "name": "candidate-scoped-corpus-observation",
+        "raw_exit": 1,
+        "seconds": 0.8276553560000082
+      }
+    ],
+    "limitations": [
+      "Native matching is not full gate success.",
+      "Regexp matcher rejected actual non-UTF8 corpus bytes.",
+      "Derived temporal ID parsing and selected-only echo context failed; frozen native expectations retained.",
+      "Only txid completed scoped observation before matcher failure; all original source and231baselines restored.",
+      "The v2 native echo output filename was reused by the Go classification log; the original ordered transcript remains digest-verifiable in full decoded stdout and candidate expected/echo.out. v3 gives those two logs distinct names."
+    ],
+    "decoded_log_sha256": "eed91c4434182e339fe140471d7167e932061aafe4ee7f54da478a0a1b5c85bf"
+  },
+  "affected_jsonpath": {
+    "source_sql_blob": "3e8929a5269bc9508865bbc753867562073b8911",
+    "source_expected_blob": "4bcd4e91a2991426143891eda2ae9236d6610b48",
+    "lines": [
+      606,
+      742,
+      765,
+      991,
+      994,
+      997,
+      1045,
+      1048,
+      1051,
+      1066,
+      1069,
+      1072,
+      1075
+    ],
+    "scope": "Exact13 queries responsible for previous failed-to-pass corpus deltas; authenticate full native rows under explicit original session-zone contexts."
   }
 }

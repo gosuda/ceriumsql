@@ -1,0 +1,93 @@
+{
+  "producer": "f7443a3df1c980a04fcc22fbe98ba8e32ae8ec39",
+  "run": 45912037792,
+  "job": 140222442503,
+  "artifact": 15161210237,
+  "artifact_sha256": "3de352cd5c2a5f03711ce1dbf495963d3b6cf10f2b8b0abc29fd3cd865bc68ce",
+  "conclusion": "failure",
+  "prepared_tree": "3735f95029b10615080e51920a6f37d31d904fc5",
+  "all_native_primary_suites_passed": true,
+  "failed_decisions": [
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^TestPR15ExpectedErrorMaps$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "348ff1caa6c5998226f7fb47b0a767faea28ce06368cdbbd3e90caf2afb0c3f7",
+      "name": "candidate-expected-map",
+      "raw_exit": 1,
+      "seconds": 9.257308789000007
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "f3ef64ec45e560fd7f72e808bac1a112d6f0b0cdcf356b99ee666a7d9d7d81b4",
+      "name": "candidate-permanent-regressions",
+      "raw_exit": 1,
+      "seconds": 1.475577443000006
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "496caf6002c57e254cbf31e7743627c06bc19050637216de98f068873dba089c",
+      "name": "candidate-focused-race",
+      "raw_exit": 1,
+      "seconds": 56.611585670999986
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=15m",
+        "-run",
+        "^TestPostgres18OfficialRegression$",
+        "-v",
+        ".",
+        "-args",
+        "-update"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "23180e0fd83cd4d3e853c858b89d50f01d79508712ef223a9686f157b182adf1",
+      "name": "candidate-scoped-corpus-observation",
+      "raw_exit": 1,
+      "seconds": 0.8276553560000082
+    }
+  ],
+  "limitations": [
+    "Native matching is not full gate success.",
+    "Regexp matcher rejected actual non-UTF8 corpus bytes.",
+    "Derived temporal ID parsing and selected-only echo context failed; frozen native expectations retained.",
+    "Only txid completed scoped observation before matcher failure; all original source and231baselines restored."
+  ],
+  "decoded_log_sha256": "eed91c4434182e339fe140471d7167e932061aafe4ee7f54da478a0a1b5c85bf"
+}
