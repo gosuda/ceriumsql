@@ -142,6 +142,33 @@ func TestPhase7MaintenanceBootstrapTransientClassification(t *testing.T) {
 	}
 }
 
+func TestPhase7AutoAnalyzeBenignContention(t *testing.T) {
+	wounded := errors.Join(
+		&model.Error{Code: "40001", Message: "transaction wounded by an older lock waiter"},
+		&model.Error{Code: "40001", Message: "transaction wounded by an older lock waiter"},
+	)
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "joined 40001 wound-wait", err: wounded, want: true},
+		{name: "40P01 deadlock", err: locks.ErrDeadlockDetected, want: true},
+		{name: "55P03 lock timeout", err: txn.ErrLockTimeout, want: true},
+		{name: "53300 capacity", err: txn.ErrManagerCapacity, want: true},
+		{name: "snapshot pinned stays propagated", err: storage.ErrSnapshotPinned, want: false},
+		{name: "deadline exceeded stays propagated", err: context.DeadlineExceeded, want: false},
+		{name: "corrupt storage not benign", err: storage.ErrCorruptStorage, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := autoAnalyzeBenignContention(tc.err); got != tc.want {
+				t.Fatalf("autoAnalyzeBenignContention(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestPhase7MaintenanceBootstrapConcurrentOpenQueriesAndCursors(t *testing.T) {
 	ctx := t.Context()
 	catalog, err := Open(ctx, OpenOptions{
