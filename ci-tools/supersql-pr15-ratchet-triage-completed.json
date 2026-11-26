@@ -1,0 +1,260 @@
+{
+  "completed_run": 45858507873,
+  "job": 140043074861,
+  "producer": "4aa986cfddbe9dc026d7b4a6e83e47488e46067b",
+  "conclusion": "success",
+  "artifact": {
+    "id": 15137595879,
+    "sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f"
+  },
+  "manifest": {
+    "repository": "gosuda/supersql-alpha",
+    "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+    "main_tree": "f9ac0b4383461d2fc6c42c9557ef43bb12543769",
+    "candidate": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+    "candidate_tree": "130723db262788b2cbcbc50ff95690ae432871af",
+    "maintained_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "failed_run": 45854264211,
+    "failed_job": 140028396424,
+    "failed_artifact": 15135359438,
+    "failed_artifact_sha256": "163dfd7c0d33d22d62b2117e237627bba7a5143093808617b6603afaaff3c83c",
+    "expected_mismatches": [
+      {
+        "line": 185,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 186,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 190,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 194,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 198,
+        "before": "expected_error",
+        "after": "unexpected_success"
+      }
+    ]
+  },
+  "results": [
+    {
+      "name": "create-owned-oracle",
+      "command": [
+        "docker",
+        "exec",
+        "92c08b5fc8b31f838147ce22dc5352b7125da96439f63ae85e2f452244e89763",
+        "createdb",
+        "-U",
+        "postgres",
+        "operator_ratchet"
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 0.05123586099999855,
+      "finished_at": "2026-11-26T16:25:06.060325+00:00",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "postgres184-owner-oracle",
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "92c08b5fc8b31f838147ce22dc5352b7125da96439f63ae85e2f452244e89763",
+        "psql",
+        "-X",
+        "-U",
+        "postgres",
+        "-d",
+        "operator_ratchet",
+        "-At"
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 0.03887073299999955,
+      "finished_at": "2026-11-26T16:25:06.099463+00:00",
+      "log_sha256": "b6969e1073ac3cabdab34d55be6bab2dc41fbdcc93e1c3521901eb6127d25268"
+    },
+    {
+      "name": "main-gofmt",
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/main/review_operator_ratchet_test.go"
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 0.0013064820000003863,
+      "finished_at": "2026-11-26T16:25:06.226091+00:00",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "main-owner-witness",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=5m",
+        "-run",
+        "^(TestReviewOperatorCorpusAuthorizationWitness|TestReviewOperatorRealOwnerBoundary|TestPhase4DDLOwnershipOperatorsAggregatesAndCasts)$",
+        "-v",
+        "."
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 20.938457727000003,
+      "finished_at": "2026-11-26T16:25:27.164761+00:00",
+      "log_sha256": "b5dd8e112b8d1f611f213463e0be293b64915b57b6128ee8637b975cfcae8f2b",
+      "fixture_sha256": "1759f91437db919dbcc6811818fa529c95bc3fd4538dd3ac2eb330f2f9461760"
+    },
+    {
+      "name": "main-source-restored",
+      "identity": {
+        "head": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+        "tree": "f9ac0b4383461d2fc6c42c9557ef43bb12543769"
+      }
+    },
+    {
+      "name": "main-unchanged-alter-generic",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=10m",
+        "-run",
+        "^TestPostgres18OfficialRegression$",
+        "-v",
+        "."
+      ],
+      "environment_overrides": {
+        "NEOSEPIA_POSTGRES_REGRESS": "1",
+        "SUPERSQL_REGRESS_CORPORA": "postgres184",
+        "SUPERSQL_REGRESS_FILES": "alter_generic"
+      },
+      "raw_exit": 0,
+      "elapsed_seconds": 2.1303333600000016,
+      "finished_at": "2026-11-26T16:25:29.300616+00:00",
+      "log_sha256": "0b7c0e300c9ffeb355ead273c92355afaebc906fc2c30f190af7e55c4a5d41e7"
+    },
+    {
+      "name": "main-final-identity",
+      "identity": {
+        "head": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+        "tree": "f9ac0b4383461d2fc6c42c9557ef43bb12543769"
+      }
+    },
+    {
+      "name": "candidate-gofmt",
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/candidate/review_operator_ratchet_test.go"
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 0.0013451250000002801,
+      "finished_at": "2026-11-26T16:25:29.365748+00:00",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "candidate-owner-witness",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=5m",
+        "-run",
+        "^(TestReviewOperatorCorpusAuthorizationWitness|TestReviewOperatorRealOwnerBoundary|TestPhase4DDLOwnershipOperatorsAggregatesAndCasts)$",
+        "-v",
+        "."
+      ],
+      "environment_overrides": {},
+      "raw_exit": 0,
+      "elapsed_seconds": 16.481342363000003,
+      "finished_at": "2026-11-26T16:25:45.847301+00:00",
+      "log_sha256": "0d6d2b64af7bd1176294d1f279ee808a6c2f3d1dc75180229e979931171ce05f",
+      "fixture_sha256": "1759f91437db919dbcc6811818fa529c95bc3fd4538dd3ac2eb330f2f9461760"
+    },
+    {
+      "name": "candidate-source-restored",
+      "identity": {
+        "head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+        "tree": "130723db262788b2cbcbc50ff95690ae432871af"
+      }
+    },
+    {
+      "name": "candidate-unchanged-alter-generic",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=10m",
+        "-run",
+        "^TestPostgres18OfficialRegression$",
+        "-v",
+        "."
+      ],
+      "environment_overrides": {
+        "NEOSEPIA_POSTGRES_REGRESS": "1",
+        "SUPERSQL_REGRESS_CORPORA": "postgres184",
+        "SUPERSQL_REGRESS_FILES": "alter_generic"
+      },
+      "raw_exit": 1,
+      "elapsed_seconds": 2.228208943999995,
+      "finished_at": "2026-11-26T16:25:48.081375+00:00",
+      "log_sha256": "500f6d2f6d56a73c3344e1514296b38bcede652f3da38ef0f2303ca2be8b7464",
+      "accepted_as_expected_red": true,
+      "exact_mismatches": [
+        [
+          "185",
+          "failed",
+          "185",
+          "pass"
+        ],
+        [
+          "186",
+          "failed",
+          "186",
+          "pass"
+        ],
+        [
+          "190",
+          "failed",
+          "190",
+          "pass"
+        ],
+        [
+          "194",
+          "failed",
+          "194",
+          "pass"
+        ],
+        [
+          "198",
+          "expected_error",
+          "198",
+          "unexpected_success"
+        ]
+      ]
+    },
+    {
+      "name": "candidate-final-identity",
+      "identity": {
+        "head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+        "tree": "130723db262788b2cbcbc50ff95690ae432871af"
+      }
+    }
+  ],
+  "disposition": "Exactly five inherited operator outcomes were triaged and updated in isolated follow-up bb45d5d2f2cf7f9a75506963df652897817756f7, tree cbc5df79a70193d6eb1f28f753bc001fa7aa8c92. The maintained PR remains unchanged until its complete final proof succeeds and fresh refs match.",
+  "retirement": "Completed narrow proof workflow removed additively; immutable producer, driver and evidence retained privately."
+}
