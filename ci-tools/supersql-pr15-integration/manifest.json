@@ -1,31 +1,33 @@
 {
-  "head": "da4a9ac71377b951505dcf360ce71c5ac92e89ad",
-  "tree": "82e729956975568b1fba73258a2650b4c782b17a",
+  "head": "3c587356722c56374ccdd20fa3938a9edde21552",
+  "tree": "f8892bc6dc180e6a95b741c5d65194fa5d5ea864",
   "base": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
   "pr_head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
-  "main": "a7727a1acec441a9f803c290211c3b4086530607",
+  "main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
   "original": "c918d7f31f5cdae3d71637333c167c27b1c54c5c",
   "parents": [
     "bb45d5d2f2cf7f9a75506963df652897817756f7",
-    "a7727a1acec441a9f803c290211c3b4086530607"
+    "0a73924fee87b744c9a25da84b1ee170d16ee18a"
   ],
   "overlap": [
+    ".github/workflows/ci.yml",
     "bootstrap.go",
     "docs/reference/sqlstates.md"
   ],
   "resolved_sha256": {
+    ".github/workflows/ci.yml": "c7cbcf539e17e9f8428cb9b726bc69b13a5cc5d435e5d6aa94e44f030dd6443a",
     "bootstrap.go": "dcb44be810b2a82036a5ff2d1e8219cef5c851e540456847250a0e43e283e10e",
-    "docs/reference/sqlstates.md": "4f5c554637fe345f693e06ce4aaef83bb8b58a985f0c7de8f787421b427f56c4"
+    "docs/reference/sqlstates.md": "41714654e7e5c924f51047836d43040dcfc332e4ee740a4010afa76543c07590"
   },
-  "expected_main_only": 19,
-  "expected_head_only": 38,
+  "expected_main_only": 34,
+  "expected_head_only": 37,
   "privacy": "private repository and private Actions artifacts only",
-  "source_branch": "ci/supersql-pr15-candidate-20261126-r14",
+  "source_branch": "ci/supersql-pr15-candidate-20261126-r15",
   "publication": "Maintained PR15 remains bb45d5d2 until every required gate passes on this new source and fresh expected-head/actual-main reads match. No force, amend or PR merge.",
   "proof_files": [
     {
       "path": ".github/workflows/supersql-pr15-integration.yml",
-      "sha256": "cf8d4920009dd5cbaf95870c0ad5f96e527d80898d8f06c1ce0c49df961e4412"
+      "sha256": "b6427cbf6c7b1352b32ec739c389114223b3e2d1962cc4a4764146ed9cd5d8a5"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/merge_identity.py",
@@ -37,7 +39,7 @@
     },
     {
       "path": "ci-tools/supersql-pr15-integration/required.py",
-      "sha256": "42aee37b04d72678483c27e50dbda0189cda0dfbebd8ef309c32d21bdb5dc8be"
+      "sha256": "0af61d9b751fbfce2cd736c7ae619d791ec6455a71a945993b1ec30cc6588da7"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/oracle.sql",
@@ -45,22 +47,22 @@
     }
   ],
   "previous_verified_proof": {
-    "run": 45859792968,
-    "job": 140047522725,
-    "producer": "016bc236d23309c397a07bd782b37db6c58255b1",
-    "source": "bb45d5d2f2cf7f9a75506963df652897817756f7",
-    "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
-    "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
-    "artifact": 15138547825,
-    "artifact_sha256": "fd8c87c650160c9d2d1b21eb6a2c361a30a7c1275df0a5c4f2d16bb494f43d7c",
-    "retirement_commit": "11834d025d07a8d6eab0a93ca35ec4a4fe44ae2b"
+    "run": 45863283427,
+    "job": 140059554605,
+    "producer": "cbb66aa20de6c6b83c2e2e181c1a83ee2fe35b3e",
+    "source": "da4a9ac71377b951505dcf360ce71c5ac92e89ad",
+    "tree": "82e729956975568b1fba73258a2650b4c782b17a",
+    "main": "a7727a1acec441a9f803c290211c3b4086530607",
+    "artifact": 15141255137,
+    "artifact_sha256": "fedc24150adfe858352b8fd6d12ff77ee2ffe1a2faf62943737ac37c7a51c4f2",
+    "disposition": "Every required gate passed, but actual main advanced to0a73924 before publication. This source was never published to PR15."
   },
   "required_gates": [
-    "Native Git two-parent merge/tree and complete preservation of 19 main-only plus38 feature-only paths; retain exact five reviewed baseline rows",
+    "Native Git two-parent merge/tree and complete preservation of34 main-only plus37 feature-only paths; retain exact five reviewed baseline rows",
     "PostgreSQL 18.4 oracle in dedicated disposable database",
     "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
     "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
-    "Full short, required race package set, full non-short tests",
+    "Full short tests, full non-short tests, and expanded main race package set including pgwire and internal/query/session as well as every prior package",
     "Docgen check, actual docgen and go generate, tracked/untracked source cleanliness, whitespace",
     "All 29 committed PostgreSQL18.4 corpus baselines without update",
     "Live PostgreSQL18.4 differential",
@@ -106,5 +108,6 @@
       "artifact_sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f"
     },
     "reason": "Exact main and merge candidate have identical operator behavior. Excluded SESSION AUTHORIZATION/ALTER OWNER return 0A000 feature authorization and leave current_user=embedded. Actual SET ROLE non-owner is denied 42501; owner succeeds, also verified with PostgreSQL18.4."
-  }
+  },
+  "race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... ."
 }

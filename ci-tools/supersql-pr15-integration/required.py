@@ -13,8 +13,8 @@ from typing import cast
 
 import yaml
 
-EXPECTED_HEAD = "da4a9ac71377b951505dcf360ce71c5ac92e89ad"
-EXPECTED_TREE = "82e729956975568b1fba73258a2650b4c782b17a"
+EXPECTED_HEAD = "3c587356722c56374ccdd20fa3938a9edde21552"
+EXPECTED_TREE = "f8892bc6dc180e6a95b741c5d65194fa5d5ea864"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -118,7 +118,7 @@ def main() -> int:
     gate("race-tests", [
         "go", "test", "-race", "-count=1",
         "./internal/dataplane/...", "./internal/controlplane/...",
-        "./clock/...", "./pgx/...", ".",
+        "./clock/...", "./pgwire/...", "./pgx/...", "./internal/query/session/...", ".",
     ], {"CGO_ENABLED": "1"})
     gate("full-tests", ["go", "test", "-count=1", "./..."])
     gate("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
@@ -149,7 +149,7 @@ def main() -> int:
     assert string(corpus_step["run"]) == "NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v ."
     assert "SUPERSQL_REGRESS_FILES" not in (source / ".github/workflows/postgres-regression.yml").read_text()
     race_step = mapping(sequence(mapping(jobs["race"])["steps"])[-1])
-    assert string(race_step["run"]) == "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... ."
+    assert string(race_step["run"]) == "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... ."
     full_test_steps = sequence(mapping(jobs["test-full"])["steps"])
     baseline_step = mapping(full_test_steps[-1])
     assert baseline_step["name"] == "Check every committed PostgreSQL 18.4 baseline"
