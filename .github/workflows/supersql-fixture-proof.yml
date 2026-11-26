@@ -1,0 +1,91 @@
+name: Private fixture and cursor review proof
+on:
+  push:
+    branches: [ci/supersql-fixture-proof-20261126-r9]
+    paths:
+      - .github/workflows/supersql-fixture-proof.yml
+      - ci-tools/supersql-fixtures/**
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+    working-directory: source
+jobs:
+  required:
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: proof
+          sparse-checkout: ci-tools/supersql-fixtures
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7a0a1c764f14149103fdb4a62fcc30dc5d60cb6d
+          fetch-depth: 3
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: 0.13.9
+          python-version: "3.15"
+          enable-cache: false
+      - name: Prove populated fixtures and four-worker cursor capacity
+        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py proof
+      - name: Install required workflow validator
+        run: |
+          command -v shellcheck
+          mkdir -p "$RUNNER_TEMP/required-gate-bin"
+          env GOENV=off GOCACHEPROG= GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
+      - name: Run the complete prescribed gates
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-fixtures/required.py "$PWD" "$RUNNER_TEMP/supersql-required-gates"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-fixture-required-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/supersql-fixture-evidence
+            ${{ runner.temp }}/supersql-required-gates
+          if-no-files-found: error
+          retention-days: 7
+  ratchet:
+    needs: required
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: proof
+          sparse-checkout: ci-tools/supersql-fixtures
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7a0a1c764f14149103fdb4a62fcc30dc5d60cb6d
+          fetch-depth: 3
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: 0.13.9
+          python-version: "3.15"
+          enable-cache: false
+      - name: Regenerate and rerun the complete original baseline scope with real fixture rows
+        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py ratchet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-fixture-ratchet-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-fixture-evidence
+          if-no-files-found: error
+          retention-days: 7
