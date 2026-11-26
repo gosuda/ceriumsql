@@ -265,17 +265,6 @@
       "regression_statements": []
     },
     {
-      "id": "composite_routine_dependency",
-      "disposition": "unsupported",
-      "reason": "Routine default version tracking for altered composite types.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "routine default dependency version changed"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
       "id": "updatable_view_columns",
       "disposition": "unsupported",
       "reason": "Writes to non-propagatable view columns.",
@@ -293,17 +282,6 @@
       "sqlstate": "0A000",
       "ast_match": [
         "cannot mix INSTEAD OF triggers"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "target_srf",
-      "disposition": "unsupported",
-      "reason": "Set-returning functions in write-target contexts.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "set-returning functions are not allowed in this context"
       ],
       "resolved_objects": [],
       "regression_statements": []
@@ -331,39 +309,6 @@
       "regression_statements": []
     },
     {
-      "id": "statistics_catalog_mutation",
-      "disposition": "unsupported",
-      "reason": "Mutable statistics catalog functions.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "mutable statistics-catalog context"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "index_key_ordering",
-      "disposition": "unsupported",
-      "reason": "Opclasses without SQL key ordering.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "equivalent SQL key ordering"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "text_search_parser",
-      "disposition": "unsupported",
-      "reason": "Non-default text search parsers.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "native default text search parser"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
       "id": "multidim_array_remove",
       "disposition": "unsupported",
       "reason": "Element removal on multidimensional arrays.",
@@ -381,39 +326,6 @@
       "sqlstate": "0A000",
       "ast_match": [
         "must include every partition key column"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "inherited_constraint_recursion",
-      "disposition": "unsupported",
-      "reason": "Recursive/CASCADE constraint planning.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "inherited constraint planning"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "gin_index_limits",
-      "disposition": "unsupported",
-      "reason": "Multi-column or expression GIN indexes.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "GIN indexes on"
-      ],
-      "resolved_objects": [],
-      "regression_statements": []
-    },
-    {
-      "id": "jsonpath_timezone",
-      "disposition": "unsupported",
-      "reason": "Timezone-dependent jsonpath datetime conversions.",
-      "sqlstate": "0A000",
-      "ast_match": [
-        "time zone usage"
       ],
       "resolved_objects": [],
       "regression_statements": []

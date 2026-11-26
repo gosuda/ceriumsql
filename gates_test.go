@@ -191,19 +191,10 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		{string(bind.UpdatableViewColumns), `UPDATE uv_v SET upper = 'x' WHERE a = 3`},
 		{string(bind.ViewInsteadOfMix), `MERGE INTO mv t USING (SELECT 1 AS a, 'x' AS b) AS s ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = s.b WHEN NOT MATCHED THEN INSERT VALUES (s.a, s.b)`},
 		{string(bind.UpdatableViewColumns), `INSERT INTO uv_v VALUES (3, 'ROW 3')`},
-		{string(bind.TargetSRF), `INSERT INTO srf_t VALUES (generate_series(1, 3))`},
 		{string(bind.ListPartitionKeyArity), `CREATE TABLE lp_t (a int, b int) PARTITION BY LIST (a, b)`},
 		{string(bind.IdentitySequenceOwnership), `ALTER SEQUENCE itab_a_seq OWNED BY NONE`},
-		{string(bind.StatisticsCatalogMutation), `SELECT pg_clear_relation_stats(schemaname => 'public', relname => 't')`},
-		{string(bind.StatisticsCatalogMutation), `SELECT pg_clear_attribute_stats(schemaname => 'public', relname => 't', attname => 'id', inherited => false)`},
-		{string(bind.IndexKeyOrdering), `CREATE INDEX bt_no ON bt_t USING btree (s name_ops)`},
-		{string(bind.TextSearchParser), `CREATE TEXT SEARCH CONFIGURATION tcfg (PARSER = bogus_parser)`},
 		{string(bind.MultidimArrayRemove), `SELECT array_remove(ARRAY[[1,2],[3,4]], 1)`},
 		{string(bind.PartitionedUniqueKey), `CREATE UNIQUE INDEX pu_u ON pu_root (b)`},
-		{string(bind.InheritedConstraintRecursion), `ALTER TABLE inh_p DROP CONSTRAINT c CASCADE`},
-		{string(bind.GinIndexLimits), `CREATE INDEX gi_m ON t USING gin (j, v)`},
-		{string(bind.GinIndexLimits), `CREATE INDEX gi_e ON t USING gin ((v + 1))`},
-		{string(bind.JsonpathTimezone), `SELECT jsonb_path_query('"2023-08-15 12:34:56 +05:30"', '$.time_tz()')`},
 	}
 	covered := make(map[string]bool)
 	for _, excludedStatement := range excluded {
@@ -224,39 +215,6 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		}
 		covered[excludedStatement.feature] = true
 	}
-
-	// Composite routine-dependency drift poisons later binds in the same
-	// catalog (domain.sql: a first successful ALTER changes the version, and
-	// every later routine-default bind reports the drift), so this
-	// exclusion runs in an isolated database instead of the shared fixture.
-	compositeDB, err := Open(ctx, OpenOptions{Directory: testDirectory(t), Clock: newTestClock()})
-	if err != nil {
-		t.Fatalf("open composite database: %v", err)
-	}
-	defer compositeDB.Close()
-	for _, statement := range []string{
-		`CREATE TYPE cdt AS (r float8, i float8)`,
-		`CREATE DOMAIN dcdt AS cdt`,
-		`ALTER DOMAIN dcdt ADD CONSTRAINT cdt_c1 CHECK ((value).r > 0)`,
-		`ALTER TYPE cdt ALTER ATTRIBUTE r TYPE varchar`,
-	} {
-		if _, err := compositeDB.exec(ctx, statement, 0); err != nil {
-			t.Fatalf("%s: %v", statement, err)
-		}
-	}
-	_, err = compositeDB.exec(ctx, `ALTER TYPE cdt ALTER ATTRIBUTE r TYPE bigint`, 0)
-	if err == nil {
-		t.Fatalf("composite drift: expected 0A000, got nil error")
-	}
-	if got := sqlStateOf(err); got != "0A000" {
-		t.Fatalf("composite drift: expected SQLSTATE 0A000, got %q (%v)", got, err)
-	}
-	var driftTyped *model.Error
-	if !errors.As(err, &driftTyped) || driftTyped.FeatureID != string(bind.CompositeRoutineDependency) {
-		t.Fatalf("composite drift: expected FeatureID %q (%v)", bind.CompositeRoutineDependency, err)
-	}
-	covered[string(bind.CompositeRoutineDependency)] = true
-
 	// The manifest is authoritative: every unsupported feature id must have a
 	// representative statement above. server_transport has none — wire
 	// negotiation and client commands never reach SQL.

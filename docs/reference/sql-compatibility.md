@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 39 |
+| features | 31 |
 
 ## Feature dispositions
 
@@ -45,20 +45,12 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | encoding_conversion | unsupported | 0A000 | 1 | 0 | Character-set conversion is limited to the encodings the embedded conversion kernels implement (UTF8, LATIN1, and WIN1252). |
 | required_sql | required |  | 1 | 2970 | All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input, not executable SQL or compatibility passes. |
-| composite_routine_dependency | unsupported | 0A000 | 1 | 0 | Routine default expressions that reference a composite type whose dependency version changed (for example after ALTER TYPE ... ALTER ATTRIBUTE) are not re-planned; cached defaults report a version mismatch. |
 | updatable_view_columns | unsupported | 0A000 | 2 | 0 | Writes that target view columns the view cannot propagate to its base tables are rejected. |
 | view_instead_of_mix | unsupported | 0A000 | 1 | 0 | Statements combining INSTEAD OF triggers with automatic view updates are rejected. |
-| target_srf | unsupported | 0A000 | 1 | 0 | Set-returning functions in write-target value contexts (for example VALUES lists) are not expanded by the executor. |
 | list_partition_key_arity | unsupported | 0A000 | 1 | 0 | LIST partitioning on more than one key column is rejected. |
 | identity_sequence_ownership | unsupported | 0A000 | 1 | 0 | ALTER SEQUENCE ... OWNED BY on the backing sequence of an identity column is rejected. |
-| statistics_catalog_mutation | unsupported | 0A000 | 1 | 0 | The pg_clear_*_stats functions need a mutable statistics catalog, which the embedded profile does not provide. |
-| index_key_ordering | unsupported | 0A000 | 2 | 0 | Index operator classes without an equivalent SQL key ordering, equality, or key representation are rejected. |
-| text_search_parser | unsupported | 0A000 | 1 | 0 | Text search parsers other than the native default parser are rejected. |
 | multidim_array_remove | unsupported | 0A000 | 1 | 0 | Removing elements from multidimensional arrays is rejected. |
 | partitioned_unique_key | unsupported | 0A000 | 1 | 0 | Unique indexes on partitioned tables that do not include every partition key column are rejected. |
-| inherited_constraint_recursion | unsupported | 0A000 | 1 | 0 | Constraint DDL with recursion or CASCADE that needs inherited constraint planning is rejected. |
-| gin_index_limits | unsupported | 0A000 | 2 | 0 | GIN indexes on multiple columns or on expressions are rejected. |
-| jsonpath_timezone | unsupported | 0A000 | 1 | 0 | jsonpath datetime conversions that require a time zone context are rejected. |
 
 ## Feature details
 
@@ -677,22 +669,6 @@ psql backslash commands are test-client input, not executable SQL or compatibili
 
 No resolved catalog objects.
 
-### `composite_routine_dependency`
-
-Routine default expressions that reference a composite type whose dependency version changed (for example after ALTER TYPE ... ALTER ATTRIBUTE) are not re-planned; cached defaults report a version mismatch.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `routine default dependency version changed`
-
-No resolved catalog objects.
-
 ### `updatable_view_columns`
 
 Writes that target view columns the view cannot propagate to its base tables are rejected.
@@ -723,22 +699,6 @@ Statements combining INSTEAD OF triggers with automatic view updates are rejecte
 AST match strings:
 
 - `cannot mix INSTEAD OF triggers and automatic view updates`
-
-No resolved catalog objects.
-
-### `target_srf`
-
-Set-returning functions in write-target value contexts (for example VALUES lists) are not expanded by the executor.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `set-returning functions are not allowed in this context`
 
 No resolved catalog objects.
 
@@ -774,55 +734,6 @@ AST match strings:
 
 No resolved catalog objects.
 
-### `statistics_catalog_mutation`
-
-The pg_clear_*_stats functions need a mutable statistics catalog, which the embedded profile does not provide.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `requires a mutable statistics-catalog context`
-
-No resolved catalog objects.
-
-### `index_key_ordering`
-
-Index operator classes without an equivalent SQL key ordering, equality, or key representation are rejected.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `has no equivalent SQL key ordering and equality`
-- `requires a different SQL key representation`
-
-No resolved catalog objects.
-
-### `text_search_parser`
-
-Text search parsers other than the native default parser are rejected.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 1 |
-
-AST match strings:
-
-- `only the native default text search parser is supported`
-
-No resolved catalog objects.
-
 ### `multidim_array_remove`
 
 Removing elements from multidimensional arrays is rejected.
@@ -852,55 +763,6 @@ Unique indexes on partitioned tables that do not include every partition key col
 AST match strings:
 
 - `unique index on partitioned table must include every partition key column`
-
-No resolved catalog objects.
-
-### `inherited_constraint_recursion`
-
-Constraint DDL with recursion or CASCADE that needs inherited constraint planning is rejected.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 2 |
-
-AST match strings:
-
-- `constraint recursion or CASCADE requires inherited constraint planning`
-
-No resolved catalog objects.
-
-### `gin_index_limits`
-
-GIN indexes on multiple columns or on expressions are rejected.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `GIN indexes on multiple columns are not supported`
-- `GIN indexes on expressions are not supported`
-
-No resolved catalog objects.
-
-### `jsonpath_timezone`
-
-jsonpath datetime conversions that require a time zone context are rejected.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `jsonpath datetime conversion requires time zone usage`
 
 No resolved catalog objects.
 
