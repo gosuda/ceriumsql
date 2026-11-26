@@ -13,8 +13,8 @@ from typing import cast
 
 import yaml
 
-EXPECTED_HEAD = "36c8264ae6a08156de5dff5f8a23a5870436f56c"
-EXPECTED_TREE = "f82f4ad7c5ac793f151bddaacc79931ef30dfb84"
+EXPECTED_HEAD = "bfc1ad96d53921d93115b9208d87da280ed240af"
+EXPECTED_TREE = "06693b5cba45fe9f19f7825298e9398d86709fd6"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,7 +121,7 @@ def main() -> int:
     gate("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
     gate("generated-files", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
     gate("source-unchanged", ["git", "diff", "--exit-code"])
-    gate("whitespace", ["git", "diff", "--check", "d74e0ce2f64f198534f9cd42205c325a63769caa"])
+    gate("whitespace", ["git", "diff", "--check", "c918d7f31f5cdae3d71637333c167c27b1c54c5c"])
 
     ci = mapping(yaml.load((source / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader))
     corpus = mapping(yaml.load((source / ".github/workflows/postgres-regression.yml").read_text(), Loader=yaml.BaseLoader))
@@ -143,6 +143,15 @@ def main() -> int:
     assert "SUPERSQL_REGRESS_FILES" not in (source / ".github/workflows/postgres-regression.yml").read_text()
     race_step = mapping(sequence(mapping(jobs["race"])["steps"])[-1])
     assert string(race_step["run"]) == "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... ."
+    full_test_steps = sequence(mapping(jobs["test-full"])["steps"])
+    baseline_step = mapping(full_test_steps[-1])
+    assert baseline_step["name"] == "Check every committed PostgreSQL 18.4 baseline"
+    baseline_env = {key: string(value) for key, value in mapping(baseline_step["env"]).items()}
+    assert baseline_env == {"NEOSEPIA_POSTGRES_REGRESS": "1", "SUPERSQL_REGRESS_CORPORA": "postgres184"}
+    baseline_script = string(baseline_step["run"])
+    assert "-update" not in baseline_script and "baseline/*.txt" in baseline_script
+    assert "TestPostgres18OfficialRegression" in baseline_script
+    gate("committed-corpus-baselines", ["bash", "-euo", "pipefail", "-c", baseline_script], baseline_env)
     aggregate = mapping(jobs["pg184-verdict"])
     dependencies = ("build-vet", "race", "test-full", "pg184-differential")
     assert set(sequence(aggregate["needs"])) == set(dependencies)

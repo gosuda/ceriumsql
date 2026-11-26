@@ -17,9 +17,9 @@ environment = dict(os.environ)
 environment.update(GOENV="off", GOCACHEPROG="", GOTOOLCHAIN="local", GOMAXPROCS="4", GOFLAGS="-p=4")
 results: dict[str, int] = {}
 
-def run(name: str, args: list[str], expected: int = 0, required: str = "", updates: dict[str, str] | None = None) -> str:
+def run(name: str, args: list[str], expected: int = 0, required: str = "", updates: dict[str, str] | None = None, stdin: str | None = None) -> str:
     print(f"RUN {name}: {args!r}", flush=True)
-    result = subprocess.run(args, cwd=source, env=environment | (updates or {}), text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    result = subprocess.run(args, cwd=source, env=environment | (updates or {}), text=True, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
     (evidence / f"{name}.log").write_text(result.stdout)
     results[name] = result.returncode
     (evidence / "results.json").write_text(json.dumps({"manifest": manifest, "exits": results}, sort_keys=True, indent=2) + "\n")
@@ -34,62 +34,42 @@ def identity() -> None:
         assert subprocess.check_output(["git", "rev-parse", expression], cwd=source, text=True).strip() == expected
     print("SUPERSQL_SOURCE " + json.dumps(manifest, sort_keys=True), flush=True)
 
+
 identity()
-if sys.argv[1] == "proof":
-    formatted = run("format", ["gofmt", "-l", "regression_test.go", "regression_fixture_test.go", "internal/query/session/cursor.go"])
-    if formatted.strip():
-        run("format-diff", ["gofmt", "-d", "regression_test.go", "regression_fixture_test.go", "internal/query/session/cursor.go"])
-        raise AssertionError("candidate must be gofmt clean")
-    test = ["go", "test", "-count=1", "-timeout=15m", "-run", "^TestRegression(Fixture|Fixtures|Schedule)", "-v", "."]
-    run("focused", test, required="--- PASS: TestRegressionFixturesAndFourWorkerCursorCapacity")
-    cursor = source / "internal/query/session/cursor.go"
-    original = cursor.read_bytes()
-    try:
-        cursor.write_bytes(subprocess.check_output(["git", "show", "7a0a1c764f14149103fdb4a62fcc30dc5d60cb6d:internal/query/session/cursor.go"], cwd=source))
-        output = run("old-cursor-state", ["go", "test", "-count=1", "-timeout=15m", "-run", "^TestRegressionFixturesAndFourWorkerCursorCapacity$", "-v", "."], 1, "populated cursor")
-        assert 'want "55000"' in output and 'state="22012"' in output
-    finally:
-        cursor.write_bytes(original)
-    bootstrap = source / "bootstrap.go"
-    original = bootstrap.read_bytes()
-    try:
-        text = original.decode()
-        assert text.count("maxGroups := max(1024, parallelism*4)") == 1
-        bootstrap.write_text(text.replace("maxGroups := max(1024, parallelism*4)", "maxGroups := max(16, parallelism*4)"))
-        output = run("old-capacity", ["go", "test", "-count=1", "-timeout=15m", "-run", "^TestRegressionFixturesAndFourWorkerCursorCapacity$", "-v", "."], 1, "four-worker portal")
-        assert "state=53200" in output
-    finally:
-        bootstrap.write_bytes(original)
-    regression = source / "regression_test.go"
-    original = regression.read_bytes()
-    try:
-        text = original.decode()
-        block = '\t\tif err := resolveRegressionFixtureCopies(corpus, statements); err != nil {\n\t\t\tt.Fatalf("%s: resolve fixture COPY: %v", name, err)\n\t\t}\n'
-        assert text.count(block) == 1
-        regression.write_text(text.replace(block, ""))
-        run("omitted-fixture-load", ["go", "test", "-count=1", "-timeout=5m", "-run", "^TestRegressionScheduleLoadsCopyFixtures$", "-v", "."], 1, "baseline mismatches")
-    finally:
-        regression.write_bytes(original)
-    run("restored-focused", test, required="--- PASS: TestRegressionScheduleLoadsCopyFixtures")
-    run("source-restored", ["git", "diff", "--exit-code"])
-    identity()
-    print("SUPERSQL_PROOF_COMPLETE " + json.dumps(results, sort_keys=True), flush=True)
-elif sys.argv[1] in ("ratchet", "check"):
-    selected = "test_setup,int8,oid,bit,regproc,date,time,misc_sanity,insert_conflict,inherit,create_am,hash_func,select_into,select_distinct_on,transactions,brin_bloom,alter_generic,dbsize,merge,tidrangescan,collate.windows.win1252,portals_p2,tsdicts,json,sqljson_jsontable,prepare,largeobject,partition_aggregate,compression"
-    updates = {"NEOSEPIA_POSTGRES_REGRESS": "1", "SUPERSQL_REGRESS_CORPORA": "postgres184", "SUPERSQL_REGRESS_FILES": selected, "SUPERSQL_REGRESS_DUMP": str(evidence / "dump")}
-    command = ["go", "test", "-count=1", "-timeout=0", "-run", "^TestPostgres18OfficialRegression$", "-v", "."]
-    try:
-        if sys.argv[1] == "ratchet":
-            run("regenerate", command + ["-update"], updates=updates)
-        run("ratchet", command, updates=updates)
-        if sys.argv[1] == "check":
-            run("committed-baselines-unchanged", ["git", "diff", "--exit-code"])
-            identity()
-    finally:
-        paths = sorted((source / "testdata/postgres184/baseline").glob("*.txt"))
-        for path in paths:
-            data = path.read_text()
-            print("BASELINE_FILE " + json.dumps({"path": str(path.relative_to(source)), "sha256": hashlib.sha256(data.encode()).hexdigest(), "content": data}, sort_keys=True), flush=True)
-        subprocess.run(["git", "diff", "--stat"], cwd=source, check=True)
-else:
-    raise ValueError(sys.argv[1])
+assert sys.argv[1] == "proof"
+oracle = run("postgres-18.4-cursor-oracle", ["docker", "exec", "-i", os.environ["PG_ORACLE_CONTAINER"], "psql", "-X", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"], stdin=(proof / "oracle.sql").read_text())
+for marker in ["PostgreSQL 18.4", "FAILED_FETCH 55000", "RECOVERED_COMMIT 00000", "DROPPED_CURSOR 34000", "MATERIALIZE_COMMIT 22012", "KEPT_INSERT|7", "ROLLED_BACK|0"]:
+    assert marker in oracle, marker
+formatted = run("format", ["gofmt", "-l", "regression_fixture_test.go", "regression_review_test.go", "internal/query/session/cursor.go"])
+if formatted.strip():
+    run("format-diff", ["gofmt", "-d", "regression_fixture_test.go", "regression_review_test.go", "internal/query/session/cursor.go"])
+    raise AssertionError("candidate must be gofmt clean")
+test = ["go", "test", "-count=1", "-timeout=10m", "-run", "^TestRegression(FailedHoldable|HoldableMaterialization|FixtureCopyPreserves)", "-v", "."]
+run("focused", test, required="--- PASS: TestRegressionFixtureCopyPreservesColumnsAndFilter")
+cursor = source / "internal/query/session/cursor.go"
+candidate = cursor.read_bytes()
+try:
+    cursor.write_bytes(subprocess.check_output(["git", "show", f"{manifest['original']}:internal/query/session/cursor.go"], cwd=source))
+    output = run("old-failed-holdable-commit", ["go", "test", "-count=1", "-timeout=5m", "-run", "^TestRegressionFailedHoldableCursorAllowsRecoveredCommit$", "-v", "."], 1, "recovered holdable cursor")
+    assert '"COMMIT": state="55000"' in output
+finally:
+    cursor.write_bytes(candidate)
+try:
+    text = candidate.decode()
+    before = "if materializeErr := cursor.materialize(statementContext); materializeErr != nil {"
+    assert text.count(before) == 1
+    cursor.write_text(text.replace(before, "if materializeErr := cursor.materialize(statementContext); false {"))
+    output = run("ignored-materialization-error", ["go", "test", "-count=1", "-timeout=5m", "-run", "^TestRegressionHoldableMaterializationFailureStillAbortsCommit$", "-v", "."], 1, 'want "22012"')
+finally:
+    cursor.write_bytes(candidate)
+fixture = source / "regression_fixture_test.go"
+candidate = fixture.read_bytes()
+try:
+    fixture.write_bytes(subprocess.check_output(["git", "show", f"{manifest['original']}:regression_fixture_test.go"], cwd=source))
+    run("old-copy-resolution", ["go", "test", "-count=1", "-timeout=5m", "-run", "^TestRegressionFixtureCopyPreservesColumnsAndFilter$", "-v", "."], 1, "fixture COPY was not resolved")
+finally:
+    fixture.write_bytes(candidate)
+run("restored-focused", test, required="--- PASS: TestRegressionFailedHoldableCursorAllowsRecoveredCommit")
+run("source-restored", ["git", "diff", "--exit-code"])
+identity()
+print("SUPERSQL_REVIEW_PROOF_COMPLETE " + json.dumps(results, sort_keys=True), flush=True)

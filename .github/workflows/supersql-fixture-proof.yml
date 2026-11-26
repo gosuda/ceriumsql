@@ -14,7 +14,17 @@ defaults:
 jobs:
   required:
     runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 90
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_PASSWORD: pw
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -23,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 36c8264ae6a08156de5dff5f8a23a5870436f56c
+          ref: bfc1ad96d53921d93115b9208d87da280ed240af
           fetch-depth: 4
           path: source
           persist-credentials: false
@@ -36,7 +46,9 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Prove populated fixtures and four-worker cursor capacity
+      - name: Prove recovered cursor commits and fixture COPY clauses
+        env:
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
         run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py proof
       - name: Install required workflow validator
         run: |
