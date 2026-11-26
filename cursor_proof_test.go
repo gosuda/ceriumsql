@@ -2,6 +2,7 @@ package supersql
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -92,13 +93,31 @@ func TestCursorEvaluatesRowErrors(t *testing.T) {
 			t.Fatalf("recover %q: %v", stmt, err)
 		}
 	}
-	// The failed cursor stays unusable: this engine re-evaluates the query
-	// instead of marking the portal dead (PostgreSQL would reject the portal
-	// itself), so the refetch fails with the row error again.
+	// The failed cursor stays unusable: PostgreSQL marks the portal dead,
+	// so the refetch is rejected with 55000 instead of re-running the
+	// query. The pg184 reference (expected/transactions.out: the FETCH
+	// after ROLLBACK TO answers `portal "c" cannot be run`) pins this:
+	// the portal predates the savepoint yet stays dead to the world.
 	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
 		t.Fatalf("expected failed cursor to stay unusable, got nil")
-	} else if got := regressionSQLState(err); got != "22012" {
-		t.Fatalf("dead-cursor refetch state = %q, want 22012 (%v)", got, err)
+	} else if got := regressionSQLState(err); got != "55000" {
+		t.Fatalf("dead-cursor refetch state = %q, want 55000 (%v)", got, err)
+	} else if want := `portal "dead" cannot be run`; !strings.Contains(err.Error(), want) {
+		t.Fatalf("dead-cursor refetch message = %q, want substring %q", err.Error(), want)
+	}
+	// The 55000 aborts the transaction like any other ERROR, so recover
+	// inside the savepoint and refetch once more: the portal itself is
+	// dead, so the rejection repeats instead of clearing.
+	if _, err := db.execIn(ctx, scope, `ROLLBACK TO SAVEPOINT s2;`, 10000); err != nil {
+		t.Fatalf("recover s2 after first refetch: %v", err)
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
+		t.Fatalf("expected failed cursor to stay unusable on second refetch, got nil")
+	} else if got := regressionSQLState(err); got != "55000" {
+		t.Fatalf("dead-cursor second refetch state = %q, want 55000 (%v)", got, err)
+	}
+	if _, err := db.execIn(ctx, scope, `ROLLBACK TO SAVEPOINT s2;`, 10000); err != nil {
+		t.Fatalf("recover s2 after second refetch: %v", err)
 	}
 	for _, stmt := range []string{
 		`ROLLBACK TO SAVEPOINT s2;`,
