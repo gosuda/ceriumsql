@@ -134,7 +134,7 @@ func (b *binder) validateDefaultDependencies(dependencies []model.Dependency, id
 			}
 			matched++
 		} else if descriptor.Version() != dependency.Version {
-			return bindError("0A000", "routine default dependency version changed", pos)
+			return &model.Error{Code: "0A000", Message: "routine default dependency version changed", FeatureID: string(CompositeRoutineDependency), Position: pos}
 		}
 		b.dependency(descriptor, dependency.Column)
 	}

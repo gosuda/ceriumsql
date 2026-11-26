@@ -321,7 +321,12 @@ const (
 var (
 	regCopyInPattern  = regexp.MustCompile(`(?is)\bfrom\s+stdin\b`)
 	regCopyOutPattern = regexp.MustCompile(`(?is)\bto\s+stdout\b`)
-	regVarPattern     = regexp.MustCompile(`:'[^']*'|:"[^"]*"|:[a-zA-Z_][a-zA-Z_0-9]*`)
+	regVarPattern     = regexp.MustCompile(`:'[^']*'|:"[^"]*"|:[a-zA-Z_][a-zA-Z_0-9]*|:\{[^}]*\}`)
+	// regStdStringsSet tracks SET standard_conforming_strings so the
+	// splitter honors backslash escapes in string literals after the
+	// application turns standard-conforming strings off (strings.sql).
+	regStdStringsSet   = regexp.MustCompile(`(?i)^\s*SET\s+standard_conforming_strings\s*(?:=|TO\b)\s*'?\s*(ON|TRUE|1|OFF|FALSE|0)\b`)
+	regStdStringsReset = regexp.MustCompile(`(?i)^\s*RESET\s+standard_conforming_strings\b`)
 )
 
 // regSlowStatement is the per-statement duration above which the schedule logs
@@ -740,14 +745,39 @@ func firstSQLWord(s string) string {
 }
 
 // splitRegressionSQL splits a regression .sql file into statements, tracking
-// strings (including E” backslash escapes), quoted identifiers, dollar-quoted
-// bodies and comments. Lines whose first character is '\' are psql client
-// commands. After a COPY ... FROM stdin statement, raw lines up to a lone \.
-// are the caller-owned stream data.
+// strings (including E” backslash escapes and backslash escapes while
+// standard_conforming_strings is off), quoted identifiers, dollar-quoted
+// bodies, comments, and parenthesis depth (CREATE RULE bodies hold
+// semicolons). Lines whose first character is '\' are psql client commands,
+// as is any statement with a mid-line backslash command (\gset, \bind,
+// \sendpipeline and friends). Lines starting with '**' are psql
+// query-buffer notes the server never sees (rules.sql prints and discards
+// them with \p and \r). After a COPY ... FROM stdin statement, raw lines up
+// to a lone \. are the caller-owned stream data.
 func splitRegressionSQL(source string) ([]regStatement, error) {
 	var statements []regStatement
 	var buf strings.Builder
 	var bufQuoted bool
+	var bufClient bool
+	parenDepth := 0
+	stdStrings := true
+	// noteStringsSetting tracks SET/RESET standard_conforming_strings so a
+	// later string literal honors backslash escapes exactly when the session
+	// would: off means backslash escapes, on (or reset) means literal.
+	noteStringsSetting := func(text string) {
+		if regStdStringsReset.MatchString(text) {
+			stdStrings = true
+			return
+		}
+		if m := regStdStringsSet.FindStringSubmatch(text); m != nil {
+			switch strings.ToUpper(m[1]) {
+			case "ON", "TRUE", "1":
+				stdStrings = true
+			default:
+				stdStrings = false
+			}
+		}
+	}
 	line := 1
 	stmtLine := 0
 	mark := func() {
@@ -758,9 +788,12 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	emitSQL := func(text string, lineNo int) {
 		quoted := bufQuoted
 		bufQuoted = false
+		client := bufClient
+		bufClient = false
 		if trimmed := strings.TrimSpace(text); trimmed != "" && !commentOnly(trimmed) {
+			noteStringsSetting(trimmed)
 			stmt := regStatement{text: trimmed, line: lineNo}
-			if quoted {
+			if quoted || client {
 				stmt.kind = regClientCommand
 			}
 			statements = append(statements, stmt)
@@ -777,7 +810,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			i++
 			continue
 		}
-		if atLineStart && c == '\\' {
+		if atLineStart && (c == '\\' || c == '*' && i+1 < len(source) && source[i+1] == '*') {
 			emitSQL(buf.String(), stmtLine)
 			buf.Reset()
 			stmtLine = 0
@@ -842,6 +875,9 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			mark()
 			escape := i > 0 && (source[i-1] == 'e' || source[i-1] == 'E') &&
 				(i < 2 || !isIdentByte(source[i-2]))
+			if !stdStrings {
+				escape = true
+			}
 			j := i + 1
 			for j < len(source) {
 				if escape && source[j] == '\\' {
@@ -905,6 +941,13 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				i++
 			}
 		case ';':
+			if parenDepth > 0 {
+				mark()
+				atLineStart = false
+				buf.WriteByte(';')
+				i++
+				break
+			}
 			if i > 0 && source[i-1] == '\\' {
 				mark()
 				atLineStart = false
@@ -915,12 +958,15 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			}
 			quoted := bufQuoted
 			bufQuoted = false
+			client := bufClient
+			bufClient = false
 			text := strings.TrimSpace(buf.String())
 			buf.Reset()
 			i++
 			if len(text) != 0 && !commentOnly(text) {
+				noteStringsSetting(text)
 				stmt := regStatement{text: text, line: stmtLine}
-				if quoted {
+				if quoted || client {
 					stmt.kind = regClientCommand
 				}
 				if stmt.kind == regSQL && firstSQLWord(text) == "copy" {
@@ -952,6 +998,34 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				statements = append(statements, stmt)
 			}
 			stmtLine = 0
+		case '(', ')':
+			// Semicolons inside rule bodies and other parenthesized
+			// fragments do not end the statement (CREATE RULE ... DO
+			// ALSO (stmt; stmt)). Comments and literals never reach
+			// here: their cases consume them whole.
+			mark()
+			atLineStart = false
+			if c == '(' {
+				parenDepth++
+			} else if parenDepth > 0 {
+				parenDepth--
+			}
+			buf.WriteByte(c)
+			i++
+		case '\\':
+			// A mid-line backslash command is psql behavior, not engine
+			// SQL: \gset, \bind, \sendpipeline and friends execute in
+			// the client. Line-leading backslashes never reach here.
+			mark()
+			atLineStart = false
+			if i+1 < len(source) {
+				next := source[i+1]
+				if next >= 'a' && next <= 'z' || next >= 'A' && next <= 'Z' {
+					bufClient = true
+				}
+			}
+			buf.WriteByte(c)
+			i++
 		default:
 			mark()
 			atLineStart = false

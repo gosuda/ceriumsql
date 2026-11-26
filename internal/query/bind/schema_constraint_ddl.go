@@ -13,7 +13,7 @@ import (
 
 func bindOnlineConstraint(ctx context.Context, b *binder, snapshot CatalogSnapshot, options CreateDeclarationOptions, table *model.Descriptor, command *zpgparse.AlterTableCmd) (*BoundSchemaDDL, error) {
 	if command == nil || command.Recurse || command.Behavior == zpgparse.DropBehavior_DROP_CASCADE {
-		return nil, bindError("0A000", "constraint recursion or CASCADE requires inherited constraint planning", 0)
+		return nil, &model.Error{Code: "0A000", Message: "constraint recursion or CASCADE requires inherited constraint planning", FeatureID: string(InheritedConstraintRecursion), Position: 0}
 	}
 	spec, err := table.SpecWithin(ctx, options.Descriptors)
 	if err != nil || spec.Table == nil {

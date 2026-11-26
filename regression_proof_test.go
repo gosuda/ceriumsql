@@ -83,3 +83,95 @@ func TestDependent25P02Cascade(t *testing.T) {
 		t.Fatalf("schedule-mapped outcome = %d, want regDependent (%d)", mapped, regDependent)
 	}
 }
+
+// TestSplitRegressionPipelineClient pins that mid-line psql backslash
+// commands are client input: \bind and \sendpipeline (psql_pipeline.sql),
+// \gset (copyencoding.sql, txid.sql, infinite_recurse.sql), and \g / \gx
+// (psql.sql) execute in the client, so the engine must never see them.
+func TestSplitRegressionPipelineClient(t *testing.T) {
+	for _, src := range []string{
+		"SELECT $1 \\bind 'val1' \\sendpipeline\n",
+		"SELECT $1, $2 \\bind 'val2' 'val3' \\sendpipeline\n",
+		"SELECT getdatabaseencoding() <> 'UTF8'\n       AS skip_test \\gset\n",
+		"SELECT txid_current() AS committed \\gset COMMIT\n",
+		"SELECT 1 as one, 2 as two \\g\n",
+		"SELECT 3 as three, 4 as four \\gx\n",
+	} {
+		stmts, err := splitRegressionSQL(src)
+		if err != nil {
+			t.Fatalf("split: %v", err)
+		}
+		if len(stmts) != 1 {
+			t.Fatalf("expected 1 statement, got %d: %+v", len(stmts), stmts)
+		}
+		if stmts[0].kind != regClientCommand {
+			t.Fatalf("expected client command, got kind %d text %q", stmts[0].kind, stmts[0].text)
+		}
+	}
+}
+
+// TestSplitRegressionRuleParen pins that semicolons inside CREATE RULE
+// bodies do not split statements (rules.sql, copydml.sql): the parenthesized
+// action list is one statement.
+func TestSplitRegressionRuleParen(t *testing.T) {
+	stmts, err := splitRegressionSQL("create rule rtest_sys_upd as on update to rtest_system do also (\n\tupdate rtest_interface set sysname = new.sysname\n\t\twhere sysname = old.sysname;\n\tupdate rtest_admin set sysname = new.sysname\n\t\twhere sysname = old.sysname\n\t);\n")
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(stmts) != 1 {
+		t.Fatalf("expected 1 statement, got %d: %+v", len(stmts), stmts)
+	}
+	if stmts[0].kind != regSQL {
+		t.Fatalf("expected SQL statement, got kind %d text %q", stmts[0].kind, stmts[0].text)
+	}
+}
+
+// TestSplitRegressionVarBrace pins that psql :{?var} interpolation checks
+// (psql.sql) are client input: definedness tests execute in the client.
+func TestSplitRegressionVarBrace(t *testing.T) {
+	if !regVarPattern.MatchString("SELECT :{?i} AS i_is_defined") {
+		t.Fatalf("var pattern misses :{?i} interpolation")
+	}
+	if !regVarPattern.MatchString("SELECT NOT :{?no_such_var} AS ok") {
+		t.Fatalf("var pattern misses :{?no_such_var} interpolation")
+	}
+}
+
+// TestSplitRegressionConformingStrings pins that backslash escapes apply
+// inside string literals while standard_conforming_strings is off
+// (strings.sql): the escaped quote must not end the literal early.
+func TestSplitRegressionConformingStrings(t *testing.T) {
+	src := "set standard_conforming_strings = off;\nselect 'a\\\\b\\'cd' as f2;\nset standard_conforming_strings = on;\nselect 'a\\b\\'cd' as f2;\n"
+	stmts, err := splitRegressionSQL(src)
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(stmts) != 4 {
+		t.Fatalf("expected 4 statements, got %d: %+v", len(stmts), stmts)
+	}
+	want := "select 'a\\\\b\\'cd' as f2"
+	if stmts[1].text != want {
+		t.Fatalf("off literal = %q, want %q", stmts[1].text, want)
+	}
+}
+
+// TestSplitRegressionStarStarClient pins that '**' query-buffer notes
+// (rules.sql) are client input: psql prints them with \p and discards them
+// with \r, so the server never sees them.
+func TestSplitRegressionStarStarClient(t *testing.T) {
+	stmts, err := splitRegressionSQL("select * from rtest_v1;\n** Remember the delete rule\n** DO INSTEAD DELETE\n\\p\n\\r\ndelete from rtest_v1 where b = 12;\n")
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(stmts) != 6 {
+		t.Fatalf("expected 6 statements, got %d: %+v", len(stmts), stmts)
+	}
+	for _, s := range stmts[1:5] {
+		if s.kind != regClientCommand {
+			t.Fatalf("expected client command, got kind %d text %q", s.kind, s.text)
+		}
+	}
+	if stmts[0].kind != regSQL || stmts[5].kind != regSQL {
+		t.Fatalf("SQL statements misclassified: %+v", stmts)
+	}
+}

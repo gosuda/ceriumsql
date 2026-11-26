@@ -11,6 +11,13 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
+// featureJsonpathTimezone names the embedded_pg18 profile exclusion the
+// jsonpath datetime kernel raises for conversions that require a time zone
+// context. The bind package owns the canonical FeatureID
+// (bind.JsonpathTimezone) but cannot be imported here: bind imports
+// builtin. gates_test.go's manifest-driven exclusion table fails if this id
+// drifts from testdata/postgres/embedded_features.json.
+const featureJsonpathTimezone = "jsonpath_timezone"
 
 var errJSONPathStop = errors.New("jsonpath evaluation stopped")
 
@@ -792,14 +799,13 @@ func (execution *jsonPathExecution) castDatetime(value model.Value, source, targ
 	case source == 1266 && target == 1083: cast, timezone = 2046, true
 	case source == 1114 && target == 1082: cast = 2029
 	case source == 1114 && target == 1083: cast = 1316
-	case source == 1114 && target == 1184: cast, timezone = 2028, true
 	case source == 1184 && target == 1082: cast, timezone = 1178, true
 	case source == 1184 && target == 1083: cast, timezone = 2019, true
 	case source == 1184 && target == 1266: cast, timezone = 1388, true
 	case source == 1184 && target == 1114: cast, timezone = 2027, true
 	default: return model.Value{}, sqlError("22031", "incompatible jsonpath datetime types")
 	}
-	if timezone && !execution.useTZ { return model.Value{}, sqlError("0A000", "jsonpath datetime conversion requires time zone usage") }
+	if timezone && !execution.useTZ { return model.Value{}, &model.Error{Code: "0A000", Message: "jsonpath datetime conversion requires time zone usage", FeatureID: featureJsonpathTimezone} }
 	call, err := Resolve(cast, execution.options)
 	if err != nil { return model.Value{}, err }
 	return call.Call(execution.ctx, []model.Value{value}, execution.budget)

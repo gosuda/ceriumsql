@@ -8,6 +8,14 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
+// featureIndexKeyOrdering names the embedded_pg18 profile exclusion the key
+// encoder raises for operator classes without an equivalent SQL key
+// ordering, equality, or key representation. The bind package owns the
+// canonical FeatureID (bind.IndexKeyOrdering) but cannot be imported here:
+// bind imports builtin. gates_test.go's manifest-driven exclusion table
+// fails if this id drifts from testdata/postgres/embedded_features.json.
+const featureIndexKeyOrdering = "index_key_ordering"
+
 var _ storage.IndexKeyEncoder = (*KeyEncoder)(nil)
 
 // ValidateOperatorClassInput checks B-tree input compatibility, not key codec
@@ -150,16 +158,16 @@ func (e *KeyEncoder) ValidateOperatorClass(ctx context.Context, layout model.Typ
 		return err
 	}
 	if !keyOperatorClassFamilyEquivalent(class) {
-		return sqlError("0A000", fmt.Sprintf("operator class %q has no equivalent SQL key ordering and equality", class.Name))
+		return &model.Error{Code: "0A000", Message: fmt.Sprintf("operator class %q has no equivalent SQL key ordering and equality", class.Name), FeatureID: featureIndexKeyOrdering}
 	}
 	if err := e.validateKeyLayout(ctx, layout, 0); err != nil {
 		return fmt.Errorf("operator class %q: %w", class.Name, err)
 	}
 	if !e.keyOrderingEquivalent(typ, class.InputType) {
-		return sqlError("0A000", fmt.Sprintf("operator class %q requires different SQL key ordering or equality for data type %d", class.Name, typ.ID))
+		return &model.Error{Code: "0A000", Message: fmt.Sprintf("operator class %q requires different SQL key ordering or equality for data type %d", class.Name, typ.ID), FeatureID: featureIndexKeyOrdering}
 	}
 	if class.KeyType != 0 && class.KeyType != class.InputType {
-		return sqlError("0A000", fmt.Sprintf("operator class %q requires a different SQL key representation", class.Name))
+		return &model.Error{Code: "0A000", Message: fmt.Sprintf("operator class %q requires a different SQL key representation", class.Name), FeatureID: featureIndexKeyOrdering}
 	}
 	return ctx.Err()
 }

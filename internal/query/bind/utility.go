@@ -382,7 +382,7 @@ func (b *binder) insert(n *zpgparse.InsertStmt, s *scope) (relation, error) {
 			executionColumn, writable := target.executionColumn(c.ID)
 			if !writable {
 				if slices.ContainsFunc(targets, func(supplied model.ColumnDescriptor) bool { return supplied.ID == c.ID }) {
-					b.deferWriteError(bindError("0A000", "cannot insert into a non-updatable view column", 0))
+					b.deferWriteError(&model.Error{Code: "0A000", Message: "cannot insert into a non-updatable view column", FeatureID: string(UpdatableViewColumns), Position: 0})
 				}
 				continue
 			}
@@ -697,7 +697,7 @@ func (b *binder) updateAssignments(nodes []*zpgparse.Node, s *scope, mutation mu
 		if mutation.automatic() {
 			executionColumn, writable := mutation.executionColumn(c.ID)
 			if !writable {
-				b.deferWriteError(bindError("0A000", "cannot update a non-updatable view column", position))
+				b.deferWriteError(&model.Error{Code: "0A000", Message: "cannot update a non-updatable view column", FeatureID: string(UpdatableViewColumns), Position: position})
 				continue
 			}
 			destinationDescriptor, destinationColumn = mutation.executionDescriptor, executionColumn.ID
