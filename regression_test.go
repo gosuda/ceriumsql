@@ -218,6 +218,9 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 			continue
 		}
 		expected := expectedErrorSet(t, corpus, name, statements)
+		if err := resolveRegressionFixtureCopies(corpus, statements); err != nil {
+			t.Fatalf("%s: resolve fixture COPY: %v", name, err)
+		}
 		// pg_regress runs every file in a fresh psql backend: transactions,
 		// prepared statements, cursors, settings and temporary objects end
 		// with the file instead of leaking into the rest of the schedule.

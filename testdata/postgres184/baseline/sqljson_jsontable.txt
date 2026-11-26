@@ -60,7 +60,7 @@
 262 pass
 265 pass
 266 pass
-267 failed
+267 expected_error
 268 expected_error
 269 expected_error
 271 expected_error

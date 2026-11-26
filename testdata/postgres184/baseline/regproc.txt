@@ -102,6 +102,6 @@
 148 failed
 149 failed
 152 expected_error
-153 failed
-154 failed
+153 expected_error
+154 expected_error
 155 expected_error

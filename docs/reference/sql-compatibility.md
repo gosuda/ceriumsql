@@ -14,7 +14,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | catalog | ../postgres184/catalog |
 | regression | ../postgres184 |
 | auxiliary_regression_revision | 1f02a1e488f7b0f4c962a19d6b7b8e172f97d9c2 |
-| features | 40 |
+| features | 39 |
 
 ## Feature dispositions
 
@@ -43,7 +43,6 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | write_descriptor_expansion | unsupported | 0A000 | 1 | 0 | A write target whose descriptor requires constraint, index, trigger, or partition expansion the embedded writer does not implement. |
 | datetime_fields | unsupported | 0A000 | 1 | 0 | EXTRACT, date_part, and date_trunc field units are limited to the units the embedded temporal kernels implement for the resolved type. |
 | encoding_conversion | unsupported | 0A000 | 1 | 0 | Character-set conversion is limited to the encodings the embedded conversion kernels implement (UTF8, LATIN1, and WIN1252). |
-| anonymous_record | unsupported | 0A000 | 1 | 0 | JSON record functions require a determinable row type; anonymous record values without a registered composite type (for example row(...) literals) are excluded. |
 | required_sql | required |  | 1 | 2970 | All PostgreSQL 18.4 SQL outside the fixed exclusions is required, including missing implementations. |
 | psql_commands | client_command |  | 0 | 0 | psql backslash commands are test-client input, not executable SQL or compatibility passes. |
 | composite_routine_dependency | unsupported | 0A000 | 1 | 0 | Routine default expressions that reference a composite type whose dependency version changed (for example after ALTER TYPE ... ALTER ATTRIBUTE) are not re-planned; cached defaults report a version mismatch. |
@@ -631,22 +630,6 @@ Character-set conversion is limited to the encodings the embedded conversion ker
 AST match strings:
 
 - `resolved convert_to, convert_from, or length(bytea, name) encoding outside the builtin conversion set`
-
-No resolved catalog objects.
-
-### `anonymous_record`
-
-JSON record functions require a determinable row type; anonymous record values without a registered composite type (for example row(...) literals) are excluded.
-
-| Field | Value |
-| --- | --- |
-| disposition | unsupported |
-| sqlstate | 0A000 |
-| regression_statements | 3 |
-
-AST match strings:
-
-- `resolved json_populate_record or json_populate_recordset with indeterminate record type`
 
 No resolved catalog objects.
 

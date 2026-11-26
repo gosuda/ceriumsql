@@ -156,9 +156,9 @@
 187 expected_error
 188 pass
 191 pass
-192 failed
+192 expected_error
 193 pass
-194 failed
+194 expected_error
 197 pass
 198 pass
 199 pass
@@ -258,7 +258,7 @@
 357 pass
 358 pass
 359 pass
-363 failed
+363 expected_error
 366 pass
 367 pass
 368 pass

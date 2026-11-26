@@ -43,8 +43,8 @@
 118 expected_error
 121 pass
 122 pass
-123 dependent
-126 dependent
+123 expected_error
+126 expected_error
 128 pass
 133 pass
 136 pass
@@ -164,9 +164,9 @@
 413 pass
 417 unsupported
 419 dependent
-420 dependent
-421 dependent
-422 dependent
+420 expected_error
+421 expected_error
+422 expected_error
 424 dependent
 426 dependent
 427 dependent

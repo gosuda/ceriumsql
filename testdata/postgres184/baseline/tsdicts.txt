@@ -81,7 +81,7 @@
 154 pass
 155 pass
 156 pass
-158 failed
+158 expected_error
 160 pass
 161 pass
 162 pass

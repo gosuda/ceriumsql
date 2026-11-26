@@ -188,7 +188,6 @@ func TestEmbeddedUnsupportedProfile(t *testing.T) {
 		{string(bind.DatetimeFields), `SELECT EXTRACT(MICROSECONDS FROM DATE '2020-08-11')`},
 		{string(bind.DatetimeFields), `SELECT EXTRACT(TIMEZONE FROM INTERVAL '2 days')`},
 		{string(bind.EncodingConversion), `SELECT convert_from('\xbcf6c7d0', 'EUC_KR')`},
-		{string(bind.AnonymousRecord), `SELECT json_populate_record(row(1,2), '{"f1": 0, "f2": 1}')`},
 		{string(bind.UpdatableViewColumns), `UPDATE uv_v SET upper = 'x' WHERE a = 3`},
 		{string(bind.ViewInsteadOfMix), `MERGE INTO mv t USING (SELECT 1 AS a, 'x' AS b) AS s ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = s.b WHEN NOT MATCHED THEN INSERT VALUES (s.a, s.b)`},
 		{string(bind.UpdatableViewColumns), `INSERT INTO uv_v VALUES (3, 'ROW 3')`},
