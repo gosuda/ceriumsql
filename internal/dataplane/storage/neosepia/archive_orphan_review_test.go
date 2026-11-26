@@ -78,11 +78,17 @@ func TestWALArchiveRejectsOrphanKeyChange(t *testing.T) {
 	if _, err := backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
 		t.Fatal(err)
 	}
+	if err := backend.Collect(t.Context(), storage.GCRequest{Boundary: 20}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(fixture.config.Directory, "commits", commitName(1))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("fixture did not retire the first local WAL: %v", err)
+	}
 	if _, err := backend.ApplyMutations(t.Context(), fixture.batch(t, 2, 30, 101, 201)); err != nil {
 		t.Fatal(err)
 	}
-	if err := backend.Collect(t.Context(), storage.GCRequest{Boundary: 20}); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(fixture.config.Directory, "commits", commitName(2))); err != nil {
+		t.Fatalf("fixture lost the unretired repair source: %v", err)
 	}
 	metadata, err := os.ReadFile(filepath.Join(archive, walMetaName(2)))
 	if err != nil {
