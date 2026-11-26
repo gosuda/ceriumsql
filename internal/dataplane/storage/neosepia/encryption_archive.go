@@ -1213,22 +1213,14 @@ var archiveLink = func(root *os.Root, oldname, newname string) error {
 }
 
 func publishArchivedFile(archiveRoot *os.Root, pending, final string) error {
-	if err := archiveLink(archiveRoot, pending, final); err == nil {
-		return nil
-	} else if errors.Is(err, os.ErrExist) {
-		return err
-	} else {
-		linkErr := err
-		if _, statErr := archiveRoot.Lstat(final); statErr == nil {
-			return linkErr
-		} else if !errors.Is(statErr, os.ErrNotExist) {
-			return errors.Join(linkErr, statErr)
-		}
-		if renameErr := archiveRoot.Rename(pending, final); renameErr != nil {
-			return errors.Join(linkErr, renameErr)
-		}
-		return nil
+	linkErr := archiveLink(archiveRoot, pending, final)
+	if linkErr == nil || errors.Is(linkErr, os.ErrExist) {
+		return linkErr
 	}
+	if err := renameArchivedFileNoReplace(archiveRoot, pending, final); err != nil {
+		return errors.Join(linkErr, err)
+	}
+	return nil
 }
 
 func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File) (size uint64, sum [sha256.Size]byte, err error) {
