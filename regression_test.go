@@ -694,39 +694,44 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 			continue
 		}
 		// Match the complete echoed statement and its outer terminator. SQL
-		// wrapping may differ, but literal and comment contents stay exact.
-		// Only comments after that terminator may precede the ERROR line.
-		pattern, err := regexp.Compile(regressionEchoPattern(source) + `[[:space:]]*;`)
-		if err != nil {
-			t.Fatalf("compile expected SQL echo: %v", err)
-		}
-		match := pattern.FindStringIndex(out[pos:])
-		if match == nil {
+		// wrapping may differ, but literal and comment bytes stay exact,
+		// including the vendored non-UTF8 encoding fixtures.
+		end, found := findRegressionEcho(out[pos:], regressionEchoParts(source))
+		if !found {
 			continue
 		}
-		pos += match[1]
+		pos += end
+		// A trailing SQL comment may precede the diagnostic; comments inside
+		// the matched statement were never removed.
 		expected[i] = strings.HasPrefix(stripLeadingComments(out[pos:]), "ERROR:")
 	}
 	return expected
 }
 
-// regressionEchoPattern permits whitespace wrapping outside SQL literals and
-// comments. In particular, a semicolon followed by "--" inside a DO body or
-// string is part of the query identity, not an output annotation to remove.
-func regressionEchoPattern(source string) string {
-	var pattern strings.Builder
+func regressionEchoSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f'
+}
+
+// Empty parts denote whitespace outside SQL literals and comments. All other
+// parts borrow the exact source bytes; a regexp cannot distinguish invalid
+// UTF8 bytes in the encoding corpora.
+func regressionEchoParts(source string) []string {
+	var parts []string
+	start := 0
 	for i := 0; i < len(source); {
-		start := i
 		switch {
-		case strings.ContainsRune(" \t\r\n\v\f", rune(source[i])):
-			for i < len(source) && strings.ContainsRune(" \t\r\n\v\f", rune(source[i])) {
+		case regressionEchoSpace(source[i]):
+			if i > start {
+				parts = append(parts, source[start:i])
+			}
+			parts = append(parts, "")
+			for i < len(source) && regressionEchoSpace(source[i]) {
 				i++
 			}
-			pattern.WriteString(`[[:space:]]+`)
-			continue
+			start = i
 		case strings.HasPrefix(source[i:], "--"):
 			if end := strings.IndexByte(source[i:], '\n'); end >= 0 {
-				i += end
+				i += end + 1
 			} else {
 				i = len(source)
 			}
@@ -763,13 +768,13 @@ func regressionEchoPattern(source string) string {
 				}
 			}
 		case source[i] == '$':
-			tagEnd := i + 1
+			tagStart, tagEnd := i, i+1
 			for tagEnd < len(source) && isDollarTagByte(source[tagEnd]) {
 				tagEnd++
 			}
 			i++
 			if tagEnd < len(source) && source[tagEnd] == '$' {
-				tag := source[start : tagEnd+1]
+				tag := source[tagStart : tagEnd+1]
 				if end := strings.Index(source[tagEnd+1:], tag); end >= 0 {
 					i = tagEnd + 1 + end + len(tag)
 				}
@@ -777,9 +782,66 @@ func regressionEchoPattern(source string) string {
 		default:
 			i++
 		}
-		pattern.WriteString(regexp.QuoteMeta(source[start:i]))
 	}
-	return pattern.String()
+	if start < len(source) {
+		parts = append(parts, source[start:])
+	}
+	return parts
+}
+
+func findRegressionEcho(output string, parts []string) (int, bool) {
+	if len(parts) == 0 || parts[0] == "" {
+		return 0, false
+	}
+	for search := 0; search < len(output); {
+		found := strings.Index(output[search:], parts[0])
+		if found < 0 {
+			break
+		}
+		start := search + found
+		search = start + 1
+		// psql repeats a failing query after "LINE n:". That diagnostic is
+		// not another execution, even when the next statement is identical.
+		line := strings.LastIndexByte(output[:start], '\n') + 1
+		prefix := strings.TrimSpace(output[line:start])
+		if strings.HasPrefix(prefix, "LINE ") {
+			i := len("LINE ")
+			for i < len(prefix) && prefix[i] >= '0' && prefix[i] <= '9' {
+				i++
+			}
+			if i > len("LINE ") && i < len(prefix) && prefix[i] == ':' {
+				continue
+			}
+		}
+		end, matched := start + len(parts[0]), true
+		for _, part := range parts[1:] {
+			if part == "" {
+				before := end
+				for end < len(output) && regressionEchoSpace(output[end]) {
+					end++
+				}
+				if before == end {
+					matched = false
+					break
+				}
+			} else if strings.HasPrefix(output[end:], part) {
+				end += len(part)
+			} else {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		for end < len(output) && regressionEchoSpace(output[end]) {
+			end++
+		}
+		if end < len(output) && output[end] == ';' {
+			return end + 1, true
+		}
+	}
+	return 0, false
 }
 
 // stripLeadingComments drops leading whitespace and SQL comments from a

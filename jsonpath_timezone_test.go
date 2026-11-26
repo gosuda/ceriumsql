@@ -18,7 +18,7 @@ func TestJSONPathTimestampTimezoneConversions(t *testing.T) {
 	defer conn.Close()
 	cases := []struct {
 		name, zone, query, state string
-		rows                    [][]string
+		rows                     [][]string
 	}{
 		{"UTC/array-tz-silent-false", "UTC", "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text", "", [][]string{{"[\"2023-08-15T12:34:56+00:00\"]"}}},
 		{"UTC/rows-tz-silent-false", "UTC", "SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)", "", [][]string{{"\"2023-08-15T12:34:56+00:00\""}}},

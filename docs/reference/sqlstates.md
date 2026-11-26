@@ -42,16 +42,16 @@
 | 2202E | 22 | data exception | 65 | internal/query/builtin/aggregate_collection_scalar.go:72 | model.Error Code field, sqlError call |
 | 2202H | 22 | data exception | 2 | internal/query/exec/sample.go:104 | model.Error Code field |
 | 22030 | 22 | data exception | 3 | internal/query/builtin/aggregate_collection_scalar.go:92 | model.Error Code field, sqlError call |
-| 22031 | 22 | data exception | 9 | internal/query/builtin/jsonpath_execute.go:742 | sqlError call |
-| 22033 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:371 | sqlError call |
+| 22031 | 22 | data exception | 9 | internal/query/builtin/jsonpath_execute.go:744 | sqlError call |
+| 22033 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:373 | sqlError call |
 | 22035 | 22 | data exception | 2 | internal/query/builtin/sqljson.go:520 | sqlError call |
-| 22036 | 22 | data exception | 4 | internal/query/builtin/jsonpath_execute.go:609 | sqlError call |
+| 22036 | 22 | data exception | 4 | internal/query/builtin/jsonpath_execute.go:611 | sqlError call |
 | 22037 | 22 | data exception | 2 | internal/query/builtin/sqljson.go:387 | sqlError call |
-| 22038 | 22 | data exception | 11 | internal/query/builtin/jsonpath_execute.go:437 | sqlError call |
-| 22039 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:315 | sqlError call |
-| 2203A | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:294 | sqlError call |
-| 2203C | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:286 | sqlError call |
-| 2203F | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:736 | sqlError call |
+| 22038 | 22 | data exception | 11 | internal/query/builtin/jsonpath_execute.go:439 | sqlError call |
+| 22039 | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:317 | sqlError call |
+| 2203A | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:296 | sqlError call |
+| 2203C | 22 | data exception | 3 | internal/query/builtin/jsonpath_execute.go:288 | sqlError call |
+| 2203F | 22 | data exception | 1 | internal/query/builtin/jsonpath_execute.go:738 | sqlError call |
 | 22P02 | 22 | data exception | 34 | internal/query/bind/type_declaration.go:1064 | bindError call, model.Error Code field, sqlError call |
 | 22P03 | 22 | data exception | 55 | internal/query/builtin/bit_string_value.go:24 | sqlError call |
 | 22P04 | 22 | data exception | 12 | internal/query/copy/source.go:189 | sqlError call |
@@ -65,7 +65,7 @@
 | 25P01 | 25 | invalid transaction state | 4 | internal/query/session/deferred_trigger.go:222 | model.Error Code field |
 | 25P02 | 25 | invalid transaction state | 4 | internal/dataplane/txn/transaction.go:88 | model.Error Code field |
 | 26000 | 26 | invalid SQL statement name | 2 | internal/query/session/named_commands.go:270 | model.Error Code field |
-| 2BP01 | 2B | dependent privilege descriptors still exist | 23 | internal/controlplane/catalog/object_service.go:153 | bindError call, model.Error Code field |
+| 2BP01 | 2B | dependent privilege descriptors still exist | 24 | internal/controlplane/catalog/object_service.go:153 | bindError call, model.Error Code field |
 | 2D000 | 2D | invalid transaction termination | 1 | internal/query/procedural/compile.go:614 | sqlError call |
 | 2F005 | 2F | SQL routine exception | 1 | internal/query/procedural/execute.go:284 | sqlError call |
 | 34000 | 34 | invalid cursor name | 6 | internal/query/procedural/execute.go:1062 | model.Error Code field, sqlError call |
@@ -114,7 +114,7 @@
 | 44000 | 44 | with check option violation | 1 | internal/query/exec/modify/view.go:129 | model.Error Code field |
 | 53200 | 53 | insufficient resources | 24 | internal/controlplane/schema/jobs.go:59 | model.Error Code field |
 | 53300 | 53 | insufficient resources | 3 | internal/dataplane/txn/locks.go:24 | model.Error Code field |
-| 54000 | 54 | program limit exceeded | 449 | internal/controlplane/catalog/object_service.go:132 | bindError call, model.Error Code field, sqlError call |
+| 54000 | 54 | program limit exceeded | 450 | internal/controlplane/catalog/object_service.go:132 | bindError call, model.Error Code field, sqlError call |
 | 54001 | 54 | program limit exceeded | 13 | internal/query/bind/view_mutation.go:240 | bindError call, sqlError call |
 | 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:12 | bindError call |
 | 55000 | 55 | object not in prerequisite state | 179 | bootstrap.go:87 | bindError call, model.Error Code field, sqlError call |

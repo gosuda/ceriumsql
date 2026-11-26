@@ -896,7 +896,7 @@ No resolved catalog objects.
 | internal/query/builtin/interval_fields.go:106 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/json_record.go:88 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/json_record.go:91 | `model.Error{Code: "0A000"}` |
-| internal/query/builtin/jsonpath_execute.go:808 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/jsonpath_execute.go:816 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/key_opclass.go:161 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/key_opclass.go:167 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/key_opclass.go:170 | `model.Error{Code: "0A000"}` |

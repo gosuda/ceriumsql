@@ -9,10 +9,10 @@ import (
 
 func TestDropRoleRetainsObjectGrants(t *testing.T) {
 	for _, test := range []struct {
-		name string
-		grant string
+		name   string
+		grant  string
 		revoke string
-		mask model.PrivilegeMask
+		mask   model.PrivilegeMask
 	}{
 		{"all-including-maintain", "ALL", "SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, MAINTAIN", model.PrivilegeAllTable},
 		{"select-and-trigger", "SELECT, TRIGGER", "SELECT", model.PrivilegeSelect | model.PrivilegeTrigger},
@@ -20,8 +20,14 @@ func TestDropRoleRetainsObjectGrants(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
 			db, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
-			if err != nil { t.Fatal(err) }
-			t.Cleanup(func() { if err := db.Close(); err != nil { t.Error(err) } })
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := db.Close(); err != nil {
+					t.Error(err)
+				}
+			})
 			exec := func(query string, state string) {
 				t.Helper()
 				_, err := db.exec(ctx, query, 10000)
@@ -32,30 +38,50 @@ func TestDropRoleRetainsObjectGrants(t *testing.T) {
 			mask := func(want model.PrivilegeMask) {
 				t.Helper()
 				view, err := db.manager.CurrentReadView(ctx)
-				if err != nil { t.Fatal(err) }
-				defer func() { if err := view.Close(); err != nil { t.Error(err) } }()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					if err := view.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
 				snapshot, err := db.catalog.Snapshot(view, view.Timestamp(), catalog.BorrowReader)
-				if err != nil { t.Fatal(err) }
-				defer func() { if err := snapshot.Close(); err != nil { t.Error(err) } }()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					if err := snapshot.Close(); err != nil {
+						t.Error(err)
+					}
+				}()
 				if _, err := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectRole, Name: "grant_user"}); err != nil {
 					t.Fatalf("role disappeared after rejected drop: %v", err)
 				}
 				schema, err := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: "public"})
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				table, err := snapshot.Resolve(ctx, model.NamespaceName{Parent: schema.Descriptor.ID(), Kind: model.ObjectTable, Name: "grant_table"})
-				if err != nil { t.Fatal(err) }
+				if err != nil {
+					t.Fatal(err)
+				}
 				var actual model.PrivilegeMask
 				for _, grant := range table.Descriptor.ACL() {
-					if grant.Grantee == "grant_user" { actual |= grant.Privileges }
+					if grant.Grantee == "grant_user" {
+						actual |= grant.Privileges
+					}
 				}
-				if actual != want { t.Fatalf("persisted grant mask=%x want=%x", actual, want) }
+				if actual != want {
+					t.Fatalf("persisted grant mask=%x want=%x", actual, want)
+				}
 			}
 			exec("CREATE ROLE grant_user", "")
 			exec("CREATE TABLE grant_table(n int)", "")
-			exec("GRANT " + test.grant + " ON grant_table TO grant_user", "")
+			exec("GRANT "+test.grant+" ON grant_table TO grant_user", "")
 			exec("DROP ROLE grant_user", "2BP01")
 			mask(test.mask)
-			exec("REVOKE " + test.revoke + " ON grant_table FROM grant_user", "")
+			exec("REVOKE "+test.revoke+" ON grant_table FROM grant_user", "")
 			mask(model.PrivilegeTrigger)
 			exec("DROP ROLE grant_user", "2BP01")
 			mask(model.PrivilegeTrigger)
