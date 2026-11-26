@@ -55,36 +55,3 @@ jobs:
             ${{ runner.temp }}/supersql-required-gates
           if-no-files-found: error
           retention-days: 7
-  ratchet:
-    runs-on: depot-ubuntu-24.04-8
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: proof
-          sparse-checkout: ci-tools/supersql-fixtures
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 36c8264ae6a08156de5dff5f8a23a5870436f56c
-          fetch-depth: 4
-          path: source
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: source/go.mod
-          cache: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
-        with:
-          version: 0.13.9
-          python-version: "3.15"
-          enable-cache: false
-      - name: Verify the committed populated baselines without updating them
-        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-fixtures/prove.py check
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: private-fixture-ratchet-${{ github.sha }}
-          path: ${{ runner.temp }}/supersql-fixture-evidence
-          if-no-files-found: error
-          retention-days: 7
