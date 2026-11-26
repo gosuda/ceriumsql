@@ -23,8 +23,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: afea2ee2d1d5136e017c317cf1d7903e34d7e9f8
-          fetch-depth: 3
+          ref: 36c8264ae6a08156de5dff5f8a23a5870436f56c
+          fetch-depth: 4
           path: source
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
@@ -66,8 +66,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: afea2ee2d1d5136e017c317cf1d7903e34d7e9f8
-          fetch-depth: 3
+          ref: 36c8264ae6a08156de5dff5f8a23a5870436f56c
+          fetch-depth: 4
           path: source
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
