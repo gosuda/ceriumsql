@@ -260,8 +260,8 @@ jobs:
     steps:
       - name: Aggregate pg184 gate verdict
         run: |
-          differential="${{ needs.pg184-differential.result }}"
-          regression="${{ needs.pg184-regression.result }}"
+          differential="${{ needs['pg184-differential'].result }}"
+          regression="${{ needs['pg184-regression'].result }}"
           echo "differential=$differential regression=$regression"
           if [ "$differential" != "success" ] || [ "$regression" != "success" ]; then
             echo "pg184 gate red: differential=$differential regression=$regression"
