@@ -1,0 +1,67 @@
+{
+  "head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+  "tree": "130723db262788b2cbcbc50ff95690ae432871af",
+  "base": "f5c56a95f69639c16c711cdbe4f4c4f7f719c407",
+  "pr_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
+  "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+  "original": "c918d7f31f5cdae3d71637333c167c27b1c54c5c",
+  "parents": [
+    "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+  ],
+  "overlap": [
+    "docs/reference/sqlstates.md",
+    "internal/query/session/cursor.go"
+  ],
+  "resolved_sha256": {
+    "docs/reference/sqlstates.md": "492cab03f8f8c315360698d154ff8d4e2a611dc84c21bae28589c63bbeb3e298",
+    "internal/query/session/cursor.go": "4a8c715704ce08383087ab133e9dcb632c1efa969d7e7901c1407fc40bad02a2"
+  },
+  "expected_main_only": 119,
+  "expected_head_only": 38,
+  "privacy": "private repository and private Actions artifacts only",
+  "source_branch": "ci/supersql-pr15-candidate-20261126-r14",
+  "publication": "maintained PR15 remains unchanged until authentic gates pass and fresh actual-main/head checks succeed",
+  "proof_files": [
+    {
+      "path": ".github/workflows/supersql-pr15-integration.yml",
+      "sha256": "c12a760efb757f4f4ccab1dd49843fd83d9a3a3dcb9f64a50b3ba3aa5a22a7e5"
+    },
+    {
+      "path": "ci-tools/supersql-pr15-integration/merge_identity.py",
+      "sha256": "44dc55c264754ac41c6eda46a4a7e5ef9f1577d2cf347639103262e8fb2b2eac"
+    },
+    {
+      "path": "ci-tools/supersql-pr15-integration/prove.py",
+      "sha256": "2c1c8d469a35d9c27559d902e4066c1e5e1ea2ee4bad46f18921092efda05f67"
+    },
+    {
+      "path": "ci-tools/supersql-pr15-integration/required.py",
+      "sha256": "188417f785de53078ada4f54b16d8248df85d23238f3a2d50383d5155a691674"
+    },
+    {
+      "path": "ci-tools/supersql-pr15-integration/oracle.sql",
+      "sha256": "c1b1be8c22e9fb6ada05eb18217e87ae9fb20c2baaaefc9f0e13dc0b9d460024"
+    }
+  ],
+  "previous_verified_proof": {
+    "source": "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "producer": "54cb519dec4ebfe80f03be28aff39e018f265285",
+    "run": 45825634773,
+    "job": 139928942250,
+    "retired_branch": "ci/supersql-fixture-proof-20261126-r9",
+    "reuse": "Immutable private helper/oracle source only; current source identities and targeted mutation are updated; all gates rerun."
+  },
+  "required_gates": [
+    "Native Git two-parent merge/tree and complete per-path preservation",
+    "PostgreSQL 18.4 oracle in dedicated disposable database",
+    "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
+    "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
+    "Full short, required race package set, full non-short tests",
+    "Docgen check, actual docgen and go generate, tracked/untracked source cleanliness, whitespace",
+    "All 29 committed PostgreSQL18.4 corpus baselines without update",
+    "Live PostgreSQL18.4 differential",
+    "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
+    "Pinned govulncheck and all four authentic 30-second fuzz targets"
+  ]
+}
