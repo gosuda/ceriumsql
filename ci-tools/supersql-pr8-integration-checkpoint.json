@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-26 18:44:13 UTC",
+  "updated_at": "2026-11-26 18:54:27 UTC",
   "scope": "Private Supersql PR8 routine additive actual-main conflict integration",
-  "state": "Verified additive integration published; owned temporary workflow removed in this checkpoint's commit",
+  "state": "Verified additive integration published; all seven ordinary PR CI jobs also passed; owned temporary workflow remains retired",
   "privacy": "All source, metadata, evidence and artifacts remain in private gosuda/supersql-alpha",
   "instructions": {
     "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
@@ -14,10 +14,10 @@
     "head": "383083aa576949343562207bc2c1f04f62b979e8",
     "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
     "mergeable": true,
-    "mergeable_state": "unstable",
+    "mergeable_state": "clean",
     "unresolved": 0,
     "threads": 2,
-    "last_checked": "2026-11-26 18:42:22 UTC",
+    "last_checked": "2026-11-26 18:54:27 UTC",
     "state": "open"
   },
   "candidate": {
@@ -1891,7 +1891,7 @@
   },
   "next_actions": [
     "Keep the PR open; no merge or auto-merge is authorized.",
-    "Track the separately triggered ordinary PR CI and review; the complete exact-source native proof is retained.",
+    "The prescribed exact-source native proof, ordinary PR-event CI and review are complete.",
     "Any later actual-main or maintained-head movement requires a separately identified reconciliation and fresh source-bound evidence."
   ],
   "publication": {
@@ -1939,21 +1939,160 @@
     "mandatory": false
   },
   "probe_retirement": {
-    "state": "Retired by deletion in this checkpoint's commit",
+    "state": "Retired at the immutable commit recorded below; only checkpoint evidence is updated afterward",
     "branch": "ci/supersql-pr8-integration-20261126-r16",
     "expected_parent": "436c28b522106fb6c09b8c2efc81b83ba59bb859",
     "workflow": ".github/workflows/supersql-pr8-integration.yml",
     "producer": "101f988c253d1acce0ef0cda8920825e81325200",
     "run": 45875820484,
     "job": 140102494547,
-    "method": "Additive commit and nonforce expected-head ref update; preserve immutable source/proof identities, helper files, final checkpoint and complete decoded job log. No other workflow or branch retired."
+    "method": "Additive commit and nonforce expected-head ref update; preserve immutable source/proof identities, helper files, final checkpoint and complete decoded job log. No other workflow or branch retired.",
+    "retirement_commit": "3af041870ec550d4d573e046dde5775ba4660644",
+    "retirement_tree": "f3c1609ce9bc14e28b151895cff13a260a3be5d6",
+    "checked_at": "2026-11-26 18:54:27 UTC",
+    "workflow_absent_verified": true
   },
   "limitations": [
-    "The full private native proof passed on exact source383083aa/tree def514df. Ordinary PR-event CI45877987137 and Devin Review were pending at the publication snapshot and are separate from that proof.",
+    "The full private native proof passed on exact source383083aa/tree def514df. Ordinary PR-event CI45877987137 later completed successfully with all seven jobs on the same head; Devin Review also succeeded. Publication-time pending states above remain historical snapshots.",
     "Only the generated scan.rl unreachable-code vet baseline was accepted: raw exit1, exactly27 diagnostics. No corpus or product baselines changed.",
     "The six-hour exhaustive corpus remains manual-only and was not rerun. Its prior measured cancellation and lack of summary remain failures; no throughput repair or full PostgreSQL conformance is claimed.",
     "The prior intermittent TestConcurrentPgxPool failure remains recorded. It did not recur in this complete required run; no product change purports to fix that historical intermittent failure.",
     "Artifact expires2026-12-10T18:40:08Z. Full decoded log, command exits/timings, identity and control results remain durable in this private branch.",
     "No force, amend, PR merge or auto-merge was used. No blocked source scope was touched."
-  ]
+  ],
+  "ordinary_ci_final": {
+    "checked_at": "2026-11-26 18:54:27 UTC",
+    "run": {
+      "id": 45877987137,
+      "head": "383083aa576949343562207bc2c1f04f62b979e8",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137",
+      "created_at": "2026-11-26T18:41:54Z",
+      "updated_at": "2026-11-26T18:51:34Z"
+    },
+    "jobs": [
+      {
+        "id": 140109840012,
+        "name": "race detector",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:51:25Z",
+        "runner_name": "depot-vjtv05174p",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840012"
+      },
+      {
+        "id": 140109840374,
+        "name": "fuzz smoke",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:44:46Z",
+        "runner_name": "depot-vll2fwl5s7",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840374"
+      },
+      {
+        "id": 140109840436,
+        "name": "test (full)",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:44:24Z",
+        "runner_name": "depot-q836tl5bbt",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840436"
+      },
+      {
+        "id": 140109840444,
+        "name": "build + vet",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:44:25Z",
+        "runner_name": "depot-54bsmtmrzm",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840444"
+      },
+      {
+        "id": 140109840479,
+        "name": "govulncheck",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:42:48Z",
+        "runner_name": "depot-g28fzvl6s8",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840479"
+      },
+      {
+        "id": 140109840569,
+        "name": "postgres 18.4 differential",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:41:56Z",
+        "completed_at": "2026-11-26T18:42:59Z",
+        "runner_name": "depot-z7qtn6ftv0",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140109840569"
+      },
+      {
+        "id": 140113942554,
+        "name": "postgres 18.4 differential + regression",
+        "head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-26T18:51:27Z",
+        "completed_at": "2026-11-26T18:51:34Z",
+        "runner_name": "depot-f3hzjvrqpx",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45877987137/job/140113942554"
+      }
+    ],
+    "statuses": [
+      {
+        "context": "Devin Review",
+        "state": "success",
+        "url": "https://app.devin.ai/review/gosuda/supersql-alpha/pull/8"
+      }
+    ],
+    "threads": [
+      {
+        "id": "PRRT_kwDOUjIs1c68NuB1",
+        "is_resolved": true
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68NuCh",
+        "is_resolved": true
+      }
+    ],
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+    "maintained_head": "383083aa576949343562207bc2c1f04f62b979e8",
+    "mergeable": true,
+    "mergeable_state": "clean",
+    "source_changed_after_native_proof": false
+  }
 }
