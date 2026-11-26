@@ -139,10 +139,10 @@
 250 pass
 251 pass
 252 failed
-253 failed
+253 expected_error
 254 failed
-255 failed
-258 client
+255 expected_error
+258 pass
 259 pass
 260 pass
 261 pass
@@ -157,8 +157,8 @@
 270 expected_error
 271 pass
 272 pass
-273 failed
-274 failed
+273 expected_error
+274 expected_error
 277 client
 282 pass
 283 pass
@@ -168,7 +168,7 @@
 303 pass
 304 pass
 310 pass
-316 failed
+316 expected_error
 319 pass
 320 pass
 329 pass
@@ -182,7 +182,7 @@
 357 pass
 358 pass
 359 pass
-360 failed
+360 expected_error
 363 pass
 364 pass
 365 pass
@@ -358,7 +358,7 @@
 583 pass
 588 pass
 605 pass
-622 failed
+622 expected_error
 623 unsupported
 625 pass
 626 pass

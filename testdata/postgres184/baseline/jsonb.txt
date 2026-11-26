@@ -1,7 +1,7 @@
 2 client
 4 pass
 8 client
-9 client
+9 pass
 12 client
 13 client
 14 client
@@ -247,8 +247,8 @@
 366 client
 370 client
 371 client
-372 failed
-373 failed
+372 expected_error
+373 expected_error
 374 pass
 375 client
 376 client
@@ -472,7 +472,7 @@
 718 pass
 719 pass
 722 client
-723 unsupported
+723 pass
 724 client
 728 client
 729 client
@@ -487,11 +487,11 @@
 741 client
 742 client
 745 client
-746 unsupported
+746 pass
 747 client
 749 client
 753 client
-754 unsupported
+754 pass
 755 client
 756 client
 760 client
@@ -837,7 +837,7 @@
 1225 client
 1226 client
 1227 client
-1228 failed
+1228 expected_error
 1229 pass
 1230 pass
 1231 client

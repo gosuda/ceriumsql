@@ -298,8 +298,8 @@
 1745 unsupported
 1747 unexpected_success
 1751 unsupported
-1754 failed
-1755 failed
+1754 expected_error
+1755 expected_error
 1756 pass
 1759 expected_error
 1764 pass
