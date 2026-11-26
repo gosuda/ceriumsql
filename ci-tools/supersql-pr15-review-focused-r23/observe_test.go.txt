@@ -1,0 +1,265 @@
+package supersql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+func pr15FocusedConnections(t *testing.T) (*sql.Conn, *sql.Conn) {
+	t.Helper()
+	ctx := t.Context()
+	nativeDB, err := sql.Open("pgx", os.Getenv("SUPERSQL_PG184_DSN"))
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = nativeDB.Close() })
+	native, err := nativeDB.Conn(ctx)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = native.Close() })
+	var version string
+	if err := native.QueryRowContext(ctx, "SHOW server_version_num").Scan(&version); err != nil { t.Fatal(err) }
+	if version != "180004" { t.Fatalf("native version=%s, want180004", version) }
+	t.Logf("PR15_FOCUSED_NATIVE_VERSION %s", version)
+	embeddedDB := sql.OpenDB(mustConnector(t, ctx))
+	t.Cleanup(func() { _ = embeddedDB.Close() })
+	embedded, err := embeddedDB.Conn(ctx)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = embedded.Close() })
+	return native, embedded
+}
+
+func pr15FocusedRecord(t *testing.T, id, query string, native, embedded diffOutcome, nativeSeconds, embeddedSeconds float64) {
+	t.Helper()
+	value := func(result diffOutcome) map[string]any {
+		return map[string]any{"state": result.state, "rows": result.rows, "columns": result.columns, "affected": result.affected, "error": result.errText}
+	}
+	data, err := json.Marshal(map[string]any{
+		"id": id, "sql": query, "native": value(native), "embedded": value(embedded),
+		"native_seconds": nativeSeconds, "embedded_seconds": embeddedSeconds,
+	})
+	if err != nil { t.Fatal(err) }
+	t.Logf("PR15_FOCUSED_RECORD %s", data)
+}
+
+func pr15FocusedObserve(t *testing.T, id, query string, returnsRows bool, native, embedded *sql.Conn) (diffOutcome, diffOutcome) {
+	t.Helper()
+	step := diffStep{sql: query, query: returnsRows, ordered: true}
+	call := func(conn *sql.Conn) (diffOutcome, float64) {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		started := time.Now()
+		result := runDiffStep(ctx, conn, step)
+		return result, time.Since(started).Seconds()
+	}
+	reference, nativeSeconds := call(native)
+	actual, embeddedSeconds := call(embedded)
+	pr15FocusedRecord(t, id, query, reference, actual, nativeSeconds, embeddedSeconds)
+	return reference, actual
+}
+
+func TestPR15FocusedTemporalFormats(t *testing.T) {
+	native, embedded := pr15FocusedConnections(t)
+	type formatCase struct {
+		ID string
+		Input string
+		Method string
+		SQLType string
+	}
+	var fixtures struct {
+		Zones []string
+		Styles []string
+		Cases []formatCase
+	}
+	raw, err := os.ReadFile(os.Getenv("PR15_FORMAT_CASES"))
+	if err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(raw, &fixtures); err != nil { t.Fatal(err) }
+	nativeViolations, mismatches, count := 0, 0, 0
+	for _, zone := range fixtures.Zones {
+		for _, style := range fixtures.Styles {
+			for _, setting := range []string{"SET TimeZone = '"+zone+"'", "SET DateStyle = '"+style+"'"} {
+				reference, actual := pr15FocusedObserve(t, "setting/"+zone+"/"+style, setting, false, native, embedded)
+				if reference.state != "" || actual.state != "" { t.Fatalf("setting failed native=%s embedded=%s", reference.summary(), actual.summary()) }
+			}
+			for _, fixture := range fixtures.Cases {
+				input, err := json.Marshal(fixture.Input)
+				if err != nil { t.Fatal(err) }
+				jsonInput := "'" + strings.ReplaceAll(string(input), "'", "''") + "'::jsonb"
+				sqlInput := "'" + strings.ReplaceAll(fixture.Input, "'", "''") + "'::" + fixture.SQLType
+				queries := []struct { name, sql string }{
+					{"path-string", fmt.Sprintf("SELECT jsonb_path_query_array_tz(%s, '$.%s.string()')::text", jsonInput, fixture.Method)},
+					{"path-temporal", fmt.Sprintf("SELECT jsonb_path_query_array_tz(%s, '$.%s')::text", jsonInput, fixture.Method)},
+					{"sql-json", "SELECT to_jsonb("+sqlInput+")::text"},
+					{"sql-text", "SELECT ("+sqlInput+")::text"},
+				}
+				for _, query := range queries {
+					id := zone+"/"+style+"/"+fixture.ID+"/"+query.name
+					reference, actual := pr15FocusedObserve(t, id, query.sql, true, native, embedded)
+					count++
+					if reference.state != "" { nativeViolations++; t.Errorf("native format fixture rejected %s: %s", id, reference.summary()) }
+					if reason := compareDiffOutcome(reference, actual, true); reason != "" { mismatches++; t.Errorf("format mismatch %s: %s native=%s embedded=%s", id, reason, reference.summary(), actual.summary()) }
+				}
+			}
+		}
+	}
+	t.Logf("PR15_FOCUSED_SUITE temporal count=%d native_violations=%d mismatches=%d", count, nativeViolations, mismatches)
+}
+
+func TestPR15FocusedAggregateDependency(t *testing.T) {
+	nativeViolations, mismatches, count := 0, 0, 0
+	for _, name := range []string{"aggregates.sql", "dependency.sql", "dependency-trigger-only.sql"} {
+		t.Run(name, func(t *testing.T) {
+			native, embedded := pr15FocusedConnections(t)
+			raw, err := os.ReadFile(filepath.Join(os.Getenv("PR15_FOCUSED_FIXTURES"), name))
+			if err != nil { t.Fatal(err) }
+			statements, err := splitRegressionSQL(string(raw))
+			if err != nil { t.Fatal(err) }
+			labels := make(map[int]string)
+			last := -1
+			for i, statement := range statements {
+				if statement.kind == regSQL { last = i; continue }
+				fields := strings.Fields(statement.text)
+				if last >= 0 && len(fields) >= 2 && fields[0] == "\\echo" { labels[last] = fields[1] }
+			}
+			expectedStates := map[string]string{
+				"DEP_FIRST_DROP": "2BP01", "DEP_DROP_WITH_TRIGGER": "2BP01", "DEP_MISSING_ROLE_CONTROL": "42704",
+				"TRIGGER_FIRST_DROP": "2BP01", "TRIGGER_REMAINING_DROP": "2BP01", "TRIGGER_MISSING_ROLE_CONTROL": "42704",
+			}
+			for i, statement := range statements {
+				if statement.kind != regSQL || strings.Contains(statement.text, "'VERSION'") { continue }
+				id := fmt.Sprintf("%s/%d", name, statement.line)
+				if label := labels[i]; label != "" { id = name+"/"+label }
+				reference, actual := pr15FocusedObserve(t, id, statement.text, firstSQLWord(statement.text) == "select", native, embedded)
+				count++
+				if reference.state != expectedStates[labels[i]] { nativeViolations++; t.Errorf("native lifecycle state %s = %q want%q", id, reference.state, expectedStates[labels[i]]) }
+				if label := labels[i]; label == "CORRELATED_AGGREGATE" || label == "SUBQUERY_FILTER_AGGREGATE" {
+					want := "9999"
+					if label == "SUBQUERY_FILTER_AGGREGATE" { want = "4950" }
+					if len(reference.rows) != 1 || len(reference.rows[0]) != 1 || reference.rows[0][0] != want { nativeViolations++; t.Errorf("native aggregate rows %s=%v want%s", id, reference.rows, want) }
+				}
+				for label, want := range map[string]string{
+					"DEP_ROLE_AFTER_FIRST_DROP": "1", "DEP_ROLE_AFTER_SECOND_DROP": "1", "DEP_ROLE_AFTER_FINAL_DROP": "0",
+					"TRIGGER_ROLE_AFTER_FIRST_DROP": "1", "TRIGGER_ROLE_AFTER_SECOND_DROP": "1", "TRIGGER_ROLE_AFTER_FINAL_DROP": "0",
+					"CORRELATED_FIXTURE_ROWS": "3", "FILTER_FIXTURE_ROWS": "100", "DIRECT_MAX_CONTROL": "9999", "FILTER_DIRECT_CONTROL": "4950",
+				} {
+					if strings.Contains(statement.text, "'"+label+"'") && (len(reference.rows) != 1 || len(reference.rows[0]) != 2 || reference.rows[0][1] != want) { nativeViolations++; t.Errorf("native lifecycle row %s=%v want%s", id, reference.rows, want) }
+				}
+				if strings.Contains(statement.text, "'TRIGGER_PRIVILEGES_AFTER_REVOKE'") && (len(reference.rows) != 1 || len(reference.rows[0]) != 3 || reference.rows[0][1] != "true" || reference.rows[0][2] != "false") { nativeViolations++; t.Errorf("remaining native privileges=%v want TRIGGER true/SELECT false", reference.rows) }
+				if reason := compareDiffOutcome(reference, actual, true); reason != "" { mismatches++; t.Errorf("lifecycle mismatch %s: %s native=%s embedded=%s", id, reason, reference.summary(), actual.summary()) }
+			}
+		})
+	}
+	t.Logf("PR15_FOCUSED_SUITE lifecycle count=%d native_violations=%d mismatches=%d", count, nativeViolations, mismatches)
+}
+
+func TestPR15FocusedEchoClassification(t *testing.T) {
+	input, err := os.ReadFile(filepath.Join(os.Getenv("PR15_FOCUSED_FIXTURES"), "plpgsql-echo.sql"))
+	if err != nil { t.Fatal(err) }
+	output, err := os.ReadFile(os.Getenv("PR15_ECHO_OUTPUT"))
+	if err != nil { t.Fatal(err) }
+	states := map[string]string{}
+	marker := regexp.MustCompile("^PL_[A-Z_]+ [A-Z0-9]{5}$")
+	for _, line := range strings.Split(string(output), "\n") {
+		line = strings.TrimSpace(line)
+		if marker.MatchString(line) { fields := strings.Fields(line); states[fields[0]] = fields[1] }
+	}
+	for _, name := range []string{"PL_COMMENT", "PL_NO_COMMENT", "PL_VALID_ASSIGNMENT", "PL_DOLLAR_LITERAL", "PL_QUOTED_LITERAL", "PL_MULTILINE_REJECTION", "PL_NESTED_COMMENT_REJECTION", "PL_REPEAT_MISSING_BEFORE", "PL_REPEAT_PRESENT", "PL_REPEAT_MISSING_AFTER"} {
+		if _, ok := states[name]; !ok { t.Fatalf("missing native marker%s: %v", name, states) }
+	}
+	if states["PL_COMMENT"] == "00000" || states["PL_COMMENT"] != states["PL_NO_COMMENT"] || states["PL_VALID_ASSIGNMENT"] != "00000" { t.Fatalf("native PL witness not established: %v", states) }
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil { t.Fatal(err) }
+	corpus := t.TempDir()
+	if err := os.Mkdir(filepath.Join(corpus, "expected"), 0o755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(corpus, "expected", "echo.out"), output, 0o644); err != nil { t.Fatal(err) }
+	actual := expectedErrorSet(t, corpus, "echo", statements)
+	mismatches, count, last := 0, 0, -1
+	for i, statement := range statements {
+		if statement.kind == regSQL { last = i; continue }
+		fields := strings.Fields(statement.text)
+		if last < 0 || len(fields) < 2 || fields[0] != "\\echo" { continue }
+		state, ok := states[fields[1]]
+		if !ok { t.Fatalf("missing state for%s", fields[1]) }
+		want := state != "00000"
+		data, err := json.Marshal(map[string]any{"id": fields[1], "line": statements[last].line, "sql": statements[last].text, "native_state": state, "expected_error": want, "matched_error": actual[last]})
+		if err != nil { t.Fatal(err) }
+		t.Logf("PR15_ECHO_RECORD %s", data)
+		count++
+		if actual[last] != want { mismatches++; t.Errorf("echo classification%s got%t want%t native%s", fields[1], actual[last], want, state) }
+	}
+	original, err := os.ReadFile("testdata/postgres184/sql/plpgsql.sql")
+	if err != nil { t.Fatal(err) }
+	originalStatements, err := splitRegressionSQL(string(original))
+	if err != nil { t.Fatal(err) }
+	originalExpected := expectedErrorSet(t, "testdata/postgres184", "plpgsql", originalStatements)
+	found := false
+	for i, statement := range originalStatements {
+		if statement.line == 2697 {
+			found = true
+			t.Logf("PR15_VENDORED_ECHO line=2697 matched_error=%t sql=%q", originalExpected[i], statement.text)
+			if !originalExpected[i] { mismatches++; t.Errorf("original PL/pgSQL rejection not matched") }
+		}
+	}
+	if !found { t.Fatal("original PL/pgSQL statement2697 missing") }
+	t.Logf("PR15_FOCUSED_SUITE echo count=%d native_violations=0 mismatches=%d", count, mismatches)
+}
+
+func TestPR15FocusedCursorAbort(t *testing.T) {
+	native, embedded := pr15FocusedConnections(t)
+	steps := []struct {
+		id string
+		sql string
+		query bool
+		state string
+	}{
+		{"create", "CREATE TABLE pr15_cursor_abort(n int)", false, ""},
+		{"populate", "INSERT INTO pr15_cursor_abort VALUES (10), (20), (30)", false, ""},
+		{"begin", "BEGIN", false, ""},
+		{"declare-dead", "DECLARE dead CURSOR FOR SELECT n/0 FROM pr15_cursor_abort ORDER BY n", false, ""},
+		{"declare-live", "DECLARE live CURSOR FOR SELECT n FROM pr15_cursor_abort ORDER BY n", false, ""},
+		{"healthy-before-error", "FETCH 10 FROM live", true, ""},
+		{"savepoint-first", "SAVEPOINT s1", false, ""},
+		{"first-error", "FETCH 10 FROM dead", true, "22012"},
+		{"first-error-aborts", "SELECT 1", true, "25P02"},
+		{"recover-first", "ROLLBACK TO SAVEPOINT s1", false, ""},
+		{"first-recovery-select", "SELECT 1", true, ""},
+		{"release-first", "RELEASE SAVEPOINT s1", false, ""},
+		{"savepoint-second", "SAVEPOINT s2", false, ""},
+		{"first-dead-refetch", "FETCH 10 FROM dead", true, "55000"},
+		{"first-dead-refetch-aborts", "SELECT 1", true, "25P02"},
+		{"recover-dead-first", "ROLLBACK TO SAVEPOINT s2", false, ""},
+		{"first-dead-recovery-select", "SELECT 1", true, ""},
+		{"second-dead-refetch", "FETCH 10 FROM dead", true, "55000"},
+		{"second-dead-refetch-aborts", "SELECT 1", true, "25P02"},
+		{"recover-dead-second", "ROLLBACK TO SAVEPOINT s2", false, ""},
+		{"second-dead-recovery-select", "SELECT 1", true, ""},
+		{"release-second", "RELEASE SAVEPOINT s2", false, ""},
+		{"healthy-after-recovery", "FETCH 10 FROM live", true, ""},
+		{"rollback", "ROLLBACK", false, ""},
+	}
+	nativeViolations, mismatches := 0, 0
+	for _, step := range steps {
+		reference, actual := pr15FocusedObserve(t, "cursor/"+step.id, step.sql, step.query, native, embedded)
+		if reference.state != step.state {
+			nativeViolations++
+			t.Errorf("native cursor state %s = %q want %q", step.id, reference.state, step.state)
+		}
+		if step.state == "55000" && !strings.Contains(reference.errText, "portal \"dead\" cannot be run") {
+			nativeViolations++
+			t.Errorf("native dead-portal message %s = %q", step.id, reference.errText)
+		}
+		if reason := compareDiffOutcome(reference, actual, true); reason != "" {
+			mismatches++
+			t.Errorf("cursor mismatch %s: %s native=%s embedded=%s", step.id, reason, reference.summary(), actual.summary())
+		} else if step.state == "55000" && !strings.Contains(actual.errText, "portal \"dead\" cannot be run") {
+			mismatches++
+			t.Errorf("embedded dead-portal message %s = %q", step.id, actual.errText)
+		}
+	}
+	t.Logf("PR15_FOCUSED_SUITE cursor count=%d native_violations=%d mismatches=%d", len(steps), nativeViolations, mismatches)
+}
