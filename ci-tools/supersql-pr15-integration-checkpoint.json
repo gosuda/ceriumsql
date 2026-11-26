@@ -1,14 +1,14 @@
 {
-  "updated_at": "2026-11-26T17:18:00Z",
+  "updated_at": "2026-11-26 17:23:37 UTC",
   "scope": "Private Supersql PR15 actual-main conflict integration, complete native verification, additive publication and final probe retirement",
   "privacy": "All source, metadata and evidence retained only in private gosuda/supersql-alpha",
-  "state": "Third exact-source private proof prepared against main0a73924; maintained PR15 remains bb45d5d2",
+  "state": "Third exact-source private Depot proof running; maintained PR15 remains bb45d5d2",
   "maintained": {
     "pr": 15,
     "branch": "fix/postgres184-regression-reds",
     "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
     "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
-    "last_checked": "2026-11-26T17:17:34Z",
+    "last_checked": "2026-11-26 17:23:37 UTC",
     "previous_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
     "state": "open",
     "mergeable": false,
@@ -3296,7 +3296,7 @@
     }
   ],
   "active_proof": {
-    "status": "prepared",
+    "status": "in_progress",
     "branch": "ci/supersql-pr15-integration-20261126-r14",
     "workflow": ".github/workflows/supersql-pr15-integration.yml",
     "source": "3c587356722c56374ccdd20fa3938a9edde21552",
@@ -3426,6 +3426,90 @@
       "Live PostgreSQL18.4 differential",
       "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
       "Pinned govulncheck and all four authentic 30-second fuzz targets"
+    ],
+    "producer": "950973cc5321a2810a9f5cd00ed87bdd90564d3e",
+    "producer_tree": "d932172aebeaf5da307271d52eaac23c851b3296",
+    "run": 45867162825,
+    "job": 140072845396,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45867162825",
+    "runner": "depot-ubuntu-24.04-8",
+    "observed_job_setup": "Runner setup succeeded; PostgreSQL container initialization in progress; no gate conclusion yet.",
+    "initial_job_observation": [
+      {
+        "id": 140072845396,
+        "status": "in_progress",
+        "conclusion": null,
+        "runner_name": "depot-dkcr382x1z",
+        "labels": [
+          "depot-ubuntu-24.04-8"
+        ],
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-26T17:22:41Z",
+            "completed_at": "2026-11-26T17:22:43Z"
+          },
+          {
+            "name": "Initialize containers",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-26T17:22:43Z",
+            "completed_at": "2026-11-26T17:23:09Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-26T17:23:09Z",
+            "completed_at": "2026-11-26T17:23:15Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-26T17:23:15Z",
+            "completed_at": "2026-11-26T17:23:16Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-26T17:23:16Z",
+            "completed_at": "2026-11-26T17:23:23Z"
+          },
+          {
+            "name": "Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-11-26T17:23:23Z",
+            "completed_at": "2026-11-26T17:23:24Z"
+          },
+          {
+            "name": "Verify native merge and every preserved blob",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-11-26T17:23:24Z",
+            "completed_at": "2026-11-26T17:23:26Z"
+          },
+          {
+            "name": "Prove recovered cursor commits and fixture COPY clauses",
+            "status": "in_progress",
+            "conclusion": null,
+            "number": 8,
+            "started_at": "2026-11-26T17:23:26Z",
+            "completed_at": null
+          }
+        ]
+      }
     ]
   },
   "previous_isolated_candidate": {
@@ -3517,5 +3601,27 @@
       "session_scope.go"
     ],
     "disposition": "Routine integration preserves all new main source. Source CI retains the PR's existing cuts while adding main's pgwire and query/session race coverage. No extra baseline changes."
+  },
+  "handoff": {
+    "coordinator": "/root/bitcoin_round7",
+    "ownership": "Coordinator will monitor required native proof and publish only after every required gate passes and fresh maintained head/actual main still match. This worker yields for fixed-model Flats reviews.",
+    "publication": {
+      "repository": "gosuda/supersql-alpha",
+      "branch": "fix/postgres184-regression-reds",
+      "expected_head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+      "expected_actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+      "candidate": "3c587356722c56374ccdd20fa3938a9edde21552",
+      "force": false
+    },
+    "checks": [
+      "Require successful complete run, native identity proof, all cursor/COPY mutation decisions, all 36 required gate decisions, source clean after controls and private artifact digest.",
+      "Retain raw vet exception only for generated scan.rl unreachable-code diagnostics; every other required result must meet its exact expected exit.",
+      "If actual main or maintained head moves, stop publication and reconcile current source; never call an older successful proof current.",
+      "If a corpus outcome changes, preserve failure and investigate; do not refresh baselines wholesale.",
+      "PR body currently describes the prior a772 integration as pending; replace with the new complete private proof and drift history only after disposition is known.",
+      "Retire only this owned private proof workflow additively after complete disposition; checkpoint-only changes are outside workflow trigger paths."
+    ],
+    "maintained_pr_body_last_written": "2026-11-26T16:58:26Z",
+    "private_only": true
   }
 }
