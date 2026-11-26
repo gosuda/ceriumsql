@@ -11,7 +11,7 @@ import (
 
 var (
 	regFixtureFilename = regexp.MustCompile("(?i)^\\\\set\\s+filename\\s+:abs_srcdir\\s+'/data/([a-z0-9_.-]+)'\\s*$")
-	regFixtureCopy     = regexp.MustCompile("(?i)^COPY\\s+([a-z_][a-z_0-9]*)\\s+FROM\\s+:'filename'\\s*;?\\s*$")
+	regFixtureCopy     = regexp.MustCompile(`(?is)^(COPY\s+[a-z_][a-z_0-9]*(?:\s*\([^)]*\))?\s+FROM\s+):'filename'(\s*(?:WHERE\s+.+)?\s*;?\s*)$`)
 )
 
 func resolveRegressionFixtureCopies(corpus string, statements []regStatement) error {
@@ -40,7 +40,7 @@ func resolveRegressionFixtureCopies(corpus string, statements []regStatement) er
 		if err != nil {
 			return fmt.Errorf("fixture COPY at line %d: %w", statement.line, err)
 		}
-		statement.text = "COPY " + match[1] + " FROM stdin"
+		statement.text = match[1] + "stdin" + match[2]
 		statement.data = string(data)
 		statement.kind = regCopyIn
 	}

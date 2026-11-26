@@ -350,7 +350,7 @@ func (transactions *Transactions) prepareCursorsForCommit(ctx context.Context) e
 			if cursor.transaction != transactions.transaction {
 				continue
 			}
-			if cursor.holdable {
+			if cursor.holdable && !cursor.failed {
 				if materializeErr := cursor.materialize(statementContext); materializeErr != nil {
 					delete(transactions.named.cursors, name)
 					transactions.named.release(cursor.metadataBytes)
