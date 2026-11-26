@@ -1,0 +1,88 @@
+name: Verify orphaned WAL repair
+
+on:
+  push:
+    branches: [ci/verify-orphan-wal-4-20261126]
+
+permissions:
+  contents: read
+
+jobs:
+  archive-repair:
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 60
+    env:
+      GOENV: 'off'
+      GOCACHEPROG: ''
+      GOFLAGS: '-p=4'
+      GOMAXPROCS: '4'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Record exact source
+        run: |
+          mkdir review-evidence
+          git rev-parse HEAD > review-evidence/source.txt
+          git rev-parse HEAD^{tree} >> review-evidence/source.txt
+          go mod download
+      - name: Prove the new tests reject the original repair
+        run: |
+          source=internal/dataplane/storage/neosepia/encryption_archive.go
+          saved="$RUNNER_TEMP/archive-fixed.go"
+          cp "$source" "$saved"
+          trap 'cp "$saved" "$source"' EXIT
+          git show 43a7cee4f123919abd696f0c01e580a36d0331f0:"$source" > "$source"
+          status=0
+          go test -race -count=1 -v ./internal/dataplane/storage/neosepia -run '^TestWALArchive(RejectsDifferentOrphanDecision|RejectsOrphanKeyChange|RejectsOrphanReencryption|RepairKeepsSidecarBeforeSync)$' > review-evidence/red.log 2>&1 || status=$?
+          cat review-evidence/red.log
+          test "$status" -ne 0
+          for test in RejectsDifferentOrphanDecision RejectsOrphanKeyChange RejectsOrphanReencryption RepairKeepsSidecarBeforeSync; do
+            grep -F -- "--- FAIL: TestWALArchive$test " review-evidence/red.log
+          done
+          cp "$saved" "$source"
+          trap - EXIT
+          git diff --exit-code
+      - name: Focused archive recovery race tests
+        if: ${{ !cancelled() }}
+        run: go test -race -count=1 -v ./internal/dataplane/storage/neosepia -run 'Test(FailedWALArchive|WALArchive|WALRetirement)' 2>&1 | tee review-evidence/archive.log
+      - name: CGO-free build
+        if: ${{ !cancelled() }}
+        run: CGO_ENABLED=0 go build ./... 2>&1 | tee review-evidence/build.log
+      - name: Vet with only the documented generated scanner baseline
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          go vet ./... > review-evidence/vet.log 2>&1 || status=$?
+          cat review-evidence/vet.log
+          if [ "$status" -ne 0 ]; then
+            findings=$(sed -E '/^#/d; /^go: downloading /d; /scan\.rl:[0-9]+: unreachable code$/d' review-evidence/vet.log)
+            test -z "$findings" || { printf '%s\n' "$findings"; exit 1; }
+            grep -E 'scan\.rl:[0-9]+: unreachable code$' review-evidence/vet.log
+          fi
+      - name: Full short suite
+        if: ${{ !cancelled() }}
+        run: go test -short -count=1 ./... 2>&1 | tee review-evidence/short.log
+      - name: Required race suites
+        if: ${{ !cancelled() }}
+        run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... . 2>&1 | tee review-evidence/race.log
+      - name: License, generated documentation, and formatting
+        if: ${{ !cancelled() }}
+        run: |
+          go run ./internal/tools/licensecheck
+          go run ./internal/tools/docgen -check
+          files=$(gofmt -l internal/dataplane/storage/neosepia/encryption_archive.go internal/dataplane/storage/neosepia/archive_retry_test.go internal/dataplane/storage/neosepia/archive_orphan_review_test.go)
+          test -z "$files" || { printf '%s\n' "$files"; exit 1; }
+          git diff --exit-code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: orphan-wal-${{ github.sha }}
+          path: review-evidence/
+          if-no-files-found: error
+          retention-days: 7
