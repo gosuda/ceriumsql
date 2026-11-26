@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Build
         run: go build ./...
       - name: "Vet (accepted baseline: generated ragel scanner unreachable code)"
@@ -43,6 +44,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Test
         run: go test -short -count=1 ./...
 
@@ -55,6 +57,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Test with -race
         run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... .
 
@@ -67,6 +70,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
       - name: Scan
@@ -83,6 +87,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Test
         run: go test -count=1 ./...
 
@@ -103,6 +108,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Fuzz ${{ matrix.target }}
         run: go test -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 30s ${{ matrix.pkg }}
 
@@ -115,6 +121,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: licensecheck
         run: go run ./internal/tools/licensecheck
 
@@ -127,6 +134,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: docgen check
         run: go run ./internal/tools/docgen -check
 
@@ -139,6 +147,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: go generate + diff
         run: |
           set -eu
@@ -168,6 +177,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Differential gate
         run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
 
@@ -225,6 +235,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: true
       - name: Regression corpus (shard ${{ matrix.shard }} of 8)
         # The workflow has no schedule trigger, so the corpus is always the
         # pinned 18.4 reference; the test default is the same value.
