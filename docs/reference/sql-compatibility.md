@@ -669,8 +669,8 @@ No resolved catalog objects.
 
 | Location | Message |
 | --- | --- |
-| connector.go:1563 | `model.Error{Code: "0A000"}` |
-| connector.go:335 | `model.Error{Code: "0A000"}` |
+| connector.go:1610 | `model.Error{Code: "0A000"}` |
+| connector.go:353 | `model.Error{Code: "0A000"}` |
 | execution.go:271 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/catalog/type_service.go:1075 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:28 | `model.Error{Code: "0A000"}` |
@@ -679,14 +679,14 @@ No resolved catalog objects.
 | internal/query/bind/aggregate_invocation.go:208 | `DISTINCT is not implemented for window functions` |
 | internal/query/bind/aggregate_invocation.go:211 | `aggregate ORDER BY is not implemented for window functions` |
 | internal/query/bind/catalog_relation.go:17 | `cross-database reference is not supported` |
-| internal/query/bind/declaration.go:1010 | `cross-database reference is not supported` |
+| internal/query/bind/declaration.go:1013 | `cross-database reference is not supported` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |
 | internal/query/bind/declaration_constraint.go:30 | `NOT NULL constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:34 | `constraint does not support NOT VALID` |
-| internal/query/bind/declaration_constraint.go:360 | `only B-tree exclusion constraints are supported` |
-| internal/query/bind/declaration_constraint.go:384 | `only equality exclusion operators are supported` |
+| internal/query/bind/declaration_constraint.go:370 | `only B-tree exclusion constraints are supported` |
+| internal/query/bind/declaration_constraint.go:394 | `only equality exclusion operators are supported` |
 | internal/query/bind/declaration_constraint.go:73 | `MATCH PARTIAL is not implemented` |
-| internal/query/bind/definition_declaration.go:307 | `support function arguments must be inferred from the declaration` |
+| internal/query/bind/definition_declaration.go:321 | `support function arguments must be inferred from the declaration` |
 | internal/query/bind/features.go:58 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:217 | `ordered-set aggregates cannot be used as window functions` |
 | internal/query/bind/function.go:542 | `routine dependency is no longer available` |
@@ -721,7 +721,7 @@ No resolved catalog objects.
 | internal/query/bind/object_declaration.go:409 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:593 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:667 | `statistics target can only be set for an index expression` |
-| internal/query/bind/ordinary_reindex.go:220 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
+| internal/query/bind/ordinary_reindex.go:223 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
 | internal/query/bind/partition_alter.go:174 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:185 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:680 | `CONCURRENTLY requires DETACH PARTITION` |
@@ -750,7 +750,7 @@ No resolved catalog objects.
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:492 | `constraint type is not deferrable` |
 | internal/query/bind/schema_constraint_ddl.go:500 | `constraint enforceability cannot be altered` |
-| internal/query/bind/schema_ddl.go:1765 | `cannot drop a partitioned index concurrently` |
+| internal/query/bind/schema_ddl.go:1787 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |
@@ -758,31 +758,31 @@ No resolved catalog objects.
 | internal/query/bind/select_set.go:127 | `WITH clause containing a data-modifying statement must be at the top level` |
 | internal/query/bind/sequence_identity_owner.go:22 | `cannot change ownership of identity sequence` |
 | internal/query/bind/sqljson.go:501 | `JSON FORMAT ENCODING requires bytea input` |
-| internal/query/bind/statistics_declaration.go:255 | `unsupported statistics kind` |
-| internal/query/bind/statistics_declaration.go:523 | `DROP STATISTICS CONCURRENTLY is not supported` |
-| internal/query/bind/statistics_declaration.go:660 | `unsupported ANALYZE option` |
+| internal/query/bind/statistics_declaration.go:258 | `unsupported statistics kind` |
+| internal/query/bind/statistics_declaration.go:559 | `DROP STATISTICS CONCURRENTLY is not supported` |
+| internal/query/bind/statistics_declaration.go:696 | `unsupported ANALYZE option` |
 | internal/query/bind/statistics_declaration.go:71 | `CREATE STATISTICS requires one ordinary table` |
 | internal/query/bind/subquery_compare.go:45 | `cannot compare rows of zero length` |
 | internal/query/bind/subquery_compare.go:80 | `row comparison operators must belong to compatible btree families` |
 | internal/query/bind/temporal_literal.go:47 | `temporal literal has inconsistent coercions` |
-| internal/query/bind/text_search_declaration.go:470 | `external text search stop-word files are unavailable` |
-| internal/query/bind/text_search_declaration.go:487 | `external text search stop-word files are unavailable` |
-| internal/query/bind/text_search_declaration.go:502 | `external text search stop-word files are unavailable` |
-| internal/query/bind/text_search_declaration.go:542 | `unsupported native text search dictionary template` |
-| internal/query/bind/text_search_declaration.go:702 | `model.Error{Code: "0A000"}` |
-| internal/query/bind/text_search_declaration.go:822 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
-| internal/query/bind/trigger.go:444 | `trigger WHEN condition cannot contain a subquery` |
-| internal/query/bind/type_declaration.go:1325 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1362 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1374 | `unsupported ALTER TYPE attribute command` |
-| internal/query/bind/type_declaration.go:260 | `only shell CREATE TYPE declarations are supported` |
-| internal/query/bind/type_declaration.go:370 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:575 | `domain constraints cannot be DEFERRABLE` |
-| internal/query/bind/utility.go:385 | `cannot insert into a non-updatable view column` |
-| internal/query/bind/utility.go:700 | `cannot update a non-updatable view column` |
+| internal/query/bind/text_search_declaration.go:482 | `external text search stop-word files are unavailable` |
+| internal/query/bind/text_search_declaration.go:499 | `external text search stop-word files are unavailable` |
+| internal/query/bind/text_search_declaration.go:514 | `external text search stop-word files are unavailable` |
+| internal/query/bind/text_search_declaration.go:554 | `unsupported native text search dictionary template` |
+| internal/query/bind/text_search_declaration.go:714 | `model.Error{Code: "0A000"}` |
+| internal/query/bind/text_search_declaration.go:834 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
+| internal/query/bind/trigger.go:458 | `trigger WHEN condition cannot contain a subquery` |
+| internal/query/bind/type_declaration.go:1351 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1388 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1400 | `unsupported ALTER TYPE attribute command` |
+| internal/query/bind/type_declaration.go:265 | `only shell CREATE TYPE declarations are supported` |
+| internal/query/bind/type_declaration.go:375 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:580 | `domain constraints cannot be DEFERRABLE` |
+| internal/query/bind/utility.go:388 | `cannot insert into a non-updatable view column` |
+| internal/query/bind/utility.go:710 | `cannot update a non-updatable view column` |
 | internal/query/bind/utility.go:93 | `cross-database reference is not supported` |
 | internal/query/bind/utility_arguments.go:115 | `EXECUTE arguments cannot contain subqueries` |
-| internal/query/bind/utility_merge.go:330 | `cannot insert into a non-updatable view column` |
+| internal/query/bind/utility_merge.go:384 | `cannot insert into a non-updatable view column` |
 | internal/query/bind/view_mutation.go:207 | `cannot mix INSTEAD OF triggers and automatic view updates` |
 | internal/query/builtin/context_only.go:21 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/date_fields.go:132 | `model.Error{Code: "0A000"}` |
@@ -795,12 +795,12 @@ No resolved catalog objects.
 | internal/query/builtin/key_opclass.go:162 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/native_scalar_basic.go:653 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/groupingset/partitioned.go:69 | `model.Error{Code: "0A000"}` |
-| internal/query/exec/modify/options.go:172 | `model.Error{Code: "0A000"}` |
+| internal/query/exec/modify/options.go:173 | `model.Error{Code: "0A000"}` |
 | internal/query/session/execute_prepared.go:31 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:340 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:113 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:194 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
-| pgwire/conn.go:412 | `model.Error{Code: "0A000"}` |
+| pgwire/conn.go:600 | `model.Error{Code: "0A000"}` |
 

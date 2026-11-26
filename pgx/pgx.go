@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/gosuda/supersql-alpha"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 )
 
 var (
@@ -78,6 +79,14 @@ func (e *PgError) SQLState() string {
 		return ""
 	}
 	return e.Code
+}
+
+func sqlState(err error) string {
+	var pgErr *PgError
+	if errors.As(err, &pgErr) && pgErr.Code != "" {
+		return pgErr.Code
+	}
+	return supersql.SQLState(err)
 }
 
 func wrapPgError(err error) error {
@@ -800,6 +809,9 @@ func OpenPoolWithConfig(ctx context.Context, cfg PoolConfig) (*Pool, error) {
 // Calling Close on the returned Pool closes its sql.DB pool; the caller retains
 // ownership of closing the Connector unless OpenPool constructed it.
 func NewPoolFromConnector(connector *supersql.Connector) *Pool {
+	if connector == nil {
+		return &Pool{}
+	}
 	db := sql.OpenDB(connector)
 	return &Pool{
 		connector: connector,
@@ -809,6 +821,9 @@ func NewPoolFromConnector(connector *supersql.Connector) *Pool {
 
 // NewPoolFromCatalog creates a Pool over an already-opened supersql.Catalog.
 func NewPoolFromCatalog(catalog *supersql.Catalog) *Pool {
+	if catalog == nil {
+		return &Pool{}
+	}
 	connector := supersql.NewConnectorWithCatalog(catalog)
 	return NewPoolFromConnector(connector)
 }
@@ -819,14 +834,21 @@ func (p *Pool) Close() {
 	if p == nil || !p.closed.CompareAndSwap(false, true) {
 		return
 	}
-	_ = p.db.Close()
+	if p.db != nil {
+		_ = p.db.Close()
+	}
 	if p.ownsConnector && p.connector != nil {
 		_ = p.connector.Close()
 	}
 }
 
 // StdDB returns the underlying *sql.DB handle.
-func (p *Pool) StdDB() *sql.DB { return p.db }
+func (p *Pool) StdDB() *sql.DB {
+	if p == nil {
+		return nil
+	}
+	return p.db
+}
 
 // Catalog returns the underlying *supersql.Catalog.
 func (p *Pool) Catalog() *supersql.Catalog {
@@ -838,22 +860,30 @@ func (p *Pool) Catalog() *supersql.Catalog {
 
 // Stat returns pool connection statistics.
 func (p *Pool) Stat() PoolStat {
+	if p == nil || p.db == nil {
+		return PoolStat{}
+	}
 	return PoolStat{stats: p.db.Stats()}
 }
 
 // Ping verifies the pool can acquire a session and communicate with the engine.
 func (p *Pool) Ping(ctx context.Context) error {
+	if p == nil || p.db == nil {
+		return supersql.ErrDatabaseClosed
+	}
 	return wrapPgError(p.db.PingContext(ctx))
 }
 
 // Acquire checks out an isolated session connection from the pool.
 func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
+	if p == nil || p.db == nil {
+		return nil, supersql.ErrDatabaseClosed
+	}
 	for attempt := 0; attempt < 4; attempt++ {
 		sqlConn, err := p.db.Conn(ctx)
 		if err != nil {
 			return nil, wrapPgError(err)
 		}
-		c := &Conn{sqlConn: sqlConn, pool: p}
 		var hc *hookConn
 		if p.afterConnect != nil || p.beforeAcquire != nil || p.afterRelease != nil {
 			_ = sqlConn.Raw(func(driverConn any) error {
@@ -861,6 +891,17 @@ func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 				return nil
 			})
 		}
+		if err := sqlConn.PingContext(ctx); err != nil {
+			if hc != nil {
+				hc.discarded.Store(true)
+			}
+			_ = sqlConn.Close()
+			if errors.Is(err, driver.ErrBadConn) && ctx.Err() == nil {
+				continue
+			}
+			return nil, wrapPgError(err)
+		}
+		c := &Conn{sqlConn: sqlConn, pool: p}
 		isNew := hc != nil && hc.isNew.CompareAndSwap(true, false)
 		if isNew && p.afterConnect != nil {
 			if err := p.afterConnect(ctx, c); err != nil {
@@ -1224,8 +1265,25 @@ func (txOptions TxOptions) beginSQL() (string, error) {
 	return strings.Join(parts, " "), nil
 }
 
+func (c *Conn) checkNoActiveTx(ctx context.Context, allowHistoricalReadOnly bool) error {
+	probeTx, err := c.sqlConn.BeginTx(ctx, nil)
+	if err != nil {
+		if allowHistoricalReadOnly && sqlState(err) == "0A000" {
+			return nil
+		}
+		return wrapPgError(err)
+	}
+	if rbErr := probeTx.Rollback(); rbErr != nil {
+		return wrapPgError(rbErr)
+	}
+	return nil
+}
+
 func (c *Conn) beginTxInternal(ctx context.Context, txOptions TxOptions, release func()) (Tx, error) {
 	if txOptions.BeginQuery != "" {
+		if err := c.checkNoActiveTx(ctx, true); err != nil {
+			return nil, err
+		}
 		if _, err := c.sqlConn.ExecContext(ctx, txOptions.BeginQuery); err != nil {
 			return nil, wrapPgError(err)
 		}
@@ -1234,6 +1292,9 @@ func (c *Conn) beginTxInternal(ctx context.Context, txOptions TxOptions, release
 	if txOptions.DeferrableMode != "" {
 		beginSQL, err := txOptions.beginSQL()
 		if err != nil {
+			return nil, err
+		}
+		if err := c.checkNoActiveTx(ctx, false); err != nil {
 			return nil, err
 		}
 		if _, err := c.sqlConn.ExecContext(ctx, beginSQL); err != nil {
@@ -1263,7 +1324,7 @@ func (c *Conn) sendBatchWithRelease(ctx context.Context, b *Batch, release func(
 	if err != nil {
 		// If the connection is already inside a manual BEGIN block (SQLSTATE 25001),
 		// run the batch inside the active transaction without starting a new one.
-		if supersql.SQLState(err) == "25001" {
+		if sqlState(err) == "25001" {
 			return &batchResults{
 				ctx:     ctx,
 				execer:  c,
@@ -1289,12 +1350,64 @@ func (c *Conn) sendBatchWithRelease(ctx context.Context, b *Batch, release func(
 
 // CopyFrom performs an atomic bulk insert of rows into tableName.
 func (c *Conn) CopyFrom(ctx context.Context, tableName Identifier, columnNames []string, rowSrc CopyFromSource) (int64, error) {
-	var total int64
-	err := c.BeginFunc(ctx, func(tx Tx) error {
-		n, err := copyFromExecer(ctx, tx, tableName, columnNames, rowSrc)
-		total = n
-		return err
-	})
+	tx, err := c.beginTxInternal(ctx, TxOptions{}, nil)
+	if err != nil {
+		if sqlState(err) == "25001" {
+			return c.copyFromInSavepoint(ctx, tableName, columnNames, rowSrc)
+		}
+		return 0, wrapPgError(err)
+	}
+	return c.copyFromWithTx(ctx, tx, tableName, columnNames, rowSrc)
+}
+
+func (c *Conn) copyFromWithTx(ctx context.Context, tx Tx, tableName Identifier, columnNames []string, rowSrc CopyFromSource) (total int64, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(ctx)
+			panic(p)
+		}
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			total = 0
+		} else if commitErr := tx.Commit(ctx); commitErr != nil {
+			err = wrapPgError(commitErr)
+			total = 0
+		}
+	}()
+	total, err = copyFromExecer(ctx, tx, tableName, columnNames, rowSrc)
+	return total, wrapPgError(err)
+}
+
+func (c *Conn) copyFromInSavepoint(ctx context.Context, tableName Identifier, columnNames []string, rowSrc CopyFromSource) (total int64, err error) {
+	spID := c.savepoint.Add(1)
+	spName := fmt.Sprintf("pgx_sp_%d", spID)
+	if _, err := c.Exec(ctx, "SAVEPOINT "+spName); err != nil {
+		return 0, wrapPgError(err)
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			rollbackCtx := context.Background()
+			if ctx != nil {
+				rollbackCtx = context.WithoutCancel(ctx)
+			}
+			_, _ = c.Exec(rollbackCtx, "ROLLBACK TO SAVEPOINT "+spName)
+			_, _ = c.Exec(rollbackCtx, "RELEASE SAVEPOINT "+spName)
+			panic(p)
+		}
+		if err != nil {
+			rollbackCtx := context.Background()
+			if ctx != nil {
+				rollbackCtx = context.WithoutCancel(ctx)
+			}
+			_, _ = c.Exec(rollbackCtx, "ROLLBACK TO SAVEPOINT "+spName)
+			_, _ = c.Exec(rollbackCtx, "RELEASE SAVEPOINT "+spName)
+			total = 0
+		} else if _, relErr := c.Exec(ctx, "RELEASE SAVEPOINT "+spName); relErr != nil {
+			err = wrapPgError(relErr)
+			total = 0
+		}
+	}()
+	total, err = copyFromExecer(ctx, c, tableName, columnNames, rowSrc)
 	return total, wrapPgError(err)
 }
 
@@ -1364,6 +1477,13 @@ func (tx *pgxTx) Commit(ctx context.Context) error {
 	}
 	if tx.rawBegin {
 		_, err := tx.conn.Exec(ctx, "COMMIT")
+		if err != nil && !errors.Is(err, storage.ErrCommitIndeterminate) {
+			rollbackCtx := context.Background()
+			if ctx != nil {
+				rollbackCtx = context.WithoutCancel(ctx)
+			}
+			_, _ = tx.conn.Exec(rollbackCtx, "ROLLBACK")
+		}
 		return wrapPgError(err)
 	}
 	return wrapPgError(tx.sqlTx.Commit())
@@ -1463,10 +1583,16 @@ func (tx *pgxTx) CopyFrom(ctx context.Context, tableName Identifier, columnNames
 	var total int64
 	err := tx.BeginFunc(ctx, func(subTx Tx) error {
 		n, err := copyFromExecer(ctx, subTx, tableName, columnNames, rowSrc)
+		if err != nil {
+			return err
+		}
 		total = n
-		return err
+		return nil
 	})
-	return total, wrapPgError(err)
+	if err != nil {
+		return 0, wrapPgError(err)
+	}
+	return total, nil
 }
 
 // BeginFunc begins a transaction on db and executes fn.
@@ -1807,16 +1933,20 @@ func (r *pgxRow) Scan(dest ...any) error {
 	}
 	defer r.rows.Close()
 	if err := r.rows.Err(); err != nil {
+		r.rows.Close()
 		return wrapPgError(err)
 	}
 	if !r.rows.Next() {
+		r.rows.Close()
 		if err := r.rows.Err(); err != nil {
 			return wrapPgError(err)
 		}
 		return ErrNoRows
 	}
-	if err := r.rows.Scan(dest...); err != nil {
-		return wrapPgError(err)
+	scanErr := r.rows.Scan(dest...)
+	r.rows.Close()
+	if scanErr != nil {
+		return wrapPgError(scanErr)
 	}
 	return wrapPgError(r.rows.Err())
 }
@@ -2476,6 +2606,7 @@ func (q *QueuedQuery) Query(fn func(rows Rows) error) {
 		if err := fn(rows); err != nil {
 			return err
 		}
+		rows.Close()
 		return rows.Err()
 	}
 }
@@ -2688,6 +2819,9 @@ func copyFromExecer(ctx context.Context, execer queryExecer, tableName Identifie
 	if len(columnNames) == 0 {
 		return 0, errors.New("pgx: CopyFrom requires at least one column")
 	}
+	if rowSrc == nil {
+		return 0, errors.New("pgx: CopyFrom requires a non-nil rowSrc")
+	}
 	cols := make([]string, len(columnNames))
 	for i, c := range columnNames {
 		cols[i] = Identifier{c}.Sanitize()
@@ -2735,24 +2869,24 @@ func copyFromExecer(ctx context.Context, execer queryExecer, tableName Identifie
 	for rowSrc.Next() {
 		vals, err := rowSrc.Values()
 		if err != nil {
-			return total, err
+			return 0, err
 		}
 		if len(vals) != numCols {
-			return total, fmt.Errorf("pgx: CopyFrom expected %d values, got %d", numCols, len(vals))
+			return 0, fmt.Errorf("pgx: CopyFrom expected %d values, got %d", numCols, len(vals))
 		}
 		batchArgs = append(batchArgs, vals...)
 		rowsInBatch++
 		if rowsInBatch >= maxRowsPerBatch {
 			if err := flush(); err != nil {
-				return total, err
+				return 0, err
 			}
 		}
 	}
 	if err := rowSrc.Err(); err != nil {
-		return total, err
+		return 0, err
 	}
 	if err := flush(); err != nil {
-		return total, err
+		return 0, err
 	}
 	return total, nil
 }
@@ -2786,16 +2920,17 @@ func CollectOneRow[T any](rows Rows, fn RowToFunc[T]) (T, error) {
 	defer rows.Close()
 	var zero T
 	if !rows.Next() {
+		rows.Close()
 		if err := rows.Err(); err != nil {
 			return zero, err
 		}
 		return zero, ErrNoRows
 	}
 	v, err := fn(rows)
+	rows.Close()
 	if err != nil {
 		return zero, err
 	}
-	rows.Close()
 	if err := rows.Err(); err != nil {
 		return zero, err
 	}
@@ -2807,6 +2942,7 @@ func CollectExactlyOneRow[T any](rows Rows, fn RowToFunc[T]) (T, error) {
 	defer rows.Close()
 	var zero T
 	if !rows.Next() {
+		rows.Close()
 		if err := rows.Err(); err != nil {
 			return zero, err
 		}
@@ -2814,11 +2950,14 @@ func CollectExactlyOneRow[T any](rows Rows, fn RowToFunc[T]) (T, error) {
 	}
 	v, err := fn(rows)
 	if err != nil {
+		rows.Close()
 		return zero, err
 	}
 	if rows.Next() {
+		rows.Close()
 		return zero, errors.New("pgx: too many rows")
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return zero, err
 	}
