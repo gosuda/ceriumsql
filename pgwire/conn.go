@@ -3,7 +3,6 @@ package pgwire
 import (
 	"bufio"
 	"context"
-	"crypto/subtle"
 	"crypto/tls"
 	"database/sql/driver"
 	"encoding/binary"
@@ -11,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -94,16 +94,18 @@ func (p *portal) close() error {
 }
 
 type clientConn struct {
-	server    *Server
-	connMu    sync.Mutex
-	rawConn   net.Conn
-	closing   bool
-	br        *bufio.Reader
-	bw        *bufio.Writer
-	writeMu   sync.Mutex
-	closed    bool
-	pid       int32
-	secretKey int32
+	server          *Server
+	connMu          sync.Mutex
+	rawConn         net.Conn
+	remoteIP        string
+	closing         bool
+	br              *bufio.Reader
+	bw              *bufio.Writer
+	writeMu         sync.Mutex
+	closed          bool
+	pid             int32
+	secretKey       int32
+	preAuthDeadline time.Time
 
 	driverConn  driver.Conn
 	user        string
@@ -116,8 +118,9 @@ type clientConn struct {
 	txStatus byte
 	inError  bool
 
-	stmts   map[string]*preparedStmt
-	portals map[string]*portal
+	stmts       map[string]*preparedStmt
+	portals     map[string]*portal
+	broadcastCh chan Notification
 
 	cancelMu     sync.Mutex
 	activeCancel context.CancelFunc
@@ -157,35 +160,103 @@ func (c *clientConn) forceClose() {
 	}
 }
 
+func (c *clientConn) effectiveWriteTimeout() time.Duration {
+	if c.server != nil {
+		return c.server.writeTimeout
+	}
+	return 0
+}
+
+func (c *clientConn) effectivePreAuthDeadline() time.Time {
+	if !c.preAuthDeadline.IsZero() {
+		return c.preAuthDeadline
+	}
+	if c.server != nil && c.server.readTimeout > 0 {
+		return time.Now().Add(c.server.readTimeout)
+	}
+	return time.Time{}
+}
+
 func (c *clientConn) writeFrame(frame []byte) error {
 	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
 	if c.closed {
+		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
+	timeout := c.effectiveWriteTimeout()
+	rc := c.currentConn()
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+	}
 	_, err := c.bw.Write(frame)
-	return err
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Time{})
+	}
+	if err != nil {
+		c.closed = true
+		c.writeMu.Unlock()
+		c.forceClose()
+		return err
+	}
+	c.writeMu.Unlock()
+	return nil
 }
 
 func (c *clientConn) flush() error {
 	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
 	if c.closed {
+		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
-	return c.bw.Flush()
+	timeout := c.effectiveWriteTimeout()
+	rc := c.currentConn()
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+	}
+	err := c.bw.Flush()
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Time{})
+	}
+	if err != nil {
+		c.closed = true
+		c.writeMu.Unlock()
+		c.forceClose()
+		return err
+	}
+	c.writeMu.Unlock()
+	return nil
 }
 
 func (c *clientConn) writeAndFlush(frame []byte) error {
+	return c.writeAndFlushWithDeadline(frame, c.effectiveWriteTimeout())
+}
+
+func (c *clientConn) writeAndFlushWithDeadline(frame []byte, timeout time.Duration) error {
 	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
 	if c.closed {
+		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
-	if _, err := c.bw.Write(frame); err != nil {
+	rc := c.currentConn()
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+	}
+	_, err := c.bw.Write(frame)
+	if err == nil {
+		err = c.bw.Flush()
+	}
+	if rc != nil && timeout > 0 {
+		_ = rc.SetWriteDeadline(time.Time{})
+	}
+	if err != nil {
+		// Prevent partial-frame wire corruption on stalled or failed peers.
+		c.closed = true
+		c.writeMu.Unlock()
+		c.forceClose()
 		return err
 	}
-	return c.bw.Flush()
+	c.writeMu.Unlock()
+	return nil
 }
 
 func (c *clientConn) sendNotification(n Notification) error {
@@ -194,7 +265,11 @@ func (c *clientConn) sendNotification(n Notification) error {
 		pid = c.pid
 	}
 	frame := encodeNotificationResponse(pid, n.Channel, n.Payload)
-	return c.writeAndFlush(frame)
+	timeout := defaultNotifyWriteTimeout
+	if wt := c.effectiveWriteTimeout(); wt > 0 && wt < timeout {
+		timeout = wt
+	}
+	return c.writeAndFlushWithDeadline(frame, timeout)
 }
 
 func (c *clientConn) setActiveCancel(cancel context.CancelFunc) {
@@ -232,19 +307,51 @@ func (c *clientConn) closeResources() {
 	c.forceClose()
 }
 
-func (c *clientConn) serve(ctx context.Context) {
-	preAuthReleased := false
-	releasePreAuth := func() {
-		if !preAuthReleased {
-			preAuthReleased = true
-			c.server.unregisterPreAuth(c)
-			c.server.releasePreAuthSlot()
-		}
-	}
+func (c *clientConn) safeSendFatalPanic() {
 	defer func() {
-		releasePreAuth()
+		_ = recover()
+	}()
+	_ = c.writeAndFlushWithDeadline(encodeErrorResponse(wireError{
+		Severity: "FATAL",
+		Code:     "XX000",
+		Message:  "internal server error",
+	}), 2*time.Second)
+}
+
+func (c *clientConn) recoverPanic(r any) {
+	if c.server != nil {
+		c.server.logf("pgwire: recovered panic on connection pid=%d: %v\n%s", c.pid, r, debug.Stack())
+	}
+	c.safeSendFatalPanic()
+}
+
+func (c *clientConn) serve(ctx context.Context) {
+	defer func() {
+		c.server.unregisterPreAuth(c)
 		c.closeResources()
 	}()
+	defer func() {
+		if r := recover(); r != nil {
+			c.recoverPanic(r)
+		}
+	}()
+
+	// Wake blocked socket reads/writes and cancel active queries promptly on ctx cancellation.
+	stopCancel := context.AfterFunc(ctx, func() {
+		c.cancelActiveQuery()
+		c.forceClose()
+	})
+	defer stopCancel()
+
+	if ctx.Err() != nil {
+		return
+	}
+
+	// Single total pre-auth deadline bounding startup negotiation, TLS handshake,
+	// and authentication exchanges so repeated SSL/GSS frames cannot stretch it.
+	if c.server != nil && c.server.readTimeout > 0 {
+		c.preAuthDeadline = time.Now().Add(c.server.readTimeout)
+	}
 
 	// 1. Startup negotiation (SSLRequest / GSSENCRequest / CancelRequest / StartupMessage).
 	params, isCancel, err := c.handshake(ctx)
@@ -258,20 +365,16 @@ func (c *clientConn) serve(ctx context.Context) {
 		return
 	}
 
-	// 2. Enforce MaxConnections after CancelRequest so cancellations always succeed.
-	if !c.server.acquireSlot() {
-		_ = c.writeAndFlush(encodeErrorResponse(wireError{
-			Severity: "FATAL",
-			Code:     "53300",
-			Message:  "sorry, too many clients already",
-		}))
-		return
-	}
-	defer c.server.releaseSlot()
-
 	c.user = params["user"]
 	if c.user == "" {
 		c.user = "postgres"
+	} else if strings.TrimSpace(c.user) == "" {
+		_ = c.writeAndFlush(encodeErrorResponse(wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("invalid role name %q", c.user),
+		}))
+		return
 	}
 	c.database = params["database"]
 	if c.database == "" {
@@ -285,10 +388,24 @@ func (c *clientConn) serve(ctx context.Context) {
 		c.timeZone = tz
 	}
 
-	// 3. Authentication.
+	// 2. Authentication (still under pre-auth slot so stalled unauthenticated
+	// clients cannot starve MaxConnections).
 	if err := c.authenticate(ctx); err != nil {
 		return
 	}
+	c.preAuthDeadline = time.Time{}
+
+	// 3. Enforce MaxConnections immediately after authentication succeeds and
+	// before opening a SuperSQL session.
+	if !c.server.acquireSlot() {
+		_ = c.writeAndFlush(encodeErrorResponse(wireError{
+			Severity: "FATAL",
+			Code:     "53300",
+			Message:  "sorry, too many clients already",
+		}))
+		return
+	}
+	defer c.server.releaseSlot()
 
 	// 4. Open isolated SuperSQL session for this TCP connection.
 	dc, err := c.server.connector.Connect(ctx)
@@ -298,18 +415,17 @@ func (c *clientConn) serve(ctx context.Context) {
 	}
 	c.driverConn = dc
 
-	// Apply safe startup session parameters (best effort).
-	c.applyStartupParams(ctx, params)
-
-	// Bind SQL role if the authenticated username matches a role in pg_roles.
+	// Fail-closed role authentication and session role binding before executing any startup SQL.
 	if err := c.bindAuthenticatedRole(ctx); err != nil {
 		_ = c.writeAndFlush(encodeErrorResponse(toWireError(err, "FATAL")))
 		return
 	}
 
+	// Apply safe startup session parameters (best effort).
+	c.applyStartupParams(ctx, params)
+
 	// 5. Promote from pre-auth tracking to active connection registry.
 	c.server.registerConn(c)
-	releasePreAuth()
 	defer c.server.unregisterConn(c.pid)
 
 	// 6. Send Backend startup parameters, BackendKeyData, and ReadyForQuery.
@@ -317,17 +433,52 @@ func (c *clientConn) serve(ctx context.Context) {
 		return
 	}
 
-	// 7. Wire optional LISTEN/NOTIFY hook and automatic session hub push.
+	// 7. Wire optional LISTEN/NOTIFY hook, broadcast drain, and session hub push.
 	if c.server.cfg.NotifyHandler != nil {
 		if cleanup := c.server.cfg.NotifyHandler(ctx, c.pid, c.sendNotification); cleanup != nil {
 			defer cleanup()
 		}
+	}
+	if c.broadcastCh != nil {
+		broadcastStop := make(chan struct{})
+		broadcastDone := make(chan struct{})
+		go func() {
+			defer close(broadcastDone)
+			defer func() {
+				if r := recover(); r != nil {
+					c.server.logf("pgwire: recovered panic in broadcast notifier pid=%d: %v\n%s", c.pid, r, debug.Stack())
+				}
+			}()
+			for {
+				select {
+				case <-broadcastStop:
+					return
+				case <-ctx.Done():
+					return
+				case n := <-c.broadcastCh:
+					if err := c.sendNotification(n); err != nil {
+						return
+					}
+				}
+			}
+		}()
+		defer func() {
+			close(broadcastStop)
+			// Unblock any write/flush in progress on a stalled TCP peer before waiting.
+			c.forceClose()
+			<-broadcastDone
+		}()
 	}
 	if nc, ok := c.driverConn.(notificationDriverConn); ok {
 		watchCtx, cancelWatch := context.WithCancel(ctx)
 		watchDone := make(chan struct{})
 		go func() {
 			defer close(watchDone)
+			defer func() {
+				if r := recover(); r != nil {
+					c.server.logf("pgwire: recovered panic in notification watcher pid=%d: %v\n%s", c.pid, r, debug.Stack())
+				}
+			}()
 			for {
 				n, err := nc.WaitForNotification(watchCtx)
 				if err != nil {
@@ -358,12 +509,31 @@ func (c *clientConn) serve(ctx context.Context) {
 	c.commandLoop(ctx)
 }
 
+func (c *clientConn) writeHandshakeByte(rc net.Conn, b byte) error {
+	var dl time.Time
+	if wt := c.effectiveWriteTimeout(); wt > 0 {
+		dl = time.Now().Add(wt)
+	}
+	if pre := c.effectivePreAuthDeadline(); !pre.IsZero() && (dl.IsZero() || pre.Before(dl)) {
+		dl = pre
+	}
+	if !dl.IsZero() {
+		_ = rc.SetWriteDeadline(dl)
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
+	}
+	_, err := rc.Write([]byte{b})
+	return err
+}
+
 func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, error) {
 	var sawSSL, sawGSS, tlsUpgraded bool
 	for {
 		rc := c.currentConn()
-		if c.server.cfg.ReadTimeout > 0 {
-			_ = rc.SetReadDeadline(time.Now().Add(c.server.cfg.ReadTimeout))
+		if dl := c.effectivePreAuthDeadline(); !dl.IsZero() {
+			if !time.Now().Before(dl) {
+				return nil, false, context.DeadlineExceeded
+			}
+			_ = rc.SetReadDeadline(dl)
 		}
 		pkt, err := readStartupPacket(rc)
 		if err != nil {
@@ -376,11 +546,21 @@ func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, er
 			}
 			sawSSL = true
 			if c.server.cfg.TLSConfig != nil {
-				if _, err := rc.Write([]byte{'S'}); err != nil {
+				if err := c.writeHandshakeByte(rc, 'S'); err != nil {
 					return nil, false, err
 				}
+				_ = rc.SetReadDeadline(time.Time{})
 				tlsConn := tls.Server(rc, c.server.cfg.TLSConfig.Clone())
-				if err := tlsConn.HandshakeContext(ctx); err != nil {
+				hsCtx := ctx
+				var cancelHS context.CancelFunc
+				if dl := c.effectivePreAuthDeadline(); !dl.IsZero() {
+					hsCtx, cancelHS = context.WithDeadline(ctx, dl)
+				}
+				err := tlsConn.HandshakeContext(hsCtx)
+				if cancelHS != nil {
+					cancelHS()
+				}
+				if err != nil {
 					return nil, false, err
 				}
 				if err := c.setConn(tlsConn); err != nil {
@@ -388,7 +568,7 @@ func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, er
 				}
 				tlsUpgraded = true
 			} else {
-				if _, err := rc.Write([]byte{'N'}); err != nil {
+				if err := c.writeHandshakeByte(rc, 'N'); err != nil {
 					return nil, false, err
 				}
 			}
@@ -397,7 +577,7 @@ func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, er
 				return nil, false, errors.New("repeated GSSENCRequest during startup")
 			}
 			sawGSS = true
-			if _, err := rc.Write([]byte{'N'}); err != nil {
+			if err := c.writeHandshakeByte(rc, 'N'); err != nil {
 				return nil, false, err
 			}
 		case cancelRequestCode:
@@ -405,6 +585,14 @@ func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, er
 			return nil, true, nil
 		case protocolVersion30:
 			_ = rc.SetReadDeadline(time.Time{})
+			if (c.server.cfg.TLSConfig != nil || c.server.cfg.RequireTLS) && !tlsUpgraded {
+				_ = c.writeAndFlush(encodeErrorResponse(wireError{
+					Severity: "FATAL",
+					Code:     "28000",
+					Message:  "no pg_hba.conf entry for host, SSL off",
+				}))
+				return nil, false, errors.New("TLS required for client connection")
+			}
 			return pkt.Params, false, nil
 		default:
 			_ = c.writeAndFlush(encodeErrorResponse(wireError{
@@ -418,18 +606,32 @@ func (c *clientConn) handshake(ctx context.Context) (map[string]string, bool, er
 }
 
 func (c *clientConn) authenticate(ctx context.Context) error {
-	if c.server.cfg.AuthFunc == nil && c.server.cfg.Password == "" {
+	authCtx := ctx
+	if dl := c.effectivePreAuthDeadline(); !dl.IsZero() {
+		var cancel context.CancelFunc
+		authCtx, cancel = context.WithDeadline(ctx, dl)
+		defer cancel()
+	}
+	switch {
+	case c.server.cfg.PasswordLookup != nil:
+		return c.authenticateSCRAM(authCtx, c.server.cfg.PasswordLookup)
+	case c.server.cfg.AuthFunc != nil:
+		return c.authenticateCleartext(authCtx)
+	case c.server.cfg.Password != "":
+		pw := c.server.cfg.Password
+		return c.authenticateSCRAM(authCtx, func(_ context.Context, _, _ string) (string, error) {
+			return pw, nil
+		})
+	default:
 		return c.writeFrame(encodeAuthMessage(authTypeOk))
 	}
+}
+
+func (c *clientConn) authenticateCleartext(ctx context.Context) error {
 	if err := c.writeAndFlush(encodeAuthMessage(authTypeCleartextPassword)); err != nil {
 		return err
 	}
-	if c.server.cfg.ReadTimeout > 0 {
-		rc := c.currentConn()
-		_ = rc.SetReadDeadline(time.Now().Add(c.server.cfg.ReadTimeout))
-		defer func() { _ = rc.SetReadDeadline(time.Time{}) }()
-	}
-	msgType, body, err := readFrontendMessage(c.br)
+	msgType, body, err := c.readAuthFrame()
 	if err != nil {
 		return err
 	}
@@ -445,13 +647,7 @@ func (c *clientConn) authenticate(ctx context.Context) error {
 	if !ok {
 		password = string(body)
 	}
-	var authErr error
-	if c.server.cfg.AuthFunc != nil {
-		authErr = c.server.cfg.AuthFunc(ctx, c.user, c.database, password)
-	} else if subtle.ConstantTimeCompare([]byte(password), []byte(c.server.cfg.Password)) != 1 {
-		authErr = fmt.Errorf("password authentication failed for user %q", c.user)
-	}
-	if authErr != nil {
+	if authErr := c.server.cfg.AuthFunc(ctx, c.user, c.database, password); authErr != nil {
 		we := wireError{
 			Severity: "FATAL",
 			Code:     "28P01",
@@ -496,65 +692,152 @@ func (c *clientConn) applyStartupParams(ctx context.Context, params map[string]s
 	}
 }
 
-// bindAuthenticatedRole binds the SQL session to the authenticated username
-// whenever a matching role exists in pg_catalog.pg_roles. Non-superuser bound
-// roles are pinned on clientConn.boundRole so RESET ROLE / RESET ALL / SET ROLE
-// NONE cannot escalate back to the default embedded superuser. When no matching
-// SQL role exists (e.g. default embedded/trust sessions), the connection keeps
-// SuperSQL's default superuser session.
+func isBuiltinBootstrapSuperuser(user string) bool {
+	return user == "" || user == "postgres" || user == "supersql" || user == "embedded"
+}
+
+// bindAuthenticatedRole verifies and binds the SQL session to the authenticated
+// username. Every non-empty username (including "postgres", "supersql", and
+// "embedded") is checked against pg_catalog.pg_roles first so operator-managed
+// rolcanlogin and rolsuper flags always take effect. Only if no matching catalog
+// role exists AND the username is a built-in bootstrap superuser alias ("",
+// "postgres", "supersql", "embedded") does it fall back to the built-in
+// bootstrap superuser. Whitespace-only usernames are rejected fail-closed with
+// FATAL 28000.
 func (c *clientConn) bindAuthenticatedRole(ctx context.Context) error {
-	c.isSuperuser = true
+	c.isSuperuser = false
 	c.boundRole = ""
-	if c.user == "" || strings.EqualFold(c.user, "postgres") || strings.EqualFold(c.user, "supersql") {
+	if c.user != "" && strings.TrimSpace(c.user) == "" {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("invalid role name %q", c.user),
+		}
+	}
+	user := strings.ToLower(c.user)
+	if user == "" {
+		c.isSuperuser = true
 		return nil
 	}
 	queryer, ok := c.driverConn.(driver.QueryerContext)
 	if !ok {
-		return nil
-	}
-	execer, ok := c.driverConn.(driver.ExecerContext)
-	if !ok {
-		return nil
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("cannot authenticate role %q", c.user),
+		}
 	}
 	rows, err := queryer.QueryContext(ctx,
-		`SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = $1`,
-		[]driver.NamedValue{{Ordinal: 1, Value: c.user}},
+		`SELECT rolsuper, rolcanlogin, oid FROM pg_catalog.pg_roles WHERE lower(rolname) = $1`,
+		[]driver.NamedValue{{Ordinal: 1, Value: user}},
 	)
 	if err != nil {
-		return nil
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("failed to authenticate role %q", c.user),
+		}
 	}
 	var found bool
 	var rolsuper bool
-	dest := make([]driver.Value, 1)
+	var rolcanlogin bool
+	var rolOID int64
+	dest := make([]driver.Value, 3)
 	if nextErr := rows.Next(dest); nextErr == nil {
 		found = true
 		if b, ok := dest[0].(bool); ok {
 			rolsuper = b
 		}
+		if b, ok := dest[1].(bool); ok {
+			rolcanlogin = b
+		}
+		switch v := dest[2].(type) {
+		case int64:
+			rolOID = v
+		case uint32:
+			rolOID = int64(v)
+		case int32:
+			rolOID = int64(v)
+		}
+	} else if !errors.Is(nextErr, io.EOF) {
+		_ = rows.Close()
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("failed to authenticate role %q", c.user),
+		}
 	}
-	_ = rows.Close()
+	if closeErr := rows.Close(); closeErr != nil {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("failed to authenticate role %q", c.user),
+		}
+	}
+	// The catalog synthesizes a default "embedded" principal row (OID 10) with
+	// rolsuper=false; treat that synthetic bootstrap row as absent so the
+	// built-in bootstrap superuser alias retains superuser privileges unless an
+	// explicit catalog role exists.
+	const defaultPrincipalOID = 10
+	if found && user == "embedded" && rolOID == defaultPrincipalOID {
+		found = false
+	}
 	if !found {
-		return nil
+		if isBuiltinBootstrapSuperuser(user) {
+			c.user = user
+			c.isSuperuser = true
+			return nil
+		}
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("role %q does not exist", c.user),
+		}
+	}
+	if !rolcanlogin {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("role %q is not permitted to log in", c.user),
+		}
+	}
+	if user == "default" {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("role %q is not permitted to log in", c.user),
+		}
 	}
 	type sessionUserSetter interface {
 		SetSessionUser(context.Context, string) error
 	}
 	if setter, ok := c.driverConn.(sessionUserSetter); ok {
-		if err := setter.SetSessionUser(ctx, c.user); err != nil {
+		if err := setter.SetSessionUser(ctx, user); err != nil {
 			return &wireError{
 				Severity: "FATAL",
 				Code:     "28000",
-				Message:  fmt.Sprintf("failed to set session user %q: %v", c.user, err),
+				Message:  fmt.Sprintf("failed to set session user %q: %v", user, err),
 			}
 		}
-	} else if _, err := execer.ExecContext(ctx, fmt.Sprintf("SET ROLE %s", quoteIdent(c.user)), nil); err != nil {
-		return &wireError{
-			Severity: "FATAL",
-			Code:     "28000",
-			Message:  fmt.Sprintf("failed to set session role %q: %v", c.user, err),
+	} else {
+		execer, ok := c.driverConn.(driver.ExecerContext)
+		if !ok {
+			return &wireError{
+				Severity: "FATAL",
+				Code:     "28000",
+				Message:  fmt.Sprintf("cannot bind session role %q", user),
+			}
+		}
+		if _, err := execer.ExecContext(ctx, fmt.Sprintf("SET ROLE %s", quoteIdent(user)), nil); err != nil {
+			return &wireError{
+				Severity: "FATAL",
+				Code:     "28000",
+				Message:  fmt.Sprintf("failed to set session role %q: %v", user, err),
+			}
 		}
 	}
-	c.boundRole = c.user
+	c.user = user
+	c.boundRole = user
 	c.isSuperuser = rolsuper
 	return nil
 }
@@ -591,14 +874,19 @@ func (c *clientConn) sendStartupParameters() error {
 }
 
 func (c *clientConn) commandLoop(ctx context.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			c.recoverPanic(r)
+		}
+	}()
 	for {
 		if ctx.Err() != nil {
 			return
 		}
 		rc := c.currentConn()
 		// Apply IdleTimeout while waiting for the first byte of the next message.
-		if c.server.cfg.IdleTimeout > 0 {
-			_ = rc.SetReadDeadline(time.Now().Add(c.server.cfg.IdleTimeout))
+		if c.server.idleTimeout > 0 {
+			_ = rc.SetReadDeadline(time.Now().Add(c.server.idleTimeout))
 		} else {
 			_ = rc.SetReadDeadline(time.Time{})
 		}
@@ -614,8 +902,8 @@ func (c *clientConn) commandLoop(ctx context.Context) {
 		}
 
 		// Apply ReadTimeout for the remainder of the incoming message frame.
-		if c.server.cfg.ReadTimeout > 0 {
-			_ = rc.SetReadDeadline(time.Now().Add(c.server.cfg.ReadTimeout))
+		if c.server.readTimeout > 0 {
+			_ = rc.SetReadDeadline(time.Now().Add(c.server.readTimeout))
 		} else {
 			_ = rc.SetReadDeadline(time.Time{})
 		}
@@ -623,20 +911,22 @@ func (c *clientConn) commandLoop(ctx context.Context) {
 		if _, err := io.ReadFull(c.br, lenBuf[:]); err != nil {
 			return
 		}
-		msgLen := int(binary.BigEndian.Uint32(lenBuf[:]))
-		if msgLen < 4 || msgLen > maxMessageBytes {
+		rawLen := binary.BigEndian.Uint32(lenBuf[:])
+		limit := uint32(maxMessageBytes)
+		if msgType == 'p' {
+			limit = maxPasswordMessageBytes
+		}
+		if rawLen < 4 || rawLen > limit {
 			_ = c.writeAndFlush(encodeErrorResponse(wireError{
 				Severity: "FATAL",
 				Code:     "08P01",
-				Message:  fmt.Sprintf("invalid frontend message length: %d", msgLen),
+				Message:  fmt.Sprintf("invalid frontend message length: %d", rawLen),
 			}))
 			return
 		}
-		body := make([]byte, msgLen-4)
-		if len(body) > 0 {
-			if _, err := io.ReadFull(c.br, body); err != nil {
-				return
-			}
+		body, err := readMessageBody(c.br, int(rawLen)-4)
+		if err != nil {
+			return
 		}
 		// Clear socket deadline while executing SQL so long-running queries are
 		// governed by cancellation/statement timeouts rather than IdleTimeout.
@@ -938,6 +1228,9 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Parse message: missing parameter count"}
 	}
 	numParamTypes := int(binary.BigEndian.Uint16(body[pos : pos+2]))
+	if numParamTypes > maxWireParams {
+		return tooManyParametersError(numParamTypes)
+	}
 	pos += 2
 	if pos+4*numParamTypes > len(body) {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Parse message: truncated parameter OIDs"}
@@ -956,10 +1249,29 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 			}
 		}
 	}
+	if _, overwriting := c.stmts[stmtName]; !overwriting && c.server != nil && c.server.maxPreparedStmts > 0 && len(c.stmts) >= c.server.maxPreparedStmts {
+		return &wireError{
+			Severity: "ERROR",
+			Code:     "54000",
+			Message:  "too many prepared statements",
+		}
+	}
 
 	raw, err := parseSingleStatement(queryStr)
 	if err != nil {
 		c.updateTxStatusOnError(txStmtInfo{}, err)
+		return err
+	}
+
+	txInfo := classifyTxStmt(raw)
+	analysis, err := analyzeParams(raw)
+	if err != nil {
+		c.updateTxStatusOnError(txInfo, err)
+		return err
+	}
+	if analysis.maxParam > maxWireParams {
+		err := tooManyParametersError(analysis.maxParam)
+		c.updateTxStatusOnError(txInfo, err)
 		return err
 	}
 
@@ -970,9 +1282,9 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 		isEmpty:         raw == nil,
 		returnsRows:     stmtReturnsRows(raw),
 		verb:            stmtCommandVerb(raw),
-		txInfo:          classifyTxStmt(raw),
+		txInfo:          txInfo,
 		clientParamOIDs: clientOIDs,
-		analysis:        analyzeParams(raw),
+		analysis:        analysis,
 	}
 
 	// If in a failed transaction block, only transaction recovery commands may
@@ -1030,6 +1342,13 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 			}
 		}
 	}
+	if _, overwriting := c.portals[portalName]; !overwriting && c.server != nil && c.server.maxPortals > 0 && len(c.portals) >= c.server.maxPortals {
+		return &wireError{
+			Severity: "ERROR",
+			Code:     "54000",
+			Message:  "too many open portals",
+		}
+	}
 
 	if pos+2 > len(body) {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: missing param format count"}
@@ -1049,6 +1368,9 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: missing param value count"}
 	}
 	numParams := int(binary.BigEndian.Uint16(body[pos : pos+2]))
+	if numParams > maxWireParams {
+		return tooManyParametersError(numParams)
+	}
 	pos += 2
 	rawParams := make([][]byte, numParams)
 	hasBinaryParam := false
@@ -1097,7 +1419,12 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 	paramOIDs := ps.paramOIDs
 	if len(paramOIDs) < numParams {
 		if hasBinaryParam || !ps.described {
-			paramOIDs = c.resolveParamOIDs(ctx, ps)
+			var err error
+			paramOIDs, err = c.resolveParamOIDs(ctx, ps)
+			if err != nil {
+				c.updateTxStatusOnError(ps.txInfo, err)
+				return err
+			}
 		}
 	}
 
@@ -1392,10 +1719,13 @@ func (c *clientConn) handleClose(body []byte) error {
 
 // --- Statement Describe & Parameter OID Resolution ---
 
-func (c *clientConn) resolveParamOIDs(ctx context.Context, ps *preparedStmt) []uint32 {
+func (c *clientConn) resolveParamOIDs(ctx context.Context, ps *preparedStmt) ([]uint32, error) {
 	count := max(len(ps.clientParamOIDs), ps.analysis.maxParam)
 	if count == 0 {
-		return nil
+		return nil, nil
+	}
+	if count < 0 || count > maxWireParams {
+		return nil, tooManyParametersError(count)
 	}
 	oids := make([]uint32, count)
 	for i := range count {
@@ -1436,7 +1766,7 @@ func (c *clientConn) resolveParamOIDs(ctx context.Context, ps *preparedStmt) []u
 			}
 		}
 	}
-	return oids
+	return oids, nil
 }
 
 func (c *clientConn) probeTableColumns(ctx context.Context, qualifiedTable string) []columnDesc {
@@ -1463,7 +1793,11 @@ func (c *clientConn) describeStatement(ctx context.Context, ps *preparedStmt, bo
 		}
 	}
 
-	ps.paramOIDs = c.resolveParamOIDs(ctx, ps)
+	paramOIDs, err := c.resolveParamOIDs(ctx, ps)
+	if err != nil {
+		return err
+	}
+	ps.paramOIDs = paramOIDs
 
 	if !ps.returnsRows {
 		ps.columns = nil
@@ -1491,7 +1825,14 @@ func (c *clientConn) describeStatement(ctx context.Context, ps *preparedStmt, bo
 	// usually references 0 parameters even though the INSERT has $1..$N).
 	probeParamCount := len(ps.paramOIDs)
 	if probeRaw, parseErr := parseSingleStatement(probeSQL); parseErr == nil {
-		probeParamCount = analyzeParams(probeRaw).maxParam
+		probeAnalysis, err := analyzeParams(probeRaw)
+		if err != nil {
+			return err
+		}
+		probeParamCount = probeAnalysis.maxParam
+	}
+	if probeParamCount > maxWireParams {
+		return tooManyParametersError(probeParamCount)
 	}
 	var probeOIDs []uint32
 	if probeParamCount > 0 {
