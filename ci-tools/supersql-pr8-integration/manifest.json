@@ -1,0 +1,50 @@
+{
+  "repository": "gosuda/supersql-alpha",
+  "pr": 8,
+  "head": "383083aa576949343562207bc2c1f04f62b979e8",
+  "tree": "def514dfb6bc56e8be789a11847e0a803a847695",
+  "pr_head": "b541282844743cba3a0c09ea4b99bf44847d9ea7",
+  "main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+  "base": "75e68728e6f2ae0a0c0304cd4552a567614ea31b",
+  "parents": [
+    "b541282844743cba3a0c09ea4b99bf44847d9ea7",
+    "0a73924fee87b744c9a25da84b1ee170d16ee18a"
+  ],
+  "expected_main_only": 180,
+  "expected_feature_only": 1,
+  "overlap": [
+    ".github/workflows/ci.yml"
+  ],
+  "main_different_paths": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/postgres-regression.yml"
+  ],
+  "workflow_sha256": {
+    ".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723",
+    ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+  },
+  "race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... .",
+  "old_race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... .",
+  "base_race_command": "go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... .",
+  "source_branch": "ci/supersql-pr8-candidate-20261126-r16",
+  "proof_branch": "ci/supersql-pr8-integration-20261126-r16",
+  "privacy": "Private source, metadata, logs and Actions artifacts remain in gosuda/supersql-alpha only.",
+  "manual_corpus_limit": "The unchanged exhaustive ordered corpus is manual-only with a 360-minute job bound. Prior run45754127530 exceeded that bound without a summary. This routine CI conflict proof does not rerun the six-hour corpus or claim throughput is repaired.",
+  "baseline_policy": "No corpus or product baseline is edited. Only the generated scan.rl unreachable-code vet baseline is eligible for the exact prescribed filter.",
+  "proof_files": [
+    {
+      "path": ".github/workflows/supersql-pr8-integration.yml",
+      "sha256": "5d0782642611a781c7c2c61f0bd3bb6eab2cafb259a8ff9a51e2d6e0f9f63a08"
+    },
+    {
+      "path": "ci-tools/supersql-pr8-integration/identity.py",
+      "sha256": "0ddb2d8ee72008f692c0dc44719b66a5cd62b4fc73f1773f74c18565c6ddc9bc"
+    },
+    {
+      "path": "ci-tools/supersql-pr8-integration/required.py",
+      "sha256": "086293c8bf0e173152c5da9399dc4d5f647dc75e3bc70bda9c71e40c22229fe2"
+    }
+  ],
+  "expected_required_decisions": 42,
+  "runner": "depot-ubuntu-24.04-4"
+}
