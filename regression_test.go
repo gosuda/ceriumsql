@@ -883,9 +883,17 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	for i < len(source) {
 		c := source[i]
 		if c == '\n' {
+			// A psql backslash command ends at its physical line. Keep the
+			// following SQL statement outside the skipped client buffer.
+			if bufClient {
+				emitSQL(buf.String(), stmtLine)
+				buf.Reset()
+				stmtLine = 0
+			} else {
+				buf.WriteByte(c)
+			}
 			line++
 			atLineStart = true
-			buf.WriteByte(c)
 			i++
 			continue
 		}
