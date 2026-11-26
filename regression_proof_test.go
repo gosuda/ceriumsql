@@ -180,3 +180,42 @@ func TestSplitRegressionStarStarClient(t *testing.T) {
 		t.Fatalf("SQL statements misclassified: %+v", stmts)
 	}
 }
+
+// TestSplitRegressionClientParen pins that parentheses inside client input
+// do not affect statement splitting (psql.sql): the \if test with an
+// unbalanced paren is one client blob and the following SELECT stays SQL.
+func TestSplitRegressionClientParen(t *testing.T) {
+	stmts, err := splitRegressionSQL("select \\if false \\\\ (bogus \\else \\\\ 42 \\endif \\\\ forty_two;\nSELECT 1;\n")
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(stmts) != 2 {
+		t.Fatalf("expected 2 statements, got %d: %+v", len(stmts), stmts)
+	}
+	if stmts[0].kind != regClientCommand {
+		t.Fatalf("expected client command, got kind %d text %q", stmts[0].kind, stmts[0].text)
+	}
+	if stmts[1].kind != regSQL || stmts[1].text != "SELECT 1" {
+		t.Fatalf("expected trailing SELECT, got kind %d text %q", stmts[1].kind, stmts[1].text)
+	}
+}
+
+// TestSplitRegressionUEscape pins that U& strings honor UESCAPE (strings.sql):
+// with standard_conforming_strings off, the backslash in U&' \'' is ordinary
+// because UESCAPE '!' replaces it, so the string ends before UESCAPE and the
+// following statements stay separate.
+func TestSplitRegressionUEscape(t *testing.T) {
+	src := "set standard_conforming_strings = off;\nSELECT U&' \\' UESCAPE '!' AS t;\nSELECT 2;\n"
+	stmts, err := splitRegressionSQL(src)
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	if len(stmts) != 3 {
+		t.Fatalf("expected 3 statements, got %d: %+v", len(stmts), stmts)
+	}
+	for _, s := range stmts {
+		if s.kind != regSQL {
+			t.Fatalf("expected SQL statement, got kind %d text %q", s.kind, s.text)
+		}
+	}
+}

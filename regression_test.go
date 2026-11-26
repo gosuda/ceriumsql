@@ -790,6 +790,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 		bufQuoted = false
 		client := bufClient
 		bufClient = false
+		parenDepth = 0
 		if trimmed := strings.TrimSpace(text); trimmed != "" && !commentOnly(trimmed) {
 			noteStringsSetting(trimmed)
 			stmt := regStatement{text: trimmed, line: lineNo}
@@ -875,7 +876,11 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			mark()
 			escape := i > 0 && (source[i-1] == 'e' || source[i-1] == 'E') &&
 				(i < 2 || !isIdentByte(source[i-2]))
-			if !stdStrings {
+			uquoted := i > 1 && source[i-1] == '&' && (source[i-2] == 'u' || source[i-2] == 'U') &&
+				(i < 3 || !isIdentByte(source[i-3]))
+			if uquoted {
+				escape = false
+			} else if !stdStrings {
 				escape = true
 			}
 			j := i + 1
@@ -941,7 +946,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				i++
 			}
 		case ';':
-			if parenDepth > 0 {
+			if parenDepth > 0 && !bufClient {
 				mark()
 				atLineStart = false
 				buf.WriteByte(';')
@@ -960,6 +965,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			bufQuoted = false
 			client := bufClient
 			bufClient = false
+			parenDepth = 0
 			text := strings.TrimSpace(buf.String())
 			buf.Reset()
 			i++
@@ -1002,13 +1008,17 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			// Semicolons inside rule bodies and other parenthesized
 			// fragments do not end the statement (CREATE RULE ... DO
 			// ALSO (stmt; stmt)). Comments and literals never reach
-			// here: their cases consume them whole.
+			// here: their cases consume them whole. Parentheses inside
+			// client input (mid-line psql commands) do not count: the
+			// client blob always ends at its semicolon.
 			mark()
 			atLineStart = false
-			if c == '(' {
-				parenDepth++
-			} else if parenDepth > 0 {
-				parenDepth--
+			if !bufClient {
+				if c == '(' {
+					parenDepth++
+				} else if parenDepth > 0 {
+					parenDepth--
+				}
 			}
 			buf.WriteByte(c)
 			i++
