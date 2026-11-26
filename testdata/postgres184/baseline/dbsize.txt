@@ -13,8 +13,8 @@
 58 unexpected_success
 59 expected_error
 60 expected_error
-61 pass
-62 failed
+61 unexpected_success
+62 expected_error
 64 expected_error
 65 expected_error
 66 expected_error

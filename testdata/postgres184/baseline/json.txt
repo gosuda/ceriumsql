@@ -299,7 +299,7 @@
 552 client
 554 client
 561 client
-562 unsupported
+562 pass
 563 client
 567 client
 568 client
@@ -316,11 +316,11 @@
 584 client
 585 client
 588 client
-589 unsupported
+589 pass
 590 client
 592 client
 596 client
-597 unsupported
+597 pass
 598 client
 599 client
 603 client
@@ -354,8 +354,8 @@
 663 client
 667 client
 668 client
-669 failed
-670 failed
+669 expected_error
+670 expected_error
 671 pass
 672 client
 673 client
