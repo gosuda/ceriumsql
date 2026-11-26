@@ -1,7 +1,7 @@
 {
-  "updated_at": "2026-11-26 18:24:55 UTC",
+  "updated_at": "2026-11-26 18:27:01 UTC",
   "scope": "Private Supersql PR8 routine additive actual-main conflict integration",
-  "state": "Isolated candidate prepared; private native proof ready to launch; maintained PR unchanged",
+  "state": "Exact-source private native proof running; maintained PR8 unchanged",
   "privacy": "All source, metadata, evidence and artifacts remain in private gosuda/supersql-alpha",
   "instructions": {
     "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
@@ -16,7 +16,8 @@
     "mergeable": false,
     "mergeable_state": "dirty",
     "unresolved": 0,
-    "threads": 2
+    "threads": 2,
+    "last_checked": "2026-11-26 18:27:01 UTC"
   },
   "candidate": {
     "repository": "gosuda/supersql-alpha",
@@ -469,15 +470,96 @@
     "base": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
     "source": "383083aa576949343562207bc2c1f04f62b979e8",
     "tree": "def514dfb6bc56e8be789a11847e0a803a847695",
-    "status": "prepared",
+    "status": "in_progress",
     "workflow": ".github/workflows/supersql-pr8-integration.yml",
-    "runner": "depot-ubuntu-24.04-4",
+    "runner": [
+      "depot-ubuntu-24.04-4"
+    ],
     "expected_required_decisions": 42,
     "expected_controls": {
       "aggregate": 13,
       "fuzz_shell": 5,
       "race_coverage": 2
-    }
+    },
+    "producer": "101f988c253d1acce0ef0cda8920825e81325200",
+    "producer_tree": "0a0461efe35c610946361a718ad03d979d9a3542",
+    "run": 45875820484,
+    "job": 140102494547,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45875820484",
+    "initial_steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1,
+        "started_at": "2026-11-26T18:25:43Z",
+        "completed_at": "2026-11-26T18:25:43Z"
+      },
+      {
+        "name": "Initialize containers",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2,
+        "started_at": "2026-11-26T18:25:43Z",
+        "completed_at": "2026-11-26T18:25:52Z"
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3,
+        "started_at": "2026-11-26T18:25:52Z",
+        "completed_at": "2026-11-26T18:25:53Z"
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4,
+        "started_at": "2026-11-26T18:25:53Z",
+        "completed_at": "2026-11-26T18:25:54Z"
+      },
+      {
+        "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5,
+        "started_at": "2026-11-26T18:25:54Z",
+        "completed_at": "2026-11-26T18:25:58Z"
+      },
+      {
+        "name": "Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6,
+        "started_at": "2026-11-26T18:25:58Z",
+        "completed_at": "2026-11-26T18:25:59Z"
+      },
+      {
+        "name": "Verify native merge and every preserved blob",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7,
+        "started_at": "2026-11-26T18:25:59Z",
+        "completed_at": "2026-11-26T18:26:01Z"
+      },
+      {
+        "name": "Install required workflow validator",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 8,
+        "started_at": "2026-11-26T18:26:01Z",
+        "completed_at": "2026-11-26T18:26:06Z"
+      },
+      {
+        "name": "Run prescribed and ordinary CI gates with workflow controls",
+        "status": "in_progress",
+        "conclusion": null,
+        "number": 9,
+        "started_at": "2026-11-26T18:26:06Z",
+        "completed_at": null
+      }
+    ]
   },
   "next_actions": [
     "Launch private exact-source Depot proof and verify initial identity step.",
