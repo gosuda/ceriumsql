@@ -56,3 +56,30 @@ func TestRegressionPsqlCommandKeepsFollowingTransaction(t *testing.T) {
 	}
 	t.Logf("original txid transaction boundaries: %v", seen)
 }
+
+// SQL quoting and comments own their embedded backslashes and newlines.
+func TestRegressionPsqlCommandIgnoresSQLLexicalContents(t *testing.T) {
+	cases := []struct {
+		name, sql string
+	}{
+		{"ordinary-multiline", "SELECT\n1"},
+		{"quoted-string", "SELECT '\\gset\ncontinued'"},
+		{"dollar-body", "DO $body$ BEGIN\nRAISE NOTICE '\\gset';\nEND $body$"},
+		{"block-comment", "SELECT /* \\gset\nstill a comment */ 1"},
+		{"line-comment", "SELECT 1 -- \\gset\n+ 2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			statements, err := splitRegressionSQL(tc.sql + ";\nCOMMIT;\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(statements) != 2 {
+				t.Fatalf("SQL lexical contents changed boundaries: %+v", statements)
+			}
+			if statements[0].kind != regSQL || statements[0].text != tc.sql || statements[1].kind != regSQL || statements[1].text != "COMMIT" {
+				t.Fatalf("SQL lexical contents became client input: %+v", statements)
+			}
+		})
+	}
+}
