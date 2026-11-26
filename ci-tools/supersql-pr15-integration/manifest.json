@@ -1,42 +1,43 @@
 {
-  "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
-  "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
-  "base": "f5c56a95f69639c16c711cdbe4f4c4f7f719c407",
-  "pr_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
-  "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+  "head": "da4a9ac71377b951505dcf360ce71c5ac92e89ad",
+  "tree": "82e729956975568b1fba73258a2650b4c782b17a",
+  "base": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+  "pr_head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+  "main": "a7727a1acec441a9f803c290211c3b4086530607",
   "original": "c918d7f31f5cdae3d71637333c167c27b1c54c5c",
   "parents": [
-    "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536"
+    "bb45d5d2f2cf7f9a75506963df652897817756f7",
+    "a7727a1acec441a9f803c290211c3b4086530607"
   ],
   "overlap": [
-    "docs/reference/sqlstates.md",
-    "internal/query/session/cursor.go"
+    "bootstrap.go",
+    "docs/reference/sqlstates.md"
   ],
   "resolved_sha256": {
-    "docs/reference/sqlstates.md": "492cab03f8f8c315360698d154ff8d4e2a611dc84c21bae28589c63bbeb3e298",
-    "internal/query/session/cursor.go": "4a8c715704ce08383087ab133e9dcb632c1efa969d7e7901c1407fc40bad02a2"
+    "bootstrap.go": "dcb44be810b2a82036a5ff2d1e8219cef5c851e540456847250a0e43e283e10e",
+    "docs/reference/sqlstates.md": "4f5c554637fe345f693e06ce4aaef83bb8b58a985f0c7de8f787421b427f56c4"
   },
-  "expected_main_only": 119,
+  "expected_main_only": 19,
   "expected_head_only": 38,
   "privacy": "private repository and private Actions artifacts only",
   "source_branch": "ci/supersql-pr15-candidate-20261126-r14",
-  "publication": "maintained PR15 remains unchanged until authentic gates pass and fresh actual-main/head checks succeed",
+  "publication": "Maintained PR15 remains bb45d5d2 until every required gate passes on this new source and fresh expected-head/actual-main reads match. No force, amend or PR merge.",
   "proof_files": [
     {
       "path": ".github/workflows/supersql-pr15-integration.yml",
-      "sha256": "83950a59b3f14f6b467f5a58e935f102e9f4f86b1c8dccd56ac96fab408264dd"
+      "sha256": "cf8d4920009dd5cbaf95870c0ad5f96e527d80898d8f06c1ce0c49df961e4412"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/merge_identity.py",
-      "sha256": "2c17cecf6a35e22eb6f05c08990258ae3286824dc9a6625455a47e866e0050a7"
+      "sha256": "1e7541fc94289e7e9c79ce1faae4730403d7a33e226bc2c541cbc6466d8b080b"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/prove.py",
-      "sha256": "2c1c8d469a35d9c27559d902e4066c1e5e1ea2ee4bad46f18921092efda05f67"
+      "sha256": "da26f8141e8698f3ca093692a1be8ed9fac6979cebaeacf206a85a295ea228fb"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/required.py",
-      "sha256": "09591d398e27caaa6131613344a6de595ba06932cf6f966aeda5ed1f11139248"
+      "sha256": "42aee37b04d72678483c27e50dbda0189cda0dfbebd8ef309c32d21bdb5dc8be"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/oracle.sql",
@@ -44,15 +45,18 @@
     }
   ],
   "previous_verified_proof": {
-    "source": "bfc1ad96d53921d93115b9208d87da280ed240af",
-    "producer": "54cb519dec4ebfe80f03be28aff39e018f265285",
-    "run": 45825634773,
-    "job": 139928942250,
-    "retired_branch": "ci/supersql-fixture-proof-20261126-r9",
-    "reuse": "Immutable private helper/oracle source only; current source identities and targeted mutation are updated; all gates rerun."
+    "run": 45859792968,
+    "job": 140047522725,
+    "producer": "016bc236d23309c397a07bd782b37db6c58255b1",
+    "source": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+    "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
+    "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
+    "artifact": 15138547825,
+    "artifact_sha256": "fd8c87c650160c9d2d1b21eb6a2c361a30a7c1275df0a5c4f2d16bb494f43d7c",
+    "retirement_commit": "11834d025d07a8d6eab0a93ca35ec4a4fe44ae2b"
   },
   "required_gates": [
-    "Native Git two-parent merge/tree and complete preservation, then exact one-parent five-row ratchet follow-up",
+    "Native Git two-parent merge/tree and complete preservation of 19 main-only plus38 feature-only paths; retain exact five reviewed baseline rows",
     "PostgreSQL 18.4 oracle in dedicated disposable database",
     "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
     "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
@@ -63,13 +67,7 @@
     "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
     "Pinned govulncheck and all four authentic 30-second fuzz targets"
   ],
-  "merge_head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
-  "merge_tree": "130723db262788b2cbcbc50ff95690ae432871af",
-  "merge_parents": [
-    "bfc1ad96d53921d93115b9208d87da280ed240af",
-    "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
-  ],
-  "ratchet_update": {
+  "preserved_ratchet": {
     "path": "testdata/postgres184/baseline/alter_generic.txt",
     "before_sha256": "4e30ffe27de630420420c3e5d1b9e2625f60062f1c0c4f651db04a94535aaf21",
     "after_sha256": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97",

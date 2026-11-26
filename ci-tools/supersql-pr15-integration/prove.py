@@ -42,7 +42,7 @@ run("create-oracle-database", ["docker", "exec", os.environ["PG_ORACLE_CONTAINER
 oracle = run("postgres-18.4-cursor-oracle", ["docker", "exec", "-i", os.environ["PG_ORACLE_CONTAINER"], "psql", "-X", "-U", "postgres", "-d", "cursor_oracle", "-At", "-v", "ON_ERROR_STOP=1"], stdin=(proof / "oracle.sql").read_text())
 for marker in ["PostgreSQL 18.4", "FAILED_FETCH 55000", "RECOVERED_COMMIT 00000", "DROPPED_CURSOR 34000", "MATERIALIZE_COMMIT 22012", "KEPT_INSERT|7", "ROLLED_BACK|0"]:
     assert marker in oracle, marker
-formatted = run("format", ["gofmt", "-l", "regression_fixture_test.go", "regression_review_test.go", "internal/query/session/cursor.go"])
+formatted = run("format", ["gofmt", "-l", "regression_fixture_test.go", "regression_review_test.go", "internal/query/session/cursor.go", "bootstrap.go"])
 if formatted.strip():
     run("format-diff", ["gofmt", "-d", "regression_fixture_test.go", "regression_review_test.go", "internal/query/session/cursor.go"])
     raise AssertionError("candidate must be gofmt clean")

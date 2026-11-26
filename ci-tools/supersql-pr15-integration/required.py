@@ -13,8 +13,8 @@ from typing import cast
 
 import yaml
 
-EXPECTED_HEAD = "bb45d5d2f2cf7f9a75506963df652897817756f7"
-EXPECTED_TREE = "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92"
+EXPECTED_HEAD = "da4a9ac71377b951505dcf360ce71c5ac92e89ad"
+EXPECTED_TREE = "82e729956975568b1fba73258a2650b4c782b17a"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -125,7 +125,7 @@ def main() -> int:
     gate("regenerate-docs", ["go", "run", "./internal/tools/docgen"])
     gate("generated-files", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
     gate("source-unchanged", ["git", "diff", "--exit-code"])
-    gate("whitespace", ["git", "diff", "--check", "bfc1ad96d53921d93115b9208d87da280ed240af"])
+    gate("whitespace", ["git", "diff", "--check", "bb45d5d2f2cf7f9a75506963df652897817756f7"])
     changed = subprocess.check_output(["git", "diff", "--name-only"], cwd=source, text=True).splitlines()
     generated = {path: (source / path).read_text(encoding="utf-8") for path in changed if path.startswith("docs/") and path.endswith(".md")}
     (output / "generated-source.json").write_text(json.dumps(generated, indent=2) + "\n", encoding="utf-8")
