@@ -1,0 +1,7426 @@
+[
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000141752,
+    "id": "setting/UTC/ISO, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000332194,
+    "sql": "SET TimeZone = 'UTC'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000085131,
+    "id": "setting/UTC/ISO, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000088581,
+    "sql": "SET DateStyle = 'ISO, MDY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.004112097,
+    "id": "UTC/ISO, MDY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000429944,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002421747,
+    "id": "UTC/ISO, MDY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000139712,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001857981,
+    "id": "UTC/ISO, MDY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000150691,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002311816,
+    "id": "UTC/ISO, MDY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127551,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001917832,
+    "id": "UTC/ISO, MDY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000142671,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002024194,
+    "id": "UTC/ISO, MDY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000093771,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002019103,
+    "id": "UTC/ISO, MDY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117091,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001298834,
+    "id": "UTC/ISO, MDY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000135291,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002021153,
+    "id": "UTC/ISO, MDY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000232062,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002177494,
+    "id": "UTC/ISO, MDY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000118152,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001745351,
+    "id": "UTC/ISO, MDY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127811,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001487917,
+    "id": "UTC/ISO, MDY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121691,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002095123,
+    "id": "UTC/ISO, MDY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000141992,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00183038,
+    "id": "UTC/ISO, MDY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114981,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002091365,
+    "id": "UTC/ISO, MDY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000110881,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001485757,
+    "id": "UTC/ISO, MDY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000099991,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002294195,
+    "id": "UTC/ISO, MDY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000155042,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00179853,
+    "id": "UTC/ISO, MDY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000148362,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002076753,
+    "id": "UTC/ISO, MDY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127612,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001181294,
+    "id": "UTC/ISO, MDY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000163652,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 06:49:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002326176,
+    "id": "UTC/ISO, MDY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000153292,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 06:49:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002008883,
+    "id": "UTC/ISO, MDY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000159612,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001921351,
+    "id": "UTC/ISO, MDY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000152192,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 06:49:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001060583,
+    "id": "UTC/ISO, MDY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 06:49:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000139171,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.002183814,
+    "id": "UTC/ISO, MDY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000108922,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001846491,
+    "id": "UTC/ISO, MDY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117411,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001666189,
+    "id": "UTC/ISO, MDY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121881,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001377286,
+    "id": "UTC/ISO, MDY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114672,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001970742,
+    "id": "UTC/ISO, MDY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000151022,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001954242,
+    "id": "UTC/ISO, MDY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130682,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001899311,
+    "id": "UTC/ISO, MDY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000222213,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001322105,
+    "id": "UTC/ISO, MDY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000138152,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000140131,
+    "id": "setting/UTC/SQL, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000094931,
+    "sql": "SET TimeZone = 'UTC'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000101051,
+    "id": "setting/UTC/SQL, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000091181,
+    "sql": "SET DateStyle = 'SQL, DMY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001789141,
+    "id": "UTC/SQL, DMY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000119151,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001719289,
+    "id": "UTC/SQL, DMY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114522,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001618527,
+    "id": "UTC/SQL, DMY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000110402,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001315365,
+    "id": "UTC/SQL, DMY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000088311,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001846501,
+    "id": "UTC/SQL, DMY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125041,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001879461,
+    "id": "UTC/SQL, DMY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101691,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001713139,
+    "id": "UTC/SQL, DMY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000135381,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001321075,
+    "id": "UTC/SQL, DMY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.0000756,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00181499,
+    "id": "UTC/SQL, DMY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000139702,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001906081,
+    "id": "UTC/SQL, DMY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000113231,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001881262,
+    "id": "UTC/SQL, DMY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000091291,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001470527,
+    "id": "UTC/SQL, DMY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000118381,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00179053,
+    "id": "UTC/SQL, DMY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000138412,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001725739,
+    "id": "UTC/SQL, DMY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000097521,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001683869,
+    "id": "UTC/SQL, DMY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000091551,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001429796,
+    "id": "UTC/SQL, DMY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000112061,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001913611,
+    "id": "UTC/SQL, DMY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000132822,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001975363,
+    "id": "UTC/SQL, DMY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130351,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002260307,
+    "id": "UTC/SQL, DMY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000132841,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001315755,
+    "id": "UTC/SQL, DMY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000122311,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 06:49:56.1234 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00181128,
+    "id": "UTC/SQL, DMY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000151232,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 06:49:56.1234 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001845221,
+    "id": "UTC/SQL, DMY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000147241,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001772671,
+    "id": "UTC/SQL, DMY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127202,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 06:49:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001336704,
+    "id": "UTC/SQL, DMY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 06:49:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127032,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001774629,
+    "id": "UTC/SQL, DMY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000157812,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001869952,
+    "id": "UTC/SQL, DMY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000162942,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001680999,
+    "id": "UTC/SQL, DMY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000109721,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001294014,
+    "id": "UTC/SQL, DMY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114851,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001940432,
+    "id": "UTC/SQL, DMY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128381,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001895532,
+    "id": "UTC/SQL, DMY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000140612,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001898421,
+    "id": "UTC/SQL, DMY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000120562,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001343215,
+    "id": "UTC/SQL, DMY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000088141,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000198322,
+    "id": "setting/UTC/Postgres, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000099601,
+    "sql": "SET TimeZone = 'UTC'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000075061,
+    "id": "setting/UTC/Postgres, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.00007331,
+    "sql": "SET DateStyle = 'Postgres, MDY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"08-15-2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001842041,
+    "id": "UTC/Postgres, MDY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127231,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"08-15-2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002128813,
+    "id": "UTC/Postgres, MDY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131372,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001627349,
+    "id": "UTC/Postgres, MDY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000090831,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "08-15-2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001552618,
+    "id": "UTC/Postgres, MDY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "08-15-2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000090291,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002041732,
+    "id": "UTC/Postgres, MDY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000136102,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002167874,
+    "id": "UTC/Postgres, MDY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000158532,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001962193,
+    "id": "UTC/Postgres, MDY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000144082,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001227304,
+    "id": "UTC/Postgres, MDY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000134171,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00182977,
+    "id": "UTC/Postgres, MDY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000172512,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002250015,
+    "id": "UTC/Postgres, MDY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117561,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001853692,
+    "id": "UTC/Postgres, MDY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000139361,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001461617,
+    "id": "UTC/Postgres, MDY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000149042,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00184605,
+    "id": "UTC/Postgres, MDY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000122612,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002016533,
+    "id": "UTC/Postgres, MDY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101361,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001899242,
+    "id": "UTC/Postgres, MDY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125081,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001488178,
+    "id": "UTC/Postgres, MDY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000098671,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.1234 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001995332,
+    "id": "UTC/Postgres, MDY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000118602,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.1234 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001944302,
+    "id": "UTC/Postgres, MDY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000123402,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001931771,
+    "id": "UTC/Postgres, MDY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000122362,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001319675,
+    "id": "UTC/Postgres, MDY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000120801,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 06:49:56.1234 2023 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002238715,
+    "id": "UTC/Postgres, MDY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000115811,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 06:49:56.1234 2023 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001937782,
+    "id": "UTC/Postgres, MDY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000147142,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002180385,
+    "id": "UTC/Postgres, MDY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000108191,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 06:49:56.1234 2023 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001365256,
+    "id": "UTC/Postgres, MDY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 06:49:56.1234 2023 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101051,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001923043,
+    "id": "UTC/Postgres, MDY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00009854,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.00182923,
+    "id": "UTC/Postgres, MDY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131852,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001692309,
+    "id": "UTC/Postgres, MDY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114212,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001029912,
+    "id": "UTC/Postgres, MDY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101901,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.123 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002060483,
+    "id": "UTC/Postgres, MDY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000288193,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.123 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00183192,
+    "id": "UTC/Postgres, MDY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000111812,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002126664,
+    "id": "UTC/Postgres, MDY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131931,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.123 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002043452,
+    "id": "UTC/Postgres, MDY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.123 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000100961,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000136132,
+    "id": "setting/UTC/German, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000097071,
+    "sql": "SET TimeZone = 'UTC'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000084401,
+    "id": "setting/UTC/German, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000075721,
+    "sql": "SET DateStyle = 'German, DMY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001941962,
+    "id": "UTC/German, DMY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000102561,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002086674,
+    "id": "UTC/German, DMY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000119582,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002237765,
+    "id": "UTC/German, DMY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000086591,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001513466,
+    "id": "UTC/German, DMY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126362,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001848301,
+    "id": "UTC/German, DMY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117281,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001799181,
+    "id": "UTC/German, DMY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000129282,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001816211,
+    "id": "UTC/German, DMY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000129912,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001378636,
+    "id": "UTC/German, DMY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000097871,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00178808,
+    "id": "UTC/German, DMY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125281,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001800561,
+    "id": "UTC/German, DMY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116431,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001650088,
+    "id": "UTC/German, DMY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101691,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001194153,
+    "id": "UTC/German, DMY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000098761,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001831122,
+    "id": "UTC/German, DMY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000124981,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00180563,
+    "id": "UTC/German, DMY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000122102,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001983022,
+    "id": "UTC/German, DMY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000087691,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.003552481,
+    "id": "UTC/German, DMY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116531,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001906401,
+    "id": "UTC/German, DMY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000140912,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001744109,
+    "id": "UTC/German, DMY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000137612,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001715869,
+    "id": "UTC/German, DMY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000083271,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001580819,
+    "id": "UTC/German, DMY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000080671,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 06:49:56.1234 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002186214,
+    "id": "UTC/German, DMY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000156292,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 06:49:56.1234 UTC\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.0017885,
+    "id": "UTC/German, DMY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000091941,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001572429,
+    "id": "UTC/German, DMY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T06:49:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000106911,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 06:49:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001422437,
+    "id": "UTC/German, DMY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 06:49:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101001,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.002112173,
+    "id": "UTC/German, DMY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000112592,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.00173512,
+    "id": "UTC/German, DMY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128441,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001774891,
+    "id": "UTC/German, DMY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234+00:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000107161,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001321584,
+    "id": "UTC/German, DMY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234 UTC"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000127922,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00178383,
+    "id": "UTC/German, DMY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126901,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00168269,
+    "id": "UTC/German, DMY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125882,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00173821,
+    "id": "UTC/German, DMY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.0000881,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001135002,
+    "id": "UTC/German, DMY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000113781,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000164862,
+    "id": "setting/America/New_York/ISO, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000421405,
+    "sql": "SET TimeZone = 'America/New_York'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000095341,
+    "id": "setting/America/New_York/ISO, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000059941,
+    "sql": "SET DateStyle = 'ISO, MDY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001764629,
+    "id": "America/New_York/ISO, MDY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116822,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002280966,
+    "id": "America/New_York/ISO, MDY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126991,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001828972,
+    "id": "America/New_York/ISO, MDY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000109061,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001401176,
+    "id": "America/New_York/ISO, MDY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000080821,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001758329,
+    "id": "America/New_York/ISO, MDY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000140032,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00170405,
+    "id": "America/New_York/ISO, MDY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000099851,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001993434,
+    "id": "America/New_York/ISO, MDY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00012097,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001421546,
+    "id": "America/New_York/ISO, MDY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000079951,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002097374,
+    "id": "America/New_York/ISO, MDY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000129561,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002184295,
+    "id": "America/New_York/ISO, MDY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000119261,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001786891,
+    "id": "America/New_York/ISO, MDY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000092031,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001302174,
+    "id": "America/New_York/ISO, MDY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000102782,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00185539,
+    "id": "America/New_York/ISO, MDY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114992,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001919132,
+    "id": "America/New_York/ISO, MDY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000135001,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001767761,
+    "id": "America/New_York/ISO, MDY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000175702,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001205403,
+    "id": "America/New_York/ISO, MDY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000080341,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00182245,
+    "id": "America/New_York/ISO, MDY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000129532,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001923283,
+    "id": "America/New_York/ISO, MDY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125341,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002051523,
+    "id": "America/New_York/ISO, MDY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101111,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001266593,
+    "id": "America/New_York/ISO, MDY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000095691,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 02:49:56.1234-04\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001979032,
+    "id": "America/New_York/ISO, MDY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000110961,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 02:49:56.1234-04\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001653529,
+    "id": "America/New_York/ISO, MDY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000120361,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001584018,
+    "id": "America/New_York/ISO, MDY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000097791,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 02:49:56.1234-04"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001003342,
+    "id": "America/New_York/ISO, MDY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 02:49:56.1234-04"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101631,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.002335616,
+    "id": "America/New_York/ISO, MDY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000110741,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001733159,
+    "id": "America/New_York/ISO, MDY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000124392,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00181368,
+    "id": "America/New_York/ISO, MDY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117062,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234-04"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001378476,
+    "id": "America/New_York/ISO, MDY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.1234-04"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000084351,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001985602,
+    "id": "America/New_York/ISO, MDY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000125901,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00174952,
+    "id": "America/New_York/ISO, MDY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000106041,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001644348,
+    "id": "America/New_York/ISO, MDY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000133332,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001051903,
+    "id": "America/New_York/ISO, MDY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "2023-08-15 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000109071,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000127522,
+    "id": "setting/America/New_York/SQL, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000167622,
+    "sql": "SET TimeZone = 'America/New_York'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000120731,
+    "id": "setting/America/New_York/SQL, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000075491,
+    "sql": "SET DateStyle = 'SQL, DMY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00177356,
+    "id": "America/New_York/SQL, DMY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000097101,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002165024,
+    "id": "America/New_York/SQL, DMY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000106611,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001660459,
+    "id": "America/New_York/SQL, DMY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000186852,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001147934,
+    "id": "America/New_York/SQL, DMY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000099001,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00184043,
+    "id": "America/New_York/SQL, DMY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000171582,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002210065,
+    "id": "America/New_York/SQL, DMY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000120051,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002014422,
+    "id": "America/New_York/SQL, DMY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000112552,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001884412,
+    "id": "America/New_York/SQL, DMY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126862,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001877832,
+    "id": "America/New_York/SQL, DMY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000181503,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002007713,
+    "id": "America/New_York/SQL, DMY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000214692,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001836421,
+    "id": "America/New_York/SQL, DMY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000110831,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001972032,
+    "id": "America/New_York/SQL, DMY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000124832,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002013373,
+    "id": "America/New_York/SQL, DMY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117181,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002025183,
+    "id": "America/New_York/SQL, DMY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000180792,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002789961,
+    "id": "America/New_York/SQL, DMY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000148452,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00098932,
+    "id": "America/New_York/SQL, DMY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00437791,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002180484,
+    "id": "America/New_York/SQL, DMY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000157402,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.005628714,
+    "id": "America/New_York/SQL, DMY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000161681,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002215245,
+    "id": "America/New_York/SQL, DMY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000169892,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.000975211,
+    "id": "America/New_York/SQL, DMY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121592,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 02:49:56.1234 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002413938,
+    "id": "America/New_York/SQL, DMY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000156261,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 02:49:56.1234 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00187212,
+    "id": "America/New_York/SQL, DMY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000106822,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001719839,
+    "id": "America/New_York/SQL, DMY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000104891,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 02:49:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001178714,
+    "id": "America/New_York/SQL, DMY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 02:49:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000107331,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001949972,
+    "id": "America/New_York/SQL, DMY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000248783,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.00186495,
+    "id": "America/New_York/SQL, DMY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126662,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00177781,
+    "id": "America/New_York/SQL, DMY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000107931,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001196074,
+    "id": "America/New_York/SQL, DMY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000103102,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002076294,
+    "id": "America/New_York/SQL, DMY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000198012,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15/08/2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002702951,
+    "id": "America/New_York/SQL, DMY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128631,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001702959,
+    "id": "America/New_York/SQL, DMY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128851,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001384955,
+    "id": "America/New_York/SQL, DMY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15/08/2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000111462,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000168191,
+    "id": "setting/America/New_York/Postgres, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000089871,
+    "sql": "SET TimeZone = 'America/New_York'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000091391,
+    "id": "setting/America/New_York/Postgres, MDY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000069471,
+    "sql": "SET DateStyle = 'Postgres, MDY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"08-15-2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001849992,
+    "id": "America/New_York/Postgres, MDY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000102911,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"08-15-2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001830662,
+    "id": "America/New_York/Postgres, MDY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00009017,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001733949,
+    "id": "America/New_York/Postgres, MDY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000202503,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "08-15-2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001449226,
+    "id": "America/New_York/Postgres, MDY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "08-15-2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000186982,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001845481,
+    "id": "America/New_York/Postgres, MDY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116912,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001847381,
+    "id": "America/New_York/Postgres, MDY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000122541,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001959132,
+    "id": "America/New_York/Postgres, MDY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116661,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001364635,
+    "id": "America/New_York/Postgres, MDY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000096211,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001777801,
+    "id": "America/New_York/Postgres, MDY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000151122,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001679759,
+    "id": "America/New_York/Postgres, MDY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000126662,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001597278,
+    "id": "America/New_York/Postgres, MDY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000099241,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001350395,
+    "id": "America/New_York/Postgres, MDY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114372,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001884651,
+    "id": "America/New_York/Postgres, MDY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131831,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001845301,
+    "id": "America/New_York/Postgres, MDY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000124471,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001698779,
+    "id": "America/New_York/Postgres, MDY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000174782,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001436457,
+    "id": "America/New_York/Postgres, MDY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000090961,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.1234 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002106364,
+    "id": "America/New_York/Postgres, MDY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131311,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.1234 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002330806,
+    "id": "America/New_York/Postgres, MDY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130912,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00182742,
+    "id": "America/New_York/Postgres, MDY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121302,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001252114,
+    "id": "America/New_York/Postgres, MDY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000104011,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 02:49:56.1234 2023 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001782589,
+    "id": "America/New_York/Postgres, MDY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130722,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 02:49:56.1234 2023 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001995213,
+    "id": "America/New_York/Postgres, MDY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131631,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00182603,
+    "id": "America/New_York/Postgres, MDY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130312,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 02:49:56.1234 2023 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001316515,
+    "id": "America/New_York/Postgres, MDY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 02:49:56.1234 2023 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000112782,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001926201,
+    "id": "America/New_York/Postgres, MDY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117792,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001976242,
+    "id": "America/New_York/Postgres, MDY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121611,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001586558,
+    "id": "America/New_York/Postgres, MDY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000108861,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001182954,
+    "id": "America/New_York/Postgres, MDY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.1234 2023 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000109061,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.123 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00177904,
+    "id": "America/New_York/Postgres, MDY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117312,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"Tue Aug 15 12:34:56.123 2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00180324,
+    "id": "America/New_York/Postgres, MDY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000139112,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002201916,
+    "id": "America/New_York/Postgres, MDY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000100911,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.123 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001280435,
+    "id": "America/New_York/Postgres, MDY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "Tue Aug 15 12:34:56.123 2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00012282,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000133392,
+    "id": "setting/America/New_York/German, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000116791,
+    "sql": "SET TimeZone = 'America/New_York'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "embedded_seconds": 0.000087431,
+    "id": "setting/America/New_York/German, DMY",
+    "native": {
+      "affected": 0,
+      "columns": 0,
+      "error": "",
+      "rows": null,
+      "state": ""
+    },
+    "native_seconds": 0.000047371,
+    "sql": "SET DateStyle = 'German, DMY'"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001892091,
+    "id": "America/New_York/German, DMY/date/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000101741,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001757449,
+    "id": "America/New_York/German, DMY/date/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000090351,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15\"'::jsonb, '$.date()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001890972,
+    "id": "America/New_York/German, DMY/date/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114531,
+    "sql": "SELECT to_jsonb('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001177014,
+    "id": "America/New_York/German, DMY/date/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000106961,
+    "sql": "SELECT ('2023-08-15'::date)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.002070263,
+    "id": "America/New_York/German, DMY/time-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000087941,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001858281,
+    "id": "America/New_York/German, DMY/time-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000104651,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234\"'::jsonb, '$.time()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001931283,
+    "id": "America/New_York/German, DMY/time-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128411,
+    "sql": "SELECT to_jsonb('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001377205,
+    "id": "America/New_York/German, DMY/time-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000144762,
+    "sql": "SELECT ('12:34:56.1234'::time)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.0018,
+    "id": "America/New_York/German, DMY/timetz-whole/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000124781,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00170561,
+    "id": "America/New_York/German, DMY/timetz-whole/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+00:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000123701,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+00\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001536808,
+    "id": "America/New_York/German, DMY/timetz-whole/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000105461,
+    "sql": "SELECT to_jsonb('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001224904,
+    "id": "America/New_York/German, DMY/timetz-whole/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+00"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000121721,
+    "sql": "SELECT ('12:34:56.1234+00'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001720131,
+    "id": "America/New_York/German, DMY/timetz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000128401,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001650789,
+    "id": "America/New_York/German, DMY/timetz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000131171,
+    "sql": "SELECT jsonb_path_query_array_tz('\"12:34:56.1234+05:45\"'::jsonb, '$.time_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001510307,
+    "id": "America/New_York/German, DMY/timetz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"12:34:56.1234+05:45\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116481,
+    "sql": "SELECT to_jsonb('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001392976,
+    "id": "America/New_York/German, DMY/timetz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "12:34:56.1234+05:45"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000104732,
+    "sql": "SELECT ('12:34:56.1234+05:45'::timetz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001735229,
+    "id": "America/New_York/German, DMY/timestamp-fraction/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000133052,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001730179,
+    "id": "America/New_York/German, DMY/timestamp-fraction/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000118131,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001632099,
+    "id": "America/New_York/German, DMY/timestamp-fraction/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000117961,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001191684,
+    "id": "America/New_York/German, DMY/timestamp-fraction/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00011148,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamp)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 02:49:56.1234 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001954852,
+    "id": "America/New_York/German, DMY/timestamptz-nonhour/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000116032,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 02:49:56.1234 EDT\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001713779,
+    "id": "America/New_York/German, DMY/timestamptz-nonhour/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234+05:45\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000103411,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234+05:45\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00173917,
+    "id": "America/New_York/German, DMY/timestamptz-nonhour/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T02:49:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000115051,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 02:49:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001314734,
+    "id": "America/New_York/German, DMY/timestamptz-nonhour/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 02:49:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000104051,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234+05:45'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.002526689,
+    "id": "America/New_York/German, DMY/local-timestamptz/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000129261,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz().string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "incompatible jsonpath datetime types",
+      "rows": null,
+      "state": "22031"
+    },
+    "embedded_seconds": 0.001827771,
+    "id": "America/New_York/German, DMY/local-timestamptz/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.1234-04:00\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000114411,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.1234\"'::jsonb, '$.timestamp_tz()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001860452,
+    "id": "America/New_York/German, DMY/local-timestamptz/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.1234-04:00\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000090051,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001420585,
+    "id": "America/New_York/German, DMY/local-timestamptz/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.1234 EDT"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000120522,
+    "sql": "SELECT ('2023-08-15 12:34:56.1234'::timestamptz)::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.00176439,
+    "id": "America/New_York/German, DMY/timestamp-precision/path-string",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000130511,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3).string()')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"15.08.2023 12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001689,
+    "id": "America/New_York/German, DMY/timestamp-precision/path-temporal",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "[\"2023-08-15T12:34:56.123\"]"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000102991,
+    "sql": "SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56.123456\"'::jsonb, '$.timestamp(3)')::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001788761,
+    "id": "America/New_York/German, DMY/timestamp-precision/sql-json",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "\"2023-08-15T12:34:56.123\""
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.00013012,
+    "sql": "SELECT to_jsonb('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  },
+  {
+    "embedded": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "embedded_seconds": 0.001260984,
+    "id": "America/New_York/German, DMY/timestamp-precision/sql-text",
+    "native": {
+      "affected": 0,
+      "columns": 1,
+      "error": "",
+      "rows": [
+        [
+          "15.08.2023 12:34:56.123"
+        ]
+      ],
+      "state": ""
+    },
+    "native_seconds": 0.000073101,
+    "sql": "SELECT ('2023-08-15 12:34:56.123456'::timestamp(3))::text"
+  }
+]

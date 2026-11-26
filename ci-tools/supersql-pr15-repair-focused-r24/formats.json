@@ -1,0 +1,62 @@
+{
+  "Zones": [
+    "UTC",
+    "America/New_York"
+  ],
+  "Styles": [
+    "ISO, MDY",
+    "SQL, DMY",
+    "Postgres, MDY",
+    "German, DMY"
+  ],
+  "Cases": [
+    {
+      "ID": "date",
+      "Input": "2023-08-15",
+      "Method": "date()",
+      "SQLType": "date"
+    },
+    {
+      "ID": "time-fraction",
+      "Input": "12:34:56.1234",
+      "Method": "time()",
+      "SQLType": "time"
+    },
+    {
+      "ID": "timetz-whole",
+      "Input": "12:34:56.1234+00",
+      "Method": "time_tz()",
+      "SQLType": "timetz"
+    },
+    {
+      "ID": "timetz-nonhour",
+      "Input": "12:34:56.1234+05:45",
+      "Method": "time_tz()",
+      "SQLType": "timetz"
+    },
+    {
+      "ID": "timestamp-fraction",
+      "Input": "2023-08-15 12:34:56.1234",
+      "Method": "timestamp()",
+      "SQLType": "timestamp"
+    },
+    {
+      "ID": "timestamptz-nonhour",
+      "Input": "2023-08-15 12:34:56.1234+05:45",
+      "Method": "timestamp_tz()",
+      "SQLType": "timestamptz"
+    },
+    {
+      "ID": "local-timestamptz",
+      "Input": "2023-08-15 12:34:56.1234",
+      "Method": "timestamp_tz()",
+      "SQLType": "timestamptz"
+    },
+    {
+      "ID": "timestamp-precision",
+      "Input": "2023-08-15 12:34:56.123456",
+      "Method": "timestamp(3)",
+      "SQLType": "timestamp(3)"
+    }
+  ]
+}
