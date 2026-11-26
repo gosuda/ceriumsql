@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-11-26T16:55:30Z",
+  "updated_at": "2026-11-26T16:57:37Z",
   "scope": "Private Supersql PR15 actual-main conflict integration, complete native verification, additive publication and final probe retirement",
   "privacy": "All source, metadata and evidence retained only in private gosuda/supersql-alpha",
-  "state": "Published bb45/d3aa proof complete; new a772 main drift reconciled on isolated candidate; complete native proof prepared for exact da4a9ac7 tree",
+  "state": "New private source-bound proof running; native Git reconciliation passed; maintained PR15 still awaits integration with new main",
   "maintained": {
     "pr": 15,
     "branch": "fix/postgres184-regression-reds",
@@ -590,10 +590,11 @@
     "record": "ci-tools/supersql-pr15-ratchet-triage-completed.json"
   },
   "next_actions": [
-    "Launch the immutable new private proof and record producer/run/job identities; every required gate is retained.",
-    "Do not publish isolated da4a9ac7 until all gates pass and fresh actual head/main remain bb45d5d2/a7727a1a.",
-    "Preserve the successful bb45/d3aa proof and subsequent external-main conflict as distinct source-bound facts.",
-    "After successful new publication, update the private PR body/checkpoint and retire only the completed owned probe additively."
+    "Read new run45863283427/job140059554605 complete conclusions and full logs. Every required acceptance, all mutation controls, exact source cleanliness and artifacts must be verified.",
+    "Only if green, freshly confirm maintained PR15 is bb45d5d2 and actual main is a7727a1a, then publish exact da4a9ac7/tree82e72995 via expected_sha/nonforce.",
+    "If main/head drifts again, assess that new delta before further publication; do not treat this a772 proof as evidence of a different integration.",
+    "After successful publication, reconcile current PR/check/thread state, update the private checkpoint/body, and retire the completed owned workflow additively.",
+    "All prior bb45/d3aa success and earlier failed/triage outcomes remain preserved and source-bound; keep every Supersql record private."
   ],
   "publication": {
     "published_at": "2026-11-26T16:47:50Z",
@@ -690,7 +691,8 @@
     "Ordinary PR CI45862061572 and external review were pending at the post-publication snapshot.",
     "Artifacts have their stated retention expiry; immutable source/probe files and this full result record persist in the private repository.",
     "All code, metadata and evidence remain within private gosuda/supersql-alpha. No Flats testing or edits were resumed.",
-    "After successful publication and mergeable=true against d3aa730b at16:48:01 UTC, external main advanced to a7727a1a. At16:50:10 UTC PR15 is again mergeable=false/dirty. This new integration remains unresolved; no claim that the current conflict is fixed."
+    "After successful publication and mergeable=true against d3aa730b at16:48:01 UTC, external main advanced to a7727a1a. At16:50:10 UTC PR15 is again mergeable=false/dirty. This new integration remains unresolved; no claim that the current conflict is fixed.",
+    "New source da4a9ac7/tree82e72995 has passed native merge preservation, but its complete required gate stage is still pending/running. It is isolated and has not been published to PR15."
   ],
   "postpublication_drift": {
     "observed_at": "2026-11-26T16:50:10Z",
@@ -2046,7 +2048,7 @@
     }
   ],
   "active_proof": {
-    "status": "prepared",
+    "status": "in_progress",
     "branch": "ci/supersql-pr15-integration-20261126-r14",
     "workflow": ".github/workflows/supersql-pr15-integration.yml",
     "source": "da4a9ac71377b951505dcf360ce71c5ac92e89ad",
@@ -2173,6 +2175,155 @@
       "Live PostgreSQL18.4 differential",
       "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
       "Pinned govulncheck and all four authentic 30-second fuzz targets"
-    ]
+    ],
+    "producer": "cbb66aa20de6c6b83c2e2e181c1a83ee2fe35b3e",
+    "producer_tree": "f5c9d5a96d9e46d710246d07be0cd3a551ba7bef",
+    "run": 45863283427,
+    "job": 140059554605,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45863283427",
+    "conclusion": null,
+    "native_merge": "success",
+    "steps": [
+      {
+        "name": "Set up job",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 1,
+        "started_at": "2026-11-26T16:56:16Z",
+        "completed_at": "2026-11-26T16:56:17Z"
+      },
+      {
+        "name": "Initialize containers",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 2,
+        "started_at": "2026-11-26T16:56:17Z",
+        "completed_at": "2026-11-26T16:56:26Z"
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 3,
+        "started_at": "2026-11-26T16:56:26Z",
+        "completed_at": "2026-11-26T16:56:27Z"
+      },
+      {
+        "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 4,
+        "started_at": "2026-11-26T16:56:27Z",
+        "completed_at": "2026-11-26T16:56:28Z"
+      },
+      {
+        "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 5,
+        "started_at": "2026-11-26T16:56:28Z",
+        "completed_at": "2026-11-26T16:56:32Z"
+      },
+      {
+        "name": "Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 6,
+        "started_at": "2026-11-26T16:56:32Z",
+        "completed_at": "2026-11-26T16:56:33Z"
+      },
+      {
+        "name": "Verify native merge and every preserved blob",
+        "status": "completed",
+        "conclusion": "success",
+        "number": 7,
+        "started_at": "2026-11-26T16:56:33Z",
+        "completed_at": "2026-11-26T16:56:35Z"
+      },
+      {
+        "name": "Prove recovered cursor commits and fixture COPY clauses",
+        "status": "in_progress",
+        "conclusion": null,
+        "number": 8,
+        "started_at": "2026-11-26T16:56:35Z",
+        "completed_at": null
+      },
+      {
+        "name": "Install required workflow validator",
+        "status": "pending",
+        "conclusion": null,
+        "number": 9,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Run prescribed gates, full CI commands and baseline ratchet",
+        "status": "pending",
+        "conclusion": null,
+        "number": 10,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Confirm exact candidate after every control",
+        "status": "pending",
+        "conclusion": null,
+        "number": 11,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+        "status": "pending",
+        "conclusion": null,
+        "number": 12,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Post Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+        "status": "pending",
+        "conclusion": null,
+        "number": 20,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+        "status": "pending",
+        "conclusion": null,
+        "number": 21,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "pending",
+        "conclusion": null,
+        "number": 22,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "status": "pending",
+        "conclusion": null,
+        "number": 23,
+        "started_at": null,
+        "completed_at": null
+      },
+      {
+        "name": "Stop containers",
+        "status": "pending",
+        "conclusion": null,
+        "number": 24,
+        "started_at": null,
+        "completed_at": null
+      }
+    ],
+    "runner_labels": [
+      "depot-ubuntu-24.04-8"
+    ],
+    "runner_name": "depot-7qhqq2zh1x"
   }
 }
