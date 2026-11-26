@@ -1,13 +1,12 @@
 {
-  "head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
-  "tree": "130723db262788b2cbcbc50ff95690ae432871af",
+  "head": "bb45d5d2f2cf7f9a75506963df652897817756f7",
+  "tree": "cbc5df79a70193d6eb1f28f753bc001fa7aa8c92",
   "base": "f5c56a95f69639c16c711cdbe4f4c4f7f719c407",
   "pr_head": "bfc1ad96d53921d93115b9208d87da280ed240af",
   "main": "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6",
   "original": "c918d7f31f5cdae3d71637333c167c27b1c54c5c",
   "parents": [
-    "bfc1ad96d53921d93115b9208d87da280ed240af",
-    "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+    "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536"
   ],
   "overlap": [
     "docs/reference/sqlstates.md",
@@ -25,11 +24,11 @@
   "proof_files": [
     {
       "path": ".github/workflows/supersql-pr15-integration.yml",
-      "sha256": "c12a760efb757f4f4ccab1dd49843fd83d9a3a3dcb9f64a50b3ba3aa5a22a7e5"
+      "sha256": "83950a59b3f14f6b467f5a58e935f102e9f4f86b1c8dccd56ac96fab408264dd"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/merge_identity.py",
-      "sha256": "44dc55c264754ac41c6eda46a4a7e5ef9f1577d2cf347639103262e8fb2b2eac"
+      "sha256": "2c17cecf6a35e22eb6f05c08990258ae3286824dc9a6625455a47e866e0050a7"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/prove.py",
@@ -37,7 +36,7 @@
     },
     {
       "path": "ci-tools/supersql-pr15-integration/required.py",
-      "sha256": "188417f785de53078ada4f54b16d8248df85d23238f3a2d50383d5155a691674"
+      "sha256": "09591d398e27caaa6131613344a6de595ba06932cf6f966aeda5ed1f11139248"
     },
     {
       "path": "ci-tools/supersql-pr15-integration/oracle.sql",
@@ -53,7 +52,7 @@
     "reuse": "Immutable private helper/oracle source only; current source identities and targeted mutation are updated; all gates rerun."
   },
   "required_gates": [
-    "Native Git two-parent merge/tree and complete per-path preservation",
+    "Native Git two-parent merge/tree and complete preservation, then exact one-parent five-row ratchet follow-up",
     "PostgreSQL 18.4 oracle in dedicated disposable database",
     "Focused cursor/COPY GREEN plus three isolated negative controls and restored GREEN",
     "CGO_ENABLED=0 build; modules; raw vet with only generated scan.rl unreachable-code filter; license",
@@ -63,5 +62,51 @@
     "Live PostgreSQL18.4 differential",
     "All 13 aggregate positive/negative status controls; actionlint with ShellCheck",
     "Pinned govulncheck and all four authentic 30-second fuzz targets"
-  ]
+  ],
+  "merge_head": "a71dd7906ba9f6f5ec8eb2b9515c91e9e18f7536",
+  "merge_tree": "130723db262788b2cbcbc50ff95690ae432871af",
+  "merge_parents": [
+    "bfc1ad96d53921d93115b9208d87da280ed240af",
+    "d3aa730b81489cb8226ff02d8a8bc01b73ee12f6"
+  ],
+  "ratchet_update": {
+    "path": "testdata/postgres184/baseline/alter_generic.txt",
+    "before_sha256": "4e30ffe27de630420420c3e5d1b9e2625f60062f1c0c4f651db04a94535aaf21",
+    "after_sha256": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97",
+    "rows": [
+      {
+        "line": 185,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 186,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 190,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 194,
+        "before": "failed",
+        "after": "pass"
+      },
+      {
+        "line": 198,
+        "before": "expected_error",
+        "after": "unexpected_success"
+      }
+    ],
+    "native_triage": {
+      "producer": "4aa986cfddbe9dc026d7b4a6e83e47488e46067b",
+      "run": 45858507873,
+      "job": 140043074861,
+      "artifact": 15137595879,
+      "artifact_sha256": "4b0a20d87bdba1fabc00c9bce87586fbc5bc9bb142efbf1f219a69b3a158233f"
+    },
+    "reason": "Exact main and merge candidate have identical operator behavior. Excluded SESSION AUTHORIZATION/ALTER OWNER return 0A000 feature authorization and leave current_user=embedded. Actual SET ROLE non-owner is denied 42501; owner succeeds, also verified with PostgreSQL18.4."
+  }
 }
