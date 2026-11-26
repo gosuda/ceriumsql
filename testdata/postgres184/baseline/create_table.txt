@@ -14,7 +14,7 @@
 27 dependent
 28 pass
 29 pass
-30 failed
+30 expected_error
 31 dependent
 33 unsupported
 34 pass
@@ -54,7 +54,7 @@
 85 expected_error
 87 expected_error
 89 expected_error
-91 unsupported
+91 expected_error
 94 pass
 95 pass
 96 pass
@@ -75,7 +75,7 @@
 120 expected_error
 125 unsupported
 131 pass
-132 unsupported
+132 expected_error
 135 pass
 137 expected_error
 141 expected_error
@@ -122,14 +122,14 @@
 266 dependent
 269 pass
 271 pass
-276 failed
-278 failed
+276 expected_error
+278 expected_error
 280 pass
 282 dependent
 285 pass
 287 dependent
-292 dependent
-294 pass
+292 expected_error
+294 unexpected_success
 296 dependent
 298 dependent
 307 pass
@@ -145,7 +145,7 @@
 321 expected_error
 322 expected_error
 323 expected_error
-324 unsupported
+324 expected_error
 325 expected_error
 328 expected_error
 330 expected_error
@@ -172,7 +172,7 @@
 376 expected_error
 378 client
 380 expected_error
-382 unsupported
+382 expected_error
 386 expected_error
 388 expected_error
 391 expected_error
@@ -317,8 +317,8 @@
 684 failed
 687 pass
 688 pass
-689 dependent
-690 failed
+689 expected_error
+690 expected_error
 691 pass
 692 pass
 693 pass

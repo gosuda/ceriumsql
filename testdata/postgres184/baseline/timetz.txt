@@ -39,7 +39,7 @@
 72 pass
 73 pass
 74 unsupported
-75 failed
+75 expected_error
 76 pass
 77 pass
 78 pass

@@ -815,7 +815,7 @@
 1218 client
 1219 client
 1223 unsupported
-1224 pass
+1224 failed
 1225 client
 1226 client
 1227 client
@@ -848,11 +848,11 @@
 1267 pass
 1269 pass
 1271 pass
-1273 unsupported
+1273 failed
 1274 pass
 1277 pass
 1279 pass
-1281 unsupported
+1281 failed
 1283 client
 1284 client
 1286 client
@@ -938,7 +938,7 @@
 1401 pass
 1403 client
 1404 pass
-1405 dependent
+1405 expected_error
 1409 client
 1410 pass
 1412 pass
@@ -1024,9 +1024,9 @@
 1594 client
 1595 client
 1597 pass
-1598 dependent
+1598 expected_error
 1599 dependent
-1600 dependent
+1600 expected_error
 1601 dependent
 1602 pass
 1604 dependent
@@ -1040,7 +1040,7 @@
 1620 client
 1621 client
 1624 dependent
-1625 failed
+1625 expected_error
 1627 client
 1631 pass
 1633 client
