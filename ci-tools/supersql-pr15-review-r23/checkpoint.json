@@ -1,25 +1,25 @@
 {
-  "updated_at": "2026-11-26 21:56:37 UTC",
-  "status": "Private baseline producer prepared; maintained source unchanged; native results pending.",
+  "updated_at": "2026-11-26 22:20:25 UTC",
+  "status": "Updated isolated candidate prepared; full source-bound verification not yet dispatched.",
   "scope": "Four new PR15 findings on the external merge, distinct from the historical 3c587356 proof.",
   "privacy": "Private gosuda/supersql-alpha only. No public mirror, source, metadata or evidence.",
   "maintained": {
-    "head": "969c5fed22572686e4d838ae341d237b5783140f",
-    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "head": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+    "tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
     "branch": "fix/postgres184-regression-reds",
-    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
-    "parents": [
-      "cda9c9fb79a0ccdef7254d55210c12e1d89721f0",
-      "3c587356722c56374ccdd20fa3938a9edde21552"
-    ]
+    "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a"
   },
   "probe": {
     "branch": "ci/supersql-pr15-review-20261126-r23",
     "workflow": ".github/workflows/supersql-pr15-review-r23.yml",
+    "producer_parent": "8266c11c02e6aab121ab16864ae5cda0468e4903",
+    "source": "c067930d96613cf87ac30d2a431d0706cf36dbe3",
+    "source_tree": "2c5d6e84ffe768690dbe110a4f0d82f3c8a33477",
     "runner": "depot-ubuntu-24.04-4",
-    "source": "969c5fed22572686e4d838ae341d237b5783140f",
-    "source_tree": "878abb8b7834f492f611054672a23d0e56a950d6",
-    "run": null
+    "run": null,
+    "job": null,
+    "status": "Full-gate successor files prepared; baseline producer retained.",
+    "parent": "8266c11c02e6aab121ab16864ae5cda0468e4903"
   },
   "instructions": {
     "agents_blob": "c7c818a6442bb251e9425220ff2870b14cdd0aa3",
@@ -101,5 +101,224 @@
     "run": 45894820366,
     "source": "969c5fed22572686e4d838ae341d237b5783140f",
     "coordinator_observation": "Build/short, full and race jobs all fail the same stale cursor expected22012 versus actual55000 assertion. Aggregate fails correctly. Differential, fuzz and govulncheck succeed; no new proof attributed."
-  }
+  },
+  "baseline": {
+    "producer": "8266c11c02e6aab121ab16864ae5cda0468e4903",
+    "run": 45901540152,
+    "job": 140188239936,
+    "conclusion": "success",
+    "source": "969c5fed22572686e4d838ae341d237b5783140f",
+    "tree": "878abb8b7834f492f611054672a23d0e56a950d6",
+    "artifact": 15156601027,
+    "artifact_sha256": "889abc7c70a37252164b642b738ae8687c12491bcf3cd553686c5296ea2d9f76",
+    "artifact_verification": "API digest and upload log match; archive not downloaded by connector",
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "go-cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0031820840000023054
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.001425502000000023
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_review_oracle"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "create-native-oracle-database",
+        "raw_exit": 0,
+        "seconds": 0.060419263
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b",
+          "psql",
+          "-X",
+          "-U",
+          "postgres",
+          "-d",
+          "pr15_review_oracle",
+          "-At",
+          "-v",
+          "ON_ERROR_STOP=1"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "13e9f7db88052ab67cdcc7ace29665a195e4a69b66e44991c19519416c692548",
+        "name": "postgres-18.4-psql-oracle",
+        "raw_exit": 0,
+        "seconds": 0.04592032400000079
+      },
+      {
+        "accepted": true,
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_review_witness_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "format-frozen-witness",
+        "raw_exit": 0,
+        "seconds": 0.0019825430000004474
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-c",
+          "-o",
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "9a5929929c10821f60122813de3f19c314eaae0f6f0427c9339c74c90dd9a07c",
+        "name": "compile-frozen-witnesses",
+        "raw_exit": 0,
+        "seconds": 28.372889136999998
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewJSONPathTimezoneDifferential$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "9e30437e1f76f32b0f7786ca8d1b06c40fca1ac3ab0b134b338b5d1ac4e240b8",
+        "name": "jsonpath-current-versus-postgres",
+        "raw_exit": 1,
+        "seconds": 0.27877162600000105
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewCursorOracle$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "c1229a4504ff407ad72068b8ad20d107719dd24712bed7c4044315ab9a692fdd",
+        "name": "cursor-current-versus-postgres",
+        "raw_exit": 0,
+        "seconds": 0.2374569589999993
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestPR15ReviewSplitterKeepsStatementsAfterPsql$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "2d906991dff0387bdf3a480c5a2d51d820a7d92cba72dd30b8461b9aad483e11",
+        "name": "splitter-standalone-transaction-boundary",
+        "raw_exit": 1,
+        "seconds": 0.003705235999994727
+      },
+      {
+        "accepted": true,
+        "command": [
+          "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test",
+          "-test.run=^TestCursorEvaluatesRowErrors$",
+          "-test.v",
+          "-test.timeout=5m"
+        ],
+        "expected_exit": 1,
+        "log_sha256": "74c80424329c5296430cf7f03c49dd84069c820ea9a0faaea40f602924e2cdb6",
+        "name": "existing-stale-cursor-proof",
+        "raw_exit": 1,
+        "seconds": 0.20778483500000533
+      }
+    ],
+    "differential_records": 40,
+    "jsonpath_cases": 24,
+    "cursor_records": 16,
+    "source_restored": true,
+    "tooling": "Historical baseline used python3/unannotated helpers; kept unchanged at its immutable producer. New candidate driver uses pinned uv/Python and annotated helpers."
+  },
+  "candidate": {
+    "head": "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad",
+    "tree": "8412df9bad7adf02d22c215a73b2f9660a885431",
+    "branch": "ci/supersql-pr15-review-candidate-20261126-r23",
+    "chain": [
+      "969c5fed22572686e4d838ae341d237b5783140f",
+      "1dcc89986a279c1798512067d7885870751b8994",
+      "c067930d96613cf87ac30d2a431d0706cf36dbe3",
+      "72a499714dbf9c9ca08f1f715e7f03bbcd8073ad"
+    ],
+    "changed_paths": [
+      ".github/workflows/ci.yml",
+      "cursor_proof_test.go",
+      "internal/query/builtin/jsonpath_execute.go",
+      "jsonpath_timezone_test.go",
+      "regression_psql_boundary_test.go",
+      "regression_test.go",
+      "testdata/postgres184/pr_baselines.txt"
+    ],
+    "baseline_blobs_preserved": 231,
+    "selection_count": 29,
+    "manifest_sha256": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
+    "status": "Unverified isolated candidate; maintained PR15 unchanged.",
+    "parents": [
+      "92eb9243224c58ea37b28372b71f30a82dfe7843",
+      "c067930d96613cf87ac30d2a431d0706cf36dbe3"
+    ],
+    "external_drift": {
+      "from": "969c5fed22572686e4d838ae341d237b5783140f",
+      "to": "92eb9243224c58ea37b28372b71f30a82dfe7843",
+      "tree": "cda47b3d0936fc4124fff66c9c25b55087631b90",
+      "baseline_paths": [
+        "testdata/postgres184/baseline/aggregates.txt",
+        "testdata/postgres184/baseline/alter_table.txt",
+        "testdata/postgres184/baseline/arrays.txt",
+        "testdata/postgres184/baseline/dependency.txt",
+        "testdata/postgres184/baseline/macaddr.txt",
+        "testdata/postgres184/baseline/plpgsql.txt",
+        "testdata/postgres184/baseline/portals.txt",
+        "testdata/postgres184/baseline/rowsecurity.txt"
+      ],
+      "preservation": "All 231 baseline bytes are preserved. Historical baseline proof observed 230 files at 969c5fed."
+    }
+  },
+  "current_limitations": [
+    "Full candidate gates have not completed; no maintained source or review thread has been updated.",
+    "The historical 969c5fed baseline observed 230 files; the new external 92eb9243 adds dependency.txt for 231. All external baseline bytes are preserved in the candidate.",
+    "The 29-file PR command remains fixed. The manual ordered exhaustive corpus remains available and is not covered by the bounded PR proof.",
+    "Only the two additional affected manual corpora txid/jsonb_jsonpath are added to this repair proof; no baseline update flag is used.",
+    "The completed baseline used python3 with unannotated helpers; that frozen historical result remains unchanged. The candidate driver uses pinned uv 0.13.9, Python 3.15 and annotated helpers."
+  ]
 }

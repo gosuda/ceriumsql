@@ -1,0 +1,815 @@
+﻿2026-11-26T21:56:56.7647241Z Current runner version: '2.338.0'
+2026-11-26T21:56:56.7739430Z Runner name: 'depot-zgbsc7lgrm'
+2026-11-26T21:56:56.7740479Z Runner group name: 'default'
+2026-11-26T21:56:56.7741269Z Machine name: 'depot-machine'
+2026-11-26T21:56:56.7742862Z ##[group]GITHUB_TOKEN Permissions
+2026-11-26T21:56:56.7744436Z Actions: read
+2026-11-26T21:56:56.7744933Z Contents: read
+2026-11-26T21:56:56.7745476Z Metadata: read
+2026-11-26T21:56:56.7745855Z ##[endgroup]
+2026-11-26T21:56:56.7746390Z Secret source: Actions
+2026-11-26T21:56:56.7748632Z Cache mode: write
+2026-11-26T21:56:56.7749177Z Prepare workflow directory
+2026-11-26T21:56:56.8003905Z Prepare all required actions
+2026-11-26T21:56:56.8035863Z Getting action download info
+2026-11-26T21:56:56.9692245Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-11-26T21:56:57.0103946Z Download action repository 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' (SHA:d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
+2026-11-26T21:56:57.1306818Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-11-26T21:56:57.2454840Z Complete job name: baseline
+2026-11-26T21:56:57.2775290Z ##[group]Checking docker version
+2026-11-26T21:56:57.2784589Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-11-26T21:56:57.2961968Z '1.48'
+2026-11-26T21:56:57.2971617Z Docker daemon API version: '1.48'
+2026-11-26T21:56:57.2973382Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-11-26T21:56:57.3070340Z '1.48'
+2026-11-26T21:56:57.3082426Z Docker client API version: '1.48'
+2026-11-26T21:56:57.3086701Z ##[endgroup]
+2026-11-26T21:56:57.3088860Z ##[group]Clean up resources from previous jobs
+2026-11-26T21:56:57.3092293Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=57ea63"
+2026-11-26T21:56:57.3178660Z ##[command]/usr/bin/docker network prune --force --filter "label=57ea63"
+2026-11-26T21:56:57.3252837Z ##[endgroup]
+2026-11-26T21:56:57.3253543Z ##[group]Create local container network
+2026-11-26T21:56:57.3260003Z ##[command]/usr/bin/docker network create --label 57ea63 github_network_5d54dbba636f44d68c2ed60b35dc302a
+2026-11-26T21:56:57.3522012Z 2202d9658bf4cc5949a498a163b266cac678a89e6679624b14c0635bfef7a4dc
+2026-11-26T21:56:57.3537623Z ##[endgroup]
+2026-11-26T21:56:57.3561187Z ##[group]Starting postgres service container
+2026-11-26T21:56:57.3576579Z ##[command]/usr/bin/docker pull postgres:18.4
+2026-11-26T21:56:57.5584105Z 18.4: Pulling from library/postgres
+2026-11-26T21:56:57.8185185Z f90dd111f2e5: Pulling fs layer
+2026-11-26T21:56:57.8187330Z 8241f4a14319: Pulling fs layer
+2026-11-26T21:56:57.8188560Z 130549402290: Pulling fs layer
+2026-11-26T21:56:57.8189565Z a4dcdc0137d7: Pulling fs layer
+2026-11-26T21:56:57.8190546Z f51baa0c6c0d: Pulling fs layer
+2026-11-26T21:56:57.8191643Z f7d54729e84b: Pulling fs layer
+2026-11-26T21:56:57.8192609Z d1052e262c2e: Pulling fs layer
+2026-11-26T21:56:57.8193707Z 88bb22edda9b: Pulling fs layer
+2026-11-26T21:56:57.8194682Z 5db2b7edf527: Pulling fs layer
+2026-11-26T21:56:57.8195734Z 38639b9be6a6: Pulling fs layer
+2026-11-26T21:56:57.8196648Z 26c307b5e35a: Pulling fs layer
+2026-11-26T21:56:57.8197684Z 4e6c52c74256: Pulling fs layer
+2026-11-26T21:56:57.8198737Z 39762d0b4bb2: Pulling fs layer
+2026-11-26T21:56:57.8685144Z f90dd111f2e5: Download complete
+2026-11-26T21:56:57.8691333Z 39762d0b4bb2: Download complete
+2026-11-26T21:56:57.9680110Z a4dcdc0137d7: Download complete
+2026-11-26T21:56:57.9683677Z 5db2b7edf527: Download complete
+2026-11-26T21:56:57.9685003Z d1052e262c2e: Download complete
+2026-11-26T21:56:57.9686114Z 8241f4a14319: Download complete
+2026-11-26T21:56:57.9687221Z 130549402290: Download complete
+2026-11-26T21:56:57.9688437Z 38639b9be6a6: Download complete
+2026-11-26T21:56:57.9691365Z f51baa0c6c0d: Download complete
+2026-11-26T21:56:57.9695078Z f7d54729e84b: Download complete
+2026-11-26T21:56:57.9696912Z 88bb22edda9b: Download complete
+2026-11-26T21:56:58.1686220Z 26c307b5e35a: Download complete
+2026-11-26T21:56:58.5709251Z 5db2b7edf527: Pull complete
+2026-11-26T21:56:58.5771906Z 26c307b5e35a: Pull complete
+2026-11-26T21:56:58.6736104Z 8241f4a14319: Pull complete
+2026-11-26T21:56:58.6759606Z 130549402290: Pull complete
+2026-11-26T21:56:58.7710616Z 39762d0b4bb2: Pull complete
+2026-11-26T21:56:58.7728865Z a4dcdc0137d7: Pull complete
+2026-11-26T21:56:58.7746754Z d1052e262c2e: Pull complete
+2026-11-26T21:56:58.7762563Z 38639b9be6a6: Pull complete
+2026-11-26T21:56:59.0679206Z 4e6c52c74256: Download complete
+2026-11-26T21:57:00.1459583Z f90dd111f2e5: Pull complete
+2026-11-26T21:57:00.1479055Z f51baa0c6c0d: Pull complete
+2026-11-26T21:57:00.1493966Z f7d54729e84b: Pull complete
+2026-11-26T21:57:00.1510319Z 88bb22edda9b: Pull complete
+2026-11-26T21:57:00.1525163Z 4e6c52c74256: Pull complete
+2026-11-26T21:57:00.1527438Z Digest: sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+2026-11-26T21:57:00.1528550Z Status: Downloaded newer image for postgres:18.4
+2026-11-26T21:57:00.1530229Z docker.io/library/postgres:18.4
+2026-11-26T21:57:00.1578388Z ##[command]/usr/bin/docker create --name 56b1b95f56b046489b7214498f42fa7e_postgres184_f9007f --label 57ea63 --network github_network_5d54dbba636f44d68c2ed60b35dc302a --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 -e "POSTGRES_PASSWORD=pw" -e GITHUB_ACTIONS=true -e CI=true postgres:18.4
+2026-11-26T21:57:00.2872041Z ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:00.2889841Z ##[command]/usr/bin/docker start ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:00.3983867Z ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:00.3997409Z ##[command]/usr/bin/docker ps --all --filter id=ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-11-26T21:57:00.4142161Z ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b Up Less than a second (health: starting)
+2026-11-26T21:57:00.4166224Z ##[command]/usr/bin/docker port ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:00.4248152Z 5432/tcp -> 0.0.0.0:5432
+2026-11-26T21:57:00.4255949Z 5432/tcp -> [::]:5432
+2026-11-26T21:57:00.4280437Z ##[endgroup]
+2026-11-26T21:57:00.4286931Z ##[group]Waiting for all services to be ready
+2026-11-26T21:57:00.4297634Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:00.4381582Z starting
+2026-11-26T21:57:00.4394758Z postgres service is starting, waiting 2 seconds before checking again.
+2026-11-26T21:57:02.4386224Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:02.4469077Z starting
+2026-11-26T21:57:02.4483266Z postgres service is starting, waiting 4 seconds before checking again.
+2026-11-26T21:57:06.7455506Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:06.7537854Z healthy
+2026-11-26T21:57:06.7548877Z postgres service is healthy.
+2026-11-26T21:57:06.7550070Z ##[endgroup]
+2026-11-26T21:57:06.7768324Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-26T21:57:06.7768955Z with:
+2026-11-26T21:57:06.7769177Z   ref: 8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:06.7769389Z   path: proof
+2026-11-26T21:57:06.7769661Z   sparse-checkout: ci-tools/supersql-pr15-review-r23
+.github/workflows
+
+2026-11-26T21:57:06.7769940Z   persist-credentials: false
+2026-11-26T21:57:06.7770141Z   repository: gosuda/supersql-alpha
+2026-11-26T21:57:06.7771648Z   token: ***
+2026-11-26T21:57:06.7771913Z   ssh-strict: true
+2026-11-26T21:57:06.7772075Z   ssh-user: git
+2026-11-26T21:57:06.7772226Z   clean: true
+2026-11-26T21:57:06.7772389Z   sparse-checkout-cone-mode: true
+2026-11-26T21:57:06.7772575Z   fetch-depth: 1
+2026-11-26T21:57:06.7772762Z   fetch-tags: false
+2026-11-26T21:57:06.7772925Z   show-progress: true
+2026-11-26T21:57:06.7773087Z   lfs: false
+2026-11-26T21:57:06.7773234Z   submodules: false
+2026-11-26T21:57:06.7773403Z   set-safe-directory: true
+2026-11-26T21:57:06.7773611Z   allow-unsafe-pr-checkout: false
+2026-11-26T21:57:06.7773886Z ##[endgroup]
+2026-11-26T21:57:06.9049543Z Syncing repository: gosuda/supersql-alpha
+2026-11-26T21:57:06.9051118Z ##[group]Getting Git version info
+2026-11-26T21:57:06.9051546Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/proof'
+2026-11-26T21:57:06.9051979Z [command]/usr/bin/git version
+2026-11-26T21:57:06.9073859Z git version 2.56.1
+2026-11-26T21:57:06.9083228Z ##[endgroup]
+2026-11-26T21:57:06.9087344Z Temporarily overriding HOME='/home/runner/work/_temp/83c20b47-7b09-4963-a797-525b36254211' before making global git config changes
+2026-11-26T21:57:06.9088046Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T21:57:06.9090366Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T21:57:06.9110140Z ##[group]Determining repository object format
+2026-11-26T21:57:06.9110916Z ##[endgroup]
+2026-11-26T21:57:06.9111341Z ##[group]Initializing the repository
+2026-11-26T21:57:06.9113689Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T21:57:06.9137458Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-26T21:57:06.9138241Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-26T21:57:06.9138741Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-26T21:57:06.9139107Z hint: call:
+2026-11-26T21:57:06.9139382Z hint:
+2026-11-26T21:57:06.9139736Z hint: 	git config --global init.defaultBranch <name>
+2026-11-26T21:57:06.9140091Z hint:
+2026-11-26T21:57:06.9140409Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-26T21:57:06.9140838Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-26T21:57:06.9141194Z hint:
+2026-11-26T21:57:06.9141470Z hint: 	git branch -m <name>
+2026-11-26T21:57:06.9141746Z hint:
+2026-11-26T21:57:06.9142078Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-26T21:57:06.9143197Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/proof/.git/
+2026-11-26T21:57:06.9144277Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-26T21:57:06.9160568Z ##[endgroup]
+2026-11-26T21:57:06.9161094Z ##[group]Disabling automatic garbage collection
+2026-11-26T21:57:06.9162733Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-26T21:57:06.9178795Z ##[endgroup]
+2026-11-26T21:57:06.9179312Z ##[group]Setting up auth
+2026-11-26T21:57:06.9179713Z Removing SSH command configuration
+2026-11-26T21:57:06.9181924Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:06.9198087Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:06.9377447Z Removing HTTP extra header
+2026-11-26T21:57:06.9380006Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:06.9395132Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:06.9511515Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:06.9515219Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:06.9535838Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:06.9663306Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-26T21:57:06.9685779Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path /home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:06.9704552Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:06.9721154Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git.path /github/runner_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:06.9738801Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git/worktrees/*.path /github/runner_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:06.9753920Z ##[endgroup]
+2026-11-26T21:57:06.9754572Z ##[group]Fetching the repository
+2026-11-26T21:57:06.9757754Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin 8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:07.1811001Z From https://github.com/gosuda/supersql-alpha
+2026-11-26T21:57:07.1815307Z  * branch            8266c11c02e6aab121ab16864ae5cda0468e4903 -> FETCH_HEAD
+2026-11-26T21:57:07.1819624Z [command]/usr/bin/git rev-parse --verify --quiet 8266c11c02e6aab121ab16864ae5cda0468e4903^{object}
+2026-11-26T21:57:07.1836673Z 8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:07.1838313Z ##[endgroup]
+2026-11-26T21:57:07.1838602Z ##[group]Determining the checkout info
+2026-11-26T21:57:07.1839055Z ##[endgroup]
+2026-11-26T21:57:07.1839375Z ##[group]Setting up sparse checkout
+2026-11-26T21:57:07.1841075Z [command]/usr/bin/git sparse-checkout set ci-tools/supersql-pr15-review-r23 .github/workflows
+2026-11-26T21:57:07.1858548Z ##[endgroup]
+2026-11-26T21:57:07.1858858Z ##[group]Checking out the ref
+2026-11-26T21:57:07.1861206Z [command]/usr/bin/git checkout --progress --force 8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:07.4972850Z Note: switching to '8266c11c02e6aab121ab16864ae5cda0468e4903'.
+2026-11-26T21:57:07.4974034Z 
+2026-11-26T21:57:07.4974448Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-26T21:57:07.4974868Z changes and commit them, and you can discard any commits you make in this
+2026-11-26T21:57:07.4975311Z state without impacting any branches by switching back to a branch.
+2026-11-26T21:57:07.4975580Z 
+2026-11-26T21:57:07.4975812Z If you want to create a new branch to retain commits you create, you may
+2026-11-26T21:57:07.4976237Z do so (now or later) by using -c with the switch command. Example:
+2026-11-26T21:57:07.4976496Z 
+2026-11-26T21:57:07.4976681Z   git switch -c <new-branch-name>
+2026-11-26T21:57:07.4977027Z 
+2026-11-26T21:57:07.4977265Z Or undo this operation with:
+2026-11-26T21:57:07.4977476Z 
+2026-11-26T21:57:07.4977641Z   git switch -
+2026-11-26T21:57:07.4977824Z 
+2026-11-26T21:57:07.4978183Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-26T21:57:07.4978477Z 
+2026-11-26T21:57:07.4978759Z HEAD is now at 8266c11 ci: freeze private PR15 review witnesses on unchanged external merge
+2026-11-26T21:57:07.4980341Z ##[endgroup]
+2026-11-26T21:57:07.5005788Z [command]/usr/bin/git log -1 --format=%H
+2026-11-26T21:57:07.5025665Z 8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:07.5032242Z ##[group]Removing auth
+2026-11-26T21:57:07.5033151Z Removing SSH command configuration
+2026-11-26T21:57:07.5035037Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:07.5051472Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:07.5174379Z Removing HTTP extra header
+2026-11-26T21:57:07.5175583Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:07.5191885Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:07.5304977Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:07.5307455Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:07.5328067Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-26T21:57:07.5328650Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-26T21:57:07.5329084Z includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-26T21:57:07.5329731Z includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-26T21:57:07.5330565Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-26T21:57:07.5349687Z /home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:07.5354718Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-e96e52e4\-fd11\-4f32\-8586\-bb58564a63b3\.config
+2026-11-26T21:57:07.5368375Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-26T21:57:07.5380414Z /home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:07.5384953Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-e96e52e4\-fd11\-4f32\-8586\-bb58564a63b3\.config
+2026-11-26T21:57:07.5401349Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-26T21:57:07.5413145Z /github/runner_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:07.5416470Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git.path \/github\/runner_temp\/git\-credentials\-e96e52e4\-fd11\-4f32\-8586\-bb58564a63b3\.config
+2026-11-26T21:57:07.5433929Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-26T21:57:07.5445935Z /github/runner_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config
+2026-11-26T21:57:07.5452144Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-e96e52e4\-fd11\-4f32\-8586\-bb58564a63b3\.config
+2026-11-26T21:57:07.5467340Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:07.5582546Z Removing credentials config '/home/runner/work/_temp/git-credentials-e96e52e4-fd11-4f32-8586-bb58564a63b3.config'
+2026-11-26T21:57:07.5583452Z ##[endgroup]
+2026-11-26T21:57:07.5726322Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-26T21:57:07.5726847Z with:
+2026-11-26T21:57:07.5727048Z   ref: 969c5fed22572686e4d838ae341d237b5783140f
+2026-11-26T21:57:07.5727280Z   fetch-depth: 0
+2026-11-26T21:57:07.5727431Z   path: source
+2026-11-26T21:57:07.5727598Z   persist-credentials: false
+2026-11-26T21:57:07.5727787Z   repository: gosuda/supersql-alpha
+2026-11-26T21:57:07.5729324Z   token: ***
+2026-11-26T21:57:07.5729492Z   ssh-strict: true
+2026-11-26T21:57:07.5729650Z   ssh-user: git
+2026-11-26T21:57:07.5729798Z   clean: true
+2026-11-26T21:57:07.5729962Z   sparse-checkout-cone-mode: true
+2026-11-26T21:57:07.5730152Z   fetch-tags: false
+2026-11-26T21:57:07.5730310Z   show-progress: true
+2026-11-26T21:57:07.5730470Z   lfs: false
+2026-11-26T21:57:07.5730615Z   submodules: false
+2026-11-26T21:57:07.5730776Z   set-safe-directory: true
+2026-11-26T21:57:07.5730963Z   allow-unsafe-pr-checkout: false
+2026-11-26T21:57:07.5731142Z ##[endgroup]
+2026-11-26T21:57:07.6213752Z Syncing repository: gosuda/supersql-alpha
+2026-11-26T21:57:07.6216220Z ##[group]Getting Git version info
+2026-11-26T21:57:07.6216591Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/source'
+2026-11-26T21:57:07.6239009Z [command]/usr/bin/git version
+2026-11-26T21:57:07.6261852Z git version 2.56.1
+2026-11-26T21:57:07.6273241Z ##[endgroup]
+2026-11-26T21:57:07.6279280Z Temporarily overriding HOME='/home/runner/work/_temp/ce4d50f5-94be-4c95-9c1b-8323943299fa' before making global git config changes
+2026-11-26T21:57:07.6279791Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T21:57:07.6282914Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T21:57:07.6301820Z ##[group]Determining repository object format
+2026-11-26T21:57:07.6302864Z ##[endgroup]
+2026-11-26T21:57:07.6303131Z ##[group]Initializing the repository
+2026-11-26T21:57:07.6305641Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T21:57:07.6328700Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-26T21:57:07.6334254Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-26T21:57:07.6334702Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-26T21:57:07.6334975Z hint: call:
+2026-11-26T21:57:07.6339064Z hint:
+2026-11-26T21:57:07.6339307Z hint: 	git config --global init.defaultBranch <name>
+2026-11-26T21:57:07.6339549Z hint:
+2026-11-26T21:57:07.6339784Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-26T21:57:07.6340115Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-26T21:57:07.6340361Z hint:
+2026-11-26T21:57:07.6340535Z hint: 	git branch -m <name>
+2026-11-26T21:57:07.6340708Z hint:
+2026-11-26T21:57:07.6340946Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-26T21:57:07.6341336Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/source/.git/
+2026-11-26T21:57:07.6341958Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-26T21:57:07.6352698Z ##[endgroup]
+2026-11-26T21:57:07.6352983Z ##[group]Disabling automatic garbage collection
+2026-11-26T21:57:07.6355309Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-26T21:57:07.6372054Z ##[endgroup]
+2026-11-26T21:57:07.6372363Z ##[group]Setting up auth
+2026-11-26T21:57:07.6373162Z Removing SSH command configuration
+2026-11-26T21:57:07.6376322Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:07.6395047Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:07.6515925Z Removing HTTP extra header
+2026-11-26T21:57:07.6519270Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:07.6536408Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:07.6662068Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:07.6666073Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:07.6684607Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:07.6805424Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-26T21:57:07.6831129Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path /home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:07.6849584Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:07.6868107Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/source/.git.path /github/runner_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:07.6904170Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/source/.git/worktrees/*.path /github/runner_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:07.6906599Z ##[endgroup]
+2026-11-26T21:57:07.6907191Z ##[group]Fetching the repository
+2026-11-26T21:57:07.6910010Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-11-26T21:57:08.3782061Z From https://github.com/gosuda/supersql-alpha
+2026-11-26T21:57:08.3783215Z  * [new branch]      ci/faster-cheaper-ci   -> origin/ci/faster-cheaper-ci
+2026-11-26T21:57:08.3783688Z  * [new branch]      ci/org-runner-inventory-20261126-r11 -> origin/ci/org-runner-inventory-20261126-r11
+2026-11-26T21:57:08.3784182Z  * [new branch]      ci/supersql-cursor-review-source-20261126-r12 -> origin/ci/supersql-cursor-review-source-20261126-r12
+2026-11-26T21:57:08.3784684Z  * [new branch]      ci/supersql-fixture-proof-20261126-r9 -> origin/ci/supersql-fixture-proof-20261126-r9
+2026-11-26T21:57:08.3785135Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r14 -> origin/ci/supersql-pr15-candidate-20261126-r14
+2026-11-26T21:57:08.3785589Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r15 -> origin/ci/supersql-pr15-candidate-20261126-r15
+2026-11-26T21:57:08.3786094Z  * [new branch]      ci/supersql-pr15-integration-20261126-r14 -> origin/ci/supersql-pr15-integration-20261126-r14
+2026-11-26T21:57:08.3786573Z  * [new branch]      ci/supersql-pr15-ratchet-triage-20261126-r14 -> origin/ci/supersql-pr15-ratchet-triage-20261126-r14
+2026-11-26T21:57:08.3787021Z  * [new branch]      ci/supersql-pr15-review-20261126-r23 -> origin/ci/supersql-pr15-review-20261126-r23
+2026-11-26T21:57:08.3787483Z  * [new branch]      ci/supersql-pr8-candidate-20261126-r16 -> origin/ci/supersql-pr8-candidate-20261126-r16
+2026-11-26T21:57:08.3787932Z  * [new branch]      ci/supersql-pr8-integration-20261126-r16 -> origin/ci/supersql-pr8-integration-20261126-r16
+2026-11-26T21:57:08.3788363Z  * [new branch]      ci/verify-archive-rename-5-20261126 -> origin/ci/verify-archive-rename-5-20261126
+2026-11-26T21:57:08.3788759Z  * [new branch]      ci/verify-orphan-wal-4-20261126 -> origin/ci/verify-orphan-wal-4-20261126
+2026-11-26T21:57:08.3789168Z  * [new branch]      ci/verify-required-gates-20261126-r7 -> origin/ci/verify-required-gates-20261126-r7
+2026-11-26T21:57:08.3789659Z  * [new branch]      fix/hash-catalog-joins-135 -> origin/fix/hash-catalog-joins-135
+2026-11-26T21:57:08.3790022Z  * [new branch]      fix/postgres184-regression-reds -> origin/fix/postgres184-regression-reds
+2026-11-26T21:57:08.3790369Z  * [new branch]      fix/stabilize-alpha    -> origin/fix/stabilize-alpha
+2026-11-26T21:57:08.3790702Z  * [new branch]      followup/hardlink-fallback-1 -> origin/followup/hardlink-fallback-1
+2026-11-26T21:57:08.3791111Z  * [new branch]      followup/pr1-wal-limit -> origin/followup/pr1-wal-limit
+2026-11-26T21:57:08.3791409Z  * [new branch]      followup/resolve-ssa-1 -> origin/followup/resolve-ssa-1
+2026-11-26T21:57:08.3791704Z  * [new branch]      followup/resolve-ssa-2 -> origin/followup/resolve-ssa-2
+2026-11-26T21:57:08.3792070Z  * [new branch]      main                   -> origin/main
+2026-11-26T21:57:08.3792368Z  * [new branch]      review/ci-regression-fixtures -> origin/review/ci-regression-fixtures
+2026-11-26T21:57:08.3793259Z [command]/usr/bin/git rev-parse --verify --quiet 969c5fed22572686e4d838ae341d237b5783140f^{object}
+2026-11-26T21:57:08.3813045Z 969c5fed22572686e4d838ae341d237b5783140f
+2026-11-26T21:57:08.3814687Z ##[endgroup]
+2026-11-26T21:57:08.3814990Z ##[group]Determining the checkout info
+2026-11-26T21:57:08.3834426Z ##[endgroup]
+2026-11-26T21:57:08.3835051Z [command]/usr/bin/git sparse-checkout disable
+2026-11-26T21:57:08.3843290Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-26T21:57:08.3858346Z ##[group]Checking out the ref
+2026-11-26T21:57:08.3861028Z [command]/usr/bin/git checkout --progress --force 969c5fed22572686e4d838ae341d237b5783140f
+2026-11-26T21:57:08.5965023Z Note: switching to '969c5fed22572686e4d838ae341d237b5783140f'.
+2026-11-26T21:57:08.5966197Z 
+2026-11-26T21:57:08.5967341Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-26T21:57:08.5968493Z changes and commit them, and you can discard any commits you make in this
+2026-11-26T21:57:08.5968846Z state without impacting any branches by switching back to a branch.
+2026-11-26T21:57:08.5969050Z 
+2026-11-26T21:57:08.5969240Z If you want to create a new branch to retain commits you create, you may
+2026-11-26T21:57:08.5969533Z do so (now or later) by using -c with the switch command. Example:
+2026-11-26T21:57:08.5969718Z 
+2026-11-26T21:57:08.5969820Z   git switch -c <new-branch-name>
+2026-11-26T21:57:08.5969967Z 
+2026-11-26T21:57:08.5970079Z Or undo this operation with:
+2026-11-26T21:57:08.5970207Z 
+2026-11-26T21:57:08.5970291Z   git switch -
+2026-11-26T21:57:08.5970402Z 
+2026-11-26T21:57:08.5970610Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-26T21:57:08.5970815Z 
+2026-11-26T21:57:08.5971057Z HEAD is now at 969c5fe Merge remote fix/postgres184-regression-reds (3c58735, Phase 7 #23 + Phase 8 #24) into shard work
+2026-11-26T21:57:08.5975790Z ##[endgroup]
+2026-11-26T21:57:08.6004179Z [command]/usr/bin/git log -1 --format=%H
+2026-11-26T21:57:08.6018970Z 969c5fed22572686e4d838ae341d237b5783140f
+2026-11-26T21:57:08.6027111Z ##[group]Removing auth
+2026-11-26T21:57:08.6027322Z Removing SSH command configuration
+2026-11-26T21:57:08.6030572Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:08.6048613Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:08.6173852Z Removing HTTP extra header
+2026-11-26T21:57:08.6176379Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:08.6195412Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:08.6314370Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:08.6317080Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:08.6330268Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path
+2026-11-26T21:57:08.6330926Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path
+2026-11-26T21:57:08.6331453Z includeif.gitdir:/github/workspace/source/.git.path
+2026-11-26T21:57:08.6331883Z includeif.gitdir:/github/workspace/source/.git/worktrees/*.path
+2026-11-26T21:57:08.6346985Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path
+2026-11-26T21:57:08.6350565Z /home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:08.6356342Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-1bf1a97d\-c46b\-4955\-b535\-c6fcfc857b4c\.config
+2026-11-26T21:57:08.6376935Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path
+2026-11-26T21:57:08.6389099Z /home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:08.6393533Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/source/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-1bf1a97d\-c46b\-4955\-b535\-c6fcfc857b4c\.config
+2026-11-26T21:57:08.6410457Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/source/.git.path
+2026-11-26T21:57:08.6422721Z /github/runner_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:08.6428938Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/source/.git.path \/github\/runner_temp\/git\-credentials\-1bf1a97d\-c46b\-4955\-b535\-c6fcfc857b4c\.config
+2026-11-26T21:57:08.6445501Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/source/.git/worktrees/*.path
+2026-11-26T21:57:08.6457634Z /github/runner_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config
+2026-11-26T21:57:08.6462239Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/source/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-1bf1a97d\-c46b\-4955\-b535\-c6fcfc857b4c\.config
+2026-11-26T21:57:08.6477972Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:08.6599650Z Removing credentials config '/home/runner/work/_temp/git-credentials-1bf1a97d-c46b-4955-b535-c6fcfc857b4c.config'
+2026-11-26T21:57:08.6605505Z ##[endgroup]
+2026-11-26T21:57:08.6712491Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-11-26T21:57:08.6712931Z with:
+2026-11-26T21:57:08.6713123Z   go-version-file: source/go.mod
+2026-11-26T21:57:08.6713332Z   cache: false
+2026-11-26T21:57:08.6713493Z   check-latest: false
+2026-11-26T21:57:08.6714914Z   token: ***
+2026-11-26T21:57:08.6715070Z ##[endgroup]
+2026-11-26T21:57:08.7354306Z ##[group]Installed version
+2026-11-26T21:57:08.7355395Z Setup go version spec 1.27.3
+2026-11-26T21:57:08.7357819Z Attempting to download 1.27.3...
+2026-11-26T21:57:09.2076649Z matching 1.27.3...
+2026-11-26T21:57:09.2092045Z Acquiring 1.27.3 from https://github.com/actions/go-versions/releases/download/1.27.3-39437817176/go-1.27.3-linux-x64.tar.gz
+2026-11-26T21:57:09.5451770Z Extracting Go...
+2026-11-26T21:57:09.5527963Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/40a74ead-4409-46c8-b63e-5eb01f81d380 -f /home/runner/work/_temp/a125ae72-606d-4e0c-b327-4194467f3aae
+2026-11-26T21:57:10.7226404Z Successfully extracted go to /home/runner/work/_temp/40a74ead-4409-46c8-b63e-5eb01f81d380
+2026-11-26T21:57:10.7227501Z Adding to the cache ...
+2026-11-26T21:57:12.2449999Z Successfully cached go to /opt/hostedtoolcache/go/1.27.3/x64
+2026-11-26T21:57:12.2450999Z Added go to the path
+2026-11-26T21:57:12.2451624Z Successfully set up Go version 1.27.3
+2026-11-26T21:57:12.2451950Z ##[endgroup]
+2026-11-26T21:57:13.0922430Z go version go1.27.3 linux/amd64
+2026-11-26T21:57:13.0923214Z 
+2026-11-26T21:57:13.0923479Z ##[group]go env
+2026-11-26T21:57:13.1117924Z AR='ar'
+2026-11-26T21:57:13.1118545Z CC='gcc'
+2026-11-26T21:57:13.1118720Z CGO_CFLAGS='-O2 -g'
+2026-11-26T21:57:13.1119020Z CGO_CPPFLAGS=''
+2026-11-26T21:57:13.1119172Z CGO_CXXFLAGS='-O2 -g'
+2026-11-26T21:57:13.1119336Z CGO_ENABLED='1'
+2026-11-26T21:57:13.1119502Z CGO_FFLAGS='-O2 -g'
+2026-11-26T21:57:13.1119651Z CGO_LDFLAGS='-O2 -g'
+2026-11-26T21:57:13.1119799Z CXX='g++'
+2026-11-26T21:57:13.1119937Z GCCGO='gccgo'
+2026-11-26T21:57:13.1120098Z GO111MODULE=''
+2026-11-26T21:57:13.1120239Z GOAMD64='v1'
+2026-11-26T21:57:13.1120379Z GOARCH='amd64'
+2026-11-26T21:57:13.1120519Z GOAUTH='netrc'
+2026-11-26T21:57:13.1120668Z GOBIN='/home/runner/go/bin'
+2026-11-26T21:57:13.1120888Z GOCACHE='/home/runner/.cache/go-build'
+2026-11-26T21:57:13.1121085Z GOCACHEPROG='/usr/local/bin/depot gocache'
+2026-11-26T21:57:13.1121269Z GODEBUG=''
+2026-11-26T21:57:13.1121416Z GOENV='/home/runner/.config/go/env'
+2026-11-26T21:57:13.1121599Z GOEXE=''
+2026-11-26T21:57:13.1121734Z GOEXPERIMENT=''
+2026-11-26T21:57:13.1121877Z GOFIPS140='off'
+2026-11-26T21:57:13.1122016Z GOFLAGS=''
+2026-11-26T21:57:13.1122414Z GOGCCFLAGS='-fPIC -m64 -pthread -Wl,--no-gc-sections -fmessage-length=0 -ffile-prefix-map=/tmp/go-build4036792842=/tmp/go-build -gno-record-gcc-switches'
+2026-11-26T21:57:13.1122816Z GOHOSTARCH='amd64'
+2026-11-26T21:57:13.1122969Z GOHOSTOS='linux'
+2026-11-26T21:57:13.1123118Z GOINSECURE=''
+2026-11-26T21:57:13.1123258Z GOMOD='/dev/null'
+2026-11-26T21:57:13.1123433Z GOMODCACHE='/home/runner/go/pkg/mod'
+2026-11-26T21:57:13.1123603Z GONOPROXY=''
+2026-11-26T21:57:13.1123741Z GONOSUMDB=''
+2026-11-26T21:57:13.1123879Z GOOS='linux'
+2026-11-26T21:57:13.1124029Z GOPACKAGESDRIVER=''
+2026-11-26T21:57:13.1124186Z GOPATH='/home/runner/go'
+2026-11-26T21:57:13.1124338Z GOPRIVATE=''
+2026-11-26T21:57:13.1124531Z GOPROXY='https://proxy.golang.org,direct'
+2026-11-26T21:57:13.1124750Z GOROOT='/opt/hostedtoolcache/go/1.27.3/x64'
+2026-11-26T21:57:13.1124954Z GOSUMDB='sum.golang.org'
+2026-11-26T21:57:13.1125119Z GOTELEMETRY='local'
+2026-11-26T21:57:13.1125295Z GOTELEMETRYDIR='/home/runner/.config/go/telemetry'
+2026-11-26T21:57:13.1125489Z GOTMPDIR=''
+2026-11-26T21:57:13.1125641Z GOTOOLCHAIN='local'
+2026-11-26T21:57:13.1125850Z GOTOOLDIR='/opt/hostedtoolcache/go/1.27.3/x64/pkg/tool/linux_amd64'
+2026-11-26T21:57:13.1126076Z GOVCS=''
+2026-11-26T21:57:13.1126215Z GOVERSION='go1.27.3'
+2026-11-26T21:57:13.1126376Z GOWORK=''
+2026-11-26T21:57:13.1126534Z PKG_CONFIG='pkg-config'
+2026-11-26T21:57:13.1126755Z 
+2026-11-26T21:57:13.1126960Z ##[endgroup]
+2026-11-26T21:57:13.1230087Z ##[group]Run python3 ../proof/ci-tools/supersql-pr15-review-r23/baseline.py
+2026-11-26T21:57:13.1231010Z [36;1mpython3 ../proof/ci-tools/supersql-pr15-review-r23/baseline.py[0m
+2026-11-26T21:57:13.1247580Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-26T21:57:13.1247991Z env:
+2026-11-26T21:57:13.1248156Z   GOTOOLCHAIN: local
+2026-11-26T21:57:13.1248439Z   PG_ORACLE_CONTAINER: ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:13.1248713Z ##[endgroup]
+2026-11-26T21:57:13.2763358Z SOURCE_IDENTITY {"head": "969c5fed22572686e4d838ae341d237b5783140f", "tree": "878abb8b7834f492f611054672a23d0e56a950d6"}
+2026-11-26T21:57:13.2797356Z BASELINE_RESULT {"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "go-cache-program", "raw_exit": 0, "seconds": 0.0031820840000023054}
+2026-11-26T21:57:13.2798061Z 
+2026-11-26T21:57:13.2798212Z 
+2026-11-26T21:57:13.2813312Z BASELINE_RESULT {"accepted": true, "command": ["go", "version"], "expected_exit": 0, "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b", "name": "go-version", "raw_exit": 0, "seconds": 0.001425502000000023}
+2026-11-26T21:57:13.2813868Z go version go1.27.3 linux/amd64
+2026-11-26T21:57:13.2814001Z 
+2026-11-26T21:57:13.3421730Z BASELINE_RESULT {"accepted": true, "command": ["docker", "exec", "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b", "createdb", "-U", "postgres", "pr15_review_oracle"], "expected_exit": 0, "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "name": "create-native-oracle-database", "raw_exit": 0, "seconds": 0.060419263}
+2026-11-26T21:57:13.3423468Z 
+2026-11-26T21:57:13.3884471Z BASELINE_RESULT {"accepted": true, "command": ["docker", "exec", "-i", "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b", "psql", "-X", "-U", "postgres", "-d", "pr15_review_oracle", "-At", "-v", "ON_ERROR_STOP=1"], "expected_exit": 0, "log_sha256": "13e9f7db88052ab67cdcc7ace29665a195e4a69b66e44991c19519416c692548", "name": "postgres-18.4-psql-oracle", "raw_exit": 0, "seconds": 0.04592032400000079}
+2026-11-26T21:57:13.3885921Z VERSION|180004
+2026-11-26T21:57:13.3886155Z CREATE TABLE
+2026-11-26T21:57:13.3886306Z BEGIN
+2026-11-26T21:57:13.3886451Z INSERT 0 1
+2026-11-26T21:57:13.3886591Z COMMIT
+2026-11-26T21:57:13.3886733Z GSET_COMMIT 00000
+2026-11-26T21:57:13.3886904Z GSET_IDLE|t
+2026-11-26T21:57:13.3887050Z GSET_INSERT|7
+2026-11-26T21:57:13.3887196Z CREATE TABLE
+2026-11-26T21:57:13.3887339Z INSERT 0 3
+2026-11-26T21:57:13.3887488Z BEGIN
+2026-11-26T21:57:13.3887638Z DECLARE CURSOR
+2026-11-26T21:57:13.3887787Z DECLARE CURSOR
+2026-11-26T21:57:13.3887930Z 10
+2026-11-26T21:57:13.3888071Z SAVEPOINT
+2026-11-26T21:57:13.3888226Z ERROR:  division by zero
+2026-11-26T21:57:13.3888410Z FIRST_ROW_ERROR 22012
+2026-11-26T21:57:13.3888562Z ROLLBACK
+2026-11-26T21:57:13.3888699Z RELEASE
+2026-11-26T21:57:13.3888843Z SAVEPOINT
+2026-11-26T21:57:13.3889006Z ERROR:  portal "native_dead" cannot be run
+2026-11-26T21:57:13.3889213Z FAILED_CURSOR 55000
+2026-11-26T21:57:13.3889362Z ROLLBACK
+2026-11-26T21:57:13.3889502Z RELEASE
+2026-11-26T21:57:13.3889633Z 20
+2026-11-26T21:57:13.3889765Z 30
+2026-11-26T21:57:13.3889913Z HEALTHY_CURSOR 00000
+2026-11-26T21:57:13.3890068Z ROLLBACK
+2026-11-26T21:57:13.3890162Z 
+2026-11-26T21:57:13.4022567Z CORPUS_SELECTION {"baseline_sha256": {"testdata/postgres184/baseline/advisory_lock.txt": "1d0b045a137e7e94cb6c031d4918a9d0728ec8ef8e9de141bf0202be53ca4429", "testdata/postgres184/baseline/aggregates.txt": "34d2845bb61fa70cb1509d76f9eed5216b18e6a6a91acc1ba80095e2301c0005", "testdata/postgres184/baseline/alter_generic.txt": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97", "testdata/postgres184/baseline/alter_operator.txt": "29a4b5e047a9e2c68e0292ef04ca81d9a82333466c8facd72100fe636edff135", "testdata/postgres184/baseline/alter_table.txt": "5e0d7a2facc75515b6a1ed8d01097a0c69cbdba452519be42788afc6fbea6d9f", "testdata/postgres184/baseline/amutils.txt": "4feeaee75e3e32ad682081e6009aa90fcebfc2aeef0eee9077131d5cd1436cd5", "testdata/postgres184/baseline/arrays.txt": "632ff987a8cafe6b781396fa0d5a5c83813289c96d9df5718d978ec330599881", "testdata/postgres184/baseline/async.txt": "a87fc726db69ccfbe375345ff840bf204c6148e4356168fd18f6272558838981", "testdata/postgres184/baseline/bit.txt": "4cd725bd77d68437f44515c8e3f63e39b0e32a2407fa3b4727cf1adaa78e0981", "testdata/postgres184/baseline/bitmapops.txt": "5c34e3ff0926e1c9b2513a93094b71117c796df9dbae25b9593ae52dbcb5156f", "testdata/postgres184/baseline/boolean.txt": "d45cbf7fa6a138d2d62e5b6a4b85d0c73ddfa2f4e0621636adfe20bbcbf7bff7", "testdata/postgres184/baseline/box.txt": "4678272c115a1a72177a6fe45d0da6e042ec85a427f7e3a12e0e4519af88958f", "testdata/postgres184/baseline/brin.txt": "7ac8aaa34b4130d25661e734a0a359bbe059421f4433882cfc4c402fcb4561fd", "testdata/postgres184/baseline/brin_bloom.txt": "27c6a3520aa4bd336d2f76594685f15b1125897965eb8da6f136f94633d9b5cf", "testdata/postgres184/baseline/brin_multi.txt": "64cd22eddd12ddd5a8b8ca8589b3a116a0f1a693654f4e14a8fcf8fed7fcd758", "testdata/postgres184/baseline/btree_index.txt": "5d385dc820f804b0c6cd47d2c1bb93580fb9e8bedfcf08f5af04cee2b704f661", "testdata/postgres184/baseline/case.txt": "307cb70367254c0d01bcf01ad2de08d21a38776c9674e5b0d732df7aecf6d718", "testdata/postgres184/baseline/char.txt": "7bfd19332028d6c49bf14c83993af00240943a3fb69f75f7d3cb4e51f7dd9479", "testdata/postgres184/baseline/circle.txt": "e61c0f212ba463d83a933b3e2cb13de6ad746181bbef7b66ea9d290a0f40870d", "testdata/postgres184/baseline/cluster.txt": "d2834f9292eddbf49efc495392cd4b10869f9e76514a92536e2c1e23707c933b", "testdata/postgres184/baseline/collate.icu.utf8.txt": "27311af808bbaa7728da11f061f2b17f9a7b22c435478f20130b269c8fa36ac2", "testdata/postgres184/baseline/collate.linux.utf8.txt": "741925f6c9c4634393437df452ebb2747aea80fc4f02da5f1ccd369a6ca6eb28", "testdata/postgres184/baseline/collate.txt": "e5ee60d98ee704385c051519e0829096f0bbd559f175c97baf37a5c699a41cbe", "testdata/postgres184/baseline/collate.utf8.txt": "5a987b728cfcec966acbcace6b6dd998aa624048349403037f5079cfce31a06d", "testdata/postgres184/baseline/collate.windows.win1252.txt": "5651b400384cf1331ff9073ae9e3129a698f95d5c8e9c136528736970358f0ad", "testdata/postgres184/baseline/combocid.txt": "39641826638ce71ebb4f47c8bf0e3b7ca61dea0b03a6de53a6ed3494d008e3d0", "testdata/postgres184/baseline/comments.txt": "5169766954d1c0785782b4d98e7c28aa2df7d08a4c25b662b67c846872840ebb", "testdata/postgres184/baseline/compression.txt": "b878f1472f44d7c5649fd2070b339febe29c232eed9eda5653904aa93c2a1ac6", "testdata/postgres184/baseline/compression_pglz.txt": "f8a3acbff1574b197d50d715acd908807d3d842375628326205b3d4e97b68b88", "testdata/postgres184/baseline/constraints.txt": "355062a68969c14b7172bb04a237834adc35e4d858358249186c6ce759a1b233", "testdata/postgres184/baseline/conversion.txt": "c2f37c6609bddb29721ac864a6072603a4444f5f5a3321d57f5dde72c6fdb760", "testdata/postgres184/baseline/copy.txt": "21f2de74d7255e4c81bab192f598a25506c8bbb94896ee3133241cb18da6fcf5", "testdata/postgres184/baseline/copy2.txt": "7daf61596c3b997f6da24841efe4cc6b69f846fa36325d3984071e3461379ee8", "testdata/postgres184/baseline/copydml.txt": "82724d7215c7672cf6b834accd902429662a3f987e76b86f8f795d6f39eb7949", "testdata/postgres184/baseline/copyencoding.txt": "93c99b9c1e6023b81b57d8baab3b691535cf5d51ca6233652c0310500ca21693", "testdata/postgres184/baseline/copyselect.txt": "d4d7860e5496f1a39d0ea20caa555dc5903ce3e3813bc05f896361fd43d33f44", "testdata/postgres184/baseline/create_aggregate.txt": "e24365c08da232ae4bcbbf908de3be9b6d20b99f438a8efab5a9d15e37a44909", "testdata/postgres184/baseline/create_am.txt": "6efc210e46c2c17074b0cccfcc0c1583e9e4eb8be945fabd445fd3b53415100f", "testdata/postgres184/baseline/create_cast.txt": "7b8c3dd6442b0ba3da8c5420a6fc8f43789bef306fb94186bda28d0d94d3ee08", "testdata/postgres184/baseline/create_function_c.txt": "991c3beedff9f08117e90f7f65bac3dbbf00d2519a60d3fe9210f9bf3b61cce4", "testdata/postgres184/baseline/create_function_sql.txt": "1811cbb364ff5fe955f772c65a3d2f0821b25b099f80bccaf5ab2a1aa5156d68", "testdata/postgres184/baseline/create_index.txt": "62a5338c13f54f1a8da35a1c60e8ba9ee795bf37f49557d08572bbfeca412e6b", "testdata/postgres184/baseline/create_index_spgist.txt": "1360955113dfe6fdf2132e562cdaf79d755ed80b38bdf84a092c6d3668a992c5", "testdata/postgres184/baseline/create_misc.txt": "cd563d036cb15682e59903a44c53a1b38dfd350d18058e47889275d7d5459ffa", "testdata/postgres184/baseline/create_operator.txt": "438f525ae9d8d7255b312e4d61fd561baecdc0d447bd11613934551730622fe4", "testdata/postgres184/baseline/create_procedure.txt": "491a05dc14e394f705f9b01f02c8494dce1d24603c61aaa588530aa6ea846dd6", "testdata/postgres184/baseline/create_role.txt": "6a08f635b656fcbccbc29c5b9bb86884b1e641ad6e9316c1d38712bfaca5e560", "testdata/postgres184/baseline/create_schema.txt": "1e8b0efb0a0bbd0a4b93d6a8a2f79f78244260c8b130b4e067dbe90fcbf4e1c3", "testdata/postgres184/baseline/create_table.txt": "532c6282e0c43c06cfd1afd50deb890064e7dca9b65d42b83bc336130ae03f92", "testdata/postgres184/baseline/create_table_like.txt": "58d0ea745092652b10663e9e55a865521c009a4f4e30c1d2ae12e00af1bce4d4", "testdata/postgres184/baseline/create_type.txt": "e68a1532f63a6349f509b773afdc70d99c77a4d1d8e7071d1a58b624aacdcddc", "testdata/postgres184/baseline/create_view.txt": "a4ea9854e4000c3fb44baa40ae6196c7754abc6b2416458e045f9f5e4a12dead", "testdata/postgres184/baseline/database.txt": "751d082edc8c70aaccb2a0f0a0ee42c9907a95273383e8521b91ba490c62360b", "testdata/postgres184/baseline/date.txt": "e16617bf8e1bf57ff92552698807da446df11af906e53e25eace86f1d148cb0f", "testdata/postgres184/baseline/dbsize.txt": "b87f5ca3fbddbaf2c9dea51a31af4501397907fdb84213e6753cbd28fbc0d42c", "testdata/postgres184/baseline/delete.txt": "a560fe514516a301d2270ce75d9dd66766f9298b157072cd56a0a81c70b3ab76", "testdata/postgres184/baseline/domain.txt": "743b558762d5f01b21fd57d3f0ebad66ef87d9b4160d041e70a5fa4a71138f16", "testdata/postgres184/baseline/drop_if_exists.txt": "4355162e2ca8daa2147571d529494ae565f01e8bc1aaeb3f81b6a9b4ccc4e193", "testdata/postgres184/baseline/drop_operator.txt": "413c656bd2c4607e9953b99740ffc3dfc9b327037ca77b6e95ddccf2b29c182e", "testdata/postgres184/baseline/encoding.txt": "7c37f539dbcf4d120876ec960e448c89ec95075983de4c7386a57668ec8d43f2", "testdata/postgres184/baseline/enum.txt": "feb250f4e4f71b30730c47864ec41f8d427f5a1d06ce012bf17b41d132aca763", "testdata/postgres184/baseline/equivclass.txt": "099baa7185ff99808a42e0882249ce5dcf5f06f2bc8fe32fe554c1c6aa183e2a", "testdata/postgres184/baseline/errors.txt": "e5dbb6da2477113dc2d5e95f7a9aa6b6fe1c89a47d64741497ea815e1a0de504", "testdata/postgres184/baseline/euc_kr.txt": "f14179e5526612450ab0e8d57d0179dfa6486a9e1aff5e0cc2b63a209619ae83", "testdata/postgres184/baseline/event_trigger.txt": "bc4b43c81e1a3d18b396ebe3783bb17e1250f2706cdbdb182401cf3cff6af544", "testdata/postgres184/baseline/event_trigger_login.txt": "be9229ad04d7aa642c8cdbc3d12ceeda6acd2070fd81362441a280d4ccf2d8d3", "testdata/postgres184/baseline/explain.txt": "72d9d501f3a98b1d1c7fa0d4f08bab4bba10ef964b298439d8533b24e61b5378", "testdata/postgres184/baseline/expressions.txt": "3e8a491b27fded866e45e24a9358ce6ee14e898087147030e9d51e85bd2971c0", "testdata/postgres184/baseline/fast_default.txt": "767ac087c57563fb256214798eed5f5c0d62624bdd67843fa96ccbac1f765b70", "testdata/postgres184/baseline/float4.txt": "e63702799d55183c9855d6f86ddf204902e7546fbb29dfb3c4fa7c3094211d71", "testdata/postgres184/baseline/float8.txt": "c90b7796ddc8753c77d651c5d57bfcde297384f3cff821721fb4f119050d6bc6", "testdata/postgres184/baseline/foreign_data.txt": "969a187c73cfaee2bb0f40ca79fd2968c203dde11dc341d7f2de591e2f098bad", "testdata/postgres184/baseline/foreign_key.txt": "bcbd31262c289ec683bd280bfd5a066ea538cbce22b66ba5d1266de4765f337c", "testdata/postgres184/baseline/functional_deps.txt": "a6ca79c4560e26771a1943879611f1f2997ddb93f8e816f6e8b80940b4e01995", "testdata/postgres184/baseline/generated_stored.txt": "48c93139f5bf1e4c5814b60219b404229c09c0050f4bac7449d12b6bb29af864", "testdata/postgres184/baseline/generated_virtual.txt": "cf81af7dfae3159e2c1816b2184eb5580dc68bb19d2cefa3461e988a8b19e62a", "testdata/postgres184/baseline/geometry.txt": "afe04ec8e8159345bcd9ff8d192f08bf44c8b24b01ba340e2488e649af194049", "testdata/postgres184/baseline/gin.txt": "cdfcd9dce8068dd24c611cf5016731b753e6e05c275b77f74fbf2ae8d519f2f7", "testdata/postgres184/baseline/gist.txt": "057cce7c2fc7dde1e09b6aabd4b7a657e9addda282b59282d3ac3f3c9f90abec", "testdata/postgres184/baseline/groupingsets.txt": "6121d6db9830a7da9da396179ba71ad15d67ecac6c65e97da0f61cef110c9b7d", "testdata/postgres184/baseline/guc.txt": "f2332eb82a13f90234923586f23f853d0481d2fcfcb0f512c0e34a00e2f1467f", "testdata/postgres184/baseline/hash_func.txt": "1afc7953b8385f7215274d7f7c8c1c0a27634113ddca4683e218dcc2f4b9d3d7", "testdata/postgres184/baseline/hash_index.txt": "6584e77611a4c448c29155a3c7edc4120017ce4a2957c1c6df6cfc4acbca6085", "testdata/postgres184/baseline/hash_part.txt": "caa5788e61cb634c0b4760bb1738c3e7f9fcfc388cdf2cc15d3ee7af939f4412", "testdata/postgres184/baseline/horology.txt": "e5265f092a0f68832eafbd79037a91d3b3ea364b67734d6657829f6bb236c5c2", "testdata/postgres184/baseline/identity.txt": "a0a4a685e05107eb619900ea28ecac7c4f5e1b94d89ca37222b0b561428b57c5", "testdata/postgres184/baseline/incremental_sort.txt": "4ce32c7a3afc1b4ecad2011609b512e12145b3f12c92f623ca9a7870da46b80a", "testdata/postgres184/baseline/index_including.txt": "7fdcfe09446a17227ba7bacc68fa2e50f5e57fdcb73a634f5dea2e9ac573f611", "testdata/postgres184/baseline/index_including_gist.txt": "8aa5b459602e3effe6b2c698ad52af84f6feb3cd46de42d6c78d59771f721c9d", "testdata/postgres184/baseline/indexing.txt": "caea263257205983bf51f2d3b2c2ddbd41036cadf2da74a065b9baeaa6407af5", "testdata/postgres184/baseline/indirect_toast.txt": "b5d5b1de557a2b31ad4a3be85ac209d5b25dd6d8b8ad8777ae9ef6ee4897db10", "testdata/postgres184/baseline/inet.txt": "55a403384ed7073dfdfc24c266cce1edc12912510f6d9978e132c4a3d7dfd417", "testdata/postgres184/baseline/infinite_recurse.txt": "cb7916750c9d2847bde29b760829564522d70b3789e4c636d4159ccd2ccdb134", "testdata/postgres184/baseline/inherit.txt": "385a4b51c7b9a24f0d96e016c757660978f6678076a76f5af4a9ce0fee0be505", "testdata/postgres184/baseline/init_privs.txt": "c6d650e326cf353da2a03c9a8e7464a11240316603de38f928223657ae9f4234", "testdata/postgres184/baseline/insert.txt": "8b1f140bb58cb19178638b71a4b7112166de2eceda8a42110224ec03b605f2ac", "testdata/postgres184/baseline/insert_conflict.txt": "ecc9c45e95fb378f564554c8112e9224a0ed8f4c4ff6e7a848071b7c79716eb2", "testdata/postgres184/baseline/int2.txt": "ac1ef9d2c4b848eed381221c3723ba05a61877edfd8e220fcb02d6db4fd37e78", "testdata/postgres184/baseline/int4.txt": "242a1be851fdd9040cda2bbb345391fa1f8098362801a0ffce023d31b79d64a1", "testdata/postgres184/baseline/int8.txt": "928a6161f77c5a4e82ae31f1e5921028e75fd31086f69ff73d9a03ef214415da", "testdata/postgres184/baseline/interval.txt": "bf9da55c19b4c684047e66d1cc264b095a71804a9bada0eb32804e44eb570c6e", "testdata/postgres184/baseline/join.txt": "c38897c5d8b4777a2bbc982d5620d14b82322aa23e392dfdc6a2cc1b375c64b6", "testdata/postgres184/baseline/join_hash.txt": "1e247fc789d821373a9777debd57d56c585b09368ace43f2b28acc3252cd8d1e", "testdata/postgres184/baseline/json.txt": "b2993791da5d054b11b97c11127c3f1ae0ab014b63c2d763ac66b5173294bdf8", "testdata/postgres184/baseline/json_encoding.txt": "46bb7e36d580ec7788814bc0a452b62c267cd5b9d5c49fe761cb61246cdc0a2b", "testdata/postgres184/baseline/jsonb.txt": "0640e681bd734c450b2713de5eec0d3c41b7a38a040cdd6a2039977b0d077a60", "testdata/postgres184/baseline/jsonb_jsonpath.txt": "42d8accecf56fa0b215d1b7e34a7382b808818234884c96a23b7f54615c49d44", "testdata/postgres184/baseline/jsonpath.txt": "7eb7af412595df8d7a8a052fd0198ac97b0f49e3e467012267404662584958f5", "testdata/postgres184/baseline/jsonpath_encoding.txt": "c970a062d17b6e4d7cd3b2fb03fd0899dde758c1ec3060766a691a80305dfcef", "testdata/postgres184/baseline/largeobject.txt": "5193a478a52a331eeaad1c0d67a103952c06f5847e4ce255daab9ee6ba79d7b4", "testdata/postgres184/baseline/limit.txt": "32735f4f91f7caa498b16bbf65c74ad1d980d955e0f7bb02b057db750141a398", "testdata/postgres184/baseline/line.txt": "1dbb8834aa31f53fcdcfe8a9092165af6988fc299c8e855623eabcd0e6e8cf7b", "testdata/postgres184/baseline/lock.txt": "0254d6bab63abb624624e02be253d11d04599210608d7a88d8ab78c4346a0c6b", "testdata/postgres184/baseline/lseg.txt": "d2d51fce74df1d796c03acd66c514b723a405e83940a5dccc055c404e4b27b9c", "testdata/postgres184/baseline/macaddr.txt": "73e30c16384b2e987eba0c1c67dcdf911cbbc77a7304375658133f717151d117", "testdata/postgres184/baseline/macaddr8.txt": "c79c7e9d8d35cf79b7d80e796c77028a8f7aa8e4df7fae69a88f1d6f1da287df", "testdata/postgres184/baseline/maintain_every.txt": "65bed7fceccbd33f5fb4ff964a60412da6bc37891b64a5a02cbf2d3448471d2b", "testdata/postgres184/baseline/matview.txt": "f1943a98d090959077bbf09fc9855e0648873499064bb97888eed0ffda483a1b", "testdata/postgres184/baseline/md5.txt": "a335d2a08f4a049aaad7faf4b22236c190e74f6e39df46717cb549d124538a4a", "testdata/postgres184/baseline/memoize.txt": "773a3867412d083c094aa896aa24e8d3e3d6c27d43ceec003e1fafe11acc7f0b", "testdata/postgres184/baseline/merge.txt": "4729d6aa24e15403a0bccfbbd5fb7a0c781b9cd9a0e3e58942bcfb2e1d452df1", "testdata/postgres184/baseline/misc.txt": "649104a5ddf005dcdb49d47707fa928a27d90d25a89982e26673fcef4a597972", "testdata/postgres184/baseline/misc_functions.txt": "2d723d671ecc5df4b6cf188726f4bbc0b06a3d518291996e910c95236d7ec2f3", "testdata/postgres184/baseline/misc_sanity.txt": "009b9deeef40b7cbafd1e6c68c9249cdca2c98b99a5df829f9d9a0c2052e377c", "testdata/postgres184/baseline/money.txt": "ff7849c6f9d14409c69a1db9b6ab40485d9dbc8ed0ec894d6f2cbf3fb29963f4", "testdata/postgres184/baseline/multirangetypes.txt": "2fe61de7cafbbe95c973cda2487df7dea41ae69ea7e719dae580d08dc95afb6f", "testdata/postgres184/baseline/mvcc.txt": "524a6bc53930262339cdf61bcd09d9c2c1ad8e862fd46ee67331c185e2c74c16", "testdata/postgres184/baseline/name.txt": "1f8bfa5596ac481d1ff71d72966352cc238787bc9b7f008bd5e994236d8b67c7", "testdata/postgres184/baseline/namespace.txt": "81be87eebe1a3f549152cd34513f16a7e075af3005e35cd50aaa7439e57cc74a", "testdata/postgres184/baseline/numa.txt": "027de219488a5bd7aef3ee97d690ff1bab99958039f4cb704e539469e6484001", "testdata/postgres184/baseline/numeric.txt": "0881b707658b359d8ed926a6e66075661747e98a67b6c9416b6c45a0e8dab5e6", "testdata/postgres184/baseline/numerology.txt": "ceefcdad621e38de6845e5e9603693b784421b0326dda69981d156ecadc40ddf", "testdata/postgres184/baseline/object_address.txt": "c5746b92c50e97376f2d682e7467e3d743a108194a0b9e9a8fff7f7f2abc0427", "testdata/postgres184/baseline/oid.txt": "4ee077ecbbabf35a93b13af3da944d82da77a76adcd21aced6ebb3318f0c82cc", "testdata/postgres184/baseline/oidjoins.txt": "0814afbfc71857f11a86d0415efbeafb3cafc12e604b3a7aa6c055107c71ae1f", "testdata/postgres184/baseline/opr_sanity.txt": "570615e80731be09fee834556e3bc487e7542f7c3320f322baef056bef16f1ff", "testdata/postgres184/baseline/partition_aggregate.txt": "5f3437312469a9545dfb750ce6a3bb7497ce872cd46d4e9de3fe2a58b28fe0dc", "testdata/postgres184/baseline/partition_info.txt": "af3fac5c2f639135b9b74f97eb5eb102e8327bd35db15237d41c80b467fefc70", "testdata/postgres184/baseline/partition_join.txt": "1e5c932cf911b56c65c0d643af23f347ec66534eb50e2d3d5aa292284961954e", "testdata/postgres184/baseline/partition_prune.txt": "e79e5b5ec53859595b04e555e52badaff729374888161e104b40e7dace8d26bd", "testdata/postgres184/baseline/password.txt": "5d62279ccccf746f99f43a3042a3ea61987f1d44959f80c15ac39b2ddfbf9cde", "testdata/postgres184/baseline/path.txt": "cb3e84a154e6fe6c180633d8f4d955d71fbc5e7dfff71389a3c05274eb7fb76e", "testdata/postgres184/baseline/pg_lsn.txt": "7b24cedec982f548d7e13986b8cfb4db4aad04136868ba359a440d79192e60bb", "testdata/postgres184/baseline/plancache.txt": "96e25984b4732ae867c39c42814891271c7c9d3a1432a3c4e04419656bc7befd", "testdata/postgres184/baseline/plpgsql.txt": "38aaff8182324db641dcd37beeb2c7b35391e9eb7676f818d6991447b83422ce", "testdata/postgres184/baseline/point.txt": "543cde70944d7ea4953605b16817c346f525c7019d06d037e480e590e5147d83", "testdata/postgres184/baseline/polygon.txt": "ac01416f422909435417d247949ec02f3bbea4b0d8833ef33fc7c4495eb357a1", "testdata/postgres184/baseline/polymorphism.txt": "3d91178a12b982291ac65274e1af6315b9ab0accbf1012a9c83574f11cab35a5", "testdata/postgres184/baseline/portals.txt": "78c15eacf8437790495292d6719a10ba68cce819c08ddda8ff79c882630ce4cc", "testdata/postgres184/baseline/portals_p2.txt": "889061b45523a6849c7d34706a1be861cf9628432af6aa91be7f3e0c1c21263b", "testdata/postgres184/baseline/predicate.txt": "1087cf391dd41f42ac385069b46300052cb482bca5d16d655028061c97bfb10e", "testdata/postgres184/baseline/prepare.txt": "4be599d010ba4bc743a7b68ed1cabd721bdea54acc42245872b88c44da72c7ac", "testdata/postgres184/baseline/prepared_xacts.txt": "d770fd5136959e0bad068f15ac89266f26d1a28aa2da48f564987ca57d3d3620", "testdata/postgres184/baseline/privileges.txt": "4b4717815b389bf03231fa5a8e26f05ee64d6aadbf419d452215b4306a1dc137", "testdata/postgres184/baseline/psql.txt": "5328bbed09cd240c21268f5b681baed22932db9a72569604b377aa80b2e69ed9", "testdata/postgres184/baseline/psql_crosstab.txt": "986cfeac34df456a6a5109a814d8b491c4a9ecd275721076b03cf36300368a88", "testdata/postgres184/baseline/psql_pipeline.txt": "18b7778d751126269f30361bf5d19d3b02913fef04c14ae11a3320071993c755", "testdata/postgres184/baseline/publication.txt": "c62b42bc64911337f1086faeff472d6589681f1d13bc79974ce3d74922912826", "testdata/postgres184/baseline/random.txt": "270da8d9ca805756d7ed8db059b6fab84982c17d282aeb464c2dcfe1f8b2115d", "testdata/postgres184/baseline/rangefuncs.txt": "adacbb968b834cbd75a8174f4e62602a4d3b0c79667bf66ba135e40910f83ff7", "testdata/postgres184/baseline/rangetypes.txt": "480c4b591e3d6330fd4fed6236c815a0812c9dea3e0b051833aca741cb8e2315", "testdata/postgres184/baseline/regex.txt": "3e2a518a90ffc0e3dddc7b198039fd606c3524facae20d7d5306e046c820dec3", "testdata/postgres184/baseline/regproc.txt": "83acb592d68facbb09c9045a8249975b84b295149acc4d6ca220f8b4c0eea9e9", "testdata/postgres184/baseline/reloptions.txt": "74295d176db6dfab46b8833fa5b712b2b695341d6e922cad029774bdeb5ff218", "testdata/postgres184/baseline/replica_identity.txt": "2a4e1bfe02406c8ff4b8fcaa683dc4b1289195cad609ab5aacf5fb812ef2bc58", "testdata/postgres184/baseline/returning.txt": "47f86a99ed82d5ff2a6c4c506ac997c57ee3686bd324556b661b1f0a0486b750", "testdata/postgres184/baseline/roleattributes.txt": "75d1fe7b6450758fc4ac2e09538c61e928e790e75f35cf9af1ef380d91698c97", "testdata/postgres184/baseline/rowsecurity.txt": "05c9167f78d0e250d8285463cf9885af26b9dc442a2866d45a9d496237901a7e", "testdata/postgres184/baseline/rowtypes.txt": "359d1a95066c1bcfc64a34a483daf2b92476af7c97216772c6829858095317b7", "testdata/postgres184/baseline/rules.txt": "e0d77ce21e24de16cf160665f4cc39393f0d8123ed116849e534dc13897e5396", "testdata/postgres184/baseline/sanity_check.txt": "df87773d52902213c891c190802510b01cc7c41833666eb2f01aeb316bd0afad", "testdata/postgres184/baseline/security_label.txt": "a8e2ee66012eb23ebe1c6378938f60e0fc32f0ff091df480c89ad214fa37cae3", "testdata/postgres184/baseline/select.txt": "66c66a520bd79196dc9ce4e016e3fee9c7fa2e5f975c3ed53cb796a10d786264", "testdata/postgres184/baseline/select_distinct.txt": "beb58785a9344f8b5d48e43cb3636d5baa427baea1ed3636f5ea055d1ddfea90", "testdata/postgres184/baseline/select_distinct_on.txt": "f802a8057d7a48beacf9b5222cae63a97f0319e62dc79ca4124058fb1d3bf1fa", "testdata/postgres184/baseline/select_having.txt": "040b1f847b6966047b27daf1b15f65bf90ba901b4e0addf80d9742ef0462a0b4", "testdata/postgres184/baseline/select_implicit.txt": "fb371e1a3e980a22246e637ec41a53204bebd2106b2a5398962809fd556deb62", "testdata/postgres184/baseline/select_into.txt": "b117f46ae8c987b46708dcf279633f8852c2be0baf1950687636c9a17ac503b7", "testdata/postgres184/baseline/select_parallel.txt": "cf776810fa0af03b15bffc4dc7b0dbda1d96ebca161b9d9fd8df9c890855f150", "testdata/postgres184/baseline/select_views.txt": "f39025fa8aee68fef080895d45566a79ad077df8cb92176643447ed783c89f98", "testdata/postgres184/baseline/sequence.txt": "bcdfb9b49cf705922462a298c2a5abbfd30ac452b62ef28cb0c114142ef809ba", "testdata/postgres184/baseline/spgist.txt": "4bfbb3c37bf22daf134b5eaed5ac3b5b0e8f27e13d602226b74b774d10cd9920", "testdata/postgres184/baseline/sqljson.txt": "9aa7289359787f87a6832bc3988a07bcbbccd7c6f3400c5522dcb12abb976d0e", "testdata/postgres184/baseline/sqljson_jsontable.txt": "a7f8d39afc37ba6354d9d366ea31da5a15ebdccb16c7e488b54b06888afa4636", "testdata/postgres184/baseline/sqljson_queryfuncs.txt": "a6eb6a590dca15a7b53cef79d8a3f20c1d9582e754517d6606a792020e20a75e", "testdata/postgres184/baseline/stats.txt": "0372b7a457710b768077ed44e78b63430dced33ef59031ebd6ae77431b348c4f", "testdata/postgres184/baseline/stats_ext.txt": "28fb9df9bb0341e0aa361bafd63d1be3ff8248c4a3b10b7599c10814fbb56a0b", "testdata/postgres184/baseline/stats_import.txt": "6f8cb30fd3339a6bf9876207866ebef1c9025c572487c74dda6622514d343f98", "testdata/postgres184/baseline/strings.txt": "b8c2e53988be1c109e25a7d0d956b9c9645441978643651bf9eeaf2ba3569f04", "testdata/postgres184/baseline/subscription.txt": "103e70a41f147e7718f54ac6964f5495fabcbe7d38e01f7921c8bd22375362a8", "testdata/postgres184/baseline/subselect.txt": "f69d1178de220dc867606dd747952525e6f2c433287471f2a58092215993e25d", "testdata/postgres184/baseline/sysviews.txt": "fefcb56c7d4f9ac33e7c24d853fb240242722b0a3e47d5ceb66d919e2f9a656b", "testdata/postgres184/baseline/tablesample.txt": "51771facf0b73555ad815b490da4e631eaa23123f3f3751c0af8faf1424b2175", "testdata/postgres184/baseline/tablespace.txt": "4e80e0da31fe26b29e3a24e5d9025d9bdc8a0e79d492a378e740cd6480abeca6", "testdata/postgres184/baseline/temp.txt": "bd319a9097ce560685d6d0de95bc7dda46587c4eb035a229ff3667320fb87c39", "testdata/postgres184/baseline/test_setup.txt": "8c73ac3d4d7591340172a17574edbe101e6cce03d21f39ee37cb2d9654a85e4c", "testdata/postgres184/baseline/text.txt": "d86a6a4140b06cd68e0a3573593a6b6200ba6bb23fdc6ee0cb432c86028a2b96", "testdata/postgres184/baseline/tid.txt": "99d47c80f21fd708f4a48637ccd1c008bfffa76952427cdce34252bcfcf0fd99", "testdata/postgres184/baseline/tidrangescan.txt": "91f44f01c307bd45b0336d354d6513c65f0893f1b7ff640909969ba2dd0bc3ea", "testdata/postgres184/baseline/tidscan.txt": "99ccdb65ce06cce5c7bd4a18136500a241373af5a0a687639e9eb964e98a32f0", "testdata/postgres184/baseline/time.txt": "7ae206c8517adb37bc0ad6a17260b2e0e84de3a779735add52ec7602111346c4", "testdata/postgres184/baseline/timestamp.txt": "5687cc92cc1bea8ac2d498fc63f6674193fd12ab9628fc5d98f45fdd8a7143e2", "testdata/postgres184/baseline/timestamptz.txt": "69d8d0abbc8b246dc49c77648f044448927a6eea0da556b355a5e7d1ef21fcd7", "testdata/postgres184/baseline/timetz.txt": "d00e537ece186b56317222c946bd695f364acb516ad5512a2376659dc7fb131a", "testdata/postgres184/baseline/transactions.txt": "55a5ac2b13c38d2eb062a42cd90123e94c3b378f2316d697e28d6b9984c9c5ac", "testdata/postgres184/baseline/triggers.txt": "ab8958c98ca3394be3a0d76c4e6fd58c16cd98d2513541082c2fca5a47519c44", "testdata/postgres184/baseline/truncate.txt": "45907d26c310b43b24458b24304a22d26089a17ff0e0c42c1fb9dd1d03e67038", "testdata/postgres184/baseline/tsdicts.txt": "07a360f44ab2626fd0cbdefc568901e8f3dd98194f8f79a51ba2469159c3107c", "testdata/postgres184/baseline/tsearch.txt": "9df91b1b2431eb5f5dee1800f13f30f69b123cfa5439f19379c84da926fce8c9", "testdata/postgres184/baseline/tsrf.txt": "4dbd794dfd523d8da371ceceec0dda95a7f4582ef0a4fdc06247b60493decd04", "testdata/postgres184/baseline/tstypes.txt": "7a5fc8ade0819d9c887db57ab9f84baf64c7945e83cc7df4e6f7894abd685a98", "testdata/postgres184/baseline/tuplesort.txt": "fff42648cf05f497724d182b5662da27fcd7a92a6ecf9eca28b58f04c01b403c", "testdata/postgres184/baseline/txid.txt": "5274625a963ea0e0f73c2cad693c8f103e0a15d4ca28a339db88d03654a72036", "testdata/postgres184/baseline/type_sanity.txt": "ac2dd9844ce1a4c93770588d022d1b1d5059ed04c5142e9bc50838505f0e4eef", "testdata/postgres184/baseline/typed_table.txt": "f9bf266d29a281fd0e723b8f6fcfa73a265d16474a3ed1d86add9154689ee67b", "testdata/postgres184/baseline/unicode.txt": "a3fcfec72a239f46a159d95863907382dd4e6d05fb3edb45c1ae8c54ec060beb", "testdata/postgres184/baseline/union.txt": "acbe0afad8565a266fafeb55536af55f1d95b7c43c1ced29241a47459df42302", "testdata/postgres184/baseline/updatable_views.txt": "d9e79591722ad2158b67eb42d207af19164d01c62915641ac38155080f2c5a80", "testdata/postgres184/baseline/update.txt": "4343a1019bcbde7c5e4ad0641db98c99a64662922452af904104a9c11adb0120", "testdata/postgres184/baseline/uuid.txt": "721a94ba14fe4bbac709d76508af5631097a425e3b40cd8867b7b9d4745bbdee", "testdata/postgres184/baseline/vacuum.txt": "85128416b8590b6b0f342ef5a474f815b170f634f071567dfd82d88ecc2b7130", "testdata/postgres184/baseline/vacuum_parallel.txt": "b6c5dac5a4e07f9f23af03f6500dce106bcfc8c058d55f620703ce9cacd6515a", "testdata/postgres184/baseline/varchar.txt": "bdd90bd8f6192e3872cbc1cbe312a18932930e488a7bcf6d66114adb26d19e9e", "testdata/postgres184/baseline/window.txt": "435fc708d68f951ff8b38722a31bf8e6cb85a739aaf20477b33a5858ca599bd9", "testdata/postgres184/baseline/with.txt": "b582f9970b6cc8e43f5ad55665afbfb3a4efbe6d56bd5c6549e5b73fc58ba8d2", "testdata/postgres184/baseline/without_overlaps.txt": "9208aa885d531f75606db81a7271993e4ce07b0579a57b83120a6ed84e274553", "testdata/postgres184/baseline/write_parallel.txt": "7b89391adeae56b008776fd1db9a22b38cb95db2d1135ced2426c8412bc8b135", "testdata/postgres184/baseline/xid.txt": "f2692beccb00fb2f9585974d5cd0a609e99feb5364eb17772f17b51f0ff41a46", "testdata/postgres184/baseline/xml.txt": "500137f51b0817c5d347142e9d731f220948c33cce46c019d788a5fb6c36ddbc", "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141"}, "bounded_pr_corpus": ["alter_generic", "bit", "brin_bloom", "collate.windows.win1252", "compression", "create_am", "date", "dbsize", "hash_func", "inherit", "insert_conflict", "int8", "json", "largeobject", "merge", "misc_sanity", "oid", "partition_aggregate", "portals_p2", "prepare", "regproc", "select_distinct_on", "select_into", "sqljson_jsontable", "test_setup", "tidrangescan", "time", "transactions", "tsdicts"], "bounded_pr_corpus_count": 29, "existing_glob": ["advisory_lock", "aggregates", "alter_generic", "alter_operator", "alter_table", "amutils", "arrays", "async", "bit", "bitmapops", "boolean", "box", "brin", "brin_bloom", "brin_multi", "btree_index", "case", "char", "circle", "cluster", "collate.icu.utf8", "collate.linux.utf8", "collate", "collate.utf8", "collate.windows.win1252", "combocid", "comments", "compression", "compression_pglz", "constraints", "conversion", "copy", "copy2", "copydml", "copyencoding", "copyselect", "create_aggregate", "create_am", "create_cast", "create_function_c", "create_function_sql", "create_index", "create_index_spgist", "create_misc", "create_operator", "create_procedure", "create_role", "create_schema", "create_table", "create_table_like", "create_type", "create_view", "database", "date", "dbsize", "delete", "domain", "drop_if_exists", "drop_operator", "encoding", "enum", "equivclass", "errors", "euc_kr", "event_trigger", "event_trigger_login", "explain", "expressions", "fast_default", "float4", "float8", "foreign_data", "foreign_key", "functional_deps", "generated_stored", "generated_virtual", "geometry", "gin", "gist", "groupingsets", "guc", "hash_func", "hash_index", "hash_part", "horology", "identity", "incremental_sort", "index_including", "index_including_gist", "indexing", "indirect_toast", "inet", "infinite_recurse", "inherit", "init_privs", "insert", "insert_conflict", "int2", "int4", "int8", "interval", "join", "join_hash", "json", "json_encoding", "jsonb", "jsonb_jsonpath", "jsonpath", "jsonpath_encoding", "largeobject", "limit", "line", "lock", "lseg", "macaddr", "macaddr8", "maintain_every", "matview", "md5", "memoize", "merge", "misc", "misc_functions", "misc_sanity", "money", "multirangetypes", "mvcc", "name", "namespace", "numa", "numeric", "numerology", "object_address", "oid", "oidjoins", "opr_sanity", "partition_aggregate", "partition_info", "partition_join", "partition_prune", "password", "path", "pg_lsn", "plancache", "plpgsql", "point", "polygon", "polymorphism", "portals", "portals_p2", "predicate", "prepare", "prepared_xacts", "privileges", "psql", "psql_crosstab", "psql_pipeline", "publication", "random", "rangefuncs", "rangetypes", "regex", "regproc", "reloptions", "replica_identity", "returning", "roleattributes", "rowsecurity", "rowtypes", "rules", "sanity_check", "security_label", "select", "select_distinct", "select_distinct_on", "select_having", "select_implicit", "select_into", "select_parallel", "select_views", "sequence", "spgist", "sqljson", "sqljson_jsontable", "sqljson_queryfuncs", "stats", "stats_ext", "stats_import", "strings", "subscription", "subselect", "sysviews", "tablesample", "tablespace", "temp", "test_setup", "text", "tid", "tidrangescan", "tidscan", "time", "timestamp", "timestamptz", "timetz", "transactions", "triggers", "truncate", "tsdicts", "tsearch", "tsrf", "tstypes", "tuplesort", "txid", "type_sanity", "typed_table", "unicode", "union", "updatable_views", "update", "uuid", "vacuum", "vacuum_parallel", "varchar", "window", "with", "without_overlaps", "write_parallel", "xid", "xml", "xmlmap"], "existing_glob_count": 230, "scheduled_count": 231}
+2026-11-26T21:57:13.4078746Z BASELINE_RESULT {"accepted": true, "command": ["gofmt", "-w", "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_review_witness_test.go"], "expected_exit": 0, "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "name": "format-frozen-witness", "raw_exit": 0, "seconds": 0.0019825430000004474}
+2026-11-26T21:57:13.4079531Z 
+2026-11-26T21:57:13.4094376Z FROZEN_WITNESS {"path": "pr15_review_witness_test.go", "sha256": "bd7ec02cf57690aed1955cfa2575ec4360bab606cf556e20de280de3c3b73a4c", "content": "package supersql\n\nimport (\n\t\"database/sql\"\n\t\"encoding/json\"\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc pr15ReviewConnections(t *testing.T) (*sql.Conn, *sql.Conn) {\n\tt.Helper()\n\tctx := t.Context()\n\tdsn := os.Getenv(\"SUPERSQL_PG184_DSN\")\n\tif dsn == \"\" {\n\t\tt.Fatal(\"private PostgreSQL 18.4 oracle DSN is required\")\n\t}\n\trefDB, err := sql.Open(\"pgx\", dsn)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tt.Cleanup(func() { _ = refDB.Close() })\n\tref, err := refDB.Conn(ctx)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tt.Cleanup(func() { _ = ref.Close() })\n\tvar version string\n\tif err := ref.QueryRowContext(ctx, \"SHOW server_version_num\").Scan(&version); err != nil {\n\t\tt.Fatal(err)\n\t}\n\tif version != \"180004\" {\n\t\tt.Fatalf(\"oracle version=%q; want 180004\", version)\n\t}\n\tt.Logf(\"PR15_NATIVE_VERSION %s\", version)\n\tourDB := sql.OpenDB(mustConnector(t, ctx))\n\tt.Cleanup(func() { _ = ourDB.Close() })\n\tours, err := ourDB.Conn(ctx)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tt.Cleanup(func() { _ = ours.Close() })\n\treturn ref, ours\n}\n\nfunc pr15ReviewRecord(t *testing.T, label, query string, reference, ours diffOutcome) {\n\tt.Helper()\n\tvalue := func(out diffOutcome) map[string]any {\n\t\treturn map[string]any{\"state\": out.state, \"rows\": out.rows, \"columns\": out.columns, \"affected\": out.affected, \"error\": out.errText}\n\t}\n\tdata, err := json.Marshal(map[string]any{\"id\": label, \"sql\": query, \"reference\": value(reference), \"embedded\": value(ours)})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tt.Logf(\"PR15_DIFFERENTIAL_RECORD %s\", data)\n}\n\nfunc TestPR15ReviewJSONPathTimezoneDifferential(t *testing.T) {\n\treference, ours := pr15ReviewConnections(t)\n\tcases := []struct{ name, sql string }{\n\t\t{\"array-tz-silent-false\", \"SELECT jsonb_path_query_array_tz('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text\"},\n\t\t{\"rows-tz-silent-false\", \"SELECT value::text FROM jsonb_path_query_tz('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)\"},\n\t\t{\"comparison-tz-silent-false\", \"SELECT jsonb_path_match_tz('{\\\"local\\\":\\\"2023-08-15 12:34:56\\\",\\\"zoned\\\":\\\"2023-08-15 16:34:56+00\\\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text\"},\n\t\t{\"array-plain-silent-false\", \"SELECT jsonb_path_query_array('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text\"},\n\t\t{\"rows-plain-silent-false\", \"SELECT value::text FROM jsonb_path_query('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)\"},\n\t\t{\"comparison-plain-silent-false\", \"SELECT jsonb_path_match('{\\\"local\\\":\\\"2023-08-15 12:34:56\\\",\\\"zoned\\\":\\\"2023-08-15 16:34:56+00\\\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text\"},\n\t\t{\"array-tz-silent-true\", \"SELECT jsonb_path_query_array_tz('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text\"},\n\t\t{\"rows-tz-silent-true\", \"SELECT value::text FROM jsonb_path_query_tz('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)\"},\n\t\t{\"comparison-tz-silent-true\", \"SELECT jsonb_path_match_tz('{\\\"local\\\":\\\"2023-08-15 12:34:56\\\",\\\"zoned\\\":\\\"2023-08-15 16:34:56+00\\\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text\"},\n\t\t{\"array-plain-silent-true\", \"SELECT jsonb_path_query_array('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text\"},\n\t\t{\"rows-plain-silent-true\", \"SELECT value::text FROM jsonb_path_query('\\\"2023-08-15 12:34:56\\\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)\"},\n\t\t{\"comparison-plain-silent-true\", \"SELECT jsonb_path_match('{\\\"local\\\":\\\"2023-08-15 12:34:56\\\",\\\"zoned\\\":\\\"2023-08-15 16:34:56+00\\\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text\"},\n\t}\n\tfor _, zone := range []string{\"UTC\", \"America/New_York\"} {\n\t\tsetup := \"SET TimeZone = '\" + zone + \"'\"\n\t\tfor _, conn := range []*sql.Conn{reference, ours} {\n\t\t\tif _, err := conn.ExecContext(t.Context(), setup); err != nil {\n\t\t\t\tt.Fatalf(\"%s: %v\", setup, err)\n\t\t\t}\n\t\t}\n\t\tfor _, tc := range cases {\n\t\t\tstep := diffStep{sql: tc.sql, query: true, ordered: true}\n\t\t\tref := runDiffStep(t.Context(), reference, step)\n\t\t\tembedded := runDiffStep(t.Context(), ours, step)\n\t\t\tpr15ReviewRecord(t, zone+\"/\"+tc.name, tc.sql, ref, embedded)\n\t\t\tif reason := compareDiffOutcome(ref, embedded, true); reason != \"\" {\n\t\t\t\tt.Errorf(\"JSONPATH_DIFF %s/%s: %s; native=%s embedded=%s\", zone, tc.name, reason, ref.summary(), embedded.summary())\n\t\t\t}\n\t\t}\n\t}\n}\n\nfunc TestPR15ReviewCursorOracle(t *testing.T) {\n\treference, ours := pr15ReviewConnections(t)\n\tsteps := []struct {\n\t\tname, sql string\n\t\tquery     bool\n\t\tstate     string\n\t}{\n\t\t{\"create\", \"CREATE TABLE pr15_review_div(n int)\", false, \"\"},\n\t\t{\"populate\", \"INSERT INTO pr15_review_div VALUES (10), (20), (30)\", false, \"\"},\n\t\t{\"begin\", \"BEGIN\", false, \"\"},\n\t\t{\"dead\", \"DECLARE dead CURSOR FOR SELECT n/0 FROM pr15_review_div ORDER BY n\", false, \"\"},\n\t\t{\"live\", \"DECLARE live CURSOR FOR SELECT n FROM pr15_review_div ORDER BY n\", false, \"\"},\n\t\t{\"healthy-first\", \"FETCH 1 FROM live\", true, \"\"},\n\t\t{\"save\", \"SAVEPOINT s1\", false, \"\"},\n\t\t{\"first-error\", \"FETCH 10 FROM dead\", true, \"22012\"},\n\t\t{\"recover\", \"ROLLBACK TO SAVEPOINT s1\", false, \"\"},\n\t\t{\"release\", \"RELEASE SAVEPOINT s1\", false, \"\"},\n\t\t{\"save-again\", \"SAVEPOINT s2\", false, \"\"},\n\t\t{\"failed-refetch\", \"FETCH 10 FROM dead\", true, \"55000\"},\n\t\t{\"recover-again\", \"ROLLBACK TO SAVEPOINT s2\", false, \"\"},\n\t\t{\"release-again\", \"RELEASE SAVEPOINT s2\", false, \"\"},\n\t\t{\"healthy-after\", \"FETCH 10 FROM live\", true, \"\"},\n\t\t{\"rollback\", \"ROLLBACK\", false, \"\"},\n\t}\n\tfor _, tc := range steps {\n\t\tstep := diffStep{sql: tc.sql, query: tc.query, ordered: true}\n\t\tref := runDiffStep(t.Context(), reference, step)\n\t\tembedded := runDiffStep(t.Context(), ours, step)\n\t\tpr15ReviewRecord(t, \"cursor/\"+tc.name, tc.sql, ref, embedded)\n\t\tif ref.state != tc.state {\n\t\t\tt.Errorf(\"native cursor %s state=%q want=%q\", tc.name, ref.state, tc.state)\n\t\t}\n\t\tif reason := compareDiffOutcome(ref, embedded, true); reason != \"\" {\n\t\t\tt.Errorf(\"CURSOR_DIFF %s: %s; native=%s embedded=%s\", tc.name, reason, ref.summary(), embedded.summary())\n\t\t}\n\t}\n}\n\nfunc TestPR15ReviewSplitterKeepsStatementsAfterPsql(t *testing.T) {\n\tfor _, ending := range []string{\"\\n\", \"\\r\\n\"} {\n\t\tfor _, command := range []string{\"COMMIT\", \"ROLLBACK\"} {\n\t\t\tfor _, suffix := range []string{\"\", \" marker_\"} {\n\t\t\t\tsource := strings.Join([]string{\"BEGIN;\", \"SELECT 1 AS marker \" + \"\\\\\" + \"gset\" + suffix, command + \";\", \"SELECT 2;\", \"\"}, ending)\n\t\t\t\tstatements, err := splitRegressionSQL(source)\n\t\t\t\tif err != nil {\n\t\t\t\t\tt.Fatal(err)\n\t\t\t\t}\n\t\t\t\tfor _, statement := range statements {\n\t\t\t\t\tt.Logf(\"PR15_SPLIT_RECORD kind=%d line=%d text=%q\", statement.kind, statement.line, statement.text)\n\t\t\t\t}\n\t\t\t\tif len(statements) != 4 {\n\t\t\t\t\tt.Errorf(\"standalone transaction command %s was absorbed: got %d statements, want4: %+v\", command, len(statements), statements)\n\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\tif statements[1].kind != regClientCommand || statements[2].kind != regSQL || statements[2].text != command || statements[2].line != 3 || statements[3].text != \"SELECT 2\" {\n\t\t\t\t\tt.Errorf(\"standalone transaction boundary: %+v\", statements)\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n\tsource, err := os.ReadFile(\"testdata/postgres184/sql/txid.sql\")\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tstatements, err := splitRegressionSQL(string(source))\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tseen := map[int]string{}\n\tfor _, statement := range statements {\n\t\tif statement.kind == regSQL {\n\t\t\tword := firstSQLWord(statement.text)\n\t\t\tif word == \"commit\" || word == \"rollback\" {\n\t\t\t\tseen[statement.line] = word\n\t\t\t}\n\t\t}\n\t}\n\tfor i, line := range strings.Split(string(source), \"\\n\") {\n\t\ttext := strings.TrimSpace(line)\n\t\tif text == \"COMMIT;\" || text == \"ROLLBACK;\" {\n\t\t\tif seen[i+1] != strings.ToLower(strings.TrimSuffix(text, \";\")) {\n\t\t\t\tt.Errorf(\"standalone transaction command in original txid.sql line%d missing: %s (%v)\", i+1, text, seen)\n\t\t\t}\n\t\t}\n\t}\n\tt.Log(fmt.Sprintf(\"PR15_ORIGINAL_TXID_BOUNDARIES %v\", seen))\n}\n"}
+2026-11-26T21:57:41.7723784Z BASELINE_RESULT {"accepted": true, "command": ["go", "test", "-c", "-o", "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "."], "expected_exit": 0, "log_sha256": "9a5929929c10821f60122813de3f19c314eaae0f6f0427c9339c74c90dd9a07c", "name": "compile-frozen-witnesses", "raw_exit": 0, "seconds": 28.372889136999998}
+2026-11-26T21:57:41.7725759Z go: downloading google.golang.org/protobuf v1.36.12
+2026-11-26T21:57:41.7726065Z go: downloading github.com/jackc/pgx/v5 v5.11.0
+2026-11-26T21:57:41.7726304Z go: downloading github.com/zeebo/xxh3 v1.1.0
+2026-11-26T21:57:41.7726528Z go: downloading golang.org/x/text v0.43.0
+2026-11-26T21:57:41.7726772Z go: downloading github.com/jackc/puddle/v2 v2.2.2
+2026-11-26T21:57:41.7727012Z go: downloading github.com/jackc/pgpassfile v1.0.0
+2026-11-26T21:57:41.7727316Z go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+2026-11-26T21:57:41.7727618Z go: downloading github.com/klauspost/cpuid/v2 v2.4.0
+2026-11-26T21:57:41.7727846Z go: downloading golang.org/x/sync v0.24.0
+2026-11-26T21:57:41.7728013Z 
+2026-11-26T21:57:42.0516030Z BASELINE_RESULT {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewJSONPathTimezoneDifferential$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "9e30437e1f76f32b0f7786ca8d1b06c40fca1ac3ab0b134b338b5d1ac4e240b8", "name": "jsonpath-current-versus-postgres", "raw_exit": 1, "seconds": 0.27877162600000105}
+2026-11-26T21:57:42.0517928Z === RUN   TestPR15ReviewJSONPathTimezoneDifferential
+2026-11-26T21:57:42.0519632Z     pr15_review_witness_test.go:60: PR15_NATIVE_VERSION 180004
+2026-11-26T21:57:42.0521203Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/array-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["[\"2023-08-15T12:34:56+00:00\"]"]],"state":""},"sql":"SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0522589Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/array-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[[["2023-08-15T12:34:56+00:00"]]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0524156Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/rows-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["\"2023-08-15T12:34:56+00:00\""]],"state":""},"sql":"SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"}
+2026-11-26T21:57:42.0525534Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/rows-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[["2023-08-15T12:34:56+00:00"]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0527117Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/comparison-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["false"]],"state":""},"sql":"SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0528585Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/comparison-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[[false]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0530225Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/array-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0531895Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/array-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0533701Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/rows-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"}
+2026-11-26T21:57:42.0535354Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/rows-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0537457Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"UTC/comparison-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0539239Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/comparison-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0540735Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["[]"]],"state":""},"id":"UTC/array-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["[\"2023-08-15T12:34:56+00:00\"]"]],"state":""},"sql":"SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0541953Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/array-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[[["2023-08-15T12:34:56+00:00"]]] embedded=columns=1 affected=0 rows=[[[]]]
+2026-11-26T21:57:42.0543286Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":null,"state":""},"id":"UTC/rows-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["\"2023-08-15T12:34:56+00:00\""]],"state":""},"sql":"SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"}
+2026-11-26T21:57:42.0544532Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/rows-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[["2023-08-15T12:34:56+00:00"]] embedded=columns=1 affected=0 rows=[]
+2026-11-26T21:57:42.0545935Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["\u0000"]],"state":""},"id":"UTC/comparison-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["false"]],"state":""},"sql":"SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0547494Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/comparison-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[[false]] embedded=columns=1 affected=0 rows=[[ ]]
+2026-11-26T21:57:42.0548982Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["[]"]],"state":""},"id":"UTC/array-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0550469Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/array-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[[[]]]
+2026-11-26T21:57:42.0552503Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":null,"state":""},"id":"UTC/rows-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"}
+2026-11-26T21:57:42.0554250Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/rows-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[]
+2026-11-26T21:57:42.0555999Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["\u0000"]],"state":""},"id":"UTC/comparison-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0557744Z     pr15_review_witness_test.go:88: JSONPATH_DIFF UTC/comparison-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[[ ]]
+2026-11-26T21:57:42.0559327Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/array-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["[\"2023-08-15T12:34:56-04:00\"]"]],"state":""},"sql":"SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0560704Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/array-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[[["2023-08-15T12:34:56-04:00"]]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0562353Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/rows-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["\"2023-08-15T12:34:56-04:00\""]],"state":""},"sql":"SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"}
+2026-11-26T21:57:42.0563913Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/rows-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[["2023-08-15T12:34:56-04:00"]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0565496Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/comparison-tz-silent-false","reference":{"affected":0,"columns":1,"error":"","rows":[["true"]],"state":""},"sql":"SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0566918Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/comparison-tz-silent-false: SQLSTATE "" vs "22031"; native=columns=1 affected=0 rows=[[true]] embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0568590Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/array-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0570443Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/array-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0572289Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/rows-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)"}
+2026-11-26T21:57:42.0573999Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/rows-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0575964Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"incompatible jsonpath datetime types","rows":null,"state":"22031"},"id":"America/New_York/comparison-plain-silent-false","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text"}
+2026-11-26T21:57:42.0577957Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/comparison-plain-silent-false: SQLSTATE "0A000" vs "22031"; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=error 22031 incompatible jsonpath datetime types
+2026-11-26T21:57:42.0579730Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["[]"]],"state":""},"id":"America/New_York/array-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["[\"2023-08-15T12:34:56-04:00\"]"]],"state":""},"sql":"SELECT jsonb_path_query_array_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0581340Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/array-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[[["2023-08-15T12:34:56-04:00"]]] embedded=columns=1 affected=0 rows=[[[]]]
+2026-11-26T21:57:42.0582728Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":null,"state":""},"id":"America/New_York/rows-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["\"2023-08-15T12:34:56-04:00\""]],"state":""},"sql":"SELECT value::text FROM jsonb_path_query_tz('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"}
+2026-11-26T21:57:42.0584107Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/rows-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[["2023-08-15T12:34:56-04:00"]] embedded=columns=1 affected=0 rows=[]
+2026-11-26T21:57:42.0585588Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["\u0000"]],"state":""},"id":"America/New_York/comparison-tz-silent-true","reference":{"affected":0,"columns":1,"error":"","rows":[["true"]],"state":""},"sql":"SELECT jsonb_path_match_tz('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0587118Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/comparison-tz-silent-true: ordered rows differ; native=columns=1 affected=0 rows=[[true]] embedded=columns=1 affected=0 rows=[[ ]]
+2026-11-26T21:57:42.0588717Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["[]"]],"state":""},"id":"America/New_York/array-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_query_array('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0590312Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/array-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[[[]]]
+2026-11-26T21:57:42.0592379Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":null,"state":""},"id":"America/New_York/rows-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT value::text FROM jsonb_path_query('\"2023-08-15 12:34:56\"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)"}
+2026-11-26T21:57:42.0605268Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/rows-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[]
+2026-11-26T21:57:42.0607294Z     pr15_review_witness_test.go:86: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["\u0000"]],"state":""},"id":"America/New_York/comparison-plain-silent-true","reference":{"affected":0,"columns":0,"error":"ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000)","rows":null,"state":"0A000"},"sql":"SELECT jsonb_path_match('{\"local\":\"2023-08-15 12:34:56\",\"zoned\":\"2023-08-15 16:34:56+00\"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text"}
+2026-11-26T21:57:42.0609141Z     pr15_review_witness_test.go:88: JSONPATH_DIFF America/New_York/comparison-plain-silent-true: SQLSTATE "0A000" vs ""; native=error 0A000 ERROR: cannot convert value from timestamp to timestamptz without time zone usage (SQLSTATE 0A000) embedded=columns=1 affected=0 rows=[[ ]]
+2026-11-26T21:57:42.0609855Z --- FAIL: TestPR15ReviewJSONPathTimezoneDifferential (0.27s)
+2026-11-26T21:57:42.0610114Z FAIL
+2026-11-26T21:57:42.0610218Z 
+2026-11-26T21:57:42.2893900Z BASELINE_RESULT {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewCursorOracle$", "-test.v", "-test.timeout=5m"], "expected_exit": 0, "log_sha256": "c1229a4504ff407ad72068b8ad20d107719dd24712bed7c4044315ab9a692fdd", "name": "cursor-current-versus-postgres", "raw_exit": 0, "seconds": 0.2374569589999993}
+2026-11-26T21:57:42.2895608Z === RUN   TestPR15ReviewCursorOracle
+2026-11-26T21:57:42.2895977Z     pr15_review_witness_test.go:95: PR15_NATIVE_VERSION 180004
+2026-11-26T21:57:42.2896931Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/create","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"CREATE TABLE pr15_review_div(n int)"}
+2026-11-26T21:57:42.2898257Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":3,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/populate","reference":{"affected":3,"columns":0,"error":"","rows":null,"state":""},"sql":"INSERT INTO pr15_review_div VALUES (10), (20), (30)"}
+2026-11-26T21:57:42.2899406Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/begin","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"BEGIN"}
+2026-11-26T21:57:42.2900500Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/dead","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"DECLARE dead CURSOR FOR SELECT n/0 FROM pr15_review_div ORDER BY n"}
+2026-11-26T21:57:42.2901742Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/live","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"DECLARE live CURSOR FOR SELECT n FROM pr15_review_div ORDER BY n"}
+2026-11-26T21:57:42.2902885Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["10"]],"state":""},"id":"cursor/healthy-first","reference":{"affected":0,"columns":1,"error":"","rows":[["10"]],"state":""},"sql":"FETCH 1 FROM live"}
+2026-11-26T21:57:42.2903907Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/save","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"SAVEPOINT s1"}
+2026-11-26T21:57:42.2905084Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"division by zero","rows":null,"state":"22012"},"id":"cursor/first-error","reference":{"affected":0,"columns":0,"error":"ERROR: division by zero (SQLSTATE 22012)","rows":null,"state":"22012"},"sql":"FETCH 10 FROM dead"}
+2026-11-26T21:57:42.2906332Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/recover","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"ROLLBACK TO SAVEPOINT s1"}
+2026-11-26T21:57:42.2907363Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/release","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"RELEASE SAVEPOINT s1"}
+2026-11-26T21:57:42.2908442Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/save-again","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"SAVEPOINT s2"}
+2026-11-26T21:57:42.2909689Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"portal \"dead\" cannot be run","rows":null,"state":"55000"},"id":"cursor/failed-refetch","reference":{"affected":0,"columns":0,"error":"ERROR: portal \"dead\" cannot be run (SQLSTATE 55000)","rows":null,"state":"55000"},"sql":"FETCH 10 FROM dead"}
+2026-11-26T21:57:42.2910954Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/recover-again","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"ROLLBACK TO SAVEPOINT s2"}
+2026-11-26T21:57:42.2912016Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/release-again","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"RELEASE SAVEPOINT s2"}
+2026-11-26T21:57:42.2913183Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":1,"error":"","rows":[["20"],["30"]],"state":""},"id":"cursor/healthy-after","reference":{"affected":0,"columns":1,"error":"","rows":[["20"],["30"]],"state":""},"sql":"FETCH 10 FROM live"}
+2026-11-26T21:57:42.2914250Z     pr15_review_witness_test.go:122: PR15_DIFFERENTIAL_RECORD {"embedded":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"id":"cursor/rollback","reference":{"affected":0,"columns":0,"error":"","rows":null,"state":""},"sql":"ROLLBACK"}
+2026-11-26T21:57:42.2914827Z --- PASS: TestPR15ReviewCursorOracle (0.23s)
+2026-11-26T21:57:42.2915044Z PASS
+2026-11-26T21:57:42.2915148Z 
+2026-11-26T21:57:42.2933702Z BASELINE_RESULT {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewSplitterKeepsStatementsAfterPsql$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "2d906991dff0387bdf3a480c5a2d51d820a7d92cba72dd30b8461b9aad483e11", "name": "splitter-standalone-transaction-boundary", "raw_exit": 1, "seconds": 0.003705235999994727}
+2026-11-26T21:57:42.2935544Z === RUN   TestPR15ReviewSplitterKeepsStatementsAfterPsql
+2026-11-26T21:57:42.2935982Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2936443Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset\nCOMMIT"
+2026-11-26T21:57:42.2937089Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2937770Z     pr15_review_witness_test.go:145: standalone transaction command COMMIT was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset
+2026-11-26T21:57:42.2938323Z         COMMIT data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2938688Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2939144Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset marker_\nCOMMIT"
+2026-11-26T21:57:42.2939675Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2940308Z     pr15_review_witness_test.go:145: standalone transaction command COMMIT was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset marker_
+2026-11-26T21:57:42.2940869Z         COMMIT data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2941218Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2941666Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset\nROLLBACK"
+2026-11-26T21:57:42.2942109Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2942715Z     pr15_review_witness_test.go:145: standalone transaction command ROLLBACK was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset
+2026-11-26T21:57:42.2943297Z         ROLLBACK data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2943660Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2944133Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset marker_\nROLLBACK"
+2026-11-26T21:57:42.2944586Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2945215Z     pr15_review_witness_test.go:145: standalone transaction command ROLLBACK was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset marker_
+2026-11-26T21:57:42.2945781Z         ROLLBACK data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2946132Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2946579Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset\r\nCOMMIT"
+2026-11-26T21:57:42.2947010Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2947611Z     pr15_review_witness_test.go:145: standalone transaction command COMMIT was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset
+2026-11-26T21:57:42.2948237Z         COMMIT data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2948599Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2949055Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset marker_\r\nCOMMIT"
+2026-11-26T21:57:42.2949500Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2950121Z     pr15_review_witness_test.go:145: standalone transaction command COMMIT was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset marker_
+2026-11-26T21:57:42.2950686Z         COMMIT data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2951038Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2951473Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset\r\nROLLBACK"
+2026-11-26T21:57:42.2951909Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2952631Z     pr15_review_witness_test.go:145: standalone transaction command ROLLBACK was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset
+2026-11-26T21:57:42.2953199Z         ROLLBACK data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2953555Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=1 text="BEGIN"
+2026-11-26T21:57:42.2954014Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=1 line=2 text="SELECT 1 AS marker \\gset marker_\r\nROLLBACK"
+2026-11-26T21:57:42.2954503Z     pr15_review_witness_test.go:142: PR15_SPLIT_RECORD kind=0 line=4 text="SELECT 2"
+2026-11-26T21:57:42.2955176Z     pr15_review_witness_test.go:145: standalone transaction command ROLLBACK was absorbed: got 3 statements, want4: [{text:BEGIN data: kind:0 line:1} {text:SELECT 1 AS marker \gset marker_
+2026-11-26T21:57:42.2955742Z         ROLLBACK data: kind:1 line:2} {text:SELECT 2 data: kind:0 line:4}]
+2026-11-26T21:57:42.2956273Z     pr15_review_witness_test.go:175: standalone transaction command in original txid.sql line69 missing: COMMIT; (map[64:commit 85:commit 102:rollback])
+2026-11-26T21:57:42.2956951Z     pr15_review_witness_test.go:175: standalone transaction command in original txid.sql line73 missing: ROLLBACK; (map[64:commit 85:commit 102:rollback])
+2026-11-26T21:57:42.2957684Z     pr15_review_witness_test.go:179: PR15_ORIGINAL_TXID_BOUNDARIES map[64:commit 85:commit 102:rollback]
+2026-11-26T21:57:42.2958066Z --- FAIL: TestPR15ReviewSplitterKeepsStatementsAfterPsql (0.00s)
+2026-11-26T21:57:42.2958331Z FAIL
+2026-11-26T21:57:42.2958441Z 
+2026-11-26T21:57:42.5016092Z BASELINE_RESULT {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestCursorEvaluatesRowErrors$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "74c80424329c5296430cf7f03c49dd84069c820ea9a0faaea40f602924e2cdb6", "name": "existing-stale-cursor-proof", "raw_exit": 1, "seconds": 0.20778483500000533}
+2026-11-26T21:57:42.5018000Z === RUN   TestCursorEvaluatesRowErrors
+2026-11-26T21:57:42.5018488Z     cursor_proof_test.go:101: dead-cursor refetch state = "55000", want 22012 (portal "dead" cannot be run)
+2026-11-26T21:57:42.5018854Z --- FAIL: TestCursorEvaluatesRowErrors (0.20s)
+2026-11-26T21:57:42.5019070Z FAIL
+2026-11-26T21:57:42.5019188Z 
+2026-11-26T21:57:42.5144852Z SOURCE_IDENTITY {"head": "969c5fed22572686e4d838ae341d237b5783140f", "tree": "878abb8b7834f492f611054672a23d0e56a950d6"}
+2026-11-26T21:57:42.5154020Z PRIVATE_BASELINE_COMPLETE {"failed": [], "head": "969c5fed22572686e4d838ae341d237b5783140f", "results": [{"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "go-cache-program", "raw_exit": 0, "seconds": 0.0031820840000023054}, {"accepted": true, "command": ["go", "version"], "expected_exit": 0, "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b", "name": "go-version", "raw_exit": 0, "seconds": 0.001425502000000023}, {"accepted": true, "command": ["docker", "exec", "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b", "createdb", "-U", "postgres", "pr15_review_oracle"], "expected_exit": 0, "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "name": "create-native-oracle-database", "raw_exit": 0, "seconds": 0.060419263}, {"accepted": true, "command": ["docker", "exec", "-i", "ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b", "psql", "-X", "-U", "postgres", "-d", "pr15_review_oracle", "-At", "-v", "ON_ERROR_STOP=1"], "expected_exit": 0, "log_sha256": "13e9f7db88052ab67cdcc7ace29665a195e4a69b66e44991c19519416c692548", "name": "postgres-18.4-psql-oracle", "raw_exit": 0, "seconds": 0.04592032400000079}, {"accepted": true, "command": ["gofmt", "-w", "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_review_witness_test.go"], "expected_exit": 0, "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "name": "format-frozen-witness", "raw_exit": 0, "seconds": 0.0019825430000004474}, {"accepted": true, "command": ["go", "test", "-c", "-o", "/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "."], "expected_exit": 0, "log_sha256": "9a5929929c10821f60122813de3f19c314eaae0f6f0427c9339c74c90dd9a07c", "name": "compile-frozen-witnesses", "raw_exit": 0, "seconds": 28.372889136999998}, {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewJSONPathTimezoneDifferential$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "9e30437e1f76f32b0f7786ca8d1b06c40fca1ac3ab0b134b338b5d1ac4e240b8", "name": "jsonpath-current-versus-postgres", "raw_exit": 1, "seconds": 0.27877162600000105}, {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewCursorOracle$", "-test.v", "-test.timeout=5m"], "expected_exit": 0, "log_sha256": "c1229a4504ff407ad72068b8ad20d107719dd24712bed7c4044315ab9a692fdd", "name": "cursor-current-versus-postgres", "raw_exit": 0, "seconds": 0.2374569589999993}, {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestPR15ReviewSplitterKeepsStatementsAfterPsql$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "2d906991dff0387bdf3a480c5a2d51d820a7d92cba72dd30b8461b9aad483e11", "name": "splitter-standalone-transaction-boundary", "raw_exit": 1, "seconds": 0.003705235999994727}, {"accepted": true, "command": ["/home/runner/work/_temp/supersql-pr15-review-r23-baseline/witness.test", "-test.run=^TestCursorEvaluatesRowErrors$", "-test.v", "-test.timeout=5m"], "expected_exit": 1, "log_sha256": "74c80424329c5296430cf7f03c49dd84069c820ea9a0faaea40f602924e2cdb6", "name": "existing-stale-cursor-proof", "raw_exit": 1, "seconds": 0.20778483500000533}], "tree": "878abb8b7834f492f611054672a23d0e56a950d6"}
+2026-11-26T21:57:42.5245809Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-11-26T21:57:42.5246528Z with:
+2026-11-26T21:57:42.5246842Z   name: private-pr15-review-baseline-8266c11c02e6aab121ab16864ae5cda0468e4903
+2026-11-26T21:57:42.5247187Z   path: /home/runner/work/_temp/supersql-pr15-review-r23-baseline
+2026-11-26T21:57:42.5247437Z   if-no-files-found: error
+2026-11-26T21:57:42.5247617Z   retention-days: 14
+2026-11-26T21:57:42.5247794Z   compression-level: 6
+2026-11-26T21:57:42.5247980Z   overwrite: false
+2026-11-26T21:57:42.5248150Z   include-hidden-files: false
+2026-11-26T21:57:42.5248330Z   archive: true
+2026-11-26T21:57:42.5248490Z env:
+2026-11-26T21:57:42.5248647Z   GOTOOLCHAIN: local
+2026-11-26T21:57:42.5248808Z ##[endgroup]
+2026-11-26T21:57:42.6090341Z With the provided path, there will be 14 files uploaded
+2026-11-26T21:57:42.6094168Z Artifact name is valid!
+2026-11-26T21:57:42.6094505Z Root directory input is valid!
+2026-11-26T21:57:42.7737900Z Uploading artifact: private-pr15-review-baseline-8266c11c02e6aab121ab16864ae5cda0468e4903.zip
+2026-11-26T21:57:42.7758388Z Beginning upload of artifact content to blob storage
+2026-11-26T21:57:43.7262642Z Uploaded bytes 8388608
+2026-11-26T21:57:44.0399523Z Uploaded bytes 16777216
+2026-11-26T21:57:44.3389125Z Uploaded bytes 25165824
+2026-11-26T21:57:44.4349271Z Uploaded bytes 29129175
+2026-11-26T21:57:44.4500847Z Finished uploading artifact content to blob storage!
+2026-11-26T21:57:44.4501946Z SHA256 digest of uploaded artifact is 889abc7c70a37252164b642b738ae8687c12491bcf3cd553686c5296ea2d9f76
+2026-11-26T21:57:44.4502344Z Finalizing artifact upload
+2026-11-26T21:57:44.7690736Z Artifact private-pr15-review-baseline-8266c11c02e6aab121ab16864ae5cda0468e4903 successfully finalized. Artifact ID 15156601027
+2026-11-26T21:57:44.7692085Z Artifact private-pr15-review-baseline-8266c11c02e6aab121ab16864ae5cda0468e4903 has been successfully uploaded! Final size is 29129175 bytes. Artifact ID is 15156601027
+2026-11-26T21:57:44.7693163Z Artifact download URL: https://github.com/gosuda/supersql-alpha/actions/runs/45901540152/artifacts/15156601027
+2026-11-26T21:57:44.7804575Z Post job cleanup.
+2026-11-26T21:57:44.8516743Z Post job cleanup.
+2026-11-26T21:57:44.9029237Z [command]/usr/bin/git version
+2026-11-26T21:57:44.9056214Z git version 2.56.1
+2026-11-26T21:57:44.9081452Z Temporarily overriding HOME='/home/runner/work/_temp/11c8bad8-b18b-4fcf-bdb8-f50afca2068e' before making global git config changes
+2026-11-26T21:57:44.9082560Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T21:57:44.9090509Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/source
+2026-11-26T21:57:44.9105894Z Removing SSH command configuration
+2026-11-26T21:57:44.9109216Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:44.9127429Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:44.9239829Z Removing HTTP extra header
+2026-11-26T21:57:44.9242593Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:44.9261938Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:44.9379391Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:44.9383142Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:44.9402098Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:44.9635712Z Post job cleanup.
+2026-11-26T21:57:45.0167991Z [command]/usr/bin/git version
+2026-11-26T21:57:45.0192015Z git version 2.56.1
+2026-11-26T21:57:45.0216251Z Temporarily overriding HOME='/home/runner/work/_temp/31a0a795-42a4-4a77-906c-0d0758017d8e' before making global git config changes
+2026-11-26T21:57:45.0217658Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-26T21:57:45.0220397Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-26T21:57:45.0249247Z Removing SSH command configuration
+2026-11-26T21:57:45.0254171Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-26T21:57:45.0275112Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-26T21:57:45.0393106Z Removing HTTP extra header
+2026-11-26T21:57:45.0396575Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-26T21:57:45.0415203Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-26T21:57:45.0541564Z Removing includeIf entries pointing to credentials config files
+2026-11-26T21:57:45.0546300Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-26T21:57:45.0565422Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-26T21:57:45.0759272Z Print service container logs: 56b1b95f56b046489b7214498f42fa7e_postgres184_f9007f
+2026-11-26T21:57:45.0762981Z ##[command]/usr/bin/docker logs --details ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:45.0853012Z  The files belonging to this database system will be owned by user "postgres".
+2026-11-26T21:57:45.0856010Z  initdb: warning: enabling "trust" authentication for local connections
+2026-11-26T21:57:45.0856383Z  This user must also own the server process.
+2026-11-26T21:57:45.0858170Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-26T21:57:45.0858799Z  2026-11-26 21:57:00.966 UTC [1] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-26T21:57:45.0859262Z  2026-11-26 21:57:00.966 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-26T21:57:45.0859759Z  2026-11-26 21:57:00.966 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-26T21:57:45.0860116Z  2026-11-26 21:57:00.966 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-26T21:57:45.0860482Z  2026-11-26 21:57:00.968 UTC [73] LOG:  database system was shut down at 2026-11-26 21:57:00 UTC
+2026-11-26T21:57:45.0860815Z  2026-11-26 21:57:00.969 UTC [1] LOG:  database system is ready to accept connections
+2026-11-26T21:57:45.0861099Z  2026-11-26 21:57:13.384 UTC [106] ERROR:  division by zero
+2026-11-26T21:57:45.0861373Z  2026-11-26 21:57:13.384 UTC [106] STATEMENT:  FETCH 10 FROM native_dead;
+2026-11-26T21:57:45.0861665Z  2026-11-26 21:57:13.384 UTC [106] ERROR:  portal "native_dead" cannot be run
+2026-11-26T21:57:45.0861952Z  2026-11-26 21:57:13.384 UTC [106] STATEMENT:  FETCH 10 FROM native_dead;
+2026-11-26T21:57:45.0862303Z  2026-11-26 21:57:41.978 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0862681Z  2026-11-26 21:57:41.978 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0863130Z  2026-11-26 21:57:41.978 UTC [155] STATEMENT:  SELECT jsonb_path_query_array('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text
+2026-11-26T21:57:45.0863891Z  2026-11-26 21:57:41.981 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0864327Z  2026-11-26 21:57:41.981 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0864791Z  2026-11-26 21:57:41.981 UTC [155] STATEMENT:  SELECT value::text FROM jsonb_path_query('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)
+2026-11-26T21:57:45.0865325Z  2026-11-26 21:57:41.984 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0865697Z  2026-11-26 21:57:41.984 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0866249Z  2026-11-26 21:57:41.984 UTC [155] STATEMENT:  SELECT jsonb_path_match('{"local":"2023-08-15 12:34:56","zoned":"2023-08-15 16:34:56+00"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text
+2026-11-26T21:57:45.0866838Z  2026-11-26 21:57:41.997 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0867218Z  2026-11-26 21:57:41.997 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0867645Z  2026-11-26 21:57:41.997 UTC [155] STATEMENT:  SELECT jsonb_path_query_array('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text
+2026-11-26T21:57:45.0868136Z  2026-11-26 21:57:42.001 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0868508Z  2026-11-26 21:57:42.001 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0869094Z  2026-11-26 21:57:42.001 UTC [155] STATEMENT:  SELECT value::text FROM jsonb_path_query('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)
+2026-11-26T21:57:45.0869617Z  2026-11-26 21:57:42.004 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0869988Z  2026-11-26 21:57:42.004 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0870493Z  2026-11-26 21:57:42.004 UTC [155] STATEMENT:  SELECT jsonb_path_match('{"local":"2023-08-15 12:34:56","zoned":"2023-08-15 16:34:56+00"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text
+2026-11-26T21:57:45.0871084Z  2026-11-26 21:57:42.018 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0871448Z  2026-11-26 21:57:42.018 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0871913Z  2026-11-26 21:57:42.018 UTC [155] STATEMENT:  SELECT jsonb_path_query_array('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false)::text
+2026-11-26T21:57:45.0872491Z  2026-11-26 21:57:42.021 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0872868Z  2026-11-26 21:57:42.021 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0873323Z  2026-11-26 21:57:42.021 UTC [155] STATEMENT:  SELECT value::text FROM jsonb_path_query('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, false) AS q(value)
+2026-11-26T21:57:45.0873841Z  2026-11-26 21:57:42.024 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0874205Z  2026-11-26 21:57:42.024 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0874730Z  2026-11-26 21:57:42.024 UTC [155] STATEMENT:  SELECT jsonb_path_match('{"local":"2023-08-15 12:34:56","zoned":"2023-08-15 16:34:56+00"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, false)::text
+2026-11-26T21:57:45.0875311Z  2026-11-26 21:57:42.037 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0875676Z  2026-11-26 21:57:42.037 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0876097Z  2026-11-26 21:57:42.037 UTC [155] STATEMENT:  SELECT jsonb_path_query_array('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true)::text
+2026-11-26T21:57:45.0876595Z  2026-11-26 21:57:42.040 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0876964Z  2026-11-26 21:57:42.040 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0877414Z  2026-11-26 21:57:42.040 UTC [155] STATEMENT:  SELECT value::text FROM jsonb_path_query('"2023-08-15 12:34:56"'::jsonb, '$.timestamp_tz().string()', '{}'::jsonb, true) AS q(value)
+2026-11-26T21:57:45.0877937Z  2026-11-26 21:57:42.044 UTC [155] ERROR:  cannot convert value from timestamp to timestamptz without time zone usage
+2026-11-26T21:57:45.0878307Z  2026-11-26 21:57:42.044 UTC [155] HINT:  Use *_tz() function for time zone support.
+2026-11-26T21:57:45.0878811Z  2026-11-26 21:57:42.044 UTC [155] STATEMENT:  SELECT jsonb_path_match('{"local":"2023-08-15 12:34:56","zoned":"2023-08-15 16:34:56+00"}'::jsonb, '$.local.timestamp() == $.zoned.timestamp_tz()', '{}'::jsonb, true)::text
+2026-11-26T21:57:45.0879299Z  2026-11-26 21:57:42.282 UTC [156] ERROR:  division by zero
+2026-11-26T21:57:45.0879562Z  2026-11-26 21:57:42.282 UTC [156] STATEMENT:  FETCH 10 FROM dead
+2026-11-26T21:57:45.0879843Z  2026-11-26 21:57:42.284 UTC [156] ERROR:  portal "dead" cannot be run
+2026-11-26T21:57:45.0880114Z  2026-11-26 21:57:42.284 UTC [156] STATEMENT:  FETCH 10 FROM dead
+2026-11-26T21:57:45.0880353Z  
+2026-11-26T21:57:45.0880553Z  The database cluster will be initialized with locale "en_US.utf8".
+2026-11-26T21:57:45.0880882Z  The default database encoding has accordingly been set to "UTF8".
+2026-11-26T21:57:45.0881177Z  The default text search configuration will be set to "english".
+2026-11-26T21:57:45.0881407Z  
+2026-11-26T21:57:45.0881561Z  Data page checksums are enabled.
+2026-11-26T21:57:45.0881735Z  
+2026-11-26T21:57:45.0881957Z  fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+2026-11-26T21:57:45.0882225Z  creating subdirectories ... ok
+2026-11-26T21:57:45.0882449Z  selecting dynamic shared memory implementation ... posix
+2026-11-26T21:57:45.0882689Z  selecting default "max_connections" ... 100
+2026-11-26T21:57:45.0882906Z  selecting default "shared_buffers" ... 128MB
+2026-11-26T21:57:45.0883124Z  selecting default time zone ... Etc/UTC
+2026-11-26T21:57:45.0883328Z  creating configuration files ... ok
+2026-11-26T21:57:45.0883522Z  running bootstrap script ... ok
+2026-11-26T21:57:45.0883732Z  performing post-bootstrap initialization ... ok
+2026-11-26T21:57:45.0883998Z  syncing data to disk ... ok
+2026-11-26T21:57:45.0884186Z  
+2026-11-26T21:57:45.0884323Z  
+2026-11-26T21:57:45.0884498Z  Success. You can now start the database server using:
+2026-11-26T21:57:45.0884704Z  
+2026-11-26T21:57:45.0884901Z      pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+2026-11-26T21:57:45.0885118Z  
+2026-11-26T21:57:45.0885509Z  waiting for server to start....2026-11-26 21:57:00.741 UTC [53] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-26T21:57:45.0886048Z  2026-11-26 21:57:00.741 UTC [53] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-26T21:57:45.0886420Z  2026-11-26 21:57:00.743 UTC [59] LOG:  database system was shut down at 2026-11-26 21:57:00 UTC
+2026-11-26T21:57:45.0886747Z  2026-11-26 21:57:00.744 UTC [53] LOG:  database system is ready to accept connections
+2026-11-26T21:57:45.0886998Z   done
+2026-11-26T21:57:45.0887144Z  server started
+2026-11-26T21:57:45.0887307Z  
+2026-11-26T21:57:45.0887533Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-26T21:57:45.0887794Z  
+2026-11-26T21:57:45.0887974Z  2026-11-26 21:57:00.855 UTC [53] LOG:  received fast shutdown request
+2026-11-26T21:57:45.0888303Z  waiting for server to shut down....2026-11-26 21:57:00.855 UTC [53] LOG:  aborting any active transactions
+2026-11-26T21:57:45.0888760Z  2026-11-26 21:57:00.856 UTC [53] LOG:  background worker "logical replication launcher" (PID 62) exited with exit code 1
+2026-11-26T21:57:45.0889103Z  2026-11-26 21:57:00.856 UTC [57] LOG:  shutting down
+2026-11-26T21:57:45.0889362Z  2026-11-26 21:57:00.856 UTC [57] LOG:  checkpoint starting: shutdown immediate
+2026-11-26T21:57:45.0890026Z  2026-11-26 21:57:00.857 UTC [57] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.001 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/175F8E0, redo lsn=0/175F8E0
+2026-11-26T21:57:45.0890705Z  2026-11-26 21:57:00.861 UTC [53] LOG:  database system is shut down
+2026-11-26T21:57:45.0890931Z   done
+2026-11-26T21:57:45.0891077Z  server stopped
+2026-11-26T21:57:45.0891229Z  
+2026-11-26T21:57:45.0891412Z  PostgreSQL init process complete; ready for start up.
+2026-11-26T21:57:45.0891621Z  
+2026-11-26T21:57:45.0895900Z Stop and remove container: 56b1b95f56b046489b7214498f42fa7e_postgres184_f9007f
+2026-11-26T21:57:45.0900190Z ##[command]/usr/bin/docker rm --force ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:45.4617522Z ac2bd44dee0e7cbecd05e999412ffc3b1e1df07b392d9a41efe33aabdc07a75b
+2026-11-26T21:57:45.4634387Z Remove container network: github_network_5d54dbba636f44d68c2ed60b35dc302a
+2026-11-26T21:57:45.4638147Z ##[command]/usr/bin/docker network rm github_network_5d54dbba636f44d68c2ed60b35dc302a
+2026-11-26T21:57:45.6960888Z github_network_5d54dbba636f44d68c2ed60b35dc302a
+2026-11-26T21:57:45.7017349Z Cleaning up orphan processes

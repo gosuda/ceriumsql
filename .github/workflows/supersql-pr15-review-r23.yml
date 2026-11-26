@@ -1,4 +1,4 @@
-name: Private PR15 review baseline
+name: Private PR15 exact candidate gates
 on:
   push:
     branches: [ci/supersql-pr15-review-20261126-r23]
@@ -9,16 +9,16 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: supersql-pr15-review-baseline-${{ github.run_id }}
+  group: supersql-pr15-review-${{ github.run_id }}
   cancel-in-progress: false
 defaults:
   run:
     shell: bash
     working-directory: source
 jobs:
-  baseline:
+  required:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 45
+    timeout-minutes: 95
     services:
       postgres:
         image: postgres:18.4
@@ -31,6 +31,8 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
+    env:
+      SUPERSQL_PG184_DSN: postgres://postgres:pw@localhost:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -42,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 969c5fed22572686e4d838ae341d237b5783140f
+          ref: 72a499714dbf9c9ca08f1f715e7f03bbcd8073ad
           fetch-depth: 0
           path: source
           persist-credentials: false
@@ -50,14 +52,52 @@ jobs:
         with:
           go-version-file: source/go.mod
           cache: false
-      - name: Freeze native review witnesses on unchanged source
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: 0.13.9
+          python-version: "3.15"
+          enable-cache: false
+      - name: Verify exact source and every preserved baseline
+        id: prepare
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-review-r23/verify.py prepare
+      - name: Native review witnesses and causal controls
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
-        run: python3 ../proof/ci-tools/supersql-pr15-review-r23/baseline.py
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-review-r23/verify.py proof
+      - name: Retained cursor and COPY causal controls
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-pr15-review-r23/prior_controls.py proof
+      - name: Install required workflow validator
+        id: validator
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          command -v shellcheck
+          mkdir -p "$RUNNER_TEMP/required-gate-bin"
+          export GOENV=off GOCACHEPROG=''
+          cache_program=$(go env GOCACHEPROG)
+          test -z "$cache_program"
+          GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
+      - name: Run every prescribed gate and actual bounded CI command
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.validator.outcome == 'success' }}
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-review-r23/required.py "$PWD" "$RUNNER_TEMP/supersql-pr15-review-r23-required"
+      - name: Confirm unchanged exact source after all controls
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: |
+          test "$(git rev-parse HEAD)" = 72a499714dbf9c9ca08f1f715e7f03bbcd8073ad
+          test "$(git rev-parse HEAD^{tree})" = 8412df9bad7adf02d22c215a73b2f9660a885431
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-pr15-review-baseline-${{ github.sha }}
-          path: ${{ runner.temp }}/supersql-pr15-review-r23-baseline
+          name: private-pr15-review-gates-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/supersql-pr15-review-r23-proof
+            ${{ runner.temp }}/supersql-pr15-review-r23-retained-controls
+            ${{ runner.temp }}/supersql-pr15-review-r23-required
           if-no-files-found: error
           retention-days: 14

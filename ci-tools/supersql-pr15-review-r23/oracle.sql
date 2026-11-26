@@ -30,3 +30,14 @@ RELEASE SAVEPOINT second;
 FETCH 10 FROM native_live;
 \echo HEALTHY_CURSOR :SQLSTATE
 ROLLBACK;
+
+SELECT 'LEXICAL_STRING', '\gset
+continued';
+DO $body$ BEGIN
+RAISE NOTICE '\gset';
+END $body$;
+\echo DOLLAR_CONTROL :SQLSTATE
+SELECT 'LEXICAL_COMMENT', /* \gset
+still a comment */ 1;
+SELECT 'LEXICAL_LINE', 1 -- \gset
++ 2;
