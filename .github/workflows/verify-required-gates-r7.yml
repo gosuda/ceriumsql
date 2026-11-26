@@ -1,0 +1,54 @@
+name: Private required-gate proof
+
+on:
+  push:
+    branches: [ci/verify-required-gates-20261126-r7]
+    paths:
+      - .github/workflows/verify-required-gates-r7.yml
+      - ci-tools/verify-required-gates-r7.py
+
+permissions:
+  contents: read
+
+jobs:
+  required-gates:
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: source
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: proof
+          sparse-checkout: ci-tools
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b541282844743cba3a0c09ea4b99bf44847d9ea7
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - name: Install workflow validators
+        run: |
+          set -euo pipefail
+          command -v shellcheck
+          mkdir -p "$RUNNER_TEMP/required-gate-bin"
+          env GOENV=off GOCACHEPROG= GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
+      - name: Verify all prescribed gates and CI scheduling
+        run: |
+          set -euo pipefail
+          uv run --no-project --with PyYAML==6.0.3 python ../proof/ci-tools/verify-required-gates-r7.py "$PWD" "$RUNNER_TEMP/supersql-required-gates"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-required-gates-r7
+          path: ${{ runner.temp }}/supersql-required-gates
+          if-no-files-found: error
+          retention-days: 7
