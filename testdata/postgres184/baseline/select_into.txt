@@ -1,7 +1,7 @@
-5 failed
-10 dependent
-12 dependent
-17 dependent
+5 pass
+10 pass
+12 pass
+17 pass
 22 pass
 23 pass
 24 unsupported
@@ -42,11 +42,11 @@
 83 pass
 84 pass
 90 pass
-95 dependent
+95 failed
 97 dependent
-101 dependent
+101 pass
 107 dependent
-108 dependent
+108 pass
 113 expected_error
 114 unsupported
 115 expected_error
