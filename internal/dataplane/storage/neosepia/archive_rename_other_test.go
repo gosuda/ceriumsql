@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestArchiveFailsClosedWithoutNoReplace(t *testing.T) {
+func TestArchiveCheckedRenamePublishesWithoutNoReplace(t *testing.T) {
 	for _, occupied := range []bool{false, true} {
 		directory := t.TempDir()
 		root, err := os.OpenRoot(directory)
@@ -34,19 +34,27 @@ func TestArchiveFailsClosedWithoutNoReplace(t *testing.T) {
 		archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
 		err = publishArchivedFile(root, pending, final)
 		archiveLink = previous
-		if !errors.Is(err, errors.ErrUnsupported) {
-			t.Fatalf("unsupported publication = %v, want unsupported error", err)
-		}
-		got, err := os.ReadFile(filepath.Join(directory, final))
+		got, readErr := os.ReadFile(filepath.Join(directory, final))
 		if occupied {
-			if err != nil || string(got) != "original" {
-				t.Fatalf("existing publication changed: %q, %v", got, err)
+			if !errors.Is(err, os.ErrExist) {
+				t.Fatalf("occupied checked publication = %v, want already exists", err)
 			}
-		} else if !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("unsupported publication created a final file: %v", err)
+			if readErr != nil || string(got) != "original" {
+				t.Fatalf("existing publication changed: %q, %v", got, readErr)
+			}
+			if got, err := os.ReadFile(filepath.Join(directory, pending)); err != nil || string(got) != "pending" {
+				t.Fatalf("refused publication changed pending bytes: %q, %v", got, err)
+			}
+			continue
 		}
-		if got, err := os.ReadFile(filepath.Join(directory, pending)); err != nil || string(got) != "pending" {
-			t.Fatalf("unsupported publication changed pending bytes: %q, %v", got, err)
+		if err != nil {
+			t.Fatalf("absent checked publication = %v, want success", err)
+		}
+		if readErr != nil || string(got) != "pending" {
+			t.Fatalf("absent publication wrote %q, %v, want pending bytes", got, readErr)
+		}
+		if _, err := os.Stat(filepath.Join(directory, pending)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("successful publication left the pending file: %v", err)
 		}
 	}
 }

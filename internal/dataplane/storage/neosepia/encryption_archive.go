@@ -1217,7 +1217,15 @@ func publishArchivedFile(archiveRoot *os.Root, pending, final string) error {
 	if linkErr == nil || errors.Is(linkErr, os.ErrExist) {
 		return linkErr
 	}
-	if err := renameArchivedFileNoReplace(archiveRoot, pending, final); err != nil {
+	if err := renameArchivedFileNoReplace(archiveRoot, pending, final); err == nil || errors.Is(err, os.ErrExist) {
+		return err
+	} else if !errors.Is(err, errors.ErrUnsupported) {
+		return errors.Join(linkErr, err)
+	}
+	// No atomic no-replace operation: fall back to an absence check plus an
+	// ordinary rename. A competitor can still win between the check and the
+	// rename, so hardlinks and the no-replace rename stay preferred.
+	if err := renameArchivedFileChecked(archiveRoot, pending, final); err != nil {
 		return errors.Join(linkErr, err)
 	}
 	return nil
