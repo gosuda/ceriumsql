@@ -28,7 +28,7 @@
 41 pass
 42 pass
 43 pass
-44 failed
+44 expected_error
 46 pass
 47 pass
 48 pass

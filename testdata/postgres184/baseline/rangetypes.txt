@@ -90,7 +90,7 @@
 118 pass
 120 pass
 121 pass
-122 failed
+122 expected_error
 124 pass
 125 pass
 126 pass
@@ -323,7 +323,7 @@
 455 pass
 456 pass
 457 client
-458 failed
+458 expected_error
 459 pass
 465 pass
 466 client
@@ -346,7 +346,7 @@
 509 dependent
 511 dependent
 515 dependent
-516 dependent
+516 expected_error
 518 failed
 521 dependent
 523 dependent
@@ -360,7 +360,7 @@
 543 pass
 549 dependent
 551 dependent
-552 dependent
+552 expected_error
 554 dependent
 555 dependent
 561 pass

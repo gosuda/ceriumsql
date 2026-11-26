@@ -13,8 +13,8 @@
 16 pass
 17 pass
 18 pass
-20 failed
+20 expected_error
 22 pass
 23 pass
 25 pass
-38 failed
+38 expected_error

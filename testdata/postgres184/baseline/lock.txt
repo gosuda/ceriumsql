@@ -74,7 +74,7 @@
 112 pass
 113 pass
 115 pass
-116 unexpected_success
+116 expected_error
 117 pass
 118 pass
 119 pass
