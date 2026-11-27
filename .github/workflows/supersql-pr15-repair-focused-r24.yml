@@ -15,7 +15,7 @@ concurrency:
 jobs:
   observe:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 45
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18.4
@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: abfd6342456393861d0c0d52c7cbf3c8de876360
+          ref: d844330876390b0278bf334a53a1f49b7529ca6a
           path: candidate
           fetch-depth: 0
           persist-credentials: false
@@ -59,9 +59,10 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Prepare combined exact source and verify narrow gset boundary
+      - name: Observe frozen native stats context and exact aggregate rejection
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+          PGPASSWORD: pw
         run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-repair-focused-r24/verify.py
       - name: Confirm both original source trees are clean
         if: always()
@@ -69,8 +70,8 @@ jobs:
         run: |
           test "$(git -C baseline rev-parse HEAD)" = 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
           test "$(git -C baseline rev-parse HEAD^{tree})" = 7f46e4576b3a818405d94de5a8f3dd637b10317a
-          test "$(git -C candidate rev-parse HEAD)" = abfd6342456393861d0c0d52c7cbf3c8de876360
-          test "$(git -C candidate rev-parse HEAD^{tree})" = 77c1541e5ea40f2b174c11f9ed7d0495c312c135
+          test "$(git -C candidate rev-parse HEAD)" = d844330876390b0278bf334a53a1f49b7529ca6a
+          test "$(git -C candidate rev-parse HEAD^{tree})" = 572458ca29e57949935a47228b878ad6d8b9075a
           git -C baseline diff --exit-code
           git -C candidate diff --exit-code
           test -z "$(git -C baseline status --porcelain)"

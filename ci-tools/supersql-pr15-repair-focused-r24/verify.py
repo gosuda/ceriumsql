@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import difflib
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
+import signal
 import subprocess
 import time
 from typing import cast
@@ -13,7 +12,7 @@ from typing import cast
 
 def mapping(value: object) -> dict[str, object]:
     if not isinstance(value, dict) or not all(isinstance(key, str) for key in value):
-        raise TypeError("expected string-key mapping")
+        raise TypeError("expected mapping")
     return cast(dict[str, object], value)
 
 
@@ -40,120 +39,115 @@ def write_json(path: Path, value: object) -> None:
 workspace = Path.cwd()
 proof_root = workspace / "proof"
 proof = proof_root / "ci-tools/supersql-pr15-repair-focused-r24"
-fixtures = proof_root / "ci-tools/supersql-pr15-review-r23-extra"
+manifest = mapping(json.loads((proof / "manifest.json").read_text(encoding="utf-8")))
 output = Path(os.environ["RUNNER_TEMP"]) / "supersql-pr15-repair-focused-r24"
 output.mkdir(exist_ok=False)
-manifest = mapping(json.loads((proof / "manifest.json").read_text(encoding="utf-8")))
 environment: dict[str, str] = dict(os.environ)
 environment.update(GOENV="off", GOCACHEPROG="", GOTOOLCHAIN="local", GOMAXPROCS="4", GOFLAGS="-p=4")
 results: list[dict[str, object]] = []
 failures: list[str] = []
-observations: dict[str, object] = {}
-prepared: dict[str, object] = {}
-
-
-def run(name: str, command: list[str], cwd: Path, updates: dict[str, str] | None = None, expected: int = 0, required: tuple[str, ...] = (), stdin: str | None = None, seconds: int = 900) -> subprocess.CompletedProcess[str]:
-    print("COMMAND " + name + " " + json.dumps(command), flush=True)
-    started = time.monotonic()
-    try:
-        result = subprocess.run(command, cwd=cwd, env=environment | (updates or {}), input=stdin, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", check=False, timeout=seconds)
-    except subprocess.TimeoutExpired as error:
-        captured = error.stdout or b""
-        text = captured.decode("utf-8", errors="replace") if isinstance(captured, bytes) else captured
-        result = subprocess.CompletedProcess(command, 124, text + "\nFOCUSED TIMEOUT\n")
-    accepted = result.returncode == expected and all(marker in result.stdout for marker in required)
-    entry: dict[str, object] = {"name": name, "command": command, "raw_exit": result.returncode, "expected_exit": expected, "accepted": accepted, "seconds": time.monotonic() - started, "log_sha256": sha(result.stdout.encode())}
-    (output / (name + ".log")).write_text(result.stdout, encoding="utf-8")
-    results.append(entry)
-    if not accepted:
-        failures.append(name)
-    write_json(output / "partial-results.json", {"results": results, "failures": failures})
-    print(result.stdout, end="", flush=True)
-    print("FOCUSED_RESULT " + json.dumps(entry, sort_keys=True), flush=True)
-    return result
+records: dict[str, list[dict[str, object]]] = {}
 
 
 def git(source: Path, *arguments: str) -> str:
-    return subprocess.check_output(["git", *arguments], cwd=source, text=True, env=environment).strip()
+    return subprocess.check_output(["git", *arguments], cwd=source, env=environment, text=True).strip()
 
 
-def identity(source: Path, spec: dict[str, object]) -> dict[str, str]:
+def identity(spec: dict[str, object]) -> dict[str, object]:
+    source = workspace / string(spec["path"])
     actual = {"head": git(source, "rev-parse", "HEAD"), "tree": git(source, "rev-parse", "HEAD^{tree}")}
-    assert actual == {"head": string(spec["head"]), "tree": string(spec["tree"])}, actual
+    assert actual == {"head": spec["head"], "tree": spec["tree"]}, actual
     assert git(source, "status", "--porcelain") == ""
-    hashes = {path.relative_to(source).as_posix(): sha(path.read_bytes()) for path in (source / "testdata/postgres184/baseline").glob("*.txt")}
-    assert hashes == mapping(manifest["baseline_sha256"]) and len(hashes) == 231
-    return actual
+    baseline = {path.relative_to(source).as_posix(): sha(path.read_bytes()) for path in (source / "testdata/postgres184/baseline").glob("*.txt")}
+    assert len(baseline) == 231 and baseline == mapping(manifest["baseline_sha256"])
+    return {"label": spec["name"], **actual, "baseline_count": len(baseline)}
 
 
-def parse_records(text: str, marker: str) -> list[dict[str, object]]:
-    return [mapping(json.loads(line.split(marker, 1)[1])) for line in text.splitlines() if marker in line]
-
-
-def test(source: Path, name: str, pattern: str, expected: int = 0, updates: dict[str, str] | None = None, required: tuple[str, ...] = ()) -> subprocess.CompletedProcess[str]:
-    return run(name, ["go", "test", "-count=1", "-timeout=12m", "-run", pattern, "-v", "."], source, updates, expected, required, seconds=780)
+def run(name: str, command: list[str], source: Path, updates: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
+    print("COMMAND " + name + " " + json.dumps(command), flush=True)
+    started = time.monotonic()
+    process: subprocess.Popen[bytes] = subprocess.Popen(command, cwd=source, env=environment | (updates or {}), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    timeout = False
+    try:
+        captured, _ = process.communicate(timeout=600)
+    except subprocess.TimeoutExpired:
+        timeout = True
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        captured, _ = process.communicate()
+    code = 124 if timeout else process.returncode
+    result = subprocess.CompletedProcess(command, code, captured)
+    record: dict[str, object] = {"name": name, "command": command, "raw_exit": code, "seconds": time.monotonic() - started, "log_sha256": sha(captured), "timed_out": timeout}
+    results.append(record)
+    if code != 0:
+        failures.append(name)
+    (output / (name + ".log")).write_bytes(captured)
+    write_json(output / "partial-results.json", {"results": results, "failures": failures})
+    print(captured.decode("utf-8", errors="replace"), end="", flush=True)
+    print("CONTEXT_COMMAND_RESULT " + json.dumps(record, sort_keys=True), flush=True)
+    return result
 
 
 for path, expected in mapping(manifest["proof_sha256"]).items():
     assert sha((proof_root / path).read_bytes()) == string(expected), path
-specs = {string(mapping(value)["name"]): mapping(value) for value in sequence(manifest["sources"])}
-for label, spec in specs.items():
-    print("SOURCE_IDENTITY " + json.dumps({"source": label, **identity(workspace / label, spec)}), flush=True)
-    assert run(label + "-go-cache-program", ["go", "env", "GOCACHEPROG"], workspace / label).stdout.strip() == ""
-baseline = workspace / "baseline"
-candidate = workspace / "candidate"
-overlaid: list[Path] = []
-try:
-    assert run("format-narrow-splitter", ["gofmt", "-w", "regression_test.go", "regression_psql_boundary_test.go"], candidate).returncode == 0
-    assert run("generate-catalogs", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"], candidate, {"CGO_ENABLED": "0"}).returncode == 0
-    assert run("generate-docs", ["go", "run", "./internal/tools/docgen"], candidate, {"CGO_ENABLED": "0"}).returncode == 0
-    changed = git(candidate, "diff", "--name-only").splitlines()
-    assert set(changed) <= {"regression_test.go", "regression_psql_boundary_test.go", "docs/reference/sqlstates.md", "docs/reference/sql-compatibility.md"}, changed
-    if changed:
-        git(candidate, "add", "--", *changed)
-    tree = git(candidate, "write-tree")
-    source_paths = sorted(set(mapping(manifest["candidate_sha256"])) | set(changed))
-    elements = [{"path": path, "content": (candidate / path).read_text(), "sha256": sha((candidate / path).read_bytes())} for path in source_paths]
-    prepared = {"input_head": specs["candidate"]["head"], "input_tree": specs["candidate"]["tree"], "prepared_tree": tree, "elements": elements, "generated_or_formatted_paths": changed}
-    write_json(output / "prepared-source.json", prepared)
-    print("PREPARED_SOURCE " + json.dumps(prepared, sort_keys=True), flush=True)
-    run("generated-doc-check", ["go", "run", "./internal/tools/docgen", "-check"], candidate, {"CGO_ENABLED": "0"})
-    container = os.environ["PG_ORACLE_CONTAINER"]
-    version = run("native-version", ["docker", "exec", container, "psql", "-X", "-A", "-t", "-U", "postgres", "-c", "SHOW server_version_num"], workspace)
-    assert version.stdout.strip() == "180004"
-    native = run("native-print-buffer", ["docker", "exec", "-i", container, "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"], workspace,
-                 stdin=(proof / "psql-print-buffer.sql").read_text(), required=("\nBUFFER_STATE 00000\n", "\nBUFFER_ROWS 3\n", "\nAFTER_STATE 00000\n"))
-    assert sha(native.stdout.encode()) == manifest["frozen_buffer_output_sha256"]
-    updates = {"PR15_BUFFER_INPUT": str(proof / "psql-print-buffer.sql"), "PR15_BUFFER_OUTPUT": str(output / "native-print-buffer.log")}
-    for label, source in (("baseline", baseline), ("candidate", candidate)):
-        target = source / "pr15_psql_buffer_observation_test.go"
-        assert not target.exists()
-        target.write_bytes((proof / "print_buffer_test.go.txt").read_bytes())
-        overlaid.append(target)
-        test(source, label + "-print-buffer", "^TestPR15PsqlPrintBufferObservation$", updates=updates, required=("PSQL_BUFFER_OBSERVATION client_buffers=1 sql_units=1",))
-    for relative in ("regression_psql_boundary_test.go", "testdata/postgres184/review/psql-print-buffer.sql"):
-        target = baseline / relative
-        assert not target.exists()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((candidate / relative).read_bytes())
-        overlaid.append(target)
-    test(baseline, "old-gset-red", "^TestRegressionPsqlCommandKeepsFollowingTransaction$", expected=1, required=("FAIL: TestRegressionPsqlCommandKeepsFollowingTransaction",))
-    test(baseline, "old-non-gset-controls", "^TestRegressionPsql(PrintBufferStaysClient|CommandIgnoresSQLLexicalContents)$")
-    test(candidate, "candidate-focused-regressions", "^Test(Aggregate|Regression|JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|DropRoleRetainsObjectGrants|CursorEvaluatesRowErrors)")
-    for path in overlaid:
-        path.unlink(missing_ok=True)
-    assert git(candidate, "diff", "--name-only") == ""
-    assert git(candidate, "write-tree") == tree
-    print("PREPARED_SOURCE_UNCHANGED " + tree, flush=True)
-finally:
-    for path in overlaid:
-        path.unlink(missing_ok=True)
-    for label, spec in specs.items():
-        source = workspace / label
-        git(source, "restore", "--source=HEAD", "--staged", "--worktree", "--", ".")
-        print("SOURCE_RESTORED " + json.dumps({"source": label, **identity(source, spec)}), flush=True)
-    report = {"manifest": manifest, "results": results, "failures": failures, "prepared_tree": prepared.get("prepared_tree"),
-              "status": "combined source preparation and focused gset/native-buffer checks; full mandatory source gates and corpus attribution pending"}
-    write_json(output / "results.json", report)
-    print("COMBINED_PREPARATION_COMPLETE " + json.dumps(report, sort_keys=True), flush=True)
+sources = [mapping(value) for value in sequence(manifest["sources"])]
+for spec in sources:
+    print("SOURCE_IDENTITY " + json.dumps(identity(spec), sort_keys=True), flush=True)
+    source = workspace / string(spec["path"])
+    label = string(spec["name"])
+    test_path = source / "pr15_stats_context_observation_test.go"
+    assert not test_path.exists()
+    try:
+        assert run(label + "-cache", ["go", "env", "GOCACHEPROG"], source).stdout.strip() == b""
+        run(label + "-database", ["docker", "exec", os.environ["PG_ORACLE_CONTAINER"], "createdb", "-U", "postgres", "context_" + label], source)
+        test_path.write_bytes((proof / "stats_context_test.go.txt").read_bytes())
+        dsn = "host=localhost port=5432 user=postgres dbname=context_" + label + " password=" + os.environ["PGPASSWORD"] + " sslmode=disable default_query_exec_mode=simple_protocol"
+        result = run(label + "-context", ["go", "test", "-count=1", "-timeout=5m", "-run", "^TestPR15StatsContextObservation$", "-v", "."], source, {"SUPERSQL_PG184_DSN": dsn})
+        found: list[dict[str, object]] = []
+        for line in result.stdout.decode("utf-8", errors="replace").splitlines():
+            marker = "STATS_CONTEXT_RECORD "
+            if marker in line:
+                found.append(mapping(json.loads(line.split(marker, 1)[1])))
+        records[label] = found
+        if len(found) != 15:
+            failures.append(label + " incomplete records")
+    finally:
+        test_path.unlink(missing_ok=True)
+        print("SOURCE_RESTORED " + json.dumps(identity(spec), sort_keys=True), flush=True)
+
+
+def indexed(label: str) -> dict[str, dict[str, object]]:
+    return {string(record["case"]) + "/" + str(record["index"]): record for record in records[label]}
+
+
+old, candidate = indexed("maintained"), indexed("candidate")
+same_context: list[str] = []
+different_context: list[str] = []
+for key in sorted(set(old) & set(candidate)):
+    if key.startswith("ordered-direct"):
+        continue
+    before, after = mapping(old[key]["embedded"]), mapping(candidate[key]["embedded"])
+    if (before["state"], before["rows"]) == (after["state"], after["rows"]):
+        same_context.append(key)
+    else:
+        different_context.append(key)
+if different_context:
+    failures.append("source-dependent minimal context behavior")
+classification: dict[str, object] = {"same_context": same_context, "different_context": different_context}
+if len(old) == 15 and len(candidate) == 15:
+    temp_states = {label: mapping(indexed(label)["temp-drop-ctas/3"]["embedded"])["state"] for label in ("maintained", "candidate")}
+    transaction_states = {label: [mapping(indexed(label)["stats-transaction/" + str(index)]["embedded"])["state"] for index in (2, 3, 4, 6)] for label in ("maintained", "candidate")}
+    aggregate_states = {label: mapping(indexed(label)["ordered-direct-corpus-1033/0"]["embedded"])["state"] for label in ("maintained", "candidate")}
+    classification.update(temp_ctas_states=temp_states, transaction_states=transaction_states, aggregate_states=aggregate_states)
+    if temp_states != {"maintained": "42704", "candidate": "42704"}:
+        failures.append("minimal temp CTAS hypothesis not established")
+    if any(value != ["0A000", "25P02", "25P02", ""] for value in transaction_states.values()):
+        failures.append("minimal transaction context hypothesis not established")
+    if aggregate_states != {"maintained": "", "candidate": "42803"}:
+        failures.append("exact aggregate corpus state correction not established")
+report = {"manifest": manifest, "results": results, "records": records, "classification": classification, "failures": failures, "scope": "native15-step context observation on maintained and candidate; no production or baseline edits"}
+write_json(output / "observation.json", report)
+print("STATS_CONTEXT_OBSERVATION_RESULT " + json.dumps(report, sort_keys=True), flush=True)
 raise SystemExit(bool(failures))

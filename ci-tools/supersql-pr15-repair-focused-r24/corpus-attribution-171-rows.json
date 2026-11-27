@@ -1,0 +1,5752 @@
+{
+  "schema": 1,
+  "privacy": "PRIVATE gosuda/supersql-alpha only",
+  "status": "attribution before baseline publication",
+  "native_reference_separate": true,
+  "source_lanes": {
+    "maintained": {
+      "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+      "job": 140250319409,
+      "artifact": 15163969088,
+      "artifact_sha256": "1dca3c5b2d9ba59919368e7c9a229326a4e83f407ef74ce9704f0e909e53057b"
+    },
+    "candidate": {
+      "head": "d844330876390b0278bf334a53a1f49b7529ca6a",
+      "tree": "572458ca29e57949935a47228b878ad6d8b9075a",
+      "job": 140250319754,
+      "artifact": 15164605525,
+      "artifact_sha256": "52856072f64c088ebb2dfac646b922500fa218eb2360c1cf2b68d9eb410c2715"
+    }
+  },
+  "run": 45920649416,
+  "producer": "2c0febf6ca2a87951141272f1aebee2cfb0df2ce",
+  "count": 171,
+  "categories": {
+    "new gset-delimited unit": 88,
+    "ordered-set semantic owner rejection": 1,
+    "native echo identity classification": 17,
+    "role grant lifecycle correction": 12,
+    "native-verified JSONPath value correction": 13,
+    "restored stats statement or transaction context": 40
+  },
+  "rows": [
+    {
+      "file": "advisory_lock",
+      "key": "7#1",
+      "line": 7,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "advisory_lock",
+        "line": 7,
+        "sha256": "a8402858d4f1e1d27afee976520485ebb4b96a5387355b823f0d0b8079729032",
+        "sql": "BEGIN"
+      }
+    },
+    {
+      "file": "aggregates",
+      "key": "1033#1",
+      "line": 1033,
+      "ordinal": 1,
+      "saved": "unexpected_success",
+      "old": "unexpected_success",
+      "candidate": "expected_error",
+      "category": "ordered-set semantic owner rejection",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "collate.icu.utf8",
+      "key": "429#1",
+      "line": 429,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "collate.icu.utf8",
+        "line": 429,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      }
+    },
+    {
+      "file": "collate.linux.utf8",
+      "key": "415#1",
+      "line": 415,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "collate.linux.utf8",
+        "line": 415,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      }
+    },
+    {
+      "file": "collate.windows.win1252",
+      "key": "366#1",
+      "line": 366,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "collate.windows.win1252",
+        "line": 366,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      }
+    },
+    {
+      "file": "create_index",
+      "key": "1414#1",
+      "line": 1414,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "create_index",
+        "line": 1414,
+        "sha256": "af7ee4cc252c70974a7193084800252e40ca66006aebd614606669ba266af554",
+        "sql": "REINDEX SCHEMA CONCURRENTLY :temp_schema_name"
+      }
+    },
+    {
+      "file": "create_procedure",
+      "key": "87#1",
+      "line": 87,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "unexpected_success",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_procedure",
+        "line": 87,
+        "sha256": "8b594a1454ad91614cd1f7acbf8b4fabd790c51f4c66579a736c05e9dfd0b5df",
+        "sql": "CREATE PROCEDURE ptest4b(INOUT b int, INOUT a int)\nLANGUAGE SQL\nAS $$\nCALL ptest4a(a, b);  -- error, not supported\n$$"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "create_procedure",
+        "kind": 0,
+        "line": 87,
+        "message": "",
+        "outcome": "unexpected_success",
+        "sql": "CREATE PROCEDURE ptest4b(INOUT b int, INOUT a int)\nLANGUAGE SQL\nAS $$\nCALL ptest4a(a, b);  -- error, not supported\n$$",
+        "state": ""
+      }
+    },
+    {
+      "file": "create_procedure",
+      "key": "289#1",
+      "line": 289,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "failed",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "create_procedure",
+        "kind": 0,
+        "line": 289,
+        "message": "role \"regress_cp_user1\" cannot be dropped because some objects depend on it",
+        "outcome": "failed",
+        "sql": "DROP USER regress_cp_user1",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "create_table",
+      "key": "282#1",
+      "line": 282,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_table",
+        "line": 282,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      }
+    },
+    {
+      "file": "create_table",
+      "key": "298#1",
+      "line": 298,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_table",
+        "line": 298,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      }
+    },
+    {
+      "file": "create_table_like",
+      "key": "22#1",
+      "line": 22,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 22,
+        "sha256": "1f9b0023217bfa0aaca10c96d7d7356ebf4f56ad9d0e94c1cf48df0bf33006d4",
+        "sql": "/* Has ee entry */\n\nCREATE TABLE inhf (LIKE inhx, LIKE inhx)"
+      }
+    },
+    {
+      "file": "create_table_like",
+      "key": "36#1",
+      "line": 36,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "unexpected_success",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 36,
+        "sha256": "b1f2bbeef3f85c1befbb7e98f8ffe6ba5f1b4538c9bf02a203513fddeb46d21c",
+        "sql": "/* Succeeds -- Unique constraints not copied */\nINSERT INTO inhg VALUES ('x', 'foo',  'y')"
+      }
+    },
+    {
+      "file": "create_table_like",
+      "key": "114#1",
+      "line": 114,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 114,
+        "sha256": "1409bdd682a10fc88a124f3cec15d9d50526920bd9fc85c00098a7203febc845",
+        "sql": "/* Multiple primary keys creation should fail */\nCREATE TABLE inhg (x text, LIKE inhx INCLUDING INDEXES, PRIMARY KEY(x))"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "16#1",
+      "line": 16,
+      "ordinal": 1,
+      "saved": "unexpected_success",
+      "old": "unexpected_success",
+      "candidate": "expected_error",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 16,
+        "message": "role \"regress_dep_user\" cannot be dropped because some objects depend on it",
+        "outcome": "expected_error",
+        "sql": "-- can't drop neither because they have privileges somewhere\nDROP USER regress_dep_user",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "17#1",
+      "line": 17,
+      "ordinal": 1,
+      "saved": "unexpected_success",
+      "old": "unexpected_success",
+      "candidate": "expected_error",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 17,
+        "message": "role \"regress_dep_group\" cannot be dropped because some objects depend on it",
+        "outcome": "expected_error",
+        "sql": "DROP GROUP regress_dep_group",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "20#1",
+      "line": 20,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 20,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- if we revoke the privileges we can drop the group\nREVOKE SELECT ON deptest FROM GROUP regress_dep_group",
+        "state": ""
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "21#1",
+      "line": 21,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 21,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP GROUP regress_dep_group",
+        "state": ""
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "24#1",
+      "line": 24,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 24,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- can't drop the user if we revoke the privileges partially\nREVOKE SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, MAINTAIN ON deptest FROM regress_dep_user",
+        "state": ""
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "28#1",
+      "line": 28,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 28,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- now we are OK to drop him\nREVOKE TRIGGER ON deptest FROM regress_dep_user",
+        "state": ""
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "29#1",
+      "line": 29,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 29,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP USER regress_dep_user",
+        "state": ""
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "109#1",
+      "line": 109,
+      "ordinal": 1,
+      "saved": "unexpected_success",
+      "old": "unexpected_success",
+      "candidate": "expected_error",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 109,
+        "message": "role \"regress_dep_user1\" cannot be dropped because some objects depend on it",
+        "outcome": "expected_error",
+        "sql": "-- doesn't work: grant still exists\nDROP USER regress_dep_user1",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "111#1",
+      "line": 111,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "failed",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 111,
+        "message": "role \"regress_dep_user1\" cannot be dropped because some objects depend on it",
+        "outcome": "failed",
+        "sql": "DROP USER regress_dep_user1",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "113#1",
+      "line": 113,
+      "ordinal": 1,
+      "saved": "unexpected_success",
+      "old": "unexpected_success",
+      "candidate": "expected_error",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 113,
+        "message": "role \"regress_dep_user2\" cannot be dropped because some objects depend on it",
+        "outcome": "expected_error",
+        "sql": "DROP USER regress_dep_user2",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "dependency",
+      "key": "115#1",
+      "line": 115,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "failed",
+      "category": "role grant lifecycle correction",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "dependency",
+        "kind": 0,
+        "line": 115,
+        "message": "role \"regress_dep_user2\" cannot be dropped because some objects depend on it",
+        "outcome": "failed",
+        "sql": "DROP USER regress_dep_user2",
+        "state": "2BP01"
+      }
+    },
+    {
+      "file": "indexing",
+      "key": "986#1",
+      "line": 986,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "indexing",
+        "line": 986,
+        "sha256": "866fb145d55c013fee99049c09e5f22abb5a61df09055031d7e595a54c18a22a",
+        "sql": "create index concurrently test_pg_index_toast_index\n  on test_pg_index_toast_table (test_pg_index_toast_func(a, :'b'))"
+      }
+    },
+    {
+      "file": "interval",
+      "key": "254#1",
+      "line": 254,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "interval",
+        "line": 254,
+        "sha256": "1a50ae7588acd2afc4793aa246ff938dad90d24324d15e358ddcbf00d4dba4d2",
+        "sql": "SELECT interval '123 11'"
+      }
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "606#1",
+      "line": 606,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "742#1",
+      "line": 742,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "765#1",
+      "line": 765,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "991#1",
+      "line": 991,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "994#1",
+      "line": 994,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "997#1",
+      "line": 997,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1045#1",
+      "line": 1045,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1048#1",
+      "line": 1048,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1051#1",
+      "line": 1051,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1066#1",
+      "line": 1066,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1069#1",
+      "line": 1069,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1072#1",
+      "line": 1072,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "jsonb_jsonpath",
+      "key": "1075#1",
+      "line": 1075,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "native-verified JSONPath value correction",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "mvcc",
+      "key": "24#1",
+      "line": 24,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "dependent",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "mvcc",
+        "line": 24,
+        "sha256": "1074c5dc22fb66e208bc278fb79eb94e3f8e2c63d736b13f64c861d42c83e0ae",
+        "sql": "DO $$\nBEGIN\n    -- iterate often enough to see index growth even on larger-than-default page sizes\n    FOR i IN 1..100 LOOP\n        BEGIN\n\t    -- perform index scan over all the inserted keys to get them to be seen as dead\n            IF EXISTS(SELECT * FROM clean_aborted_self WHERE key > 0 AND key < 100) THEN\n\t        RAISE data_corrupted USING MESSAGE = 'these rows should not exist';\n            END IF;\n            INSERT INTO clean_aborted_self SELECT g.i, 'rolling back in a sec' FROM generate_series(1, 100) g(i);\n\t    -- just some error that's not normally thrown\n\t    RAISE reading_sql_data_not_permitted USING MESSAGE = 'round and round again';\n\tEXCEPTION WHEN reading_sql_data_not_permitted THEN END;\n    END LOOP;\nEND;$$"
+      }
+    },
+    {
+      "file": "numerology",
+      "key": "52#1",
+      "line": 52,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "numerology",
+        "line": 52,
+        "sha256": "0597a37e1187091958c65e8890384cf9cd74360d6cd8d933e78c1d7c96a3987a",
+        "sql": "SELECT 0.0e"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "2697#1",
+      "line": 2697,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "unexpected_success",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 2697,
+        "sha256": "d25eb4c78b363c6c58775f51b7977b87bd845f9756c1e8b36d472a290c3b22fe",
+        "sql": "do $$\ndeclare\n  t test_01;\nbegin\n  select 1 into t; -- should fail;\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "3864#1",
+      "line": 3864,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 3864,
+        "sha256": "093d15ee9f08e83bdf4430c3da38f79222cccc14cfab9fb3755efa07f7063bbc",
+        "sql": "-- Check variable scoping -- a var is not available in its own or prior\n-- default expressions, but it is available in later ones.\n\ndo $$\ndeclare x int := x + 1;  -- error\nbegin\n  raise notice 'x = %', x;\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "3871#1",
+      "line": 3871,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 3871,
+        "sha256": "6f5f4288544d5dd04d5696fe369a572c5ac679aede3306d9910b86e1f628db58",
+        "sql": "do $$\ndeclare y int := x + 1;  -- error\n        x int := 42;\nbegin\n  raise notice 'x = %, y = %', x, y;\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "4326#1",
+      "line": 4326,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4326,
+        "sha256": "9223ab495f1257df445590da7e28ea666daaef3f79f866449e2dc5afd7654d41",
+        "sql": "do $$\nbegin\n  assert 1=0;  -- should fail\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "4332#1",
+      "line": 4332,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4332,
+        "sha256": "7c7715d9d351a3ea6522e3f83ac19c2a9a0da6688c82300006fa0aaab2fd9868",
+        "sql": "do $$\nbegin\n  assert NULL;  -- should fail\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "4356#1",
+      "line": 4356,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4356,
+        "sha256": "7740cca312de10120c952ac777c4e8ca631430e4fe3be86135fd46ea2de23feb",
+        "sql": "-- ensure assertions are not trapped by 'others'\ndo $$\nbegin\n  assert 1=0, 'unhandled assertion';\nexception when others then\n  null; -- do nothing\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "4379#1",
+      "line": 4379,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4379,
+        "sha256": "3d54990c6eccf78fb96a0ef43a870363827506406ed64af34c6467bf33dca588",
+        "sql": "do $$\ndeclare v_test plpgsql_domain := 1;\nbegin\n  v_test := 0;  -- fail\nend;\n$$"
+      }
+    },
+    {
+      "file": "plpgsql",
+      "key": "4402#1",
+      "line": 4402,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4402,
+        "sha256": "0fc5039d342c68939b106aef59a14fd472174211cea38f1cfcb6cecb167131bc",
+        "sql": "do $$\ndeclare v_test plpgsql_arr_domain := array[1];\nbegin\n  v_test := 0 || v_test;  -- fail\nend;\n$$"
+      }
+    },
+    {
+      "file": "psql",
+      "key": "114#1",
+      "line": 114,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "115#1",
+      "line": 115,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "116#1",
+      "line": 116,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "125#1",
+      "line": 125,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "128#1",
+      "line": 128,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "135#1",
+      "line": 135,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "136#1",
+      "line": 136,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "psql",
+      "key": "137#1",
+      "line": 137,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "reloptions",
+      "key": "93#1",
+      "line": 93,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "reloptions",
+        "line": 93,
+        "sha256": "712c9b348cc6d9acfb103ab39b33b30300c268960ccd56e00eaaa227299ff4be",
+        "sql": "SELECT reloptions FROM pg_class WHERE oid = :toast_oid"
+      }
+    },
+    {
+      "file": "rowtypes",
+      "key": "370#1",
+      "line": 370,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "expected_error",
+      "category": "native echo identity classification",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": true,
+        "file": "rowtypes",
+        "line": 370,
+        "sha256": "2defbe9f2e8a71e4cf760551550b5bb2c2d8709bcb8a447598f916832aecea1c",
+        "sql": "create function fcompos1(v compos) returns void as $$\ninsert into compos values (v);  -- fail\n$$ language sql"
+      }
+    },
+    {
+      "file": "select_parallel",
+      "key": "12#1",
+      "line": 12,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "select_parallel",
+        "line": 12,
+        "sha256": "1b8ede7fa6d2235e13e1bb14ccc40f3dc43a8ff409fa3d2f233bc3026563b6c2",
+        "sql": "create function sp_parallel_restricted(int) returns int as\n  $$begin return $1; end$$ language plpgsql parallel restricted"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "148#1",
+      "line": 148,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 148,
+        "message": "current transaction is aborted, commands ignored until end of transaction block",
+        "outcome": "dependent",
+        "sql": "SELECT stats_test_func1()",
+        "state": "25P02"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "150#1",
+      "line": 150,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 150,
+        "message": "current transaction is aborted, commands ignored until end of transaction block",
+        "outcome": "dependent",
+        "sql": "SELECT stats_test_func1()",
+        "state": "25P02"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "159#1",
+      "line": 159,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 159,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "160#1",
+      "line": 160,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 160,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT foo",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "161#1",
+      "line": 161,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 161,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "162#1",
+      "line": 162,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 162,
+        "message": "",
+        "outcome": "pass",
+        "sql": "ROLLBACK TO SAVEPOINT foo",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "164#1",
+      "line": 164,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 164,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "169#1",
+      "line": 169,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 169,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "201#1",
+      "line": 201,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 201,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "202#1",
+      "line": 202,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 202,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT a",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "203#1",
+      "line": 203,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 203,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "204#1",
+      "line": 204,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 204,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT b",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "205#1",
+      "line": 205,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 205,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP FUNCTION stats_test_func2()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "218#1",
+      "line": 218,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 218,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_xact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "222#1",
+      "line": 222,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 222,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_subxact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "238#1",
+      "line": 238,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 238,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_xact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "240#1",
+      "line": 240,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 240,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE drop_stats_test_xact",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "251#1",
+      "line": 251,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 251,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_xact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "253#1",
+      "line": 253,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 253,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE drop_stats_test_xact",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "263#1",
+      "line": 263,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 263,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_subxact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "264#1",
+      "line": 264,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 264,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT sp1",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "265#1",
+      "line": 265,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 265,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO drop_stats_test_subxact DEFAULT VALUES",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "267#1",
+      "line": 267,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 267,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT sp2",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "268#1",
+      "line": 268,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 268,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE drop_stats_test_subxact",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "269#1",
+      "line": 269,
+      "ordinal": 1,
+      "saved": "failed",
+      "old": "failed",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 269,
+        "message": "",
+        "outcome": "pass",
+        "sql": "ROLLBACK TO SAVEPOINT sp2",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "279#1",
+      "line": 279,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 279,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE drop_stats_test_subxact",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "280#1",
+      "line": 280,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 280,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT sp2",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "289#1",
+      "line": 289,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 289,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE drop_stats_test_subxact",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "290#1",
+      "line": 290,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 290,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SAVEPOINT sp2",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "291#1",
+      "line": 291,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 291,
+        "message": "",
+        "outcome": "pass",
+        "sql": "RELEASE SAVEPOINT sp1",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "445#1",
+      "line": 445,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 445,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE test_stats_temp",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "571#1",
+      "line": 571,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 571,
+        "message": "catalog object does not exist",
+        "outcome": "dependent",
+        "sql": "-- pg_stat_have_stats returns true for committed index creation\nCREATE table stats_test_tab1 as select generate_series(1,10) a",
+        "state": "42704"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "572#1",
+      "line": 572,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 572,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "CREATE index stats_test_idx1 on stats_test_tab1(a)",
+        "state": "42P01"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "575#1",
+      "line": 575,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 575,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "select a from stats_test_tab1 where a = 3",
+        "state": "42P01"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "580#1",
+      "line": 580,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 580,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "DROP index stats_test_idx1",
+        "state": "42704"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "585#1",
+      "line": 585,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 585,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "CREATE index stats_test_idx1 on stats_test_tab1(a)",
+        "state": "42P01"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "593#1",
+      "line": 593,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 593,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "-- pg_stat_have_stats returns true for reindex CONCURRENTLY\nCREATE index stats_test_idx1 on stats_test_tab1(a)",
+        "state": "42P01"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "607#1",
+      "line": 607,
+      "ordinal": 1,
+      "saved": "pass",
+      "old": "pass",
+      "candidate": "dependent",
+      "category": "restored stats statement or transaction context",
+      "review_status": "pending minimal native context attribution",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 607,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "DROP index stats_test_idx1",
+        "state": "42704"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "650#1",
+      "line": 650,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 650,
+        "message": "",
+        "outcome": "pass",
+        "sql": "INSERT INTO test_io_shared SELECT i FROM generate_series(1,100)i",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "721#1",
+      "line": 721,
+      "ordinal": 1,
+      "saved": "dependent",
+      "old": "dependent",
+      "candidate": "pass",
+      "category": "restored stats statement or transaction context",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 721,
+        "message": "",
+        "outcome": "pass",
+        "sql": "DROP TABLE test_io_shared",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "29#1",
+      "line": 29,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 29,
+        "sha256": "963cf1314f7b24350051ab58c521bfd2be94c37072c6062ac16e59122007439e",
+        "sql": "-- save counters\nBEGIN"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 29,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- save counters\nBEGIN",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "140#1",
+      "line": 140,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 140,
+        "sha256": "42657ec16f27bfbe388d3efd306082c07ed47669e27bc4b009e6185a82f1eb5a",
+        "sql": "CREATE FUNCTION stats_test_func2() RETURNS VOID LANGUAGE plpgsql AS $$BEGIN END;$$"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 140,
+        "message": "",
+        "outcome": "pass",
+        "sql": "CREATE FUNCTION stats_test_func2() RETURNS VOID LANGUAGE plpgsql AS $$BEGIN END;$$",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "144#1",
+      "line": 144,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 144,
+        "sha256": "f6f0b1725afa33a2d3db7735399e8cf650cab2d553879247d268c19b439a5b3f",
+        "sql": "-- test that stats are accumulated\nBEGIN"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 144,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- test that stats are accumulated\nBEGIN",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "217#1",
+      "line": 217,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 217,
+        "sha256": "bf91d44a68303318883ddcc2c4aa39d35d617aa515bc8990e435e600c568bc10",
+        "sql": "CREATE TABLE drop_stats_test_xact()"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 217,
+        "message": "",
+        "outcome": "pass",
+        "sql": "CREATE TABLE drop_stats_test_xact()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "221#1",
+      "line": 221,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 221,
+        "sha256": "4c282b1ff803aead37095b8cec2d13b1846632b9992935d6235655b48b76f515",
+        "sql": "CREATE TABLE drop_stats_test_subxact()"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 221,
+        "message": "",
+        "outcome": "pass",
+        "sql": "CREATE TABLE drop_stats_test_subxact()",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "225#1",
+      "line": 225,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 225,
+        "sha256": "8a4c1c83b8c141c1da863ef38efcfc7b56d5d96ca77ea32bfc42650bde018d96",
+        "sql": "SELECT pg_stat_force_next_flush()"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 225,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_force_next_flush()",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "334#1",
+      "line": 334,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 334,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 334,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT pg_sleep(0.1)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "352#1",
+      "line": 352,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 352,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 352,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT pg_sleep(0.1)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "370#1",
+      "line": 370,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 370,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 370,
+        "message": "",
+        "outcome": "pass",
+        "sql": "SELECT pg_sleep(0.1)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "396#1",
+      "line": 396,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 396,
+        "sha256": "d9119db2e7ca7b6ceb39ff65c818c468aa309098b4f8f16c1237f3d2773e3d22",
+        "sql": "-- force some stats in pg_shdescription.\nBEGIN"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 396,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- force some stats in pg_shdescription.\nBEGIN",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "398#1",
+      "line": 398,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 398,
+        "sha256": "e2c23dd69b17c88a1d53be576c18eb0d07a05b572ee32dc1eecd0b6cbc338ed8",
+        "sql": "COMMENT ON DATABASE :\"datname\" IS 'This is a test comment'"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 398,
+        "message": "",
+        "outcome": "client",
+        "sql": "COMMENT ON DATABASE :\"datname\" IS 'This is a test comment'",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "413#1",
+      "line": 413,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 413,
+        "sha256": "895c0762250354c28ce1ca2297c8750a56ce723ed013c0bbcfc5433cf247a41b",
+        "sql": "-- Second reset for comparison.\nSELECT pg_stat_reset_single_table_counters('pg_shdescription'::regclass)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 413,
+        "message": "",
+        "outcome": "client",
+        "sql": "-- Second reset for comparison.\nSELECT pg_stat_reset_single_table_counters('pg_shdescription'::regclass)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "438#1",
+      "line": 438,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 438,
+        "message": "",
+        "outcome": "client",
+        "sql": "-- Test pg_stat_wal\nSELECT wal_bytes AS wal_bytes_before FROM pg_stat_wal \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "441#1",
+      "line": 441,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 441,
+        "message": "",
+        "outcome": "client",
+        "sql": "-- Test pg_stat_get_backend_wal()\nSELECT wal_bytes AS backend_wal_bytes_before from pg_stat_get_backend_wal(pg_backend_pid()) \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "444#1",
+      "line": 444,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 444,
+        "sha256": "d31641d68be7987e52ac7276dc3bb3e748ae637da99477030e465ccd4a62d7cc",
+        "sql": "-- Make a temp table so our temp schema exists\nCREATE TEMP TABLE test_stats_temp AS SELECT 17"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 444,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- Make a temp table so our temp schema exists\nCREATE TEMP TABLE test_stats_temp AS SELECT 17",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "472#1",
+      "line": 472,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 472,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT stats_reset AS slru_notify_reset_ts FROM pg_stat_slru WHERE name = 'notify' \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "473#1",
+      "line": 473,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 473,
+        "sha256": "835607f1b58ce4bfe47b31e07e07c3e563f425381fafc12c5bd87880f5a810a9",
+        "sql": "SELECT pg_stat_reset_slru('commit_timestamp')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 473,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_slru('commit_timestamp')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "478#1",
+      "line": 478,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 478,
+        "sha256": "68899acb6fd7a1d6786ef5452a4e8ffa5c67272b6c4559ef2687269a69012dd9",
+        "sql": "-- Test that multiple SLRUs are reset when no specific SLRU provided to reset function\nSELECT pg_stat_reset_slru()"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 478,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "-- Test that multiple SLRUs are reset when no specific SLRU provided to reset function\nSELECT pg_stat_reset_slru()",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "484#1",
+      "line": 484,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 484,
+        "sha256": "6941cc871d465838e3eb8fdfbc198b5cbf60bdbc017ce8f51eb851bba5f06bed",
+        "sql": "SELECT pg_stat_reset_shared('archiver')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 484,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('archiver')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "489#1",
+      "line": 489,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 489,
+        "sha256": "246754b5ad456783e846b882e849f6f3b01bfb4fe61ec2bce52e1a1384bf1389",
+        "sql": "SELECT pg_stat_reset_shared('bgwriter')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 489,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('bgwriter')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "494#1",
+      "line": 494,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 494,
+        "sha256": "74672cc103a7f664e1207300a7ef626326c9fc4145c6363b63bc8725e97fc8e7",
+        "sql": "SELECT pg_stat_reset_shared('checkpointer')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 494,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('checkpointer')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "499#1",
+      "line": 499,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 499,
+        "sha256": "eb3885f809e492318985156bb1eb31453cb51dbbdaad6ff362e8ef52af72c914",
+        "sql": "SELECT pg_stat_reset_shared('recovery_prefetch')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 499,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('recovery_prefetch')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "504#1",
+      "line": 504,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 504,
+        "sha256": "baf5b6fc121fc6c45b081d657a203471ce7ddf36fd12d74e3ae89f119161ee0b",
+        "sql": "SELECT pg_stat_reset_shared('slru')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 504,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('slru')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "509#1",
+      "line": 509,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 509,
+        "sha256": "7e85a9f7e2e84ed7565b23835f2543fc2e3d4b58a38e91dd6ba8f2de651df5f6",
+        "sql": "SELECT pg_stat_reset_shared('wal')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 509,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('wal')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "520#1",
+      "line": 520,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 520,
+        "sha256": "7cb077c0bb0fa35aa4deac55d32cdb2e088ecff82490ac860e588e3f631970fa",
+        "sql": "SELECT pg_stat_reset()"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 520,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset()",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "574#1",
+      "line": 574,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 574,
+        "sha256": "ebecdc677f54c2e5e5d0c1fd262d732ad548c88be0682379812096f1868a41b6",
+        "sql": "SET enable_seqscan TO off"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 574,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SET enable_seqscan TO off",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "587#1",
+      "line": 587,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "dependent",
+      "category": "new gset-delimited unit",
+      "review_status": "pending minimal native context attribution",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 587,
+        "sha256": "620b6792f416042e68e3081844e7fb5e17d09052233cd8201e1cbe90215ea776",
+        "sql": "select a from stats_test_tab1 where a = 3"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 587,
+        "message": "current transaction is aborted, commands ignored until end of transaction block",
+        "outcome": "dependent",
+        "sql": "select a from stats_test_tab1 where a = 3",
+        "state": "25P02"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "595#1",
+      "line": 595,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "dependent",
+      "category": "new gset-delimited unit",
+      "review_status": "pending minimal native context attribution",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 595,
+        "sha256": "620b6792f416042e68e3081844e7fb5e17d09052233cd8201e1cbe90215ea776",
+        "sql": "select a from stats_test_tab1 where a = 3"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 595,
+        "message": "object does not exist",
+        "outcome": "dependent",
+        "sql": "select a from stats_test_tab1 where a = 3",
+        "state": "42P01"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "602#1",
+      "line": 602,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 602,
+        "sha256": "18256bf9ae5191cc3ae87c1e8dcf8407f4d82619d8badf454ba9f881ef9c26c6",
+        "sql": "SELECT pg_stat_have_stats('relation', :dboid, :stats_test_idx1_oid)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 602,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT pg_stat_have_stats('relation', :dboid, :stats_test_idx1_oid)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "635#1",
+      "line": 635,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 635,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(extends) AS io_sum_shared_before_extends\n  FROM pg_stat_io WHERE context = 'normal' AND object = 'relation' \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "637#1",
+      "line": 637,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 637,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(extends) AS my_io_sum_shared_before_extends\n  FROM pg_stat_get_backend_io(pg_backend_pid())\n  WHERE context = 'normal' AND object = 'relation' \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "640#1",
+      "line": 640,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 640,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(writes) AS writes, sum(fsyncs) AS fsyncs\n  FROM pg_stat_io\n  WHERE object = 'relation' \\gset io_sum_shared_before_",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "643#1",
+      "line": 643,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 643,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(writes) AS writes, sum(fsyncs) AS fsyncs\n  FROM pg_stat_get_backend_io(pg_backend_pid())\n  WHERE object = 'relation' \\gset my_io_sum_shared_before_",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "646#1",
+      "line": 646,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 646,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(writes) AS writes, sum(fsyncs) AS fsyncs\n  FROM pg_stat_io\n  WHERE context = 'normal' AND object = 'wal' \\gset io_sum_wal_normal_before_",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "649#1",
+      "line": 649,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 649,
+        "sha256": "37711b2e302d40d9f01f317c2c1e7795e8831535aeebeb80e5d738a72b67d859",
+        "sql": "CREATE TABLE test_io_shared(a int)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 649,
+        "message": "",
+        "outcome": "pass",
+        "sql": "CREATE TABLE test_io_shared(a int)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "654#1",
+      "line": 654,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 654,
+        "sha256": "15223bfdab3ca79b046663c45123f2bdb59679c9e4bb7c22d0f17dba60683b6c",
+        "sql": "SELECT :io_sum_shared_after_extends > :io_sum_shared_before_extends"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 654,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_shared_after_extends > :io_sum_shared_before_extends",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "658#1",
+      "line": 658,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 658,
+        "sha256": "fab3c49ead3f9213d3c43c70fa97d8af31b52922b8986c22e402c1e24aad51fd",
+        "sql": "SELECT :my_io_sum_shared_after_extends > :my_io_sum_shared_before_extends"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 658,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :my_io_sum_shared_after_extends > :my_io_sum_shared_before_extends",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "668#1",
+      "line": 668,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 668,
+        "sha256": "e66f85c920ec13917135c35c694447946bda73d7cf3fe2aafbd3fc93d5c84068",
+        "sql": "SELECT :io_sum_shared_after_writes > :io_sum_shared_before_writes"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 668,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_shared_after_writes > :io_sum_shared_before_writes",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "674#1",
+      "line": 674,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 674,
+        "sha256": "728b49d67ef9620e1707a3faaf14591c38038facc0bc8327e2a378a157976b3d",
+        "sql": "SELECT :my_io_sum_shared_after_writes >= :my_io_sum_shared_before_writes"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 674,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :my_io_sum_shared_after_writes >= :my_io_sum_shared_before_writes",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "680#1",
+      "line": 680,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 680,
+        "sha256": "ec7422c8e1fef1fc4338594310872c536d143035b9b51ea629e899f4aaa05f1f",
+        "sql": "SELECT current_setting('synchronous_commit') = 'on'"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 680,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT current_setting('synchronous_commit') = 'on'",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "692#1",
+      "line": 692,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 692,
+        "sha256": "e8f0c0e62195125b3e22ff508c3ea5c6eebaec3a09188fafa1feb9ced9745705",
+        "sql": "-- Do this in a transaction to prevent spurious failures due to concurrent accesses to our newly\n-- rewritten table, e.g. by autovacuum.\nBEGIN"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 692,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- Do this in a transaction to prevent spurious failures due to concurrent accesses to our newly\n-- rewritten table, e.g. by autovacuum.\nBEGIN",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "701#1",
+      "line": 701,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 701,
+        "sha256": "04960d64d1c60b4f464c84ad461ea439d141d1cf209bd9b5c11219f0d9e4bd29",
+        "sql": "SELECT :io_sum_shared_after_reads > :io_sum_shared_before_reads"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 701,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_shared_after_reads > :io_sum_shared_before_reads",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "709#1",
+      "line": 709,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 709,
+        "sha256": "5aecde7173c8f6daca17af17c75373abcec3ecf70a684b0cb93520c80ce989b1",
+        "sql": "-- Select from the table again to count hits.\n-- Ensure we generate hits by forcing a nested loop self-join with no\n-- materialize node. The outer side's buffer will stay pinned, preventing its\n-- eviction, while we loop through the inner side and generate hits.\nBEGIN"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 709,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- Select from the table again to count hits.\n-- Ensure we generate hits by forcing a nested loop self-join with no\n-- materialize node. The outer side's buffer will stay pinned, preventing its\n-- eviction, while we loop through the inner side and generate hits.\nBEGIN",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "719#1",
+      "line": 719,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 719,
+        "sha256": "fae3053d44f119c70e26c4c2ca977d79527e60d85cdd52dde22ac8d46fdbf95a",
+        "sql": "SELECT :io_sum_shared_after_hits > :io_sum_shared_before_hits"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 719,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_shared_after_hits > :io_sum_shared_before_hits",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "741#1",
+      "line": 741,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 741,
+        "sha256": "7691e36495ec4dce46a6d628b7117cae72b71b31998e8b38936bd7270235eb95",
+        "sql": "-- Insert tuples into the temporary table, generating extends in the stats.\n-- Insert enough values that we need to reuse and write out dirty local\n-- buffers, generating evictions and writes.\nINSERT INTO test_io_local SELECT generate_series(1, 5000) as id, repeat('a', 200)"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 741,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- Insert tuples into the temporary table, generating extends in the stats.\n-- Insert enough values that we need to reuse and write out dirty local\n-- buffers, generating evictions and writes.\nINSERT INTO test_io_local SELECT generate_series(1, 5000) as id, repeat('a', 200)",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "748#1",
+      "line": 748,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 748,
+        "sha256": "3d4b8741b312691c309ac79eb293f3a32901bc469a9cdbd0241fad8379a4c982",
+        "sql": "-- Read in evicted buffers, generating reads.\nSELECT COUNT(*) FROM test_io_local"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 748,
+        "message": "",
+        "outcome": "pass",
+        "sql": "-- Read in evicted buffers, generating reads.\nSELECT COUNT(*) FROM test_io_local",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "756#1",
+      "line": 756,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 756,
+        "sha256": "6997499f12575df44c7f1a6a668958bf2be353f7edeec1626d08a9be655be3e8",
+        "sql": "SELECT :io_sum_local_after_evictions > :io_sum_local_before_evictions,\n       :io_sum_local_after_reads > :io_sum_local_before_reads,\n       :io_sum_local_after_writes > :io_sum_local_before_writes,\n       :io_sum_local_after_extends > :io_sum_local_before_extends"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 756,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_local_after_evictions > :io_sum_local_before_evictions,\n       :io_sum_local_after_reads > :io_sum_local_before_reads,\n       :io_sum_local_after_writes > :io_sum_local_before_writes,\n       :io_sum_local_after_extends > :io_sum_local_before_extends",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "768#1",
+      "line": 768,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 768,
+        "sha256": "2041e67af9b7d6b03e94d2e409312a68bd9d4885ee1360b2c242ffc61c8d6ecc",
+        "sql": "SELECT :io_sum_local_new_tblspc_writes > :io_sum_local_after_writes"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 768,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_local_new_tblspc_writes > :io_sum_local_after_writes",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "787#1",
+      "line": 787,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 787,
+        "sha256": "18754702879a173be09c44fbc12d59bf5410d558ad7911145caf17d604cff58f",
+        "sql": "CREATE TABLE test_io_vac_strategy(a int, b int) WITH (autovacuum_enabled = 'false')"
+      },
+      "candidate_trace": {
+        "feature": "physical_storage",
+        "file": "stats",
+        "kind": 0,
+        "line": 787,
+        "message": "feature is outside embedded_pg18: physical_storage",
+        "outcome": "unsupported",
+        "sql": "CREATE TABLE test_io_vac_strategy(a int, b int) WITH (autovacuum_enabled = 'false')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "798#1",
+      "line": 798,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 798,
+        "sha256": "86110f3747bcd6033d23f40457c72ca13c0380f7895bc3148e7fbead1af5ad18",
+        "sql": "SELECT :io_sum_vac_strategy_after_reads > :io_sum_vac_strategy_before_reads"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 798,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_vac_strategy_after_reads > :io_sum_vac_strategy_before_reads",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "807#1",
+      "line": 807,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "dependent",
+      "category": "new gset-delimited unit",
+      "review_status": "pending minimal native context attribution",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 807,
+        "sha256": "ac49fb78e6c51b0eb48c100a00ccd133a4cd3d5505d4ec5c95795bb814aa59ed",
+        "sql": "CREATE TABLE test_io_bulkwrite_strategy AS SELECT i FROM generate_series(1,100)i"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 807,
+        "message": "catalog object does not exist",
+        "outcome": "dependent",
+        "sql": "CREATE TABLE test_io_bulkwrite_strategy AS SELECT i FROM generate_series(1,100)i",
+        "state": "42704"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "811#1",
+      "line": 811,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 811,
+        "sha256": "1d4811c71b1e9993b52ba5d0ba112979c1332c53ce4163c1da9d4a67856b7591",
+        "sql": "SELECT :io_sum_bulkwrite_strategy_extends_after > :io_sum_bulkwrite_strategy_extends_before"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 811,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_sum_bulkwrite_strategy_extends_after > :io_sum_bulkwrite_strategy_extends_before",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "817#1",
+      "line": 817,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 1,
+        "line": 817,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT sum(evictions) + sum(reuses) + sum(extends) + sum(fsyncs) + sum(reads) + sum(writes) + sum(writebacks) + sum(hits) AS my_io_stats_pre_reset\n  FROM pg_stat_get_backend_io(pg_backend_pid()) \\gset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "819#1",
+      "line": 819,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 819,
+        "sha256": "d846aa2e53225ac3de17b057ee241d274e0b6f89a6d18d972e7d3e20882c256d",
+        "sql": "SELECT pg_stat_reset_shared('io')"
+      },
+      "candidate_trace": {
+        "feature": "server_observability",
+        "file": "stats",
+        "kind": 0,
+        "line": 819,
+        "message": "feature is outside embedded_pg18: server_observability",
+        "outcome": "unsupported",
+        "sql": "SELECT pg_stat_reset_shared('io')",
+        "state": "0A000"
+      }
+    },
+    {
+      "file": "stats",
+      "key": "822#1",
+      "line": 822,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 822,
+        "sha256": "b39d46b926db35125bab3ba19a568acdab1c43b78d0bdb949a04164df4c1d998",
+        "sql": "SELECT :io_stats_post_reset < :io_stats_pre_reset"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 822,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :io_stats_post_reset < :io_stats_pre_reset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "826#1",
+      "line": 826,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 826,
+        "sha256": "39713535ab17c2075bc448fbd223f2d0cfd7fdd13a09bd2aae1a851c4d28c9f9",
+        "sql": "-- pg_stat_reset_shared() did not reset backend IO stats\nSELECT :my_io_stats_pre_reset <= :my_io_stats_post_reset"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 826,
+        "message": "",
+        "outcome": "client",
+        "sql": "-- pg_stat_reset_shared() did not reset backend IO stats\nSELECT :my_io_stats_pre_reset <= :my_io_stats_post_reset",
+        "state": ""
+      }
+    },
+    {
+      "file": "stats",
+      "key": "831#1",
+      "line": 831,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 831,
+        "sha256": "48cf8f1695451a009d0ff4dfa84f1972d99f44e55c92da40c3b2baf4efe3684a",
+        "sql": "SELECT :my_io_stats_pre_reset > :my_io_stats_post_backend_reset"
+      },
+      "candidate_trace": {
+        "feature": "",
+        "file": "stats",
+        "kind": 0,
+        "line": 831,
+        "message": "",
+        "outcome": "client",
+        "sql": "SELECT :my_io_stats_pre_reset > :my_io_stats_post_backend_reset",
+        "state": ""
+      }
+    },
+    {
+      "file": "subscription",
+      "key": "42#1",
+      "line": 42,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "subscription",
+        "line": 42,
+        "sha256": "a3b542b446df047b61d546274f764fa8e8db1e9cb3373a2469013319d1ff0f52",
+        "sql": "SELECT pg_stat_reset_subscription_stats(oid) FROM pg_subscription WHERE subname = 'regress_testsub'"
+      }
+    },
+    {
+      "file": "tablespace",
+      "key": "75#1",
+      "line": 75,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "tablespace",
+      "key": "82#1",
+      "line": 82,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "failed",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "tablespace",
+        "line": 82,
+        "sha256": "2647b6116af5e0cc1219ade307e2ff32f9a4f825c31033c91611724a4103c100",
+        "sql": "REINDEX (TABLESPACE regress_tblspace) TABLE regress_tblspace_test_tbl"
+      }
+    },
+    {
+      "file": "tuplesort",
+      "key": "299#1",
+      "line": 299,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "tuplesort",
+        "line": 299,
+        "sha256": "69edd004ceed1435743630d583faf930d23f231cc1e7fdd2c732b3158ccde927",
+        "sql": "-- test mark/restore with in-memory sorts\nEXPLAIN (COSTS OFF) :qry"
+      }
+    },
+    {
+      "file": "txid",
+      "key": "63#1",
+      "line": 63,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 63,
+        "sha256": "3548a360221d8add893d5b6433288e5e0b6429a676c7c07e0c55e4477d706ece",
+        "sql": "SELECT txid_current_if_assigned() IS NOT DISTINCT FROM BIGINT :'txid_current'"
+      }
+    },
+    {
+      "file": "txid",
+      "key": "69#1",
+      "line": 69,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 69,
+        "sha256": "79663c1d3b43ceaf9ee728e501c64b57ae2e4d6cb36ff5c65eddcda1de27342f",
+        "sql": "COMMIT"
+      }
+    },
+    {
+      "file": "txid",
+      "key": "73#1",
+      "line": 73,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 73,
+        "sha256": "587fa628a9fe4642ac0e22825a97e81d388af674f7251a9fb699f96901dcb710",
+        "sql": "ROLLBACK"
+      }
+    },
+    {
+      "file": "txid",
+      "key": "78#1",
+      "line": 78,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 78,
+        "sha256": "3afa97d4698726eabe2678175cb8970065510f42be8154706a303122e7d2a3d0",
+        "sql": "SELECT txid_status(:committed) AS committed"
+      }
+    },
+    {
+      "file": "vacuum",
+      "key": "383#1",
+      "line": 383,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published"
+    },
+    {
+      "file": "vacuum",
+      "key": "386#1",
+      "line": 386,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "unsupported",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "vacuum",
+        "line": 386,
+        "sha256": "16a8cf71762542dfcaa496cf1a67599b3cd197c9696d106b7b00b1c4142534a2",
+        "sql": "-- Only the toast relation is processed.\nVACUUM (PROCESS_MAIN FALSE, FULL) vac_option_tab"
+      }
+    },
+    {
+      "file": "xid",
+      "key": "132#1",
+      "line": 132,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 132,
+        "sha256": "ed719cd9bf6e2300daf12e228a71c787ef8c17799634db5db279f41f2907bc55",
+        "sql": "SELECT pg_current_xact_id_if_assigned() IS NOT DISTINCT FROM xid8 :'pg_current_xact_id'"
+      }
+    },
+    {
+      "file": "xid",
+      "key": "138#1",
+      "line": 138,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 138,
+        "sha256": "79663c1d3b43ceaf9ee728e501c64b57ae2e4d6cb36ff5c65eddcda1de27342f",
+        "sql": "COMMIT"
+      }
+    },
+    {
+      "file": "xid",
+      "key": "142#1",
+      "line": 142,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "pass",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 142,
+        "sha256": "587fa628a9fe4642ac0e22825a97e81d388af674f7251a9fb699f96901dcb710",
+        "sql": "ROLLBACK"
+      }
+    },
+    {
+      "file": "xid",
+      "key": "147#1",
+      "line": 147,
+      "ordinal": 1,
+      "saved": null,
+      "old": null,
+      "candidate": "client",
+      "category": "new gset-delimited unit",
+      "review_status": "paired source observation; no baseline row published",
+      "sql_identity": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 147,
+        "sha256": "fd6088b4623e5d3f7ed2dcf38a2550651c9410e523b943d2fe458d06acfb2a32",
+        "sql": "SELECT pg_xact_status(:committed::text::xid8) AS committed"
+      }
+    }
+  ],
+  "unrelated_saved_context_rows": [
+    {
+      "file": "aggregates",
+      "rows": [
+        {
+          "key": "23#1",
+          "line": 23,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "failed"
+        },
+        {
+          "key": "37#1",
+          "line": 37,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "40#1",
+          "line": 40,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "43#1",
+          "line": 43,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "45#1",
+          "line": 45,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "48#1",
+          "line": 48,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "168#1",
+          "line": 168,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "169#1",
+          "line": 169,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "171#1",
+          "line": 171,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "174#1",
+          "line": 174,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "178#1",
+          "line": 178,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "188#1",
+          "line": 188,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "200#1",
+          "line": 200,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "358#1",
+          "line": 358,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "360#1",
+          "line": 360,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "361#1",
+          "line": 361,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "363#1",
+          "line": 363,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "364#1",
+          "line": 364,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "366#1",
+          "line": 366,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "367#1",
+          "line": 367,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "369#1",
+          "line": 369,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "383#1",
+          "line": 383,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "385#1",
+          "line": 385,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "386#1",
+          "line": 386,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "388#1",
+          "line": 388,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "391#1",
+          "line": 391,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "394#1",
+          "line": 394,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "398#1",
+          "line": 398,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "400#1",
+          "line": 400,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "401#1",
+          "line": 401,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "403#1",
+          "line": 403,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "404#1",
+          "line": 404,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "406#1",
+          "line": 406,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "407#1",
+          "line": 407,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "409#1",
+          "line": 409,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "410#1",
+          "line": 410,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "412#1",
+          "line": 412,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "415#1",
+          "line": 415,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "417#1",
+          "line": 417,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "600#1",
+          "line": 600,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "606#1",
+          "line": 606,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "613#1",
+          "line": 613,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "621#1",
+          "line": 621,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "631#1",
+          "line": 631,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "641#1",
+          "line": 641,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "655#1",
+          "line": 655,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "664#1",
+          "line": 664,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "668#1",
+          "line": 668,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "819#1",
+          "line": 819,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "920#1",
+          "line": 920,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "922#1",
+          "line": 922,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "927#1",
+          "line": 927,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "946#1",
+          "line": 946,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "952#1",
+          "line": 952,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "995#1",
+          "line": 995,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "996#1",
+          "line": 996,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1006#1",
+          "line": 1006,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1008#1",
+          "line": 1008,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1010#1",
+          "line": 1010,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1015#1",
+          "line": 1015,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1538#1",
+          "line": 1538,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "create_index",
+      "rows": [
+        {
+          "key": "12#1",
+          "line": 12,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "failed"
+        },
+        {
+          "key": "14#1",
+          "line": 14,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "18#1",
+          "line": 18,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "20#1",
+          "line": 20,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "22#1",
+          "line": 22,
+          "ordinal": 1,
+          "saved": "unsupported",
+          "observed": "dependent"
+        },
+        {
+          "key": "24#1",
+          "line": 24,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "26#1",
+          "line": 26,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "28#1",
+          "line": 28,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "30#1",
+          "line": 30,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "32#1",
+          "line": 32,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "34#1",
+          "line": 34,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "36#1",
+          "line": 36,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "38#1",
+          "line": 38,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "40#1",
+          "line": 40,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "42#1",
+          "line": 42,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "46#1",
+          "line": 46,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "47#1",
+          "line": 47,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "49#1",
+          "line": 49,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "50#1",
+          "line": 50,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "56#1",
+          "line": 56,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "59#1",
+          "line": 59,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "62#1",
+          "line": 62,
+          "ordinal": 1,
+          "saved": "unsupported",
+          "observed": "dependent"
+        },
+        {
+          "key": "88#1",
+          "line": 88,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "89#1",
+          "line": 89,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "127#1",
+          "line": 127,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "129#1",
+          "line": 129,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "131#1",
+          "line": 131,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "133#1",
+          "line": 133,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "135#1",
+          "line": 135,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "137#1",
+          "line": 137,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "139#1",
+          "line": 139,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "141#1",
+          "line": 141,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "143#1",
+          "line": 143,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "145#1",
+          "line": 145,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "147#1",
+          "line": 147,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "149#1",
+          "line": 149,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "151#1",
+          "line": 151,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "186#1",
+          "line": 186,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "188#1",
+          "line": 188,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "190#1",
+          "line": 190,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "192#1",
+          "line": 192,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "194#1",
+          "line": 194,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "196#1",
+          "line": 196,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "198#1",
+          "line": 198,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "200#1",
+          "line": 200,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "202#1",
+          "line": 202,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "204#1",
+          "line": 204,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "206#1",
+          "line": 206,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "208#1",
+          "line": 208,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "210#1",
+          "line": 210,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "212#1",
+          "line": 212,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "214#1",
+          "line": 214,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "216#1",
+          "line": 216,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "218#1",
+          "line": 218,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "220#1",
+          "line": 220,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "222#1",
+          "line": 222,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "224#1",
+          "line": 224,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "226#1",
+          "line": 226,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "228#1",
+          "line": 228,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "230#1",
+          "line": 230,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "232#1",
+          "line": 232,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "234#1",
+          "line": 234,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "236#1",
+          "line": 236,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "255#1",
+          "line": 255,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "257#1",
+          "line": 257,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "376#1",
+          "line": 376,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "378#1",
+          "line": 378,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "382#1",
+          "line": 382,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "745#1",
+          "line": 745,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "748#1",
+          "line": 748,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "751#1",
+          "line": 751,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "754#1",
+          "line": 754,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "757#1",
+          "line": 757,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "774#1",
+          "line": 774,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "777#1",
+          "line": 777,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "780#1",
+          "line": 780,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "783#1",
+          "line": 783,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "794#1",
+          "line": 794,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "797#1",
+          "line": 797,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "800#1",
+          "line": 800,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "803#1",
+          "line": 803,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "806#1",
+          "line": 806,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "809#1",
+          "line": 809,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "812#1",
+          "line": 812,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "815#1",
+          "line": 815,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "818#1",
+          "line": 818,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "821#1",
+          "line": 821,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "824#1",
+          "line": 824,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "827#1",
+          "line": 827,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "830#1",
+          "line": 830,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "835#1",
+          "line": 835,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "840#1",
+          "line": 840,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "845#1",
+          "line": 845,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "869#1",
+          "line": 869,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "874#1",
+          "line": 874,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "879#1",
+          "line": 879,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "884#1",
+          "line": 884,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "889#1",
+          "line": 889,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "894#1",
+          "line": 894,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "898#1",
+          "line": 898,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "903#1",
+          "line": 903,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "910#1",
+          "line": 910,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "913#1",
+          "line": 913,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "920#1",
+          "line": 920,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "923#1",
+          "line": 923,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "925#1",
+          "line": 925,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "928#1",
+          "line": 928,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "930#1",
+          "line": 930,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "933#1",
+          "line": 933,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "935#1",
+          "line": 935,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "938#1",
+          "line": 938,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "940#1",
+          "line": 940,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "943#1",
+          "line": 943,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "945#1",
+          "line": 945,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "948#1",
+          "line": 948,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "950#1",
+          "line": 950,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "953#1",
+          "line": 953,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "955#1",
+          "line": 955,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "958#1",
+          "line": 958,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "960#1",
+          "line": 960,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "963#1",
+          "line": 963,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "975#1",
+          "line": 975,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "978#1",
+          "line": 978,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "981#1",
+          "line": 981,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "986#1",
+          "line": 986,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "991#1",
+          "line": 991,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "996#1",
+          "line": 996,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1001#1",
+          "line": 1001,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1006#1",
+          "line": 1006,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1014#1",
+          "line": 1014,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1425#1",
+          "line": 1425,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1431#1",
+          "line": 1431,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "create_procedure",
+      "rows": [
+        {
+          "key": "94#1",
+          "line": 94,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "100#1",
+          "line": 100,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "102#1",
+          "line": 102,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "numerology",
+      "rows": [
+        {
+          "key": "111#1",
+          "line": 111,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "114#1",
+          "line": 114,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "124#1",
+          "line": 124,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "128#1",
+          "line": 128,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "138#1",
+          "line": 138,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "142#1",
+          "line": 142,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "155#1",
+          "line": 155,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "159#1",
+          "line": 159,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "plpgsql",
+      "rows": [
+        {
+          "key": "2041#1",
+          "line": 2041,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2053#1",
+          "line": 2053,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2064#1",
+          "line": 2064,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2067#1",
+          "line": 2067,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2080#1",
+          "line": 2080,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2292#1",
+          "line": 2292,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2301#1",
+          "line": 2301,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2712#1",
+          "line": 2712,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2727#1",
+          "line": 2727,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2729#1",
+          "line": 2729,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2746#1",
+          "line": 2746,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2761#1",
+          "line": 2761,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2778#1",
+          "line": 2778,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "2796#1",
+          "line": 2796,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3903#1",
+          "line": 3903,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3913#1",
+          "line": 3913,
+          "ordinal": 1,
+          "saved": "unexpected_success",
+          "observed": "expected_error"
+        },
+        {
+          "key": "3915#1",
+          "line": 3915,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3926#1",
+          "line": 3926,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3928#1",
+          "line": 3928,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3939#1",
+          "line": 3939,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "3941#1",
+          "line": 3941,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "psql",
+      "rows": [
+        {
+          "key": "1216#1",
+          "line": 1216,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1224#1",
+          "line": 1224,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "1508#1",
+          "line": 1508,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1516#1",
+          "line": 1516,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "1919#1",
+          "line": 1919,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "failed"
+        },
+        {
+          "key": "1920#1",
+          "line": 1920,
+          "ordinal": 1,
+          "saved": "unsupported",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "rowtypes",
+      "rows": [
+        {
+          "key": "123#1",
+          "line": 123,
+          "ordinal": 1,
+          "saved": "failed",
+          "observed": "dependent"
+        },
+        {
+          "key": "129#1",
+          "line": 129,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "134#1",
+          "line": 134,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "138#1",
+          "line": 138,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "143#1",
+          "line": 143,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "147#1",
+          "line": 147,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "152#1",
+          "line": 152,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "156#1",
+          "line": 156,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "161#1",
+          "line": 161,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "431#1",
+          "line": 431,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "433#1",
+          "line": 433,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "436#1",
+          "line": 436,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "438#1",
+          "line": 438,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "440#1",
+          "line": 440,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "442#1",
+          "line": 442,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "444#1",
+          "line": 444,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "446#1",
+          "line": 446,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "449#1",
+          "line": 449,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "453#1",
+          "line": 453,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "456#1",
+          "line": 456,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "459#1",
+          "line": 459,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "463#1",
+          "line": 463,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "464#1",
+          "line": 464,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "465#1",
+          "line": 465,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "466#1",
+          "line": 466,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "469#1",
+          "line": 469,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "470#1",
+          "line": 470,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        }
+      ]
+    },
+    {
+      "file": "stats",
+      "rows": [
+        {
+          "key": "100#1",
+          "line": 100,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        },
+        {
+          "key": "104#1",
+          "line": 104,
+          "ordinal": 1,
+          "saved": "pass",
+          "observed": "dependent"
+        }
+      ]
+    }
+  ],
+  "acl": {
+    "maintained": [
+      {
+        "file": "create_procedure",
+        "grants": [
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 380,
+            "object_kind": 2,
+            "object_name": "cp_test",
+            "privilege_mask": "2"
+          },
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 383,
+            "object_kind": 7,
+            "object_name": "ptest1",
+            "privilege_mask": "200"
+          }
+        ],
+        "line": 289,
+        "lookup_error": "",
+        "phase": "before",
+        "role": "regress_cp_user1",
+        "role_exists": true,
+        "scanned_descriptors": 20
+      },
+      {
+        "file": "create_procedure",
+        "grants": [
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 380,
+            "object_kind": 2,
+            "object_name": "cp_test",
+            "privilege_mask": "2"
+          },
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 383,
+            "object_kind": 7,
+            "object_name": "ptest1",
+            "privilege_mask": "200"
+          }
+        ],
+        "line": 289,
+        "lookup_error": "catalog object does not exist",
+        "phase": "after",
+        "role": "regress_cp_user1",
+        "role_exists": false,
+        "scanned_descriptors": 20
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user1",
+            "grantor": "supersql",
+            "object_id": 1646,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "7f"
+          }
+        ],
+        "line": 111,
+        "lookup_error": "catalog object does not exist",
+        "phase": "before",
+        "role": "regress_dep_user1",
+        "role_exists": false,
+        "scanned_descriptors": 119
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user1",
+            "grantor": "supersql",
+            "object_id": 1646,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "7f"
+          }
+        ],
+        "line": 111,
+        "lookup_error": "catalog object does not exist",
+        "phase": "after",
+        "role": "regress_dep_user1",
+        "role_exists": false,
+        "scanned_descriptors": 119
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user2",
+            "grantor": "supersql",
+            "object_id": 1646,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "7f"
+          }
+        ],
+        "line": 115,
+        "lookup_error": "catalog object does not exist",
+        "phase": "before",
+        "role": "regress_dep_user2",
+        "role_exists": false,
+        "scanned_descriptors": 119
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user2",
+            "grantor": "supersql",
+            "object_id": 1646,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "7f"
+          }
+        ],
+        "line": 115,
+        "lookup_error": "catalog object does not exist",
+        "phase": "after",
+        "role": "regress_dep_user2",
+        "role_exists": false,
+        "scanned_descriptors": 119
+      }
+    ],
+    "candidate": [
+      {
+        "file": "create_procedure",
+        "grants": [
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 380,
+            "object_kind": 2,
+            "object_name": "cp_test",
+            "privilege_mask": "2"
+          },
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 383,
+            "object_kind": 7,
+            "object_name": "ptest1",
+            "privilege_mask": "200"
+          }
+        ],
+        "line": 289,
+        "lookup_error": "",
+        "phase": "before",
+        "role": "regress_cp_user1",
+        "role_exists": true,
+        "scanned_descriptors": 20
+      },
+      {
+        "file": "create_procedure",
+        "grants": [
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 380,
+            "object_kind": 2,
+            "object_name": "cp_test",
+            "privilege_mask": "2"
+          },
+          {
+            "grantee": "regress_cp_user1",
+            "grantor": "supersql",
+            "object_id": 383,
+            "object_kind": 7,
+            "object_name": "ptest1",
+            "privilege_mask": "200"
+          }
+        ],
+        "line": 289,
+        "lookup_error": "",
+        "phase": "after",
+        "role": "regress_cp_user1",
+        "role_exists": true,
+        "scanned_descriptors": 20
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user1",
+            "grantor": "supersql",
+            "object_id": 1647,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "47f"
+          }
+        ],
+        "line": 111,
+        "lookup_error": "",
+        "phase": "before",
+        "role": "regress_dep_user1",
+        "role_exists": true,
+        "scanned_descriptors": 120
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user1",
+            "grantor": "supersql",
+            "object_id": 1647,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "47f"
+          }
+        ],
+        "line": 111,
+        "lookup_error": "",
+        "phase": "after",
+        "role": "regress_dep_user1",
+        "role_exists": true,
+        "scanned_descriptors": 120
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user2",
+            "grantor": "supersql",
+            "object_id": 1647,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "47f"
+          }
+        ],
+        "line": 115,
+        "lookup_error": "",
+        "phase": "before",
+        "role": "regress_dep_user2",
+        "role_exists": true,
+        "scanned_descriptors": 120
+      },
+      {
+        "file": "dependency",
+        "grants": [
+          {
+            "grantee": "regress_dep_user2",
+            "grantor": "supersql",
+            "object_id": 1647,
+            "object_kind": 2,
+            "object_name": "deptest1",
+            "privilege_mask": "47f"
+          }
+        ],
+        "line": 115,
+        "lookup_error": "",
+        "phase": "after",
+        "role": "regress_dep_user2",
+        "role_exists": true,
+        "scanned_descriptors": 120
+      }
+    ]
+  },
+  "limitations": [
+    "The two attribution source lanes are embedded maintained and candidate implementations, not native PostgreSQL.",
+    "All231 baseline files remain byte-identical; no observed output is accepted by this receipt.",
+    "Expected-error matching classifies known native rejections; it does not repair PL/pgSQL semantics.",
+    "Manual corpus context differences common to both sources remain untouched.",
+    "stats temp-drop/CTAS and transaction context require the separately frozen native15-step observation."
+  ]
+}

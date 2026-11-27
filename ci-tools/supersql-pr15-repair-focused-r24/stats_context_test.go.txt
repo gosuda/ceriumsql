@@ -1,0 +1,89 @@
+package supersql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"testing"
+	"time"
+)
+
+func TestPR15StatsContextObservation(t *testing.T) {
+	cases := []struct {
+		name string
+		steps []struct {
+			sql string
+			query bool
+			nativeState string
+		}
+	}{
+		{"plain-ctas", []struct { sql string; query bool; nativeState string }{
+			{"CREATE TABLE stats_trace_plain AS SELECT generate_series(1,10) a", false, ""},
+			{"SELECT count(*) FROM stats_trace_plain", true, ""},
+		}},
+		{"temp-drop-ctas", []struct { sql string; query bool; nativeState string }{
+			{"CREATE TEMP TABLE test_stats_temp AS SELECT 17", false, ""},
+			{"DROP TABLE test_stats_temp", false, ""},
+			{"SELECT generate_series(1,10)", true, ""},
+			{"CREATE TABLE stats_test_tab1 AS SELECT generate_series(1,10) a", false, ""},
+			{"SELECT count(*) FROM stats_test_tab1", true, ""},
+		}},
+		{"stats-transaction", []struct { sql string; query bool; nativeState string }{
+			{"CREATE FUNCTION stats_trace_func() RETURNS VOID LANGUAGE plpgsql AS $$BEGIN END;$$", false, ""},
+			{"BEGIN", false, ""},
+			{"SET LOCAL stats_fetch_consistency = none", false, ""},
+			{"SELECT stats_trace_func()", true, ""},
+			{"SELECT stats_trace_func()", true, ""},
+			{"COMMIT", false, ""},
+			{"SELECT stats_trace_func()", true, ""},
+		}},
+		{"ordered-direct-corpus-1033", []struct { sql string; query bool; nativeState string }{
+			{"SELECT array(SELECT percentile_disc(a) WITHIN GROUP (ORDER BY x) FROM (VALUES (0.3),(0.7)) v(a) GROUP BY a) FROM generate_series(1,5) g(x)", true, "42803"},
+		}},
+	}
+	count := 0
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			nativeDB, err := sql.Open("pgx", os.Getenv("SUPERSQL_PG184_DSN"))
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := nativeDB.Close(); err != nil { t.Error(err) } })
+			native, err := nativeDB.Conn(ctx)
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := native.Close(); err != nil { t.Error(err) } })
+			var version string
+			if err := native.QueryRowContext(ctx, "SHOW server_version_num").Scan(&version); err != nil { t.Fatal(err) }
+			if version != "180004" { t.Fatalf("native version=%s", version) }
+			embeddedDB := sql.OpenDB(mustConnector(t, ctx))
+			t.Cleanup(func() { if err := embeddedDB.Close(); err != nil { t.Error(err) } })
+			embedded, err := embeddedDB.Conn(ctx)
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := embedded.Close(); err != nil { t.Error(err) } })
+			for index, step := range test.steps {
+				call := func(conn *sql.Conn) diffOutcome {
+					ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+					defer cancel()
+					return runDiffStep(ctx, conn, diffStep{sql: step.sql, query: step.query, ordered: true})
+				}
+				reference, actual := call(native), call(embedded)
+				value := func(result diffOutcome) map[string]any {
+					return map[string]any{"state": result.state, "rows": result.rows, "columns": result.columns, "error": result.errText}
+				}
+				data, err := json.Marshal(map[string]any{
+					"case": test.name, "index": index, "sql": step.sql, "postgres_version": version,
+					"native": value(reference), "embedded": value(actual),
+				})
+				if err != nil { t.Fatal(err) }
+				t.Logf("STATS_CONTEXT_RECORD %s", data)
+				count++
+				if reference.state != step.nativeState { t.Errorf("native state=%s want=%s: %s", reference.state, step.nativeState, reference.summary()) }
+				if step.sql == "SELECT count(*) FROM stats_trace_plain" || step.sql == "SELECT count(*) FROM stats_test_tab1" {
+					if len(reference.rows) != 1 || len(reference.rows[0]) != 1 || reference.rows[0][0] != "10" { t.Errorf("native count=%s want10", reference.summary()) }
+				}
+			}
+		})
+	}
+	if count != 15 { t.Fatalf("observations=%d want15", count) }
+	t.Logf("STATS_CONTEXT_OBSERVATION_COMPLETE count=%d", count)
+}
