@@ -23,10 +23,19 @@ const (
 	defaultMemtableMaxBytes     = uint64(4 << 20)
 	defaultMemtableMaxMutations = uint64(4096)
 	minMemtableBudgetBytes      = uint64(16 << 10)
+	defaultMemtableNodeBudget   = uint64(64 << 20)
 )
 
 func memtableMaxBytes(limits Limits) uint64 {
 	return min(defaultMemtableMaxBytes, limits.WriteBytes/4, limits.OverlayBytes/2, limits.ResidentBytes/4, limits.PublicationBytes/4)
+}
+
+func memtableHardMaxBytes(limits Limits) uint64 {
+	return max(saturatingMulU64(memtableMaxBytes(limits), 4), limits.ResidentBytes)
+}
+
+func memtableNodeBudget(limits Limits) uint64 {
+	return max(defaultMemtableNodeBudget, limits.ResidentBytes)
 }
 
 func memtableEnabled(limits Limits) bool {
@@ -184,10 +193,14 @@ func (m *memtable) empty() bool {
 }
 
 func (m *memtable) shouldFlush(limits Limits) bool {
+	return m.shouldFlushThreshold(memtableMaxBytes(limits))
+}
+
+func (m *memtable) shouldFlushThreshold(maxBytes uint64) bool {
 	if m.empty() {
 		return false
 	}
-	return m.totalBytes >= memtableMaxBytes(limits) || m.totalMuts >= defaultMemtableMaxMutations
+	return m.totalBytes >= maxBytes || m.totalMuts >= defaultMemtableMaxMutations
 }
 
 func (m *memtable) pendingRunCount() uint64 {
@@ -260,7 +273,7 @@ func (m *memtable) validateFence(fence storage.ReadFence) (handled bool, err err
 	return false, nil
 }
 
-func copyObjectLayout(ctx context.Context, layout storage.ObjectLayout) (storage.ObjectLayout, error) {
+func copyObjectLayout(ctx context.Context, layout storage.ObjectLayout, maxRowBytes uint64) (storage.ObjectLayout, error) {
 	cols := make([]storage.ColumnLayout, len(layout.Columns))
 	for i, c := range layout.Columns {
 		cols[i] = c
@@ -268,7 +281,7 @@ func copyObjectLayout(ctx context.Context, layout storage.ObjectLayout) (storage
 			cols[i].Children = slices.Clone(c.Children)
 		}
 		if c.HasMissingValue {
-			v, _, err := model.CopyValue(ctx, c.MissingValue, 64<<20)
+			v, _, err := model.CopyValue(ctx, c.MissingValue, maxRowBytes)
 			if err != nil {
 				return storage.ObjectLayout{}, err
 			}
@@ -280,6 +293,10 @@ func copyObjectLayout(ctx context.Context, layout storage.ObjectLayout) (storage
 
 // stageBatch copies a durably WAL-committed MutationBatch into the memtable.
 func (m *memtable) stageBatch(ctx context.Context, decision runDecision, epoch clock.Epoch, batch storage.MutationBatch, maxRowBytes uint64) error {
+	return m.stageBatchWithBudget(ctx, decision, epoch, batch, maxRowBytes, memtableNodeBudget(Limits{}))
+}
+
+func (m *memtable) stageBatchWithBudget(ctx context.Context, decision runDecision, epoch clock.Epoch, batch storage.MutationBatch, maxRowBytes, nodeBudget uint64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -293,7 +310,14 @@ func (m *memtable) stageBatch(ctx context.Context, decision runDecision, epoch c
 	defer func() { _ = cursor.Close() }()
 
 	if maxRowBytes == 0 {
-		maxRowBytes = 64 << 20
+		maxRowBytes = defaultMemtableNodeBudget
+	}
+	if nodeBudget == 0 {
+		nodeBudget = defaultMemtableNodeBudget
+	}
+	var totalNodeBytes uint64
+	for _, existing := range m.targets {
+		totalNodeBytes = saturatingAddU64(totalNodeBytes, existing.entries.NodeBytes())
 	}
 	addedTargets := make(map[objectGeneration]*memTargetState)
 	var addedBytes uint64
@@ -317,7 +341,7 @@ func (m *memtable) stageBatch(ctx context.Context, decision runDecision, epoch c
 			if !ok {
 				return storage.ErrInvalidLayout
 			}
-			ownedLayout, err := copyObjectLayout(ctx, layout)
+			ownedLayout, err := copyObjectLayout(ctx, layout, maxRowBytes)
 			if err != nil {
 				return err
 			}
@@ -336,22 +360,33 @@ func (m *memtable) stageBatch(ctx context.Context, decision runDecision, epoch c
 			entry.columnIDs = slices.Clone(mut.ColumnIDs)
 			entry.values = make([]model.Value, len(mut.Values))
 			entryBytes += uint64(len(entry.columnIDs))*4 + uint64(len(entry.values))*uint64(unsafe.Sizeof(model.Value{}))
+			remainingRowBytes := maxRowBytes
 			for i, v := range mut.Values {
-				owned, alloc, err := model.CopyValue(ctx, v, maxRowBytes)
+				owned, alloc, err := model.CopyValue(ctx, v, remainingRowBytes)
 				if err != nil {
 					return err
 				}
 				entry.values[i] = owned
+				remainingRowBytes -= alloc
 				entryBytes += alloc
 			}
 		}
 		entry.bytes = entryBytes
 		vk := memVersionKey{key: entry.key, commitTS: entry.commitTS, ordinal: entry.ordinal}
-		nextTree, _, err := state.entries.Set(vk, entry, 64<<20)
+		prevNodeBytes := state.entries.NodeBytes()
+		if totalNodeBytes >= nodeBudget {
+			return ordered.ErrBudget
+		}
+		nextTree, _, err := state.entries.Set(vk, entry, nodeBudget-totalNodeBytes)
 		if err != nil {
 			return err
 		}
 		state.entries = nextTree
+		if nextNodeBytes := nextTree.NodeBytes(); nextNodeBytes >= prevNodeBytes {
+			totalNodeBytes = saturatingAddU64(totalNodeBytes, nextNodeBytes-prevNodeBytes)
+		} else {
+			totalNodeBytes -= prevNodeBytes - nextNodeBytes
+		}
 		if entry.op == storage.MutationDeleteRange {
 			state.ranges = append(state.ranges, entry)
 		}
@@ -522,6 +557,123 @@ func (snap *memtableSnapshot) targetBlocks(ctx context.Context, target storage.O
 	return blocks, nil
 }
 
+func saturatingAddU64(a, b uint64) uint64 {
+	if b > math.MaxUint64-a {
+		return math.MaxUint64
+	}
+	return a + b
+}
+
+func saturatingMulU64(a, b uint64) uint64 {
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > math.MaxUint64/b {
+		return math.MaxUint64
+	}
+	return a * b
+}
+
+func estimateMemValuePAXBytes(v model.Value) uint64 {
+	if v.IsNull {
+		return 8
+	}
+	switch v.Type {
+	case model.TypeBytes:
+		n := uint64(len(v.BytesVal))
+		if n > toastThreshold {
+			return 13
+		}
+		return saturatingAddU64(5, n)
+	case model.TypeString, model.TypeJSONB, model.TypeUUID, model.TypeNumeric:
+		n := uint64(len(v.StrVal))
+		if n > toastThreshold {
+			return 13
+		}
+		return saturatingAddU64(5, n)
+	case model.TypeVectorF32:
+		return saturatingAddU64(8, saturatingMulU64(uint64(len(v.VectorVal)), 4))
+	case model.TypeArray:
+		total := saturatingAddU64(16, saturatingMulU64(uint64(len(v.Dimensions)), 8))
+		for _, elem := range v.ArrayVal {
+			total = saturatingAddU64(total, estimateMemValuePAXBytes(elem))
+		}
+		return total
+	case model.TypeComposite:
+		total := uint64(8)
+		for _, field := range v.ArrayVal {
+			total = saturatingAddU64(total, estimateMemValuePAXBytes(field))
+		}
+		return total
+	case model.TypeInterval:
+		return 16
+	default:
+		return 8
+	}
+}
+
+func estimateMemEntryPAXBytes(e *memEntry) uint64 {
+	if e == nil {
+		return 0
+	}
+	est := saturatingAddU64(uint64(len(e.key)), uint64(len(e.endKey)))
+	est = saturatingAddU64(est, paxVersionSize+64)
+	if e.op == storage.MutationUpsert {
+		for _, v := range e.values {
+			est = saturatingAddU64(est, estimateMemValuePAXBytes(v))
+		}
+	}
+	return est
+}
+
+func countMemTypeLayoutNodes(layouts []model.TypeLayout) uint64 {
+	var total uint64
+	for _, l := range layouts {
+		total = saturatingAddU64(total, 1)
+		if len(l.Children) > 0 {
+			total = saturatingAddU64(total, countMemTypeLayoutNodes(l.Children))
+		}
+	}
+	return total
+}
+
+func estimateMemLayoutBasePAXBytes(layout storage.ObjectLayout) uint64 {
+	var cols uint64
+	for _, c := range layout.Columns {
+		cols = saturatingAddU64(cols, 1)
+		if len(c.Children) > 0 {
+			cols = saturatingAddU64(cols, countMemTypeLayoutNodes(c.Children))
+		}
+	}
+	return saturatingAddU64(paxHeaderSize, saturatingMulU64(cols, paxColumnSize+8))
+}
+
+func encodeMemEntriesBlocks(ctx context.Context, layout storage.ObjectLayout, entries []*memEntry, limits blockLimits) ([]*memPAXBlock, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	mb, err := encodeMemEntriesBlock(ctx, layout, entries, limits)
+	if errors.Is(err, columnar.ErrBatchBudget) && len(entries) > 1 {
+		mid := len(entries) / 2
+		left, err := encodeMemEntriesBlocks(ctx, layout, entries[:mid], limits)
+		if err != nil {
+			return nil, err
+		}
+		right, err := encodeMemEntriesBlocks(ctx, layout, entries[mid:], limits)
+		if err != nil {
+			return nil, err
+		}
+		return append(left, right...), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return []*memPAXBlock{mb}, nil
+}
+
 // buildMemTargetBlocks encodes all entries in state (optionally capped at
 // maxCommitTS if > 0) into sorted PAX blocks with TOAST blob extraction.
 func buildMemTargetBlocks(ctx context.Context, state *memTargetState, maxCommitTS model.Timestamp, limits blockLimits) ([]*memPAXBlock, error) {
@@ -529,6 +681,10 @@ func buildMemTargetBlocks(ctx context.Context, state *memTargetState, maxCommitT
 	var chunk []*memEntry
 	var chunkDesc uint64
 	var chunkBytes uint64
+	chunkBudget := limits.MaxBytes / 2
+	if limits.MaxDecodedBytes > 0 && limits.MaxDecodedBytes/2 < chunkBudget {
+		chunkBudget = limits.MaxDecodedBytes / 2
+	}
 
 	flushChunk := func() error {
 		if len(chunk) == 0 {
@@ -538,11 +694,11 @@ func buildMemTargetBlocks(ctx context.Context, state *memTargetState, maxCommitT
 		if !ok {
 			return storage.ErrInvalidLayout
 		}
-		mb, err := encodeMemEntriesBlock(ctx, layout, chunk, limits)
+		mbs, err := encodeMemEntriesBlocks(ctx, layout, chunk, limits)
 		if err != nil {
 			return err
 		}
-		blocks = append(blocks, mb)
+		blocks = append(blocks, mbs...)
 		chunk = chunk[:0]
 		chunkBytes = 0
 		return nil
@@ -560,35 +716,18 @@ func buildMemTargetBlocks(ctx context.Context, state *memTargetState, maxCommitT
 		if maxCommitTS > 0 && e.commitTS > maxCommitTS {
 			continue
 		}
-		estBytes := uint64(len(e.key)+len(e.endKey)) + paxVersionSize + 64
-		if e.op == storage.MutationUpsert {
-			for _, v := range e.values {
-				switch v.Type {
-				case model.TypeBytes:
-					if len(v.BytesVal) > toastThreshold {
-						estBytes += 13
-					} else {
-						estBytes += 4 + uint64(len(v.BytesVal))
-					}
-				case model.TypeString:
-					if len(v.StrVal) > toastThreshold {
-						estBytes += 13
-					} else {
-						estBytes += 4 + uint64(len(v.StrVal))
-					}
-				default:
-					estBytes += 16
-				}
-			}
-		}
-		if len(chunk) > 0 && (e.target.DescriptorVersion != chunkDesc || len(chunk) >= limits.MaxRows || chunkBytes+estBytes > limits.MaxBytes/2) {
+		estBytes := estimateMemEntryPAXBytes(e)
+		if len(chunk) > 0 && (e.target.DescriptorVersion != chunkDesc || len(chunk) >= limits.MaxRows || saturatingAddU64(chunkBytes, estBytes) > chunkBudget) {
 			if err := flushChunk(); err != nil {
 				return nil, err
 			}
 		}
-		chunkDesc = e.target.DescriptorVersion
+		if len(chunk) == 0 {
+			chunkDesc = e.target.DescriptorVersion
+			chunkBytes = estimateMemLayoutBasePAXBytes(state.layouts[chunkDesc])
+		}
 		chunk = append(chunk, e)
-		chunkBytes += estBytes
+		chunkBytes = saturatingAddU64(chunkBytes, estBytes)
 	}
 	if err := flushChunk(); err != nil {
 		return nil, err
@@ -608,7 +747,7 @@ func encodeMemEntriesBlock(ctx context.Context, layout storage.ObjectLayout, ent
 		layouts[i+2] = model.TypeLayout{Type: c.Type, Children: c.Children}
 		colIDs[i] = c.ID
 	}
-	builderBudget := max(limits.MaxDecodedBytes, uint64(64<<20))
+	builderBudget := max(limits.MaxDecodedBytes, defaultMemtableNodeBudget)
 	builder, err := columnar.NewBuilder(layouts, columnar.BuilderOptions{MaxRows: count, MaxBytes: builderBudget})
 	if err != nil {
 		return nil, err
@@ -691,7 +830,13 @@ func encodeMemEntriesBlock(ctx context.Context, layout storage.ObjectLayout, ent
 // flushToRuns writes commits [firstPos .. maxPos] from the memtable into
 // coalesced NSSST004 PAX SST files and a run manifest (NSRUNS01 if single
 // commit, NSRUNS02 if multiple), admits them into runs, and trims the memtable.
-func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runSet, limits Limits, c *storageCipher, maxPos uint64) (err error) {
+func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runSet, limits Limits, c *storageCipher, maxPos uint64) error {
+	prepLimits := limits.preparation()
+	prepLimits.File.cipher = c
+	return m.flushToRunsWithLimits(ctx, runsRoot, set, prepLimits, limits.PublicationBytes, memtableNodeBudget(limits), maxPos)
+}
+
+func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root, set *runSet, prepLimits runPreparationLimits, publicationBytes, nodeBudget, maxPos uint64) (err error) {
 	if m.empty() {
 		return nil
 	}
@@ -706,8 +851,6 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 	maxCommitTS := flushedCommits[len(flushedCommits)-1].decision.CommitTS
 	isPartial := flushCount < len(m.commits)
 
-	prepLimits := limits.preparation()
-	prepLimits.File.cipher = c
 	prepared := &preparedRuns{root: runsRoot, metadataBytes: uint64(unsafe.Sizeof(preparedRuns{}))}
 	defer func() {
 		if err != nil {
@@ -836,7 +979,7 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 		if err := syncCommitDirectory(runsRoot); err != nil {
 			return err
 		}
-		admission, err = set.admitDecision(ctx, runsRoot, decisions[0], prepared.files, prepLimits.File, limits.PublicationBytes)
+		admission, err = set.admitDecision(ctx, runsRoot, decisions[0], prepared.files, prepLimits.File, publicationBytes)
 		if err != nil {
 			return err
 		}
@@ -851,7 +994,7 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 		if err := syncCommitDirectory(runsRoot); err != nil {
 			return err
 		}
-		admission, err = set.admitCoalescedDecision(ctx, runsRoot, coalesced, commitTSs, prepared.files, prepLimits.File, limits.PublicationBytes)
+		admission, err = set.admitCoalescedDecision(ctx, runsRoot, coalesced, commitTSs, prepared.files, prepLimits.File, publicationBytes)
 		if err != nil {
 			return err
 		}
@@ -868,6 +1011,10 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 	// Trim flushed prefix [firstPos .. maxPos] and retain suffix [maxPos+1 .. lastPos].
 	remainingCommits := slices.Clone(m.commits[flushCount:])
 	nextTargets := make(map[objectGeneration]*memTargetState)
+	if nodeBudget == 0 {
+		nodeBudget = defaultMemtableNodeBudget
+	}
+	var keptNodeBytes uint64
 	var nextBytes, nextMuts uint64
 	for tk, state := range m.targets {
 		var kept *memTargetState
@@ -886,11 +1033,20 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 			if layout, ok := state.layouts[e.target.DescriptorVersion]; ok {
 				kept.layouts[e.target.DescriptorVersion] = layout
 			}
-			t, _, err := kept.entries.Set(k, e, 64<<20)
+			prevNodeBytes := kept.entries.NodeBytes()
+			if keptNodeBytes >= nodeBudget {
+				return ordered.ErrBudget
+			}
+			t, _, err := kept.entries.Set(k, e, nodeBudget-keptNodeBytes)
 			if err != nil {
 				return err
 			}
 			kept.entries = t
+			if nextNodeBytes := t.NodeBytes(); nextNodeBytes >= prevNodeBytes {
+				keptNodeBytes = saturatingAddU64(keptNodeBytes, nextNodeBytes-prevNodeBytes)
+			} else {
+				keptNodeBytes -= prevNodeBytes - nextNodeBytes
+			}
 			if e.op == storage.MutationDeleteRange {
 				kept.ranges = append(kept.ranges, e)
 			}
