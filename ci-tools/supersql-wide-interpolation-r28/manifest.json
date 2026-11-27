@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "privacy": "private",
+  "source": {
+    "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "blobs": 3441
+  },
+  "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "thread": "PRRT_kwDOUjIs1c68qUeK",
+  "comment": 4716130522,
+  "scope": "Only the permanent percentile test changes. Preserve all four existing lanes, append two spilled half-rank interpolation lanes, and temporarily mutate interpolation solely for a discriminating test proof.",
+  "proof_sha256": {
+    "verify.py": "617b8042a06b05e0c74dd6e97f9f3c13ca0ebc8e0f198bb3ebadd5a2898d09dc",
+    "authored.json": "5e4958382c80b402e56d3cbec2e56fb651f8454dc92569d44421783f2ff491b1",
+    "source-index.json": "27930cab2048c25551888f6b1bd8ebda825c1f2b2bb3ff927e4a6e9d6b23a82f"
+  },
+  "workflow_sha256": "bfd203e0dab95b4b4e4b97003efcad6b179c082f360114b10ab4fc5269233817",
+  "mutation": {
+    "path": "internal/query/exec/aggregate/ordered_set.go",
+    "original_sha256": "b55e9a3ead4659336d433f936a9612fdd4e2dd0a9caa303a0fd0f133732dd5ff",
+    "mutated_sha256": "2533a4f0db67826bb7c08429a6a584b25aa6e88942ae682a6e28d46e28dbfc19",
+    "replacement": {
+      "before": "return lower, upper, position - float64(lower)",
+      "after": "return lower, upper, 0"
+    },
+    "expectations": "Only the two original exact-rank spill cases are GREEN controls under the mutation. Both new interpolating spill cases must fail on exact output values. Original memory cases are excluded from this mutant control because they already interpolate.",
+    "restoration": "Restore exact production bytes in finally before all full source gates."
+  },
+  "previous_spill_evidence": {
+    "source": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "run": 45946915397,
+    "job": 140333606286,
+    "artifact": 15175174021,
+    "zip_sha256": "8a179cc9352203a80dd8c1b035d67699dc1887e9680f0a7d8894ecc18cdf58ab",
+    "ordinary_run": 45948164251,
+    "ordinary_conclusion": "success",
+    "terminal_checkpoint": "https://github.com/gosuda/supersql-alpha/blob/95caa7a96715388f003ac1995c448bb0c4019095/reviews/supersql-wide-spill-r27/checkpoint.json"
+  },
+  "assertions": [
+    "All four original lanes retain their exact vectors, direct-evaluation count, real spill/no-spill and complete cleanup requirements.",
+    "Two new descending 1025-point dyadic spill lanes add 1/2048 to the fraction, producing half-integer ranks and exact output offsets of 1/16.",
+    "Every result column is checked; all 128 Direct evaluators run once.",
+    "All four spill lanes must show positive Spill.Peak, PeakFiles and PeakReaders; the two memory lanes must show zero.",
+    "Mutation is confined to the one return statement, source-identified before and after, and fully restored.",
+    "No production bytes, configured quotas, retained exclusion/resource tests, or permanent workflows change."
+  ],
+  "required_gates": [
+    "fresh aggregate compilation",
+    "six-lane memory/spill/interpolation proof",
+    "no-interpolation mutation old-spill GREEN/new-spill RED and exact restoration",
+    "retained admission/cleanup controls",
+    "CGO0 build",
+    "modules and vet with only generated scan.rl baseline",
+    "license",
+    "full short suite",
+    "repository race suite",
+    "aggregate package race",
+    "generation and docs",
+    "source and whitespace identity",
+    "original source restoration"
+  ]
+}
