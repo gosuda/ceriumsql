@@ -1,0 +1,1143 @@
+{
+  "candidate_count": 47534,
+  "changes": [
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "advisory_lock",
+        "line": 7,
+        "sha256": "a8402858d4f1e1d27afee976520485ebb4b96a5387355b823f0d0b8079729032",
+        "sql": "BEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "collate.icu.utf8",
+        "line": 429,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "collate.linux.utf8",
+        "line": 415,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "collate.windows.win1252",
+        "line": 366,
+        "sha256": "3fd5a084191cc10d60a1103313b57bd59a708ac45a8e13c3fd48579dd657de9e",
+        "sql": "ALTER DATABASE :\"datname\" REFRESH COLLATION VERSION"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "create_index",
+        "line": 1414,
+        "sha256": "af7ee4cc252c70974a7193084800252e40ca66006aebd614606669ba266af554",
+        "sql": "REINDEX SCHEMA CONCURRENTLY :temp_schema_name"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_procedure",
+        "line": 87,
+        "sha256": "8b594a1454ad91614cd1f7acbf8b4fabd790c51f4c66579a736c05e9dfd0b5df",
+        "sql": "CREATE PROCEDURE ptest4b(INOUT b int, INOUT a int)\nLANGUAGE SQL\nAS $$\nCALL ptest4a(a, b);  -- error, not supported\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_procedure",
+        "line": 87,
+        "sha256": "8b594a1454ad91614cd1f7acbf8b4fabd790c51f4c66579a736c05e9dfd0b5df",
+        "sql": "CREATE PROCEDURE ptest4b(INOUT b int, INOUT a int)\nLANGUAGE SQL\nAS $$\nCALL ptest4a(a, b);  -- error, not supported\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_table",
+        "line": 282,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_table",
+        "line": 282,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_table",
+        "line": 298,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_table",
+        "line": 298,
+        "sha256": "e1fdad00e26abefad20a0a1d2977ba7ad8ff5a56aeca77642413b14f7c62a9a9",
+        "sql": "table partitioned"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 22,
+        "sha256": "1f9b0023217bfa0aaca10c96d7d7356ebf4f56ad9d0e94c1cf48df0bf33006d4",
+        "sql": "/* Has ee entry */\n\nCREATE TABLE inhf (LIKE inhx, LIKE inhx)"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_table_like",
+        "line": 22,
+        "sha256": "1f9b0023217bfa0aaca10c96d7d7356ebf4f56ad9d0e94c1cf48df0bf33006d4",
+        "sql": "/* Has ee entry */\n\nCREATE TABLE inhf (LIKE inhx, LIKE inhx)"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 36,
+        "sha256": "b1f2bbeef3f85c1befbb7e98f8ffe6ba5f1b4538c9bf02a203513fddeb46d21c",
+        "sql": "/* Succeeds -- Unique constraints not copied */\nINSERT INTO inhg VALUES ('x', 'foo',  'y')"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_table_like",
+        "line": 36,
+        "sha256": "b1f2bbeef3f85c1befbb7e98f8ffe6ba5f1b4538c9bf02a203513fddeb46d21c",
+        "sql": "/* Succeeds -- Unique constraints not copied */\nINSERT INTO inhg VALUES ('x', 'foo',  'y')"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "create_table_like",
+        "line": 114,
+        "sha256": "1409bdd682a10fc88a124f3cec15d9d50526920bd9fc85c00098a7203febc845",
+        "sql": "/* Multiple primary keys creation should fail */\nCREATE TABLE inhg (x text, LIKE inhx INCLUDING INDEXES, PRIMARY KEY(x))"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "create_table_like",
+        "line": 114,
+        "sha256": "1409bdd682a10fc88a124f3cec15d9d50526920bd9fc85c00098a7203febc845",
+        "sql": "/* Multiple primary keys creation should fail */\nCREATE TABLE inhg (x text, LIKE inhx INCLUDING INDEXES, PRIMARY KEY(x))"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "indexing",
+        "line": 986,
+        "sha256": "866fb145d55c013fee99049c09e5f22abb5a61df09055031d7e595a54c18a22a",
+        "sql": "create index concurrently test_pg_index_toast_index\n  on test_pg_index_toast_table (test_pg_index_toast_func(a, :'b'))"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "interval",
+        "line": 254,
+        "sha256": "1a50ae7588acd2afc4793aa246ff938dad90d24324d15e358ddcbf00d4dba4d2",
+        "sql": "SELECT interval '123 11'"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "interval",
+        "line": 254,
+        "sha256": "1a50ae7588acd2afc4793aa246ff938dad90d24324d15e358ddcbf00d4dba4d2",
+        "sql": "SELECT interval '123 11'"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "json",
+        "line": 6,
+        "sha256": "fd20640b9744f1d3a6d23ef20bcb7d872ec65a9d5cf4c0b6c21e55f082375b8c",
+        "sql": "SELECT '\"abc\ndef\"'::json"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "json",
+        "line": 6,
+        "sha256": "fd20640b9744f1d3a6d23ef20bcb7d872ec65a9d5cf4c0b6c21e55f082375b8c",
+        "sql": "SELECT '\"abc\ndef\"'::json"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "jsonb",
+        "line": 16,
+        "sha256": "78efaff2ba5d9de7d31bb7df651a634da90b32d08f93454c60bfa60cb44a7817",
+        "sql": "SELECT '\"abc\ndef\"'::jsonb"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "jsonb",
+        "line": 16,
+        "sha256": "78efaff2ba5d9de7d31bb7df651a634da90b32d08f93454c60bfa60cb44a7817",
+        "sql": "SELECT '\"abc\ndef\"'::jsonb"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "macaddr8",
+        "line": 26,
+        "sha256": "c73f27a703d852420642aa743efb4b299acd5a83dc4233f94845aa88363dd01a",
+        "sql": "SELECT '08:00-2b:01:02:03:04:05'::macaddr8"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "macaddr8",
+        "line": 26,
+        "sha256": "c73f27a703d852420642aa743efb4b299acd5a83dc4233f94845aa88363dd01a",
+        "sql": "SELECT '08:00-2b:01:02:03:04:05'::macaddr8"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "macaddr8",
+        "line": 28,
+        "sha256": "21a9d78e6724a49ab844ebeded56299640d41e69487eb19fb29f3ecab40b74d8",
+        "sql": "SELECT '08:00:2b:01.02:03:04:05'::macaddr8"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "macaddr8",
+        "line": 28,
+        "sha256": "21a9d78e6724a49ab844ebeded56299640d41e69487eb19fb29f3ecab40b74d8",
+        "sql": "SELECT '08:00:2b:01.02:03:04:05'::macaddr8"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "mvcc",
+        "line": 24,
+        "sha256": "1074c5dc22fb66e208bc278fb79eb94e3f8e2c63d736b13f64c861d42c83e0ae",
+        "sql": "DO $$\nBEGIN\n    -- iterate often enough to see index growth even on larger-than-default page sizes\n    FOR i IN 1..100 LOOP\n        BEGIN\n\t    -- perform index scan over all the inserted keys to get them to be seen as dead\n            IF EXISTS(SELECT * FROM clean_aborted_self WHERE key > 0 AND key < 100) THEN\n\t        RAISE data_corrupted USING MESSAGE = 'these rows should not exist';\n            END IF;\n            INSERT INTO clean_aborted_self SELECT g.i, 'rolling back in a sec' FROM generate_series(1, 100) g(i);\n\t    -- just some error that's not normally thrown\n\t    RAISE reading_sql_data_not_permitted USING MESSAGE = 'round and round again';\n\tEXCEPTION WHEN reading_sql_data_not_permitted THEN END;\n    END LOOP;\nEND;$$"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "numerology",
+        "line": 52,
+        "sha256": "0597a37e1187091958c65e8890384cf9cd74360d6cd8d933e78c1d7c96a3987a",
+        "sql": "SELECT 0.0e"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "numerology",
+        "line": 52,
+        "sha256": "0597a37e1187091958c65e8890384cf9cd74360d6cd8d933e78c1d7c96a3987a",
+        "sql": "SELECT 0.0e"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 2697,
+        "sha256": "d25eb4c78b363c6c58775f51b7977b87bd845f9756c1e8b36d472a290c3b22fe",
+        "sql": "do $$\ndeclare\n  t test_01;\nbegin\n  select 1 into t; -- should fail;\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 2697,
+        "sha256": "d25eb4c78b363c6c58775f51b7977b87bd845f9756c1e8b36d472a290c3b22fe",
+        "sql": "do $$\ndeclare\n  t test_01;\nbegin\n  select 1 into t; -- should fail;\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 3864,
+        "sha256": "093d15ee9f08e83bdf4430c3da38f79222cccc14cfab9fb3755efa07f7063bbc",
+        "sql": "-- Check variable scoping -- a var is not available in its own or prior\n-- default expressions, but it is available in later ones.\n\ndo $$\ndeclare x int := x + 1;  -- error\nbegin\n  raise notice 'x = %', x;\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 3864,
+        "sha256": "093d15ee9f08e83bdf4430c3da38f79222cccc14cfab9fb3755efa07f7063bbc",
+        "sql": "-- Check variable scoping -- a var is not available in its own or prior\n-- default expressions, but it is available in later ones.\n\ndo $$\ndeclare x int := x + 1;  -- error\nbegin\n  raise notice 'x = %', x;\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 3871,
+        "sha256": "6f5f4288544d5dd04d5696fe369a572c5ac679aede3306d9910b86e1f628db58",
+        "sql": "do $$\ndeclare y int := x + 1;  -- error\n        x int := 42;\nbegin\n  raise notice 'x = %, y = %', x, y;\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 3871,
+        "sha256": "6f5f4288544d5dd04d5696fe369a572c5ac679aede3306d9910b86e1f628db58",
+        "sql": "do $$\ndeclare y int := x + 1;  -- error\n        x int := 42;\nbegin\n  raise notice 'x = %, y = %', x, y;\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4326,
+        "sha256": "9223ab495f1257df445590da7e28ea666daaef3f79f866449e2dc5afd7654d41",
+        "sql": "do $$\nbegin\n  assert 1=0;  -- should fail\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 4326,
+        "sha256": "9223ab495f1257df445590da7e28ea666daaef3f79f866449e2dc5afd7654d41",
+        "sql": "do $$\nbegin\n  assert 1=0;  -- should fail\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4332,
+        "sha256": "7c7715d9d351a3ea6522e3f83ac19c2a9a0da6688c82300006fa0aaab2fd9868",
+        "sql": "do $$\nbegin\n  assert NULL;  -- should fail\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 4332,
+        "sha256": "7c7715d9d351a3ea6522e3f83ac19c2a9a0da6688c82300006fa0aaab2fd9868",
+        "sql": "do $$\nbegin\n  assert NULL;  -- should fail\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4356,
+        "sha256": "7740cca312de10120c952ac777c4e8ca631430e4fe3be86135fd46ea2de23feb",
+        "sql": "-- ensure assertions are not trapped by 'others'\ndo $$\nbegin\n  assert 1=0, 'unhandled assertion';\nexception when others then\n  null; -- do nothing\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 4356,
+        "sha256": "7740cca312de10120c952ac777c4e8ca631430e4fe3be86135fd46ea2de23feb",
+        "sql": "-- ensure assertions are not trapped by 'others'\ndo $$\nbegin\n  assert 1=0, 'unhandled assertion';\nexception when others then\n  null; -- do nothing\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4379,
+        "sha256": "3d54990c6eccf78fb96a0ef43a870363827506406ed64af34c6467bf33dca588",
+        "sql": "do $$\ndeclare v_test plpgsql_domain := 1;\nbegin\n  v_test := 0;  -- fail\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 4379,
+        "sha256": "3d54990c6eccf78fb96a0ef43a870363827506406ed64af34c6467bf33dca588",
+        "sql": "do $$\ndeclare v_test plpgsql_domain := 1;\nbegin\n  v_test := 0;  -- fail\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "plpgsql",
+        "line": 4402,
+        "sha256": "0fc5039d342c68939b106aef59a14fd472174211cea38f1cfcb6cecb167131bc",
+        "sql": "do $$\ndeclare v_test plpgsql_arr_domain := array[1];\nbegin\n  v_test := 0 || v_test;  -- fail\nend;\n$$"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "plpgsql",
+        "line": 4402,
+        "sha256": "0fc5039d342c68939b106aef59a14fd472174211cea38f1cfcb6cecb167131bc",
+        "sql": "do $$\ndeclare v_test plpgsql_arr_domain := array[1];\nbegin\n  v_test := 0 || v_test;  -- fail\nend;\n$$"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "psql",
+        "line": 167,
+        "sha256": "afe0d65abf4f0d8828a0ffdf9b305a99c4a22a9e76f2f3c44d89f40835962b6d",
+        "sql": "-- subject command should not have executed\nTABLE bububu"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql",
+        "line": 178,
+        "sha256": "16410177a9d3b596e444de8eeaacbc8d572be4443a504b96814742d377069691",
+        "sql": "-- test for server bug #17983 with empty statement in aborted transaction\nset search_path = default"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql",
+        "line": 1147,
+        "sha256": "d5a331eae1cee1ce1ae47b535809afc809fb0d81c9a6820da3d959b8fd01514b",
+        "sql": "UNION SELECT 5\nORDER BY 1"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql",
+        "line": 1493,
+        "sha256": "a60c1dc4cc8441310e4e4419bde909643917231a98cb1940efc9d61a5f66a855",
+        "sql": "COPY reload_output(line) FROM :'g_out_file'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql",
+        "line": 1495,
+        "sha256": "a60c1dc4cc8441310e4e4419bde909643917231a98cb1940efc9d61a5f66a855",
+        "sql": "COPY reload_output(line) FROM :'g_out_file'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql",
+        "line": 1497,
+        "sha256": "a60c1dc4cc8441310e4e4419bde909643917231a98cb1940efc9d61a5f66a855",
+        "sql": "COPY reload_output(line) FROM :'g_out_file'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql_crosstab",
+        "line": 113,
+        "sha256": "248fa670b326f3cce7250643b4bae5451237ac547089d2d47874e2e10d943b4c",
+        "sql": "DROP TABLE ctv_data"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql_crosstab",
+        "line": 121,
+        "sha256": "cbaf8c8dad7f0320b3bfbafea7840202d39d576e2ec92e8d10575e892a5beb30",
+        "sql": "INSERT INTO ctv_data VALUES (1, 10, '*')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql_crosstab",
+        "line": 124,
+        "sha256": "248fa670b326f3cce7250643b4bae5451237ac547089d2d47874e2e10d943b4c",
+        "sql": "DROP TABLE ctv_data"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql_pipeline",
+        "line": 20,
+        "sha256": "b72c60f580b05cdcf8a627691f910140cc0b764cc2e82f28a9592104c0203e08",
+        "sql": "SELECT 'val4'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "psql_pipeline",
+        "line": 72,
+        "sha256": "e004ebd5b5532a4b85984a62f8ad48a81aa3460c1ca07701f386135d72cdecf5",
+        "sql": "SELECT 1"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "reloptions",
+        "line": 93,
+        "sha256": "712c9b348cc6d9acfb103ab39b33b30300c268960ccd56e00eaaa227299ff4be",
+        "sql": "SELECT reloptions FROM pg_class WHERE oid = :toast_oid"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": true,
+        "file": "rowtypes",
+        "line": 370,
+        "sha256": "2defbe9f2e8a71e4cf760551550b5bb2c2d8709bcb8a447598f916832aecea1c",
+        "sql": "create function fcompos1(v compos) returns void as $$\ninsert into compos values (v);  -- fail\n$$ language sql"
+      },
+      "old": {
+        "expected_error": false,
+        "file": "rowtypes",
+        "line": 370,
+        "sha256": "2defbe9f2e8a71e4cf760551550b5bb2c2d8709bcb8a447598f916832aecea1c",
+        "sql": "create function fcompos1(v compos) returns void as $$\ninsert into compos values (v);  -- fail\n$$ language sql"
+      }
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "select_parallel",
+        "line": 12,
+        "sha256": "1b8ede7fa6d2235e13e1bb14ccc40f3dc43a8ff409fa3d2f233bc3026563b6c2",
+        "sql": "create function sp_parallel_restricted(int) returns int as\n  $$begin return $1; end$$ language plpgsql parallel restricted"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 29,
+        "sha256": "963cf1314f7b24350051ab58c521bfd2be94c37072c6062ac16e59122007439e",
+        "sql": "-- save counters\nBEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 140,
+        "sha256": "42657ec16f27bfbe388d3efd306082c07ed47669e27bc4b009e6185a82f1eb5a",
+        "sql": "CREATE FUNCTION stats_test_func2() RETURNS VOID LANGUAGE plpgsql AS $$BEGIN END;$$"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 144,
+        "sha256": "f6f0b1725afa33a2d3db7735399e8cf650cab2d553879247d268c19b439a5b3f",
+        "sql": "-- test that stats are accumulated\nBEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 217,
+        "sha256": "bf91d44a68303318883ddcc2c4aa39d35d617aa515bc8990e435e600c568bc10",
+        "sql": "CREATE TABLE drop_stats_test_xact()"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 221,
+        "sha256": "4c282b1ff803aead37095b8cec2d13b1846632b9992935d6235655b48b76f515",
+        "sql": "CREATE TABLE drop_stats_test_subxact()"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 225,
+        "sha256": "8a4c1c83b8c141c1da863ef38efcfc7b56d5d96ca77ea32bfc42650bde018d96",
+        "sql": "SELECT pg_stat_force_next_flush()"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 334,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 352,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 370,
+        "sha256": "03ee6de5df1fbe9633a69512f9ba40e9321978ef5f6c6caed542190dae2437db",
+        "sql": "SELECT pg_sleep(0.1)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 396,
+        "sha256": "d9119db2e7ca7b6ceb39ff65c818c468aa309098b4f8f16c1237f3d2773e3d22",
+        "sql": "-- force some stats in pg_shdescription.\nBEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 398,
+        "sha256": "e2c23dd69b17c88a1d53be576c18eb0d07a05b572ee32dc1eecd0b6cbc338ed8",
+        "sql": "COMMENT ON DATABASE :\"datname\" IS 'This is a test comment'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 413,
+        "sha256": "895c0762250354c28ce1ca2297c8750a56ce723ed013c0bbcfc5433cf247a41b",
+        "sql": "-- Second reset for comparison.\nSELECT pg_stat_reset_single_table_counters('pg_shdescription'::regclass)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 444,
+        "sha256": "d31641d68be7987e52ac7276dc3bb3e748ae637da99477030e465ccd4a62d7cc",
+        "sql": "-- Make a temp table so our temp schema exists\nCREATE TEMP TABLE test_stats_temp AS SELECT 17"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 473,
+        "sha256": "835607f1b58ce4bfe47b31e07e07c3e563f425381fafc12c5bd87880f5a810a9",
+        "sql": "SELECT pg_stat_reset_slru('commit_timestamp')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 478,
+        "sha256": "68899acb6fd7a1d6786ef5452a4e8ffa5c67272b6c4559ef2687269a69012dd9",
+        "sql": "-- Test that multiple SLRUs are reset when no specific SLRU provided to reset function\nSELECT pg_stat_reset_slru()"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 484,
+        "sha256": "6941cc871d465838e3eb8fdfbc198b5cbf60bdbc017ce8f51eb851bba5f06bed",
+        "sql": "SELECT pg_stat_reset_shared('archiver')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 489,
+        "sha256": "246754b5ad456783e846b882e849f6f3b01bfb4fe61ec2bce52e1a1384bf1389",
+        "sql": "SELECT pg_stat_reset_shared('bgwriter')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 494,
+        "sha256": "74672cc103a7f664e1207300a7ef626326c9fc4145c6363b63bc8725e97fc8e7",
+        "sql": "SELECT pg_stat_reset_shared('checkpointer')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 499,
+        "sha256": "eb3885f809e492318985156bb1eb31453cb51dbbdaad6ff362e8ef52af72c914",
+        "sql": "SELECT pg_stat_reset_shared('recovery_prefetch')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 504,
+        "sha256": "baf5b6fc121fc6c45b081d657a203471ce7ddf36fd12d74e3ae89f119161ee0b",
+        "sql": "SELECT pg_stat_reset_shared('slru')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 509,
+        "sha256": "7e85a9f7e2e84ed7565b23835f2543fc2e3d4b58a38e91dd6ba8f2de651df5f6",
+        "sql": "SELECT pg_stat_reset_shared('wal')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 520,
+        "sha256": "7cb077c0bb0fa35aa4deac55d32cdb2e088ecff82490ac860e588e3f631970fa",
+        "sql": "SELECT pg_stat_reset()"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 574,
+        "sha256": "ebecdc677f54c2e5e5d0c1fd262d732ad548c88be0682379812096f1868a41b6",
+        "sql": "SET enable_seqscan TO off"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 587,
+        "sha256": "620b6792f416042e68e3081844e7fb5e17d09052233cd8201e1cbe90215ea776",
+        "sql": "select a from stats_test_tab1 where a = 3"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 595,
+        "sha256": "620b6792f416042e68e3081844e7fb5e17d09052233cd8201e1cbe90215ea776",
+        "sql": "select a from stats_test_tab1 where a = 3"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 602,
+        "sha256": "18256bf9ae5191cc3ae87c1e8dcf8407f4d82619d8badf454ba9f881ef9c26c6",
+        "sql": "SELECT pg_stat_have_stats('relation', :dboid, :stats_test_idx1_oid)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 649,
+        "sha256": "37711b2e302d40d9f01f317c2c1e7795e8831535aeebeb80e5d738a72b67d859",
+        "sql": "CREATE TABLE test_io_shared(a int)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 654,
+        "sha256": "15223bfdab3ca79b046663c45123f2bdb59679c9e4bb7c22d0f17dba60683b6c",
+        "sql": "SELECT :io_sum_shared_after_extends > :io_sum_shared_before_extends"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 658,
+        "sha256": "fab3c49ead3f9213d3c43c70fa97d8af31b52922b8986c22e402c1e24aad51fd",
+        "sql": "SELECT :my_io_sum_shared_after_extends > :my_io_sum_shared_before_extends"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 668,
+        "sha256": "e66f85c920ec13917135c35c694447946bda73d7cf3fe2aafbd3fc93d5c84068",
+        "sql": "SELECT :io_sum_shared_after_writes > :io_sum_shared_before_writes"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 674,
+        "sha256": "728b49d67ef9620e1707a3faaf14591c38038facc0bc8327e2a378a157976b3d",
+        "sql": "SELECT :my_io_sum_shared_after_writes >= :my_io_sum_shared_before_writes"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 680,
+        "sha256": "ec7422c8e1fef1fc4338594310872c536d143035b9b51ea629e899f4aaa05f1f",
+        "sql": "SELECT current_setting('synchronous_commit') = 'on'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 692,
+        "sha256": "e8f0c0e62195125b3e22ff508c3ea5c6eebaec3a09188fafa1feb9ced9745705",
+        "sql": "-- Do this in a transaction to prevent spurious failures due to concurrent accesses to our newly\n-- rewritten table, e.g. by autovacuum.\nBEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 701,
+        "sha256": "04960d64d1c60b4f464c84ad461ea439d141d1cf209bd9b5c11219f0d9e4bd29",
+        "sql": "SELECT :io_sum_shared_after_reads > :io_sum_shared_before_reads"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 709,
+        "sha256": "5aecde7173c8f6daca17af17c75373abcec3ecf70a684b0cb93520c80ce989b1",
+        "sql": "-- Select from the table again to count hits.\n-- Ensure we generate hits by forcing a nested loop self-join with no\n-- materialize node. The outer side's buffer will stay pinned, preventing its\n-- eviction, while we loop through the inner side and generate hits.\nBEGIN"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 719,
+        "sha256": "fae3053d44f119c70e26c4c2ca977d79527e60d85cdd52dde22ac8d46fdbf95a",
+        "sql": "SELECT :io_sum_shared_after_hits > :io_sum_shared_before_hits"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 741,
+        "sha256": "7691e36495ec4dce46a6d628b7117cae72b71b31998e8b38936bd7270235eb95",
+        "sql": "-- Insert tuples into the temporary table, generating extends in the stats.\n-- Insert enough values that we need to reuse and write out dirty local\n-- buffers, generating evictions and writes.\nINSERT INTO test_io_local SELECT generate_series(1, 5000) as id, repeat('a', 200)"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 748,
+        "sha256": "3d4b8741b312691c309ac79eb293f3a32901bc469a9cdbd0241fad8379a4c982",
+        "sql": "-- Read in evicted buffers, generating reads.\nSELECT COUNT(*) FROM test_io_local"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 756,
+        "sha256": "6997499f12575df44c7f1a6a668958bf2be353f7edeec1626d08a9be655be3e8",
+        "sql": "SELECT :io_sum_local_after_evictions > :io_sum_local_before_evictions,\n       :io_sum_local_after_reads > :io_sum_local_before_reads,\n       :io_sum_local_after_writes > :io_sum_local_before_writes,\n       :io_sum_local_after_extends > :io_sum_local_before_extends"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 768,
+        "sha256": "2041e67af9b7d6b03e94d2e409312a68bd9d4885ee1360b2c242ffc61c8d6ecc",
+        "sql": "SELECT :io_sum_local_new_tblspc_writes > :io_sum_local_after_writes"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 787,
+        "sha256": "18754702879a173be09c44fbc12d59bf5410d558ad7911145caf17d604cff58f",
+        "sql": "CREATE TABLE test_io_vac_strategy(a int, b int) WITH (autovacuum_enabled = 'false')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 798,
+        "sha256": "86110f3747bcd6033d23f40457c72ca13c0380f7895bc3148e7fbead1af5ad18",
+        "sql": "SELECT :io_sum_vac_strategy_after_reads > :io_sum_vac_strategy_before_reads"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 807,
+        "sha256": "ac49fb78e6c51b0eb48c100a00ccd133a4cd3d5505d4ec5c95795bb814aa59ed",
+        "sql": "CREATE TABLE test_io_bulkwrite_strategy AS SELECT i FROM generate_series(1,100)i"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 811,
+        "sha256": "1d4811c71b1e9993b52ba5d0ba112979c1332c53ce4163c1da9d4a67856b7591",
+        "sql": "SELECT :io_sum_bulkwrite_strategy_extends_after > :io_sum_bulkwrite_strategy_extends_before"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 819,
+        "sha256": "d846aa2e53225ac3de17b057ee241d274e0b6f89a6d18d972e7d3e20882c256d",
+        "sql": "SELECT pg_stat_reset_shared('io')"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 822,
+        "sha256": "b39d46b926db35125bab3ba19a568acdab1c43b78d0bdb949a04164df4c1d998",
+        "sql": "SELECT :io_stats_post_reset < :io_stats_pre_reset"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 826,
+        "sha256": "39713535ab17c2075bc448fbd223f2d0cfd7fdd13a09bd2aae1a851c4d28c9f9",
+        "sql": "-- pg_stat_reset_shared() did not reset backend IO stats\nSELECT :my_io_stats_pre_reset <= :my_io_stats_post_reset"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "stats",
+        "line": 831,
+        "sha256": "48cf8f1695451a009d0ff4dfa84f1972d99f44e55c92da40c3b2baf4efe3684a",
+        "sql": "SELECT :my_io_stats_pre_reset > :my_io_stats_post_backend_reset"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "subscription",
+        "line": 42,
+        "sha256": "a3b542b446df047b61d546274f764fa8e8db1e9cb3373a2469013319d1ff0f52",
+        "sql": "SELECT pg_stat_reset_subscription_stats(oid) FROM pg_subscription WHERE subname = 'regress_testsub'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "tablespace",
+        "line": 82,
+        "sha256": "2647b6116af5e0cc1219ade307e2ff32f9a4f825c31033c91611724a4103c100",
+        "sql": "REINDEX (TABLESPACE regress_tblspace) TABLE regress_tblspace_test_tbl"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "tuplesort",
+        "line": 299,
+        "sha256": "69edd004ceed1435743630d583faf930d23f231cc1e7fdd2c732b3158ccde927",
+        "sql": "-- test mark/restore with in-memory sorts\nEXPLAIN (COSTS OFF) :qry"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 63,
+        "sha256": "3548a360221d8add893d5b6433288e5e0b6429a676c7c07e0c55e4477d706ece",
+        "sql": "SELECT txid_current_if_assigned() IS NOT DISTINCT FROM BIGINT :'txid_current'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 69,
+        "sha256": "79663c1d3b43ceaf9ee728e501c64b57ae2e4d6cb36ff5c65eddcda1de27342f",
+        "sql": "COMMIT"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 73,
+        "sha256": "587fa628a9fe4642ac0e22825a97e81d388af674f7251a9fb699f96901dcb710",
+        "sql": "ROLLBACK"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "txid",
+        "line": 78,
+        "sha256": "3afa97d4698726eabe2678175cb8970065510f42be8154706a303122e7d2a3d0",
+        "sql": "SELECT txid_status(:committed) AS committed"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "vacuum",
+        "line": 386,
+        "sha256": "16a8cf71762542dfcaa496cf1a67599b3cd197c9696d106b7b00b1c4142534a2",
+        "sql": "-- Only the toast relation is processed.\nVACUUM (PROCESS_MAIN FALSE, FULL) vac_option_tab"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 132,
+        "sha256": "ed719cd9bf6e2300daf12e228a71c787ef8c17799634db5db279f41f2907bc55",
+        "sql": "SELECT pg_current_xact_id_if_assigned() IS NOT DISTINCT FROM xid8 :'pg_current_xact_id'"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 138,
+        "sha256": "79663c1d3b43ceaf9ee728e501c64b57ae2e4d6cb36ff5c65eddcda1de27342f",
+        "sql": "COMMIT"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 142,
+        "sha256": "587fa628a9fe4642ac0e22825a97e81d388af674f7251a9fb699f96901dcb710",
+        "sql": "ROLLBACK"
+      },
+      "old": null
+    },
+    {
+      "candidate": {
+        "expected_error": false,
+        "file": "xid",
+        "line": 147,
+        "sha256": "fd6088b4623e5d3f7ed2dcf38a2550651c9410e523b943d2fe458d06acfb2a32",
+        "sql": "SELECT pg_xact_status(:committed::text::xid8) AS committed"
+      },
+      "old": null
+    }
+  ],
+  "old_count": 47454,
+  "removed": []
+}
