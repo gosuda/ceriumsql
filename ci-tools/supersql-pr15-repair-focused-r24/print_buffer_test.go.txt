@@ -1,0 +1,39 @@
+package supersql
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestPR15PsqlPrintBufferObservation(t *testing.T) {
+	input, err := os.ReadFile(os.Getenv("PR15_BUFFER_INPUT"))
+	if err != nil { t.Fatal(err) }
+	output, err := os.ReadFile(os.Getenv("PR15_BUFFER_OUTPUT"))
+	if err != nil { t.Fatal(err) }
+	for _, marker := range []string{"\nBUFFER_STATE 00000\n", "\nBUFFER_ROWS 3\n", "\nAFTER_STATE 00000\n"} {
+		if !strings.Contains(string(output), marker) { t.Fatalf("native print-buffer marker missing %q: %s", marker, output) }
+	}
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil { t.Fatal(err) }
+	clientBuffers, sqlUnits := 0, 0
+	for _, statement := range statements {
+		record, err := json.Marshal(map[string]any{"line": statement.line, "kind": statement.kind, "sql": statement.text})
+		if err != nil { t.Fatal(err) }
+		t.Logf("PSQL_BUFFER_STATEMENT %s", record)
+		if statement.kind == regClientCommand && strings.Contains(statement.text, "SELECT 3") && strings.Contains(statement.text, "UNION SELECT 4") && strings.Contains(statement.text, "UNION SELECT 5") {
+			clientBuffers++
+		}
+		if statement.kind == regSQL {
+			sqlUnits++
+			if statement.text != "SELECT 9 AS after_buffer" {
+				t.Errorf("client query-buffer fragment escaped as engine SQL: %q", statement.text)
+			}
+		}
+	}
+	if clientBuffers != 1 || sqlUnits != 1 {
+		t.Errorf("print-buffer classification: client_buffers=%d sql_units=%d, want1/1", clientBuffers, sqlUnits)
+	}
+	t.Logf("PSQL_BUFFER_OBSERVATION client_buffers=%d sql_units=%d", clientBuffers, sqlUnits)
+}

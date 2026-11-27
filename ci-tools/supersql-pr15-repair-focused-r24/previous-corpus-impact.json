@@ -1,0 +1,1464 @@
+{
+  "producer": "8e91814cb9f251bce1e840f6cfdb0eeef5ac1ea8",
+  "run": 45916912615,
+  "status": "success",
+  "sources": {
+    "maintained": {
+      "job": 140238240468,
+      "artifact": 15162856758,
+      "artifact_sha256": "fedcfb0dfe398da85bb4f012b8167fb3982806171154bddcd6bc822eac84177f"
+    },
+    "candidate": {
+      "job": 140238240617,
+      "artifact": 15163155692,
+      "artifact_sha256": "03f7368910bb378dfa1a0b6d9f35626dbcb6288a4b3981d61f57cf1eb313d888"
+    }
+  },
+  "comparisons": {
+    "advisory_lock": {
+      "changed": [
+        {
+          "line": 7,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        }
+      ],
+      "context": 0
+    },
+    "collate.icu.utf8": {
+      "changed": [
+        {
+          "line": 429,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "collate.linux.utf8": {
+      "changed": [
+        {
+          "line": 415,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "create_index": {
+      "changed": [
+        {
+          "line": 1414,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 132
+    },
+    "create_procedure": {
+      "changed": [
+        {
+          "line": 87,
+          "saved": "pass",
+          "old": "pass",
+          "next": "unexpected_success"
+        },
+        {
+          "line": 289,
+          "saved": "pass",
+          "old": "pass",
+          "next": "failed"
+        }
+      ],
+      "context": 3
+    },
+    "create_table": {
+      "changed": [
+        {
+          "line": 282,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "expected_error"
+        },
+        {
+          "line": 298,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "expected_error"
+        }
+      ],
+      "context": 0
+    },
+    "create_table_like": {
+      "changed": [
+        {
+          "line": 22,
+          "saved": "failed",
+          "old": "failed",
+          "next": "expected_error"
+        },
+        {
+          "line": 36,
+          "saved": "pass",
+          "old": "pass",
+          "next": "unexpected_success"
+        },
+        {
+          "line": 114,
+          "saved": "failed",
+          "old": "failed",
+          "next": "expected_error"
+        }
+      ],
+      "context": 0
+    },
+    "dependency": {
+      "changed": [
+        {
+          "line": 16,
+          "saved": "unexpected_success",
+          "old": "unexpected_success",
+          "next": "expected_error"
+        },
+        {
+          "line": 17,
+          "saved": "unexpected_success",
+          "old": "unexpected_success",
+          "next": "expected_error"
+        },
+        {
+          "line": 20,
+          "saved": "failed",
+          "old": "failed",
+          "next": "pass"
+        },
+        {
+          "line": 21,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 24,
+          "saved": "failed",
+          "old": "failed",
+          "next": "pass"
+        },
+        {
+          "line": 28,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 29,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 109,
+          "saved": "unexpected_success",
+          "old": "unexpected_success",
+          "next": "expected_error"
+        },
+        {
+          "line": 111,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "failed"
+        },
+        {
+          "line": 113,
+          "saved": "unexpected_success",
+          "old": "unexpected_success",
+          "next": "expected_error"
+        },
+        {
+          "line": 115,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "failed"
+        }
+      ],
+      "context": 0
+    },
+    "indexing": {
+      "changed": [
+        {
+          "line": 986,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "interval": {
+      "changed": [
+        {
+          "line": 254,
+          "saved": "failed",
+          "old": "failed",
+          "next": "expected_error"
+        }
+      ],
+      "context": 0
+    },
+    "json": {
+      "changed": [],
+      "context": 0
+    },
+    "jsonb": {
+      "changed": [],
+      "context": 0
+    },
+    "macaddr8": {
+      "changed": [],
+      "context": 0
+    },
+    "mvcc": {
+      "changed": [
+        {
+          "line": 24,
+          "saved": null,
+          "old": null,
+          "next": "dependent"
+        }
+      ],
+      "context": 0
+    },
+    "numerology": {
+      "changed": [
+        {
+          "line": 52,
+          "saved": "failed",
+          "old": "failed",
+          "next": "expected_error"
+        }
+      ],
+      "context": 8
+    },
+    "psql": {
+      "changed": [
+        {
+          "line": 51,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 52,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 53,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 80,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 81,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 84,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 86,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 90,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 92,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 94,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 114,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 115,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 116,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 125,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 128,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 135,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 136,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 137,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 157,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 160,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 163,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 164,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 167,
+          "saved": null,
+          "old": null,
+          "next": "expected_error"
+        },
+        {
+          "line": 178,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 1146,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 1147,
+          "saved": null,
+          "old": null,
+          "next": "failed"
+        },
+        {
+          "line": 1493,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 1495,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 1497,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 6
+    },
+    "psql_crosstab": {
+      "changed": [
+        {
+          "line": 63,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 113,
+          "saved": null,
+          "old": null,
+          "next": "dependent"
+        },
+        {
+          "line": 121,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 124,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        }
+      ],
+      "context": 0
+    },
+    "psql_pipeline": {
+      "changed": [
+        {
+          "line": 18,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 19,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 20,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 37,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 72,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 93,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 94,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 95,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 101,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 102,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 103,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 104,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 105,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 111,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 112,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 120,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 128,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 171,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 172,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 197,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 198,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 222,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 236,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 237,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 251,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 257,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 266,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 267,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 268,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 280,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 306,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 307,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 314,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 321,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 331,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 332,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 380,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 383,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 384,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 390,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 391,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 397,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 403,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 404,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 405,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 412,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 419,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 420,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 431,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "reloptions": {
+      "changed": [
+        {
+          "line": 93,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "rowtypes": {
+      "changed": [
+        {
+          "line": 370,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "expected_error"
+        }
+      ],
+      "context": 27
+    },
+    "select_parallel": {
+      "changed": [
+        {
+          "line": 12,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        }
+      ],
+      "context": 0
+    },
+    "stats": {
+      "changed": [
+        {
+          "line": 148,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 150,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 159,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 160,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 161,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 162,
+          "saved": "failed",
+          "old": "failed",
+          "next": "pass"
+        },
+        {
+          "line": 164,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 169,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 201,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 202,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 203,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 204,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 205,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 218,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 222,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 238,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 240,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 251,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 253,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 263,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 264,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 265,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 267,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 268,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 269,
+          "saved": "failed",
+          "old": "failed",
+          "next": "pass"
+        },
+        {
+          "line": 279,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 280,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 289,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 290,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 291,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 445,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 571,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 572,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 575,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 580,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 585,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 593,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 607,
+          "saved": "pass",
+          "old": "pass",
+          "next": "dependent"
+        },
+        {
+          "line": 650,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 721,
+          "saved": "dependent",
+          "old": "dependent",
+          "next": "pass"
+        },
+        {
+          "line": 29,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 140,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 144,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 217,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 221,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 225,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 334,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 352,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 370,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 396,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 398,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 413,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 438,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 441,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 444,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 472,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 473,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 478,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 484,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 489,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 494,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 499,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 504,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 509,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 520,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 574,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 587,
+          "saved": null,
+          "old": null,
+          "next": "dependent"
+        },
+        {
+          "line": 595,
+          "saved": null,
+          "old": null,
+          "next": "dependent"
+        },
+        {
+          "line": 602,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 635,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 637,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 640,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 643,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 646,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 649,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 654,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 658,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 668,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 674,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 680,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 692,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 701,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 709,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 719,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 741,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 748,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 756,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 768,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 787,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 798,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 807,
+          "saved": null,
+          "old": null,
+          "next": "dependent"
+        },
+        {
+          "line": 811,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 817,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 819,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        },
+        {
+          "line": 822,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 826,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 831,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 2
+    },
+    "subscription": {
+      "changed": [
+        {
+          "line": 42,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        }
+      ],
+      "context": 0
+    },
+    "tablespace": {
+      "changed": [
+        {
+          "line": 75,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 82,
+          "saved": null,
+          "old": null,
+          "next": "failed"
+        }
+      ],
+      "context": 0
+    },
+    "tuplesort": {
+      "changed": [
+        {
+          "line": 299,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    },
+    "vacuum": {
+      "changed": [
+        {
+          "line": 383,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 386,
+          "saved": null,
+          "old": null,
+          "next": "unsupported"
+        }
+      ],
+      "context": 0
+    },
+    "xid": {
+      "changed": [
+        {
+          "line": 132,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        },
+        {
+          "line": 138,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 142,
+          "saved": null,
+          "old": null,
+          "next": "pass"
+        },
+        {
+          "line": 147,
+          "saved": null,
+          "old": null,
+          "next": "client"
+        }
+      ],
+      "context": 0
+    }
+  },
+  "limitations": [
+    "No baseline row changed.",
+    "Generic client newline split introduced a query-buffer regression; frozen native observation required before narrowing.",
+    "create_procedure289 and9stats pass-to-dependent rows remain under causal investigation."
+  ]
+}
