@@ -684,6 +684,7 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 		return expected
 	}
 	out := string(data)
+	resultRows := regressionAlignedResultRows(out)
 	pos := 0
 	for i, statement := range statements {
 		if statement.kind != regSQL {
@@ -696,11 +697,11 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 		// Match the complete echoed statement and its outer terminator. SQL
 		// wrapping may differ, but literal and comment bytes stay exact,
 		// including the vendored non-UTF8 encoding fixtures.
-		end, found := findRegressionEcho(out[pos:], regressionEchoParts(source))
+		end, found := findRegressionEcho(out, pos, regressionEchoParts(source), resultRows)
 		if !found {
 			continue
 		}
-		pos += end
+		pos = end
 		// A trailing SQL comment may precede the diagnostic; comments inside
 		// the matched statement were never removed.
 		expected[i] = strings.HasPrefix(stripLeadingComments(out[pos:]), "ERROR:")
@@ -789,17 +790,72 @@ func regressionEchoParts(source string) []string {
 	return parts
 }
 
-func findRegressionEcho(output string, parts []string) (int, bool) {
+type regressionResultRows struct {
+	start int
+	end   int
+}
+
+// Recognize only complete single-line aligned result rows: a column divider,
+// padded rows and the matching row-count footer. Multiline and other psql
+// output formats are left to ordinary echo matching.
+func regressionAlignedResultRows(output string) []regressionResultRows {
+	var result []regressionResultRows
+	start, rows := -1, 0
+	for pos := 0; pos < len(output); {
+		end := strings.IndexByte(output[pos:], '\n')
+		next := len(output)
+		if end < 0 {
+			end = len(output)
+		} else {
+			end += pos
+			next = end + 1
+		}
+		line := strings.TrimSuffix(output[pos:end], "\r")
+		divider := len(line) >= 3
+		for _, column := range strings.Split(line, "+") {
+			if len(column) < 3 || strings.Trim(column, "-") != "" {
+				divider = false
+				break
+			}
+		}
+		switch {
+		case divider:
+			start, rows = next, 0
+		case start >= 0 && strings.HasPrefix(line, "("):
+			footer := fmt.Sprintf("(%d rows)", rows)
+			if rows == 1 {
+				footer = "(1 row)"
+			}
+			if line == footer {
+				result = append(result, regressionResultRows{start: start, end: pos})
+			}
+			start = -1
+		case start >= 0 && strings.HasPrefix(line, " "):
+			rows++
+		default:
+			start = -1
+		}
+		pos = next
+	}
+	return result
+}
+
+func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRows) (int, bool) {
 	if len(parts) == 0 || parts[0] == "" {
 		return 0, false
 	}
-	for search := 0; search < len(output); {
+	for search := from; search < len(output); {
 		found := strings.Index(output[search:], parts[0])
 		if found < 0 {
 			break
 		}
 		start := search + found
 		search = start + 1
+		row := sort.Search(len(resultRows), func(i int) bool { return resultRows[i].end > start })
+		if row < len(resultRows) && start >= resultRows[row].start {
+			search = resultRows[row].end
+			continue
+		}
 		// psql repeats a failing query after "LINE n:". That diagnostic is
 		// not another execution, even when the next statement is identical.
 		line := strings.LastIndexByte(output[:start], '\n') + 1

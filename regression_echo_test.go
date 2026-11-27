@@ -130,3 +130,31 @@ func TestRegressionEchoKeepsEncodingBytes(t *testing.T) {
 		t.Fatal("exact non-UTF8 bytes lost their ERROR")
 	}
 }
+
+func TestRegressionEchoIgnoresResultRows(t *testing.T) {
+	// Captured from PostgreSQL18.4 in private native proof45914618891.
+	// The first result row contains the complete next SQL statement.
+	input, err := os.ReadFile("testdata/postgres184/review/result-row-echo.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := expectedErrorSet(t, "testdata/postgres184/review", "result-row-echo", statements)
+	count := 0
+	for i, statement := range statements {
+		if statement.kind != regSQL {
+			continue
+		}
+		want := count == 1
+		if got[i] != want {
+			t.Errorf("statement%d: rejection=%t, want%t", count, got[i], want)
+		}
+		count++
+	}
+	if count != 2 {
+		t.Fatalf("result-row witness contains%d SQL statements, want2", count)
+	}
+}
