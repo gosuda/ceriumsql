@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A client command consumes its own line; later transaction control stays SQL.
+// An inline \gset ends its query; later transaction control stays SQL.
 func TestRegressionPsqlCommandKeepsFollowingTransaction(t *testing.T) {
 	for _, ending := range []string{"\n", "\r\n"} {
 		for _, command := range []string{"COMMIT", "ROLLBACK"} {
@@ -81,5 +81,34 @@ func TestRegressionPsqlCommandIgnoresSQLLexicalContents(t *testing.T) {
 				t.Fatalf("SQL lexical contents became client input: %+v", statements)
 			}
 		})
+	}
+}
+
+func TestRegressionPsqlPrintBufferStaysClient(t *testing.T) {
+	// PostgreSQL18.4 proof45917871139 executes the retained query buffer
+	// as rows3,4,5 before the independent SELECT9.
+	input, err := os.ReadFile("testdata/postgres184/review/psql-print-buffer.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buffers, sqlUnits := 0, 0
+	for _, statement := range statements {
+		if statement.kind == regClientCommand && strings.Contains(statement.text, "SELECT 3") &&
+			strings.Contains(statement.text, "UNION SELECT 4") && strings.Contains(statement.text, "UNION SELECT 5") {
+			buffers++
+		}
+		if statement.kind == regSQL {
+			sqlUnits++
+			if statement.text != "SELECT 9 AS after_buffer" {
+				t.Errorf("query-buffer fragment became engine SQL: %q", statement.text)
+			}
+		}
+	}
+	if buffers != 1 || sqlUnits != 1 {
+		t.Fatalf("query-buffer classification: buffers=%d SQL=%d, want1/1", buffers, sqlUnits)
 	}
 }

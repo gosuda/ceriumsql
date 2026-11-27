@@ -992,6 +992,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	var buf strings.Builder
 	var bufQuoted bool
 	var bufClient bool
+	var bufGset bool
 	parenDepth := 0
 	stdStrings := true
 	// noteStringsSetting tracks SET/RESET standard_conforming_strings so a
@@ -1023,6 +1024,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 		bufQuoted = false
 		client := bufClient
 		bufClient = false
+		bufGset = false
 		parenDepth = 0
 		if trimmed := strings.TrimSpace(text); trimmed != "" && !commentOnly(trimmed) {
 			noteStringsSetting(trimmed)
@@ -1038,9 +1040,9 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	for i < len(source) {
 		c := source[i]
 		if c == '\n' {
-			// A psql backslash command ends at its physical line. Keep the
-			// following SQL statement outside the skipped client buffer.
-			if bufClient {
+			// An inline \gset executes and clears the query buffer. Other
+			// psql commands can keep that buffer open across physical lines.
+			if bufGset {
 				emitSQL(buf.String(), stmtLine)
 				buf.Reset()
 				stmtLine = 0
@@ -1206,6 +1208,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			bufQuoted = false
 			client := bufClient
 			bufClient = false
+			bufGset = false
 			parenDepth = 0
 			text := strings.TrimSpace(buf.String())
 			buf.Reset()
@@ -1263,7 +1266,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			// ALSO (stmt; stmt)). Comments and literals never reach
 			// here: their cases consume them whole. Parentheses inside
 			// client input (mid-line psql commands) do not count: the
-			// client blob ends at its newline or semicolon.
+			// client blob ends at a \gset newline or its SQL semicolon.
 			mark()
 			atLineStart = false
 			if !bufClient {
@@ -1285,6 +1288,13 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				next := source[i+1]
 				if next >= 'a' && next <= 'z' || next >= 'A' && next <= 'Z' {
 					bufClient = true
+					const command = "\\gset"
+					if strings.HasPrefix(source[i:], command) {
+						end := i + len(command)
+						if end == len(source) || source[end] == ' ' || source[end] == '\t' || source[end] == '\r' || source[end] == '\n' {
+							bufGset = true
+						}
+					}
 				}
 			}
 			buf.WriteByte(c)
