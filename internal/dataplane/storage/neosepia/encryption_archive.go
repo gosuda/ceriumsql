@@ -1169,9 +1169,11 @@ type walArchiver struct {
 	archiveCipher *storageCipher
 	hook          func(context.Context, WALArchiveEntry) error
 	limits        storage.BatchDecodeLimits
+	fault         func(archiveFaultPoint) error
+	syncDir       func(*os.Root) error
 }
 
-func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits storage.BatchDecodeLimits, hook func(context.Context, WALArchiveEntry) error) (*walArchiver, error) {
+func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits storage.BatchDecodeLimits, hook func(context.Context, WALArchiveEntry) error, fault func(archiveFaultPoint) error, syncDir func(*os.Root) error) (*walArchiver, error) {
 	if dir == "" && hook == nil {
 		return nil, nil
 	}
@@ -1183,44 +1185,44 @@ func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits s
 	if archiveCipher == nil && dbCipher != nil {
 		archiveCipher = dbCipher
 	}
+	if syncDir == nil {
+		syncDir = syncCommitDirectory
+	}
 	return &walArchiver{
 		dir:           dir,
 		dbCipher:      dbCipher,
 		archiveCipher: archiveCipher,
 		hook:          hook,
 		limits:        limits,
+		fault:         fault,
+		syncDir:       syncDir,
 	}, nil
 }
 
 func walMetaName(position uint64) string { return fmt.Sprintf("%020d.meta", position) }
 
 // archiveFaultPoint names the observable durability step of WAL archive
-// publication. Tests observe it through archiveFault or inject a failure;
-// production code leaves archiveFault nil.
+// publication. Tests set Backend.archiveFault to observe it or inject a
+// failure; production code leaves it nil.
 type archiveFaultPoint uint8
 
 const (
 	archiveDirectorySynced archiveFaultPoint = iota
 )
 
-// archiveFault is a test hook invoked after each archive directory sync. A
-// hook that returns an error fails the archiving step, proving the sync is
-// load-bearing rather than best-effort.
-var archiveFault func(archiveFaultPoint) error
-
-// archiveSyncDir fsyncs one archive directory. It is a variable so tests can
-// simulate a filesystem that fails to confirm durability.
-var archiveSyncDir = syncCommitDirectory
-
 // syncArchiveDirectory fsyncs the archive directory and reports the step to
-// the archive fault hook. Skipping this sync leaves a published segment
+// the archiver fault hook. Skipping this sync leaves a published segment
 // visible but not durable.
-func syncArchiveDirectory(archiveRoot *os.Root) error {
-	if err := archiveSyncDir(archiveRoot); err != nil {
+func (a *walArchiver) syncArchiveDirectory(archiveRoot *os.Root) error {
+	syncDir := a.syncDir
+	if syncDir == nil {
+		syncDir = syncCommitDirectory
+	}
+	if err := syncDir(archiveRoot); err != nil {
 		return err
 	}
-	if archiveFault != nil {
-		return archiveFault(archiveDirectorySynced)
+	if a.fault != nil {
+		return a.fault(archiveDirectorySynced)
 	}
 	return nil
 }
@@ -1273,7 +1275,7 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 				return err
 			}
 			// A previous publication may have failed at the directory sync.
-			return syncArchiveDirectory(archiveRoot)
+			return a.syncArchiveDirectory(archiveRoot)
 		} else if !errors.Is(walErr, os.ErrNotExist) {
 			return walErr
 		}
@@ -1281,7 +1283,7 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 			if err := a.healMissingArchivedWAL(ctx, commitsRoot, archiveRoot, position, walFile, metaFile, commitTS); err != nil {
 				return err
 			}
-			return syncArchiveDirectory(archiveRoot)
+			return a.syncArchiveDirectory(archiveRoot)
 		} else if !errors.Is(metaErr, os.ErrNotExist) {
 			return metaErr
 		}
@@ -1307,7 +1309,7 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 		if err := writeArchivedMeta(archiveRoot, metaFile, meta); err != nil {
 			return err
 		}
-		if err := syncArchiveDirectory(archiveRoot); err != nil {
+		if err := a.syncArchiveDirectory(archiveRoot); err != nil {
 			return err
 		}
 	}
@@ -1683,7 +1685,7 @@ func (backend *Backend) EnableWALArchive(ctx context.Context, archiveDir string,
 	if backend.archiver != nil {
 		existingHook = backend.archiver.hook
 	}
-	archiver, err := newWALArchiver(archiveDir, backend.cipher, archiveCipher, backend.limits.recovery().Batch, existingHook)
+	archiver, err := newWALArchiver(archiveDir, backend.cipher, archiveCipher, backend.limits.recovery().Batch, existingHook, backend.archiveFault, backend.archiveSyncDir)
 	if err != nil {
 		backend.mu.Unlock()
 		return err

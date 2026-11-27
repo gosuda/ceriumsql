@@ -194,14 +194,14 @@ func TestWALArchiveRepairKeepsSidecarBeforeSync(t *testing.T) {
 		}
 	})
 	var synced int
-	previousFault := archiveFault
-	archiveFault = func(point archiveFaultPoint) error {
+	previousFault := reopened.archiveFault
+	reopened.archiveFault = func(point archiveFaultPoint) error {
 		if point == archiveDirectorySynced {
 			synced++
 		}
 		return nil
 	}
-	defer func() { archiveFault = previousFault }()
+	defer func() { reopened.archiveFault = previousFault }()
 	if err := reopened.EnableWALArchive(t.Context(), archive, nil); err != nil {
 		t.Fatalf("retry after publication before directory sync: %v", err)
 	}
@@ -231,14 +231,14 @@ func TestWALArchiveRetryFailsWithoutDirectorySync(t *testing.T) {
 		t.Fatal(err)
 	}
 	injected := errors.New("test archive directory sync failure")
-	previousFault := archiveFault
-	archiveFault = func(point archiveFaultPoint) error {
+	previousFault := fixture.backend.archiveFault
+	fixture.backend.archiveFault = func(point archiveFaultPoint) error {
 		if point == archiveDirectorySynced {
 			return injected
 		}
 		return nil
 	}
-	defer func() { archiveFault = previousFault }()
+	defer func() { fixture.backend.archiveFault = previousFault }()
 	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); !errors.Is(err, injected) {
 		t.Fatalf("retry with failing directory sync = %v, want the injected failure", err)
 	}
@@ -250,7 +250,7 @@ func TestWALArchiveRetryFailsWithoutDirectorySync(t *testing.T) {
 		t.Fatal("failed retry changed the original archive identity")
 	}
 	var synced int
-	archiveFault = func(point archiveFaultPoint) error {
+	fixture.backend.archiveFault = func(point archiveFaultPoint) error {
 		if point == archiveDirectorySynced {
 			synced++
 		}
@@ -282,16 +282,16 @@ func TestWALArchiveRetryReportsSyncFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	injected := errors.New("test archive directory sync failure")
-	previousSync, previousFault := archiveSyncDir, archiveFault
+	previousSync, previousFault := fixture.backend.archiveSyncDir, fixture.backend.archiveFault
 	var hooked int
-	archiveSyncDir = func(*os.Root) error { return injected }
-	archiveFault = func(point archiveFaultPoint) error {
+	fixture.backend.archiveSyncDir = func(*os.Root) error { return injected }
+	fixture.backend.archiveFault = func(point archiveFaultPoint) error {
 		if point == archiveDirectorySynced {
 			hooked++
 		}
 		return nil
 	}
-	defer func() { archiveSyncDir, archiveFault = previousSync, previousFault }()
+	defer func() { fixture.backend.archiveSyncDir, fixture.backend.archiveFault = previousSync, previousFault }()
 	if err := fixture.backend.EnableWALArchive(t.Context(), archive, nil); !errors.Is(err, injected) {
 		t.Fatalf("retry with failing directory sync = %v, want the injected failure", err)
 	}
@@ -305,9 +305,9 @@ func TestWALArchiveRetryReportsSyncFailure(t *testing.T) {
 	if !bytes.Equal(got, metadata) {
 		t.Fatal("failed retry changed the original archive identity")
 	}
-	archiveSyncDir = previousSync
+	fixture.backend.archiveSyncDir = previousSync
 	var synced int
-	archiveFault = func(point archiveFaultPoint) error {
+	fixture.backend.archiveFault = func(point archiveFaultPoint) error {
 		if point == archiveDirectorySynced {
 			synced++
 		}
@@ -318,5 +318,50 @@ func TestWALArchiveRetryReportsSyncFailure(t *testing.T) {
 	}
 	if synced == 0 {
 		t.Fatal("recovery retry published without syncing the archive directory")
+	}
+}
+
+func TestWALArchivePerBackendArchiveHooksIsolated(t *testing.T) {
+	first := openBackendFixture(t)
+	second := openBackendFixture(t)
+	archiveA := t.TempDir()
+	archiveB := t.TempDir()
+	if err := first.backend.EnableWALArchive(t.Context(), archiveA, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.backend.EnableWALArchive(t.Context(), archiveB, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.backend.ApplyMutations(t.Context(), first.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := second.backend.ApplyMutations(t.Context(), second.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("test per-backend archive fault")
+	previousFault := first.backend.archiveFault
+	first.backend.archiveFault = func(point archiveFaultPoint) error {
+		if point == archiveDirectorySynced {
+			return injected
+		}
+		return nil
+	}
+	defer func() { first.backend.archiveFault = previousFault }()
+	if err := second.backend.EnableWALArchive(t.Context(), archiveB, nil); err != nil {
+		t.Fatalf("fault set on another backend leaked: %v", err)
+	}
+	if err := first.backend.EnableWALArchive(t.Context(), archiveA, nil); !errors.Is(err, injected) {
+		t.Fatalf("fault on the owning backend did not fire: %v", err)
+	}
+	first.backend.archiveFault = previousFault
+	syncInjected := errors.New("test per-backend archive sync failure")
+	previousSync := first.backend.archiveSyncDir
+	first.backend.archiveSyncDir = func(*os.Root) error { return syncInjected }
+	defer func() { first.backend.archiveSyncDir = previousSync }()
+	if err := second.backend.EnableWALArchive(t.Context(), archiveB, nil); err != nil {
+		t.Fatalf("sync failure set on another backend leaked: %v", err)
+	}
+	if err := first.backend.EnableWALArchive(t.Context(), archiveA, nil); !errors.Is(err, syncInjected) {
+		t.Fatalf("sync failure on the owning backend did not fire: %v", err)
 	}
 }
