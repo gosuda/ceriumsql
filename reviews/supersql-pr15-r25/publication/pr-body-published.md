@@ -4,7 +4,7 @@ Restore correlated percentiles whose direct fraction is an outer grouping key, r
 
 PR CI remains the exact, SHA-256-guarded **29-file selection**. All **231 saved baselines** and the ordered manual corpus remain available; adding a manual baseline does not expand the ten-minute PR check.
 
-**Remaining limitation:** MAINTAIN delegation for REFRESH MATERIALIZED VIEW is still unresolved. The current stored-view representation lacks complete occurrence binding identities, so adding an owner role switch alone would not preserve PostgreSQL's semantics. Both REFRESH implementation files remain unchanged, and that review thread remains open.
+**Remaining limitation:** MAINTAIN delegation for REFRESH MATERIALIZED VIEW is still unresolved. The current stored-view representation lacks complete occurrence binding identities, so adding an owner role switch alone would not preserve PostgreSQL's semantics. Both REFRESH implementation files remain unchanged. The reviewer resolved the MAINTAIN thread after confirming the ANALYZE/REINDEX repair; that external resolution does not close the separate REFRESH implementation gap.
 
 ## Current revision and integration
 
@@ -44,7 +44,7 @@ Combined artifact `15170805150`, ZIP SHA-256 `642a6cfd7832e8b2a0937e1d0215a7f52f
 
 Final artifact `15170708944`, ZIP SHA-256 `ce29de1f7fd21de64f048170d4b3981779b4d4a6ba3818c3124f8fc38bfc2dbd`; the API digest matches the upload log. This verifies the current revision for publication. It does not claim all review findings are resolved or that the full manual corpus is green.
 
-**Ordinary PR-event CI:** [45937748727](https://github.com/gosuda/supersql-alpha/actions/runs/45937748727) is running on the exact published head. Its terminal result will be recorded separately.
+**Ordinary PR-event CI:** [45937748727](https://github.com/gosuda/supersql-alpha/actions/runs/45937748727) completed **successfully** on the exact published head at 04:12:10 UTC on 27 November 2026. All seven jobs passed: build/vet, full tests, race detector, PostgreSQL differential, fuzz smoke, govulncheck, and the final differential/regression aggregate. GitHub's synthetic merge `70ca7fd14b49132900622c296680af39096ac9c3` has the exact tested tree `09a2f8e4060ef97232af444b110c79dedf2f8a32`.
 
 ### Native controls and retained failed runs
 
@@ -53,6 +53,8 @@ Final artifact `15170708944`, ZIP SHA-256 `ce29de1f7fd21de64f048170d4b3981779b4d
 - The [focused checkpoint](https://github.com/gosuda/supersql-alpha/blob/c0baf15dc26d1cbf948a8610af0f22b85656e1c7/reviews/supersql-pr15-r25/checkpoint.json) preserves failed run `45929889036` and its raw maps. The corrected fixture targets `attname = 'n' AND NOT inherited`; it does not relabel the original observation as passing.
 
 ## Remaining limits and earlier work
+
+A new [planner-budget review finding](https://github.com/gosuda/supersql-alpha/pull/15#discussion_r4715578113) is under investigation on this published head: repeated direct-argument classification can exhaust the operand budget for wide percentile reports. It was outside the completed native witness set and is not claimed fixed by the passing runs above. The reviewer resolved the prior MAINTAIN finding; the REFRESH implementation gap below remains separately documented.
 
 The existing embedded `pg_stats` view exposes a hidden row-identity entry that native PostgreSQL omits. Revoked explicit ANALYZE retains the earlier policy difference: native PostgreSQL warns and skips; SuperSQL returns `42501`. Neither is claimed fixed.
 

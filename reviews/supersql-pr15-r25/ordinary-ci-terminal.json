@@ -1,0 +1,1013 @@
+{
+  "schema": "supersql-pr15-ordinary-ci-r25/v1",
+  "privacy": "PRIVATE",
+  "captured_at": "2026-11-27T04:15:45.551Z",
+  "source": {
+    "head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "tree": "09a2f8e4060ef97232af444b110c79dedf2f8a32",
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+  },
+  "run": {
+    "run": 45937748727,
+    "url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727",
+    "head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "completed_at": "2026-11-27T04:12:10Z",
+    "jobs": [
+      {
+        "id": 140304766896,
+        "name": "fuzz smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:06:30Z"
+      },
+      {
+        "id": 140304767098,
+        "name": "govulncheck",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:04:29Z"
+      },
+      {
+        "id": 140304767125,
+        "name": "build + vet",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:11Z",
+        "completed_at": "2026-11-27T04:06:03Z"
+      },
+      {
+        "id": 140304767152,
+        "name": "test (full)",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:07:36Z"
+      },
+      {
+        "id": 140304767238,
+        "name": "race detector",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:12:01Z"
+      },
+      {
+        "id": 140304767281,
+        "name": "postgres 18.4 differential",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:04:38Z"
+      },
+      {
+        "id": 140307235118,
+        "name": "postgres 18.4 differential + regression",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-11-27T04:12:03Z",
+        "completed_at": "2026-11-27T04:12:10Z"
+      }
+    ],
+    "synthetic_merge": {
+      "head": "70ca7fd14b49132900622c296680af39096ac9c3",
+      "tree": "09a2f8e4060ef97232af444b110c79dedf2f8a32",
+      "parents": [
+        "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+        "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30"
+      ]
+    }
+  },
+  "raw_run": {
+    "id": 45937748727,
+    "name": "CI",
+    "node_id": "WFR_kwLOUjIs1c8AAAAKshpq9w",
+    "head_branch": "fix/postgres184-regression-reds",
+    "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "path": ".github/workflows/ci.yml",
+    "display_title": "Fix pg184 shard 2: leaks, join keys, harness, baseline ratchet",
+    "run_number": 132,
+    "event": "pull_request",
+    "status": "completed",
+    "conclusion": "success",
+    "workflow_id": 378095283,
+    "check_suite_id": 124281024554,
+    "check_suite_node_id": "CS_kwDOUjIs1c8AAAAc77nwKg",
+    "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+    "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727",
+    "pull_requests": [
+      {
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/pulls/15",
+        "id": 5506661115,
+        "number": 15,
+        "head": {
+          "ref": "fix/postgres184-regression-reds",
+          "sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+          "repo": {
+            "id": 1379019989,
+            "url": "https://api.github.com/repos/gosuda/supersql-alpha",
+            "name": "supersql-alpha"
+          }
+        },
+        "base": {
+          "ref": "main",
+          "sha": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+          "repo": {
+            "id": 1379019989,
+            "url": "https://api.github.com/repos/gosuda/supersql-alpha",
+            "name": "supersql-alpha"
+          }
+        }
+      }
+    ],
+    "created_at": "2026-11-27T04:04:09Z",
+    "updated_at": "2026-11-27T04:12:10Z",
+    "actor": {
+      "login": "metaphoric-dev",
+      "id": 161434094,
+      "node_id": "U_kgDOCZ9J7g",
+      "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/metaphoric-dev",
+      "html_url": "https://github.com/metaphoric-dev",
+      "followers_url": "https://api.github.com/users/metaphoric-dev/followers",
+      "following_url": "https://api.github.com/users/metaphoric-dev/following{/other_user}",
+      "gists_url": "https://api.github.com/users/metaphoric-dev/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/metaphoric-dev/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/metaphoric-dev/subscriptions",
+      "organizations_url": "https://api.github.com/users/metaphoric-dev/orgs",
+      "repos_url": "https://api.github.com/users/metaphoric-dev/repos",
+      "events_url": "https://api.github.com/users/metaphoric-dev/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/metaphoric-dev/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "run_attempt": 1,
+    "referenced_workflows": [],
+    "run_started_at": "2026-11-27T04:04:09Z",
+    "triggering_actor": {
+      "login": "metaphoric-dev",
+      "id": 161434094,
+      "node_id": "U_kgDOCZ9J7g",
+      "avatar_url": "https://avatars.githubusercontent.com/u/161434094?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/metaphoric-dev",
+      "html_url": "https://github.com/metaphoric-dev",
+      "followers_url": "https://api.github.com/users/metaphoric-dev/followers",
+      "following_url": "https://api.github.com/users/metaphoric-dev/following{/other_user}",
+      "gists_url": "https://api.github.com/users/metaphoric-dev/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/metaphoric-dev/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/metaphoric-dev/subscriptions",
+      "organizations_url": "https://api.github.com/users/metaphoric-dev/orgs",
+      "repos_url": "https://api.github.com/users/metaphoric-dev/repos",
+      "events_url": "https://api.github.com/users/metaphoric-dev/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/metaphoric-dev/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "jobs_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727/jobs",
+    "logs_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727/logs",
+    "check_suite_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-suites/124281024554",
+    "artifacts_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727/artifacts",
+    "cancel_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727/cancel",
+    "rerun_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727/rerun",
+    "previous_attempt_url": null,
+    "workflow_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/workflows/378095283",
+    "head_commit": {
+      "id": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+      "tree_id": "09a2f8e4060ef97232af444b110c79dedf2f8a32",
+      "message": "test: record four native-verified review outcome corrections\n\nUpdate only the standalone-send syntax classification and delegated ANALYZE/REINDEX outcomes measured by the paired current-main proof. Preserve all seven shared-context differences, the other 1,409 rows in these files, and every other baseline and source byte.\n\nThis baseline-only candidate requires final artifact-backed attribution and data/generation checks before maintained publication.",
+      "timestamp": "2026-11-27T03:49:50Z",
+      "author": {
+        "name": "metaphoric-dev",
+        "email": "161434094+metaphoric-dev@users.noreply.github.com"
+      },
+      "committer": {
+        "name": "metaphoric-dev",
+        "email": "161434094+metaphoric-dev@users.noreply.github.com"
+      }
+    },
+    "repository": {
+      "id": 1379019989,
+      "node_id": "R_kgDOUjIs1Q",
+      "name": "supersql-alpha",
+      "full_name": "gosuda/supersql-alpha",
+      "private": true,
+      "owner": {
+        "login": "gosuda",
+        "id": 171768281,
+        "node_id": "O_kgDOCjz52Q",
+        "avatar_url": "https://avatars.githubusercontent.com/u/171768281?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/gosuda",
+        "html_url": "https://github.com/gosuda",
+        "followers_url": "https://api.github.com/users/gosuda/followers",
+        "following_url": "https://api.github.com/users/gosuda/following{/other_user}",
+        "gists_url": "https://api.github.com/users/gosuda/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/gosuda/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/gosuda/subscriptions",
+        "organizations_url": "https://api.github.com/users/gosuda/orgs",
+        "repos_url": "https://api.github.com/users/gosuda/repos",
+        "events_url": "https://api.github.com/users/gosuda/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/gosuda/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "html_url": "https://github.com/gosuda/supersql-alpha",
+      "description": null,
+      "fork": false,
+      "url": "https://api.github.com/repos/gosuda/supersql-alpha",
+      "forks_url": "https://api.github.com/repos/gosuda/supersql-alpha/forks",
+      "keys_url": "https://api.github.com/repos/gosuda/supersql-alpha/keys{/key_id}",
+      "collaborators_url": "https://api.github.com/repos/gosuda/supersql-alpha/collaborators{/collaborator}",
+      "teams_url": "https://api.github.com/repos/gosuda/supersql-alpha/teams",
+      "hooks_url": "https://api.github.com/repos/gosuda/supersql-alpha/hooks",
+      "issue_events_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues/events{/number}",
+      "events_url": "https://api.github.com/repos/gosuda/supersql-alpha/events",
+      "assignees_url": "https://api.github.com/repos/gosuda/supersql-alpha/assignees{/user}",
+      "branches_url": "https://api.github.com/repos/gosuda/supersql-alpha/branches{/branch}",
+      "tags_url": "https://api.github.com/repos/gosuda/supersql-alpha/tags",
+      "blobs_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/blobs{/sha}",
+      "git_tags_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/tags{/sha}",
+      "git_refs_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/refs{/sha}",
+      "trees_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/trees{/sha}",
+      "statuses_url": "https://api.github.com/repos/gosuda/supersql-alpha/statuses/{sha}",
+      "languages_url": "https://api.github.com/repos/gosuda/supersql-alpha/languages",
+      "stargazers_url": "https://api.github.com/repos/gosuda/supersql-alpha/stargazers",
+      "contributors_url": "https://api.github.com/repos/gosuda/supersql-alpha/contributors",
+      "subscribers_url": "https://api.github.com/repos/gosuda/supersql-alpha/subscribers",
+      "subscription_url": "https://api.github.com/repos/gosuda/supersql-alpha/subscription",
+      "commits_url": "https://api.github.com/repos/gosuda/supersql-alpha/commits{/sha}",
+      "git_commits_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/commits{/sha}",
+      "comments_url": "https://api.github.com/repos/gosuda/supersql-alpha/comments{/number}",
+      "issue_comment_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues/comments{/number}",
+      "contents_url": "https://api.github.com/repos/gosuda/supersql-alpha/contents/{+path}",
+      "compare_url": "https://api.github.com/repos/gosuda/supersql-alpha/compare/{base}...{head}",
+      "merges_url": "https://api.github.com/repos/gosuda/supersql-alpha/merges",
+      "archive_url": "https://api.github.com/repos/gosuda/supersql-alpha/{archive_format}{/ref}",
+      "downloads_url": "https://api.github.com/repos/gosuda/supersql-alpha/downloads",
+      "issues_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues{/number}",
+      "pulls_url": "https://api.github.com/repos/gosuda/supersql-alpha/pulls{/number}",
+      "milestones_url": "https://api.github.com/repos/gosuda/supersql-alpha/milestones{/number}",
+      "notifications_url": "https://api.github.com/repos/gosuda/supersql-alpha/notifications{?since,all,participating}",
+      "labels_url": "https://api.github.com/repos/gosuda/supersql-alpha/labels{/name}",
+      "releases_url": "https://api.github.com/repos/gosuda/supersql-alpha/releases{/id}",
+      "deployments_url": "https://api.github.com/repos/gosuda/supersql-alpha/deployments"
+    },
+    "head_repository": {
+      "id": 1379019989,
+      "node_id": "R_kgDOUjIs1Q",
+      "name": "supersql-alpha",
+      "full_name": "gosuda/supersql-alpha",
+      "private": true,
+      "owner": {
+        "login": "gosuda",
+        "id": 171768281,
+        "node_id": "O_kgDOCjz52Q",
+        "avatar_url": "https://avatars.githubusercontent.com/u/171768281?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/gosuda",
+        "html_url": "https://github.com/gosuda",
+        "followers_url": "https://api.github.com/users/gosuda/followers",
+        "following_url": "https://api.github.com/users/gosuda/following{/other_user}",
+        "gists_url": "https://api.github.com/users/gosuda/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/gosuda/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/gosuda/subscriptions",
+        "organizations_url": "https://api.github.com/users/gosuda/orgs",
+        "repos_url": "https://api.github.com/users/gosuda/repos",
+        "events_url": "https://api.github.com/users/gosuda/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/gosuda/received_events",
+        "type": "Organization",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "html_url": "https://github.com/gosuda/supersql-alpha",
+      "description": null,
+      "fork": false,
+      "url": "https://api.github.com/repos/gosuda/supersql-alpha",
+      "forks_url": "https://api.github.com/repos/gosuda/supersql-alpha/forks",
+      "keys_url": "https://api.github.com/repos/gosuda/supersql-alpha/keys{/key_id}",
+      "collaborators_url": "https://api.github.com/repos/gosuda/supersql-alpha/collaborators{/collaborator}",
+      "teams_url": "https://api.github.com/repos/gosuda/supersql-alpha/teams",
+      "hooks_url": "https://api.github.com/repos/gosuda/supersql-alpha/hooks",
+      "issue_events_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues/events{/number}",
+      "events_url": "https://api.github.com/repos/gosuda/supersql-alpha/events",
+      "assignees_url": "https://api.github.com/repos/gosuda/supersql-alpha/assignees{/user}",
+      "branches_url": "https://api.github.com/repos/gosuda/supersql-alpha/branches{/branch}",
+      "tags_url": "https://api.github.com/repos/gosuda/supersql-alpha/tags",
+      "blobs_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/blobs{/sha}",
+      "git_tags_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/tags{/sha}",
+      "git_refs_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/refs{/sha}",
+      "trees_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/trees{/sha}",
+      "statuses_url": "https://api.github.com/repos/gosuda/supersql-alpha/statuses/{sha}",
+      "languages_url": "https://api.github.com/repos/gosuda/supersql-alpha/languages",
+      "stargazers_url": "https://api.github.com/repos/gosuda/supersql-alpha/stargazers",
+      "contributors_url": "https://api.github.com/repos/gosuda/supersql-alpha/contributors",
+      "subscribers_url": "https://api.github.com/repos/gosuda/supersql-alpha/subscribers",
+      "subscription_url": "https://api.github.com/repos/gosuda/supersql-alpha/subscription",
+      "commits_url": "https://api.github.com/repos/gosuda/supersql-alpha/commits{/sha}",
+      "git_commits_url": "https://api.github.com/repos/gosuda/supersql-alpha/git/commits{/sha}",
+      "comments_url": "https://api.github.com/repos/gosuda/supersql-alpha/comments{/number}",
+      "issue_comment_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues/comments{/number}",
+      "contents_url": "https://api.github.com/repos/gosuda/supersql-alpha/contents/{+path}",
+      "compare_url": "https://api.github.com/repos/gosuda/supersql-alpha/compare/{base}...{head}",
+      "merges_url": "https://api.github.com/repos/gosuda/supersql-alpha/merges",
+      "archive_url": "https://api.github.com/repos/gosuda/supersql-alpha/{archive_format}{/ref}",
+      "downloads_url": "https://api.github.com/repos/gosuda/supersql-alpha/downloads",
+      "issues_url": "https://api.github.com/repos/gosuda/supersql-alpha/issues{/number}",
+      "pulls_url": "https://api.github.com/repos/gosuda/supersql-alpha/pulls{/number}",
+      "milestones_url": "https://api.github.com/repos/gosuda/supersql-alpha/milestones{/number}",
+      "notifications_url": "https://api.github.com/repos/gosuda/supersql-alpha/notifications{?since,all,participating}",
+      "labels_url": "https://api.github.com/repos/gosuda/supersql-alpha/labels{/name}",
+      "releases_url": "https://api.github.com/repos/gosuda/supersql-alpha/releases{/id}",
+      "deployments_url": "https://api.github.com/repos/gosuda/supersql-alpha/deployments"
+    }
+  },
+  "raw_jobs": {
+    "total_count": 7,
+    "jobs": [
+      {
+        "id": 140304766896,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDXsA",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304766896",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304766896",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:06:30Z",
+        "name": "fuzz smoke",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:16Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:17Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:17Z",
+            "completed_at": "2026-11-27T04:04:21Z"
+          },
+          {
+            "name": "Run all four bounded fuzz targets",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:21Z",
+            "completed_at": "2026-11-27T04:06:29Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-11-27T04:06:29Z",
+            "completed_at": "2026-11-27T04:06:29Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-11-27T04:06:29Z",
+            "completed_at": "2026-11-27T04:06:29Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:06:29Z",
+            "completed_at": "2026-11-27T04:06:29Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304766896",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45466,
+        "runner_name": "depot-cxwmwv3531",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140304767098,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDYeg",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304767098",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304767098",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:04:29Z",
+        "name": "govulncheck",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:16Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:17Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:17Z",
+            "completed_at": "2026-11-27T04:04:21Z"
+          },
+          {
+            "name": "Install govulncheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:21Z",
+            "completed_at": "2026-11-27T04:04:22Z"
+          },
+          {
+            "name": "Scan",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-27T04:04:22Z",
+            "completed_at": "2026-11-27T04:04:27Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:04:27Z",
+            "completed_at": "2026-11-27T04:04:27Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-11-27T04:04:27Z",
+            "completed_at": "2026-11-27T04:04:27Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-11-27T04:04:27Z",
+            "completed_at": "2026-11-27T04:04:27Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304767098",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45620,
+        "runner_name": "depot-6n1qkw1f8q",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140304767125,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDYlQ",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304767125",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304767125",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:11Z",
+        "completed_at": "2026-11-27T04:06:03Z",
+        "name": "build + vet",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:16Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:17Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:17Z",
+            "completed_at": "2026-11-27T04:04:22Z"
+          },
+          {
+            "name": "Build",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:22Z",
+            "completed_at": "2026-11-27T04:04:32Z"
+          },
+          {
+            "name": "Vet (accepted baseline: generated ragel scanner unreachable code)",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-27T04:04:32Z",
+            "completed_at": "2026-11-27T04:04:43Z"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6,
+            "started_at": "2026-11-27T04:04:43Z",
+            "completed_at": "2026-11-27T04:05:59Z"
+          },
+          {
+            "name": "licensecheck",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-11-27T04:05:59Z",
+            "completed_at": "2026-11-27T04:05:59Z"
+          },
+          {
+            "name": "docgen check",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-11-27T04:05:59Z",
+            "completed_at": "2026-11-27T04:06:00Z"
+          },
+          {
+            "name": "go generate + diff",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:06:00Z",
+            "completed_at": "2026-11-27T04:06:02Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 17,
+            "started_at": "2026-11-27T04:06:02Z",
+            "completed_at": "2026-11-27T04:06:02Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 18,
+            "started_at": "2026-11-27T04:06:02Z",
+            "completed_at": "2026-11-27T04:06:02Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 19,
+            "started_at": "2026-11-27T04:06:02Z",
+            "completed_at": "2026-11-27T04:06:02Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304767125",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45588,
+        "runner_name": "depot-kk9t3d40g6",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140304767152,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDYsA",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304767152",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304767152",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:07:36Z",
+        "name": "test (full)",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:16Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:17Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:17Z",
+            "completed_at": "2026-11-27T04:04:22Z"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:22Z",
+            "completed_at": "2026-11-27T04:06:11Z"
+          },
+          {
+            "name": "Check bounded PostgreSQL 18.4 PR baselines",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-27T04:06:11Z",
+            "completed_at": "2026-11-27T04:07:34Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:07:34Z",
+            "completed_at": "2026-11-27T04:07:34Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-11-27T04:07:34Z",
+            "completed_at": "2026-11-27T04:07:35Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-11-27T04:07:35Z",
+            "completed_at": "2026-11-27T04:07:35Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304767152",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45526,
+        "runner_name": "depot-rfmv3qn9cd",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140304767238,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDZBg",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304767238",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304767238",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:12:01Z",
+        "name": "race detector",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:16Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:16Z",
+            "completed_at": "2026-11-27T04:04:17Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:17Z",
+            "completed_at": "2026-11-27T04:04:22Z"
+          },
+          {
+            "name": "Test with -race",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:22Z",
+            "completed_at": "2026-11-27T04:12:00Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7,
+            "started_at": "2026-11-27T04:12:00Z",
+            "completed_at": "2026-11-27T04:12:00Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-11-27T04:12:00Z",
+            "completed_at": "2026-11-27T04:12:00Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:12:00Z",
+            "completed_at": "2026-11-27T04:12:00Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304767238",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45649,
+        "runner_name": "depot-dd6ll0ws23",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140304767281,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqtDZMQ",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140304767281",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140304767281",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:04:09Z",
+        "started_at": "2026-11-27T04:04:10Z",
+        "completed_at": "2026-11-27T04:04:38Z",
+        "name": "postgres 18.4 differential",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:15Z"
+          },
+          {
+            "name": "Initialize containers",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:04:15Z",
+            "completed_at": "2026-11-27T04:04:24Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:04:24Z",
+            "completed_at": "2026-11-27T04:04:25Z"
+          },
+          {
+            "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-11-27T04:04:25Z",
+            "completed_at": "2026-11-27T04:04:29Z"
+          },
+          {
+            "name": "Differential gate",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5,
+            "started_at": "2026-11-27T04:04:29Z",
+            "completed_at": "2026-11-27T04:04:35Z"
+          },
+          {
+            "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-11-27T04:04:35Z",
+            "completed_at": "2026-11-27T04:04:36Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-11-27T04:04:36Z",
+            "completed_at": "2026-11-27T04:04:36Z"
+          },
+          {
+            "name": "Stop containers",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 10,
+            "started_at": "2026-11-27T04:04:36Z",
+            "completed_at": "2026-11-27T04:04:36Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 11,
+            "started_at": "2026-11-27T04:04:36Z",
+            "completed_at": "2026-11-27T04:04:36Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140304767281",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45618,
+        "runner_name": "depot-j8s75ds38w",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      },
+      {
+        "id": 140307235118,
+        "run_id": 45937748727,
+        "workflow_name": "CI",
+        "head_branch": "fix/postgres184-regression-reds",
+        "run_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/runs/45937748727",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOUjIs1c8AAAAgqvaBLg",
+        "head_sha": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/jobs/140307235118",
+        "html_url": "https://github.com/gosuda/supersql-alpha/actions/runs/45937748727/job/140307235118",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-11-27T04:12:02Z",
+        "started_at": "2026-11-27T04:12:03Z",
+        "completed_at": "2026-11-27T04:12:10Z",
+        "name": "postgres 18.4 differential + regression",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-11-27T04:12:08Z",
+            "completed_at": "2026-11-27T04:12:08Z"
+          },
+          {
+            "name": "Aggregate required gates and pg184 verdict",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-11-27T04:12:08Z",
+            "completed_at": "2026-11-27T04:12:08Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-11-27T04:12:08Z",
+            "completed_at": "2026-11-27T04:12:08Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/gosuda/supersql-alpha/check-runs/140307235118",
+        "labels": [
+          "depot-ubuntu-24.04-4"
+        ],
+        "runner_id": 45668,
+        "runner_name": "depot-wp284k467n",
+        "runner_group_id": 1,
+        "runner_group_name": "default"
+      }
+    ]
+  },
+  "review_state": {
+    "total": 23,
+    "unresolved": [
+      "PRRT_kwDOUjIs1c68pC28"
+    ],
+    "externally_resolved": [
+      {
+        "thread": "PRRT_kwDOUjIs1c68ndOA",
+        "is_resolved": true,
+        "resolved_by": "devin-ai-integration[bot]",
+        "resolution_comment": 4715577641,
+        "resolution_comment_created_at": "2026-11-27T04:06:50Z",
+        "scope": "Reviewer confirmed ANALYZE and REINDEX. REFRESH remains a separate documented implementation gap."
+      }
+    ],
+    "new_findings": [
+      {
+        "thread": "PRRT_kwDOUjIs1c68pC28",
+        "comment": 4715578113,
+        "is_resolved": false,
+        "path": "internal/query/physical/scalar_subplan.go",
+        "lines": [
+          218,
+          226
+        ],
+        "summary": "Repeated aggregate-direct classification can exhaust the operand budget for wide percentile reports.",
+        "source_head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+        "ownership": "bamti_relation_followup owns reproduction and source repair; this worker provides bounded read-only design review only",
+        "covered_by_existing_proof": false
+      }
+    ]
+  },
+  "probe_retirement": {
+    "branch": "ci/supersql-pr15-maintain-echo-20261127-r25",
+    "parent_producer": "55736100bcbea979c1555872faa1bd97103ca213",
+    "deleted_workflows": [
+      ".github/workflows/supersql-pr15-maintain-echo-r25.yml",
+      ".github/workflows/supersql-pr15-combined-gates-r25.yml"
+    ],
+    "method": "Both owned proof workflows were removed additively. Their immutable receipts remain. Fresh tree and Actions reads found no run at the retirement SHA. This follow-up commit updates records only.",
+    "verified_no_retirement_run": true,
+    "maintained_workflows_unchanged": true,
+    "head": "7adaed1c5a5a63328963ff93abbae4e6cf3d74c4",
+    "tree": "5ac6ceb460295a7d23de228522c79159d93274fb",
+    "verified_at": "2026-11-27T04:15:45.551Z",
+    "observed_historical_runs": 8
+  }
+}
