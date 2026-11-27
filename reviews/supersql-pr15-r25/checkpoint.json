@@ -1,15 +1,11 @@
 {
   "schema": 1,
-  "privacy": "PRIVATE gosuda/supersql-alpha only",
-  "captured_at": "2026-11-27 02:34:49 UTC",
+  "privacy": "PRIVATE: gosuda/supersql-alpha only",
+  "captured_at": "2026-11-27T02:58:28.581Z",
   "maintained": {
+    "branch": "fix/postgres184-regression-reds",
     "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
-    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081",
-    "ordinary_ci": {
-      "run": 45924614903,
-      "conclusion": "success"
-    },
-    "historical_proof": "https://github.com/gosuda/supersql-alpha/blob/84489a3916f84c4ca6e7ca5e6a04b9bafc42fe03/ci-tools/supersql-pr15-final-r24/checkpoint.json"
+    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
   },
   "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
   "integration": {
@@ -19,54 +15,177 @@
       "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
       "27c6eab8c96c50564f15f76574bad1914f8d83c3"
     ],
-    "native_reconstruction_verified": true,
-    "maintained_published": false
+    "native_reconstruction_run": 45926829065
   },
-  "active_findings": {
-    "grouped_direct": {
-      "thread": "PRRT_kwDOUjIs1c68ndMf",
-      "owner": "bamti_relation_followup"
-    },
-    "maintain": {
-      "thread": "PRRT_kwDOUjIs1c68ndOA",
-      "owner": "charamel_console_review",
-      "state": "Native124 base maintenance observations complete. Additional57 owner/path observations prove pre-existing caller-name rebinding; REFRESH delegation design pending."
-    },
-    "standalone_send": {
-      "thread": "PRRT_kwDOUjIs1c68ndP-",
-      "owner": "charamel_console_review",
-      "state": "Ordered native8-case baseline complete; source proposal ready; no candidate proof yet."
-    }
+  "candidate": {
+    "branch": "ci/supersql-pr15-review-candidate-20261127-r25",
+    "head": "b4f4bafeb66c834f8593d000af47018b98a9380d",
+    "tree": "18038b9c2e68f1b47c7ec1601d19d679c1c3fe91",
+    "published_to_pr": false,
+    "source_scope": "ANALYZE/REINDEX/LOCK MAINTAIN authorization through existing ACL machinery; standalone physical-line psql g echo identity; exact current-main preamble integration.",
+    "unchanged_refresh_paths": [
+      "internal/query/bind/object_declaration.go",
+      "internal/query/session/object_ddl.go"
+    ]
   },
-  "evidence": [
-    {
-      "producer": "bb89c01035242e315d50d75e1ac92eb68e902f5e",
-      "run": 45926829065,
-      "job": 140269986498,
-      "conclusion": "success",
-      "artifact": 15166309161,
-      "sha256": "a7c730c71009edef6ce3809749da1986e9315a1218fbd09cb1180bcb6f0bd1e7",
-      "scope": "124 maintenance observations and true additive integration reconstruction; initial echo capture ordering is not reused."
-    },
-    {
-      "producer": "b2df3f3a0a95dc364ab0b6e9c83f45d1f16e1db7",
-      "run": 45927778068,
-      "job": 140273088335,
-      "conclusion": "success",
-      "artifact": 15167581116,
-      "sha256": "d92a7600c8fc21a07cbbe404e8c47c44f444cd15a96aac63906306ff278a29f7",
-      "scope": "8 ordered native psql send cases; three authentic old matcher misses, five success controls unchanged. 124 previous maintenance observations authenticated, not rerun."
-    },
-    {
-      "producer": "445235d77ddf38b9bb1f08aee70ef24967c76a0e",
-      "run": 45928747154,
-      "job": 140276199108,
-      "conclusion": "success",
-      "artifact": 15167033673,
-      "sha256": "bf179446719ede860fca8feb749cf32cfbe92a0c36a74d61a0f8f34d803bc304",
-      "scope": "57 native owner/error/search-path observations on unchanged integration. Stored table/function identities and pg_catalog,pg_temp differ from embedded caller rebinding. Two display-only search_path quoting differences remain separate."
-    }
+  "focused_v2": {
+    "producer": "9812bd95d69548f8c0669bbcd88e2020c7d48363",
+    "run_id": 45930940622,
+    "job_id": 140283152578,
+    "conclusion": "success",
+    "artifact_id": 15168901871,
+    "artifact_sha256": "79d848c7c3991db158f10d725c8cd75c16af1b26c060f73a917161487dc96002",
+    "decoded_log_sha256": "4e77f4512ccef9aa299b7b81428790cb99d333abcae5c53a192dd7cda07099c0",
+    "reused_native_maintenance_steps": 86,
+    "fresh_native_revised_analyze_steps": 11,
+    "reused_native_send_contracts": 8,
+    "actual_exits": [
+      {
+        "name": "go-cache-program",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 0.0017265829999999482
+      },
+      {
+        "name": "database-projection-review",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 0.05712286099999986
+      },
+      {
+        "name": "format-projection-observer",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 0.0016476119999992989
+      },
+      {
+        "name": "native-revised-analyze-contract",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 27.570490654
+      },
+      {
+        "name": "new-test-format",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 0.0014070040000007111
+      },
+      {
+        "name": "original-maintenance-contract",
+        "raw_exit": 1,
+        "accepted": true,
+        "seconds": 6.6912903480000026
+      },
+      {
+        "name": "original-send-contract",
+        "raw_exit": 1,
+        "accepted": true,
+        "seconds": 2.1217613490000033
+      },
+      {
+        "name": "format-map-observer",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 0.0014943840000043451
+      },
+      {
+        "name": "original-echo-map",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 2.144842649999994
+      },
+      {
+        "name": "candidate-echo-map",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 2.1853725069999967
+      },
+      {
+        "name": "candidate-focused",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 4.565198780999999
+      },
+      {
+        "name": "candidate-focused-race",
+        "raw_exit": 0,
+        "accepted": true,
+        "seconds": 60.982200299
+      }
+    ],
+    "echo_map_change": [
+      {
+        "after": {
+          "index": 75,
+          "key": "285#1",
+          "line": 285,
+          "sql": "CREATE TABLE"
+        },
+        "before": null,
+        "file": "errors",
+        "key": "285#1"
+      }
+    ],
+    "all_231_baseline_hashes_unchanged": true,
+    "source_restored": true
+  },
+  "preserved_failed_focused": {
+    "producer": "cf457b55bf0abe387fe4ac935ee1dfddda1e1a1b",
+    "run_id": 45929889036,
+    "job_id": 140279823070,
+    "conclusion": "failure",
+    "artifact_id": 15168900070,
+    "artifact_sha256": "fa4fe47cba792e9d01362dd6526dd786868919504f428e17d3e9c1e67ea16e41",
+    "reasons": [
+      "original aggregate pg_stats count includes an existing embedded hidden row-identity column",
+      "vendored CREATE TABLE source line is285, while standalone g is286"
+    ]
+  },
+  "preserved_owner_stats": {
+    "producer": "d4541578791392d877e7ae80dd88eba81d7d1ad0",
+    "run_id": 45930490978,
+    "job_id": 140281731302,
+    "conclusion": "success",
+    "artifact_id": 15168402116,
+    "artifact_sha256": "243b6ead11e71ebe9beff71836be58d51059f18a8589718030cdbcde01a8ec3d",
+    "native_rows": [
+      [
+        "n",
+        "false"
+      ]
+    ],
+    "unchanged_embedded_rows": [
+      [
+        "__supersql_row_identity",
+        "false"
+      ],
+      [
+        "n",
+        "false"
+      ]
+    ],
+    "scope": "Existing catalog-display limitation; revised user-column projection is separately native-verified, not retrospectively substituted in original observations."
+  },
+  "findings": {
+    "grouped_direct": "PRRT_kwDOUjIs1c68ndMf: other owner; native proof pending, proposal not integrated",
+    "maintenance": "PRRT_kwDOUjIs1c68ndOA: remains open; REFRESH requires stored-query identity and restricted owner context",
+    "echo": "PRRT_kwDOUjIs1c68ndP-: candidate focused proof passed; full source/corpus and publication pending"
+  },
+  "pending": [
+    "Integrate only independently verified grouped-direct source bytes",
+    "Run exact combined AGENTS and ordinary CI commands on current main integration",
+    "Run exact selected29 corpus shell before any baseline change",
+    "Authenticate any causally required baseline delta and rerun generation checks",
+    "Fresh maintained/main reconciliation before additive publication",
+    "Reply/resolve only findings actually fixed",
+    "Monitor ordinary CI and retire owned temporary workflow additively"
   ],
-  "source_status": "No new maintained or isolated maintenance production source has been published. Only original integration8ae exists; later drafts are evidence JSON.",
-  "privacy_boundary": "All code, metadata and evidence retained only in the private repository."
+  "restrictions": [
+    "Keep all source, metadata and evidence private",
+    "No force, amend, PR merge or auto-merge",
+    "REFRESH source unchanged and MAINTAIN thread remains unresolved",
+    "No wholesale baseline refresh",
+    "No other owner source mutations"
+  ],
+  "historical_checkpoint": "84489a3916f84c4ca6e7ca5e6a04b9bafc42fe03:ci-tools/supersql-pr15-final-r24/checkpoint.json"
 }
