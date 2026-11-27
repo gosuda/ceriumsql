@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "producer": "49f860ef48c5b142eb2d68741d57a4b49b273798",
+  "run": 45946915397,
+  "job": 140333606286,
+  "artifact": {
+    "id": 15175174021,
+    "node_id": "MDg6QXJ0aWZhY3QxNTE3NTE3NDAyMQ==",
+    "name": "private-wide-percentile-spill-49f860ef48c5b142eb2d68741d57a4b49b273798",
+    "size_in_bytes": 1055426,
+    "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15175174021",
+    "archive_download_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15175174021/zip",
+    "expired": false,
+    "digest": "sha256:8a179cc9352203a80dd8c1b035d67699dc1887e9680f0a7d8894ecc18cdf58ab",
+    "created_at": "2026-11-27T05:48:14Z",
+    "updated_at": "2026-11-27T05:48:14Z",
+    "expires_at": "2026-12-11T05:48:14Z",
+    "workflow_run": {
+      "id": 45946915397,
+      "repository_id": 1379019989,
+      "head_repository_id": 1379019989,
+      "head_branch": "ci/supersql-wide-spill-20261127-r27",
+      "head_sha": "49f860ef48c5b142eb2d68741d57a4b49b273798"
+    }
+  },
+  "raw_log_sha256": "b6fcad4ac1c8576d218055588b60aa5394aed1777728b65a32cdc42e7fa656b1",
+  "normalized_log_sha256": "e07d49aff420a64d630a30d9bee9dd511d202e485247c0a9f0d30e206ed9fd62",
+  "independent_git_reconstruction": {
+    "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "base_tree": "f4f370300d53733f60bceb3da0de0125807b98ec",
+    "changed_path": "internal/query/exec/aggregate/percentile_admission_test.go",
+    "unchanged_other_blobs": 3440
+  },
+  "result": {
+    "candidate_files": [
+      {
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "sha256": "43887ef7c9ab8012efe737a804ace7ffadfd219198a4c5ccb73b2447b8eadfb0"
+      }
+    ],
+    "candidate_index_sha256": "15aa822275c3a1f7065af4f210aeaa0a96911d811bd127872c2c6d2c062b3aca",
+    "candidate_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "candidate_verified_blobs": 3441,
+    "manifest": {
+      "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+      "assertions": [
+        "Both original two-row lanes retain exact distinct0..127 and duplicate64 vectors.",
+        "Two new descending1025-point dyadic lanes must return the same vectors and evaluate each Direct argument exactly once.",
+        "Actual Spill.Peak, PeakFiles and PeakReaders are positive only in the new wide-spill lanes.",
+        "Every lane closes input and releases work, output, files, readers and reservations via the original released helper.",
+        "No production bytes, session limits or existing exclusion/resource tests change."
+      ],
+      "comment": 4715981588,
+      "privacy": "private",
+      "proof_sha256": {
+        "authored.json": "74130c0991623d96eb6b4f388cec6032a5e771f590c918a13ff193ff840d9ffc",
+        "source-index.json": "2fffca6be2e468452f02f877f2c42fb702d4a13d3270085396b4c778a09849d6",
+        "verify.py": "9f7eddc2986d7e1832c1674425bba7c8bb679b7dfa89c637ae7dbbe915149ee5"
+      },
+      "required_gates": [
+        "fresh aggregate compilation",
+        "focused four-lane spill proof",
+        "retained admission/cleanup controls",
+        "CGO0 build",
+        "modules and vet with only generated scan.rl baseline",
+        "license",
+        "full short suite",
+        "repository race suite",
+        "aggregate package race",
+        "generation and docs",
+        "source and whitespace identity",
+        "original source restoration"
+      ],
+      "reused_production_evidence": {
+        "artifact": 15174262865,
+        "job": 140325109146,
+        "ordinary_conclusion": "success",
+        "ordinary_run": 45945623138,
+        "receipt": "https://github.com/gosuda/supersql-alpha/blob/eccb8f3eec0fc2fcd2012a053a507d1c6603842f/reviews/supersql-direct-lookup-r26/final-verification.json",
+        "run": 45944218503,
+        "source": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+        "tree": "f4f370300d53733f60bceb3da0de0125807b98ec",
+        "zip_sha256": "f7647c0066df95061b00a0a0e8355aed1c4382c3dcf0b19582312b2109dc2622"
+      },
+      "schema": 1,
+      "scope": "Only the permanent wide percentile admission test changes; actual memory and disk-spill lanes use unchanged production limits.",
+      "source": {
+        "blobs": 3441,
+        "head": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+        "tree": "f4f370300d53733f60bceb3da0de0125807b98ec"
+      },
+      "thread": "PRRT_kwDOUjIs1c68p_Be",
+      "workflow_sha256": "b4e241b8f52801f7c6dbad251c53d4ba1fd1bb09b9a84ed045ea5617cc684b3a"
+    },
+    "measurements": [
+      {
+        "name": "distinct",
+        "peak_files": 0,
+        "peak_readers": 0,
+        "spill": false,
+        "spill_peak": 0,
+        "work_peak": 38838896
+      },
+      {
+        "name": "duplicate",
+        "peak_files": 0,
+        "peak_readers": 0,
+        "spill": false,
+        "spill_peak": 0,
+        "work_peak": 38838896
+      },
+      {
+        "name": "distinct spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      },
+      {
+        "name": "duplicate spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      }
+    ],
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0021166059999995213,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.0014720609999994139,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/exec/aggregate/percentile_admission_test.go"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "format-candidate",
+        "raw_exit": 0,
+        "seconds": 0.0017376440000003157,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "git",
+          "diff",
+          "--cached",
+          "--check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "candidate-whitespace",
+        "raw_exit": 0,
+        "seconds": 0.0011986400000001396,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-run",
+          "^$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "a864f6f8c43e0751e39df1b50e418886f530c3629b96f2eee495070884969817",
+        "name": "compile-candidate",
+        "raw_exit": 0,
+        "seconds": 16.592466885,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestWideFloatPercentileAdmission$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "cb433f700d86ed97d5c2cb101de8dccbe93d1394088b69e3c1bcef42d6e8ae88",
+        "name": "wide-memory-and-spill",
+        "raw_exit": 0,
+        "seconds": 3.042007378000001,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^(TestPercentileAdmission|TestOrderedSpill|TestOutputBudgetFailureClosesInput|TestSpillFailuresReleaseAllResources|TestCancellationReleasesOrderedState)",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "b3e860ed2615600724ec4f59bb91cfe61f9d32b20501e8a378a97954f009778e",
+        "name": "retained-admission-and-cleanup-controls",
+        "raw_exit": 0,
+        "seconds": 0.20595771200000001,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "build",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06",
+        "name": "candidate-build-cgo-zero",
+        "raw_exit": 0,
+        "seconds": 8.933584128000003,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "mod",
+          "download"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "modules",
+        "raw_exit": 0,
+        "seconds": 0.6544284460000043,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:308: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:377: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:284: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:324: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:436: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:435: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:358: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:155: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:72: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:99: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:182: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:220: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:171: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:210: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:159: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:215: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:203: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:196: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:189: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:92: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:106: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:378: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:257: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:232: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:331: unreachable code"
+        ],
+        "log_sha256": "d595f65124e91adbe0f1e00e4b1b317657fa6aa0f638357fd5fd18ee61602e9e",
+        "name": "vet-generated-baseline-only",
+        "raw_exit": 1,
+        "seconds": 17.590197187,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/licensecheck"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "licenses",
+        "raw_exit": 0,
+        "seconds": 0.13502456500000193,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-short",
+          "-count=1",
+          "-timeout",
+          "20m",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "040ecf4c9dbd78556b3bc1132f0f1644288d9d3ec5c661ff67f10f57606a0ae7",
+        "name": "full-short-suite",
+        "raw_exit": 0,
+        "seconds": 85.83769510900001,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "-timeout",
+          "30m",
+          "./internal/dataplane/...",
+          "./internal/controlplane/...",
+          "./clock/...",
+          "./pgwire/...",
+          "./pgx/...",
+          "./internal/query/session/...",
+          "."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "9436d8f496fb668da1305f7a47df09e03c8128469c038f3613e55ce267fd50ee",
+        "name": "required-race-suite",
+        "raw_exit": 0,
+        "seconds": 460.54685810399997,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "3cd182457f2c4b4c396c4e5d90021143fd4f4755eef594eed5e7c7ae2473dea5",
+        "name": "changed-package-race",
+        "raw_exit": 0,
+        "seconds": 31.08403467100004,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "generate",
+          "./internal/query/bind",
+          "./internal/query/builtin"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "generate",
+        "raw_exit": 0,
+        "seconds": 0.817828062999979,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a",
+        "name": "docgen",
+        "raw_exit": 0,
+        "seconds": 1.217410899000015,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen",
+          "-check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "docgen-check",
+        "raw_exit": 0,
+        "seconds": 1.0474034110000048,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "git",
+          "diff",
+          "--cached",
+          "--check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "final-whitespace",
+        "raw_exit": 0,
+        "seconds": 0.002321344000051795,
+        "timed_out": false
+      }
+    ],
+    "schema": 1,
+    "source_restored": true,
+    "status": "Test-only candidate passed all four exact 128-call result/evaluation cases with measured real spill, retained cleanup/resource controls, and required build/vet/license/full short/race/generation checks; production blobs unchanged."
+  }
+}

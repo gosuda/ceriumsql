@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "repository": "gosuda/supersql-alpha",
+  "privacy": "private",
+  "scope": "PR15 wide percentile disk-spill regression coverage only",
+  "source": {
+    "parent": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "published_commit": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "index_sha256": "15aa822275c3a1f7065af4f210aeaa0a96911d811bd127872c2c6d2c062b3aca",
+    "blobs": 3441,
+    "changed_files": [
+      {
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "sha256": "43887ef7c9ab8012efe737a804ace7ffadfd219198a4c5ccb73b2447b8eadfb0"
+      }
+    ],
+    "unchanged_other_blobs": 3440,
+    "production_changes": false
+  },
+  "proof": {
+    "producer": "49f860ef48c5b142eb2d68741d57a4b49b273798",
+    "run": 45946915397,
+    "job": 140333606286,
+    "status": "completed",
+    "conclusion": "success",
+    "artifact_id": 15175174021,
+    "artifact_zip_sha256": "8a179cc9352203a80dd8c1b035d67699dc1887e9680f0a7d8894ecc18cdf58ab",
+    "raw_log_sha256": "b6fcad4ac1c8576d218055588b60aa5394aed1777728b65a32cdc42e7fa656b1",
+    "normalized_log_sha256": "e07d49aff420a64d630a30d9bee9dd511d202e485247c0a9f0d30e206ed9fd62",
+    "verification_path": "reviews/supersql-wide-spill-r27/final-verification.json",
+    "verification_sha256": "b9361edd7cbb10f5fd9f8076d83c885b5469f3026fbd29b68c190d8d2839f70e",
+    "source_restored": true
+  },
+  "measurements": [
+    {
+      "name": "distinct",
+      "peak_files": 0,
+      "peak_readers": 0,
+      "spill": false,
+      "spill_peak": 0,
+      "work_peak": 38838896
+    },
+    {
+      "name": "duplicate",
+      "peak_files": 0,
+      "peak_readers": 0,
+      "spill": false,
+      "spill_peak": 0,
+      "work_peak": 38838896
+    },
+    {
+      "name": "distinct spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    },
+    {
+      "name": "duplicate spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    }
+  ],
+  "assertions": [
+    "All four cases return one exact128-column row, either0..127 or128 copies of64.",
+    "Each of128 Direct evaluators runs exactly once.",
+    "Originaltwo-row cases observe no spill bytes/files/readers.",
+    "Newdescending1025-point cases observe actual disk spill with positive bytes/files/readers.",
+    "Input closes and every work/output/spill allocation, reservation, file and reader is released.",
+    "Session and helper resource limits are unchanged."
+  ],
+  "gate_outcomes": [
+    {
+      "name": "cache-program",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "name": "go-version",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b"
+    },
+    {
+      "name": "format-candidate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "candidate-whitespace",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "compile-candidate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "a864f6f8c43e0751e39df1b50e418886f530c3629b96f2eee495070884969817"
+    },
+    {
+      "name": "wide-memory-and-spill",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "cb433f700d86ed97d5c2cb101de8dccbe93d1394088b69e3c1bcef42d6e8ae88"
+    },
+    {
+      "name": "retained-admission-and-cleanup-controls",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "b3e860ed2615600724ec4f59bb91cfe61f9d32b20501e8a378a97954f009778e"
+    },
+    {
+      "name": "candidate-build-cgo-zero",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06"
+    },
+    {
+      "name": "modules",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "vet-generated-baseline-only",
+      "raw_exit": 1,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 27,
+      "log_sha256": "d595f65124e91adbe0f1e00e4b1b317657fa6aa0f638357fd5fd18ee61602e9e"
+    },
+    {
+      "name": "licenses",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "full-short-suite",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "040ecf4c9dbd78556b3bc1132f0f1644288d9d3ec5c661ff67f10f57606a0ae7"
+    },
+    {
+      "name": "required-race-suite",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "9436d8f496fb668da1305f7a47df09e03c8128469c038f3613e55ce267fd50ee"
+    },
+    {
+      "name": "changed-package-race",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "3cd182457f2c4b4c396c4e5d90021143fd4f4755eef594eed5e7c7ae2473dea5"
+    },
+    {
+      "name": "generate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "docgen",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a"
+    },
+    {
+      "name": "docgen-check",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "final-whitespace",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "reused_production_evidence": {
+    "source": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+    "tree": "f4f370300d53733f60bceb3da0de0125807b98ec",
+    "run": 45944218503,
+    "job": 140325109146,
+    "artifact": 15174262865,
+    "zip_sha256": "f7647c0066df95061b00a0a0e8355aed1c4382c3dcf0b19582312b2109dc2622",
+    "ordinary_run": 45945623138,
+    "ordinary_conclusion": "success",
+    "receipt": "https://github.com/gosuda/supersql-alpha/blob/eccb8f3eec0fc2fcd2012a053a507d1c6603842f/reviews/supersql-direct-lookup-r26/final-verification.json"
+  },
+  "review": {
+    "thread": "PRRT_kwDOUjIs1c68p_Be",
+    "comment": 4715981588,
+    "status": "pending addressed-source reply",
+    "is_resolved": false
+  },
+  "ordinary_ci": {
+    "run": 45948164251,
+    "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "status": "in_progress",
+    "conclusion": null
+  },
+  "owned_proof": {
+    "branch": "ci/supersql-wide-spill-20261127-r27",
+    "workflow": ".github/workflows/supersql-wide-spill-r27.yml",
+    "retirement": "Deleted additively in this evidence commit after terminal successful proof; no maintained workflow changed."
+  }
+}
