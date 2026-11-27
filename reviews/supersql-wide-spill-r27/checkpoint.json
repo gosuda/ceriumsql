@@ -68,10 +68,10 @@
     }
   ],
   "assertions": [
-    "All four cases return one exact128-column row, either0..127 or128 copies of64.",
-    "Each of128 Direct evaluators runs exactly once.",
-    "Originaltwo-row cases observe no spill bytes/files/readers.",
-    "Newdescending1025-point cases observe actual disk spill with positive bytes/files/readers.",
+    "All four cases return one exact 128-column row, either 0..127 or 128 copies of64.",
+    "Each of 128 Direct evaluators runs exactly once.",
+    "Original two-row cases observe no spill bytes/files/readers.",
+    "New descending 1025-point cases observe actual disk spill with positive bytes/files/readers.",
     "Input closes and every work/output/spill allocation, reservation, file and reader is released.",
     "Session and helper resource limits are unchanged."
   ],
@@ -235,18 +235,85 @@
   "review": {
     "thread": "PRRT_kwDOUjIs1c68p_Be",
     "comment": 4715981588,
-    "status": "pending addressed-source reply",
-    "is_resolved": false
+    "reply": 4716130304,
+    "status": "addressed and resolved",
+    "is_resolved": true
   },
   "ordinary_ci": {
     "run": 45948164251,
     "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
-    "status": "in_progress",
-    "conclusion": null
+    "status": "completed",
+    "conclusion": "success",
+    "updated_at": "2026-11-27T05:57:47Z",
+    "merge_commit": "a54f330fe2cd6b943ac90e39c51a2b5f9982ec5a",
+    "merge_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "tree_matches_native": true,
+    "jobs": [
+      {
+        "id": 140337552629,
+        "name": "fuzz smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140337552706,
+        "name": "test (full)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140337552721,
+        "name": "race detector",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140337552740,
+        "name": "govulncheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140337552746,
+        "name": "postgres 18.4 differential",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140337552788,
+        "name": "build + vet",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140339772569,
+        "name": "postgres 18.4 differential + regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
   },
   "owned_proof": {
     "branch": "ci/supersql-wide-spill-20261127-r27",
     "workflow": ".github/workflows/supersql-wide-spill-r27.yml",
-    "retirement": "Deleted additively in this evidence commit after terminal successful proof; no maintained workflow changed."
+    "retirement": "Owned workflow remains deleted; this terminal record update does not launch a job or change maintained source.",
+    "retirement_commit": "3f457886502926c968ca16f0b9570bfe40a4780a"
+  },
+  "later_findings": {
+    "snapshot_head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "total_review_threads": 25,
+    "unresolved_threads": [
+      {
+        "id": "PRRT_kwDOUjIs1c68qUeK",
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "comments": [
+          {
+            "id": 4716130522,
+            "created_at": "2026-11-27T05:52:02Z"
+          }
+        ]
+      }
+    ],
+    "scope": "The interpolation spill coverage finding remains open and is owned by the new r28 test-only follow-up. This terminal receipt does not claim it is addressed."
   }
 }
