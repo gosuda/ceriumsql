@@ -684,7 +684,7 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 		return expected
 	}
 	out := string(data)
-	resultRows := regressionAlignedResultRows(out)
+	resultRows := regressionAlignedResults(out)
 	pos := 0
 	for i, statement := range statements {
 		if statement.kind != regSQL {
@@ -790,17 +790,18 @@ func regressionEchoParts(source string) []string {
 	return parts
 }
 
-type regressionResultRows struct {
+type regressionResultRange struct {
 	start int
 	end   int
 }
 
-// Recognize only complete single-line aligned result rows: a column divider,
-// padded rows and the matching row-count footer. Multiline and other psql
-// output formats are left to ordinary echo matching.
-func regressionAlignedResultRows(output string) []regressionResultRows {
-	var result []regressionResultRows
-	start, rows := -1, 0
+// Recognize only complete single-line aligned results: a padded header, a
+// column divider, padded rows and the matching row-count footer. Multiline
+// and other psql output formats are left to ordinary echo matching.
+func regressionAlignedResults(output string) []regressionResultRange {
+	var result []regressionResultRange
+	start, rows, previousStart := -1, 0, 0
+	previous := ""
 	for pos := 0; pos < len(output); {
 		end := strings.IndexByte(output[pos:], '\n')
 		next := len(output)
@@ -819,15 +820,15 @@ func regressionAlignedResultRows(output string) []regressionResultRows {
 			}
 		}
 		switch {
-		case divider:
-			start, rows = next, 0
+		case divider && strings.HasPrefix(previous, " "):
+			start, rows = previousStart, 0
 		case start >= 0 && strings.HasPrefix(line, "("):
 			footer := fmt.Sprintf("(%d rows)", rows)
 			if rows == 1 {
 				footer = "(1 row)"
 			}
 			if line == footer {
-				result = append(result, regressionResultRows{start: start, end: pos})
+				result = append(result, regressionResultRange{start: start, end: pos})
 			}
 			start = -1
 		case start >= 0 && strings.HasPrefix(line, " "):
@@ -835,12 +836,13 @@ func regressionAlignedResultRows(output string) []regressionResultRows {
 		default:
 			start = -1
 		}
+		previous, previousStart = line, pos
 		pos = next
 	}
 	return result
 }
 
-func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRows) (int, bool) {
+func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRange) (int, bool) {
 	if len(parts) == 0 || parts[0] == "" {
 		return 0, false
 	}
@@ -869,7 +871,7 @@ func findRegressionEcho(output string, from int, parts []string, resultRows []re
 				continue
 			}
 		}
-		end, matched := start + len(parts[0]), true
+		end, matched := start+len(parts[0]), true
 		for _, part := range parts[1:] {
 			if part == "" {
 				before := end
