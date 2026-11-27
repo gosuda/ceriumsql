@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestArchiveCheckedRenamePublishesWithoutNoReplace(t *testing.T) {
+func TestArchivePublishFailsClosedWithoutNoReplace(t *testing.T) {
 	for _, occupied := range []bool{false, true} {
 		directory := t.TempDir()
 		root, err := os.OpenRoot(directory)
@@ -34,27 +34,22 @@ func TestArchiveCheckedRenamePublishesWithoutNoReplace(t *testing.T) {
 		t.Cleanup(func() { archiveLink = previous })
 		archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
 		err = publishArchivedFile(root, pending, final)
+		if err == nil {
+			t.Fatal("publication without a no-replace operation succeeded, want failure")
+		}
+		if errors.Is(err, os.ErrExist) {
+			t.Fatalf("unverifiable publication = %v, must not report already exists", err)
+		}
 		got, readErr := os.ReadFile(filepath.Join(directory, final))
 		if occupied {
-			if !errors.Is(err, os.ErrExist) {
-				t.Fatalf("occupied checked publication = %v, want already exists", err)
-			}
 			if readErr != nil || string(got) != "original" {
 				t.Fatalf("existing publication changed: %q, %v", got, readErr)
 			}
-			if got, err := os.ReadFile(filepath.Join(directory, pending)); err != nil || string(got) != "pending" {
-				t.Fatalf("refused publication changed pending bytes: %q, %v", got, err)
-			}
-			continue
+		} else if !errors.Is(readErr, os.ErrNotExist) {
+			t.Fatalf("failed publication created the destination: %q, %v", got, readErr)
 		}
-		if err != nil {
-			t.Fatalf("absent checked publication = %v, want success", err)
-		}
-		if readErr != nil || string(got) != "pending" {
-			t.Fatalf("absent publication wrote %q, %v, want pending bytes", got, readErr)
-		}
-		if _, err := os.Stat(filepath.Join(directory, pending)); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("successful publication left the pending file: %v", err)
+		if got, err := os.ReadFile(filepath.Join(directory, pending)); err != nil || string(got) != "pending" {
+			t.Fatalf("failed publication changed the pending file: %q, %v", got, err)
 		}
 	}
 }

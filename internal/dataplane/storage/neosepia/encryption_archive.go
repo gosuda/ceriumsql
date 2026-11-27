@@ -1396,13 +1396,12 @@ func publishArchivedFile(archiveRoot *os.Root, pending, final string) error {
 	} else if !errors.Is(err, errors.ErrUnsupported) {
 		return errors.Join(linkErr, err)
 	}
-	// No atomic no-replace operation: fall back to an absence check plus an
-	// ordinary rename. A competitor can still win between the check and the
-	// rename, so hardlinks and the no-replace rename stay preferred.
-	if err := renameArchivedFileChecked(archiveRoot, pending, final); err != nil {
-		return errors.Join(linkErr, err)
-	}
-	return nil
+	// No atomic no-replace operation is available: fail closed and retain the
+	// local WAL for a later retry. A check-then-rename here could replace a
+	// competing publisher's archived bytes after both passed the absence
+	// check, and a lost archived WAL is unrecoverable once the local WAL
+	// retires.
+	return errors.Join(linkErr, errors.ErrUnsupported)
 }
 
 func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File) (size uint64, sum [sha256.Size]byte, err error) {

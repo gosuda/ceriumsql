@@ -220,9 +220,8 @@ Archive publication keeps an existing WAL segment or metadata sidecar: a late
 publisher reports that the destination already exists instead of replacing it.
 When hard links are unavailable, Linux uses an atomic rename that rejects an
 occupied destination, including a competing publisher that arrives at the same
-time. Where the platform or filesystem lacks that operation, publication checks
-for an absent destination and then uses an ordinary rename; a competitor that
-wins between the check and the rename still replaces the destination, so prefer
+time. Where the platform or filesystem provides no atomic no-replace
+operation, publication fails instead of replacing the destination, so prefer
 filesystems with hard-link or atomic no-replace support for shared archives.
 The local WAL remains available for a retry and cannot be retired until
 archiving succeeds.

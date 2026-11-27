@@ -53,7 +53,7 @@ func TestArchiveRenameRejectsLateDestination(t *testing.T) {
 	}
 }
 
-func TestArchiveRenameUnsupportedFlagFallsBackToChecked(t *testing.T) {
+func TestArchiveRenameUnsupportedFlagFailsClosed(t *testing.T) {
 	for _, flagErr := range []error{unix.EINVAL, unix.ENOSYS} {
 		t.Run(flagErr.Error(), func(t *testing.T) {
 			for _, occupied := range []bool{false, true} {
@@ -82,24 +82,22 @@ func TestArchiveRenameUnsupportedFlagFallsBackToChecked(t *testing.T) {
 				archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
 				renameNoReplaceFunc = func(int, string, int, string, uint) error { return flagErr }
 				err = publishArchivedFile(root, pending, final)
+				if err == nil {
+					t.Fatal("unsupported-flag publication succeeded, want failure")
+				}
+				if errors.Is(err, os.ErrExist) {
+					t.Fatalf("unverifiable publication = %v, must not report already exists", err)
+				}
 				got, readErr := os.ReadFile(filepath.Join(directory, final))
 				if occupied {
-					if !errors.Is(err, os.ErrExist) {
-						t.Fatalf("occupied unsupported-flag publication = %v, want already exists", err)
-					}
 					if readErr != nil || string(got) != "original" {
 						t.Fatalf("existing publication changed: %q, %v", got, readErr)
 					}
-					continue
+				} else if !errors.Is(readErr, os.ErrNotExist) {
+					t.Fatalf("failed publication created the destination: %q, %v", got, readErr)
 				}
-				if err != nil {
-					t.Fatalf("unsupported-flag publication into an empty archive = %v, want success", err)
-				}
-				if readErr != nil || string(got) != "pending" {
-					t.Fatalf("fallback wrote %q, %v, want pending bytes", got, readErr)
-				}
-				if _, err := os.Stat(filepath.Join(directory, pending)); !errors.Is(err, os.ErrNotExist) {
-					t.Fatalf("successful fallback left the pending file: %v", err)
+				if got, err := os.ReadFile(filepath.Join(directory, pending)); err != nil || string(got) != "pending" {
+					t.Fatalf("failed publication changed the pending file: %q, %v", got, err)
 				}
 			}
 		})

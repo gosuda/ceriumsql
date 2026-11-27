@@ -17,8 +17,8 @@ var renameNoReplaceFunc = unix.Renameat2
 //
 // A mount that rejects the rename flag itself (ENOSYS on kernels without
 // renameat2, EINVAL where the filesystem does not support the flag) reports
-// errors.ErrUnsupported so the caller can use the checked-rename fallback.
-// Genuine failures and an occupied destination pass through unchanged.
+// errors.ErrUnsupported so the caller fails the publication closed instead
+// of replacing the destination.
 func renameArchivedFileNoReplace(root *os.Root, pending, final string) (err error) {
 	directory, err := root.Open(".")
 	if err != nil {
