@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "status": "Frozen unexecuted bounded runtime admission proposal. Apply only after the unchanged runtime passes retained controls and fails both wide scalar-float regression cases.",
+  "source": {
+    "head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "tree": "09a2f8e4060ef97232af444b110c79dedf2f8a32",
+    "tracked_blobs": 3439
+  },
+  "prior_candidate": {
+    "tree": "39c1c90e351059a35763eb643d92c04dcb64c900",
+    "run": 45942222177,
+    "status": "failure at runtime native-five parity"
+  },
+  "old_options_sha256": "170d47d4e586e6c753f7482c72f046a3c96932dbadc0b04d0bc0d6716dcaaf9b",
+  "proposal_options_sha256": "7d65eea40e969dae8d807a6d46c7ecdfc68db46c0fdacec0286bf13c1494ea1a",
+  "test_sha256": "14fedc9608807c3cd38676564af255bcbd229d86fad6a27bf4f266a3db0870c1",
+  "scope": "Only scalar percentileContinuous with non-array output TypeFloat64 omits the generic2*MaxRecordBytes payload allowance. Keep sizeof(transition), output/base headers,9*M shared group reserve, remaining type-specific additions, spoolPeak, shared finalization scratch, all configured limits and semantics unchanged.",
+  "native": "The five frozen PostgreSQL18.4 SQL strings/expected results and both128-call vectors remain unchanged.",
+  "tests": {
+    "red": "Two128-call direct aggregate API executions, distinct i/128 and duplicated0.5 fractions, over0 and128, must return exact inline Float64 vectors and evaluate each direct expression once. The unchanged runtime is expected to fail construction with the preserved group-workspace diagnostic.",
+    "retained": "Six128-call controls keep existing group-workspace rejection before input: discrete text, mode text, continuous float array, continuous interval, hypothetical rank, ordinary float sum. Low group/work budgets and cancellation preserve exact errors, input closure and zero retained resources.",
+    "existing": "Existing output-budget and ordered spill/cancellation cleanup controls run unchanged."
+  },
+  "production_paths": [
+    "internal/query/physical/scalar_subplan.go",
+    "internal/query/exec/aggregate/options.go"
+  ],
+  "excluded": "No scalar representation, shared spool, finalization, variable-width estimate, runtime/planner limit, SQL oracle, maintenance/REFRESH, or maintained CI change.",
+  "gate_strategy": "The same combined Depot source job installs this frozen fixture on the exact original source first, requires controls0 and both primary REDs1, then applies the combined six-file candidate. Its GREEN controls, native5 parity, two planner mutations, full CGO0 build/vet/license/short/race/generation gates and final source identity remain mandatory."
+}
