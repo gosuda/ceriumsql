@@ -1171,9 +1171,10 @@ type walArchiver struct {
 	limits        storage.BatchDecodeLimits
 	fault         func(archiveFaultPoint) error
 	syncDir       func(*os.Root) error
+	fileSync      func(*os.File) error
 }
 
-func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits storage.BatchDecodeLimits, hook func(context.Context, WALArchiveEntry) error, fault func(archiveFaultPoint) error, syncDir func(*os.Root) error) (*walArchiver, error) {
+func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits storage.BatchDecodeLimits, hook func(context.Context, WALArchiveEntry) error, fault func(archiveFaultPoint) error, syncDir func(*os.Root) error, fileSync func(*os.File) error) (*walArchiver, error) {
 	if dir == "" && hook == nil {
 		return nil, nil
 	}
@@ -1196,6 +1197,7 @@ func newWALArchiver(dir string, dbCipher, archiveCipher *storageCipher, limits s
 		limits:        limits,
 		fault:         fault,
 		syncDir:       syncDir,
+		fileSync:      fileSync,
 	}, nil
 }
 
@@ -1357,6 +1359,12 @@ func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, a
 		stored.Encrypted != (a.archiveCipher != nil) || stored.KeyFingerprint != a.archiveCipher.fingerprintHex() {
 		return storage.ErrCorruptStorage
 	}
+	// A segment encrypted under an archive key distinct from the live database
+	// encryption state uses a fresh random per-file salt, so its bytes can
+	// never match the sidecar checksum. Fail closed before copying anything.
+	if a.archiveCipher != nil && !a.sameCipher() {
+		return storage.ErrCorruptStorage
+	}
 	src, err := commitsRoot.Open(walFile)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -1471,6 +1479,11 @@ func reconcileArchivedMeta(root *os.Root, name string, expected WALArchiveMetada
 	return nil
 }
 
+func (a *walArchiver) sameCipher() bool {
+	return (a.dbCipher == nil && a.archiveCipher == nil) ||
+		(a.dbCipher != nil && a.archiveCipher != nil && a.dbCipher.matchesFingerprint(a.archiveCipher.fingerprint))
+}
+
 func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.Root, walFile string, src *os.File, expected *WALArchiveMetadata) (size uint64, sum [sha256.Size]byte, err error) {
 	pending := "." + walFile + "." + rand.Text() + ".pending"
 	dst, err := archiveRoot.OpenFile(pending, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -1488,8 +1501,7 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 
 	hash := sha256.New()
 	cw := &countingWriter{w: io.MultiWriter(dst, hash)}
-	sameCipher := (a.dbCipher == nil && a.archiveCipher == nil) ||
-		(a.dbCipher != nil && a.archiveCipher != nil && a.dbCipher.matchesFingerprint(a.archiveCipher.fingerprint))
+	sameCipher := a.sameCipher()
 
 	buf := make([]byte, 64<<10)
 	if sameCipher {
@@ -1539,18 +1551,21 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 			}
 		}
 	}
-
-	if err := dst.Sync(); err != nil {
+	hash.Sum(sum[:0])
+	if expected != nil && (expected.Size != cw.n || expected.SHA256 != hex.EncodeToString(sum[:])) {
+		return 0, sum, storage.ErrCorruptStorage
+	}
+	fileSync := a.fileSync
+	if fileSync == nil {
+		fileSync = (*os.File).Sync
+	}
+	if err := fileSync(dst); err != nil {
 		return 0, sum, err
 	}
 	closeErr := dst.Close()
 	dst = nil
 	if closeErr != nil {
 		return 0, sum, closeErr
-	}
-	hash.Sum(sum[:0])
-	if expected != nil && (expected.Size != cw.n || expected.SHA256 != hex.EncodeToString(sum[:])) {
-		return 0, sum, storage.ErrCorruptStorage
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, sum, err
@@ -1685,7 +1700,7 @@ func (backend *Backend) EnableWALArchive(ctx context.Context, archiveDir string,
 	if backend.archiver != nil {
 		existingHook = backend.archiver.hook
 	}
-	archiver, err := newWALArchiver(archiveDir, backend.cipher, archiveCipher, backend.limits.recovery().Batch, existingHook, backend.archiveFault, backend.archiveSyncDir)
+	archiver, err := newWALArchiver(archiveDir, backend.cipher, archiveCipher, backend.limits.recovery().Batch, existingHook, backend.archiveFault, backend.archiveSyncDir, backend.archiveFileSync)
 	if err != nil {
 		backend.mu.Unlock()
 		return err

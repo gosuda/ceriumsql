@@ -365,3 +365,65 @@ func TestWALArchivePerBackendArchiveHooksIsolated(t *testing.T) {
 		t.Fatalf("sync failure on the owning backend did not fire: %v", err)
 	}
 }
+
+func TestWALArchiveHealSkipsFileSyncOnMismatch(t *testing.T) {
+	t.Run("different archive key", func(t *testing.T) {
+		fixture := openBackendFixture(t)
+		archive := t.TempDir()
+		key := bytes.Repeat([]byte{7}, encryptionKeySize)
+		if err := fixture.backend.EnableWALArchive(t.Context(), archive, key); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+			t.Fatal(err)
+		}
+		metadata, err := os.ReadFile(filepath.Join(archive, walMetaName(1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(archive, commitName(1))); err != nil {
+			t.Fatal(err)
+		}
+		var syncs int
+		fixture.backend.archiveFileSync = func(*os.File) error { syncs++; return nil }
+		defer func() { fixture.backend.archiveFileSync = nil }()
+		if err := fixture.backend.EnableWALArchive(t.Context(), archive, key); !errors.Is(err, storage.ErrCorruptStorage) {
+			t.Fatalf("repair with a different archive key = %v, want corrupt storage", err)
+		}
+		if syncs != 0 {
+			t.Fatalf("doomed repair synced its temp file %d times", syncs)
+		}
+		assertOrphanPreserved(t, archive, 1, metadata)
+	})
+	t.Run("different decision", func(t *testing.T) {
+		original := openBackendFixture(t)
+		archive := t.TempDir()
+		if err := original.backend.EnableWALArchive(t.Context(), archive, nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := original.backend.ApplyMutations(t.Context(), original.batch(t, 1, 20, 100, 200)); err != nil {
+			t.Fatal(err)
+		}
+		metadata, err := os.ReadFile(filepath.Join(archive, walMetaName(1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(archive, commitName(1))); err != nil {
+			t.Fatal(err)
+		}
+		other := openBackendFixture(t)
+		if _, err := other.backend.ApplyMutations(t.Context(), other.batch(t, 1, 20, 999, 999)); err != nil {
+			t.Fatal(err)
+		}
+		var syncs int
+		other.backend.archiveFileSync = func(*os.File) error { syncs++; return nil }
+		defer func() { other.backend.archiveFileSync = nil }()
+		if err := other.backend.EnableWALArchive(t.Context(), archive, nil); !errors.Is(err, storage.ErrCorruptStorage) {
+			t.Fatalf("repair with another decision = %v, want corrupt storage", err)
+		}
+		if syncs != 0 {
+			t.Fatalf("doomed repair synced its temp file %d times", syncs)
+		}
+		assertOrphanPreserved(t, archive, 1, metadata)
+	})
+}
