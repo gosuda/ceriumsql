@@ -77,7 +77,7 @@ func TestRegressionEchoStandaloneSendPostgres184(t *testing.T) {
 	matches = expectedErrorSet(t, "testdata/postgres184", "errors", statements)
 	found := false
 	for i, statement := range statements {
-		if statement.line == 286 && statement.kind == regSQL && statement.text == "CREATE TABLE" {
+		if statement.line == 285 && statement.kind == regSQL && statement.text == "CREATE TABLE" {
 			found = true
 			if !matches[i] {
 				t.Error("vendored CREATE TABLE followed by standalone send lost its native rejection")
