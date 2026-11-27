@@ -68,8 +68,8 @@
     {
       "path": "testdata/postgres184/review/aggregate-scope.json",
       "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/testdata/postgres184/review/aggregate-scope.json.txt",
-      "sha256": "ca0e358b801668cd5466530914cd2b0f815b1c62176f8cc6115b456eb27545d9",
-      "bytes": 13182,
+      "sha256": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7",
+      "bytes": 13351,
       "kind": "regression"
     },
     {
