@@ -14,7 +14,7 @@
     },
     {
       "path": "internal/query/physical/aggregate_direct_lookup_test.go",
-      "sha256": "20f841029498d9822e02deac06b08cae23d20e6ffb2b376ad6b9aa88ba1fb976"
+      "sha256": "d53bccc9edc6be4c2a3cbd16e33d6f706b7fca53b602bea129f2b0ef7032c62f"
     },
     {
       "path": "aggregate_scope_test.go",
@@ -39,6 +39,7 @@
     "initial_proposal": "3a6d8f2179e87cab64543b52c5f76431947dce7f",
     "sizing": "Check capacity against MaxInt / sizeof(ScalarID), covering 32-bit allocation byte overflow.",
     "scratch": "One Direct root accepts exactly retained+8 bytes, rejects retained+7; both leave scratch accounting unchanged. Four distinct colliding IDs exercise hits/misses and exhausted collision work with exact release.",
-    "fixture_extraction": "The original three-argument fixture delegates to a shared constructor with stride1; its primary 16-entry test assertions are unchanged. Only the new collision control requests stride8."
+    "fixture_extraction": "The original three-argument fixture delegates to a shared constructor with stride1; its primary 16-entry test assertions are unchanged. Only the new collision control requests stride8.",
+    "collision_discriminator": "Retain work22 early-failure cleanup and add work56, between exact48 once-per-lookup and68 per-probe costs. A temporary once-per-lookup mutant must fail this assertion; restore exact product bytes before required source gates."
   }
 }

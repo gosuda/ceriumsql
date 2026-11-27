@@ -16,8 +16,8 @@
     "physical_test.go.txt": "c991e20135afb0c8abca7217f6bac3ba95f0a01e86757dbc466be43c5448b5b1",
     "foreign_control.go.txt": "c4d22da37929a88bda041cf98e2df7a5b2063421ef5593858acffe0aa1da5ceb",
     "source-index.json": "6acd0986b35524bddcb4c095a1453a5cf64909c5e945176d0fa3868a14db7cfd",
-    "authored.json": "4cc14a8d357c90452877cf5c8bd67cbfa3c607a8dc43426ac8aa6b55c4ebd6d9",
-    "prove.py": "3c4f70a5e832e454d00bbdf4bf55b13c3323b9e1bf05a1da74f81b2a356628b0",
+    "authored.json": "242245037a48e92912f5091c91d1b02d2f2eb02d7cc08a198156f880e18ea2ec",
+    "prove.py": "dbd42d023e40c73f35db903042b291fce15e016c1c3134e82602b9b9ffc2ad7c",
     "baseline-receipt.json": "d6d3cc7341a13f213a31cea76da63242a2e5548bbf55944424ff95a86f5dc843"
   },
   "workflow_sha256": "da170bf898acd3c30187df49a658eb219409d4c0643177467e42bd8d4ee7922c",
@@ -34,7 +34,7 @@
     },
     {
       "path": "internal/query/physical/aggregate_direct_lookup_test.go",
-      "sha256": "20f841029498d9822e02deac06b08cae23d20e6ffb2b376ad6b9aa88ba1fb976"
+      "sha256": "d53bccc9edc6be4c2a3cbd16e33d6f706b7fca53b602bea129f2b0ef7032c62f"
     },
     {
       "path": "aggregate_scope_test.go",
@@ -50,7 +50,7 @@
     "fresh candidate compile",
     "distinct/duplicate/collision/byte/depth/cancellation/phase controls",
     "PostgreSQL18.4 native five-case parity",
-    "graph-qualification mutation then exact source restoration",
+    "graph-qualification and per-probe collision-accounting mutations, then exact source restoration",
     "CGO_ENABLED=0 go build ./...",
     "go mod download and go vet ./... with only generated scan.rl unreachable-code baseline",
     "license check",

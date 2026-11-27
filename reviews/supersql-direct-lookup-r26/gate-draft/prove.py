@@ -230,6 +230,19 @@ try:
         run("graph-qualification-mutation", ["go", "test", "-count=1", "-v", "-run", "^TestDirectLookupKeepsGraphLocalScalarIDs$", "./internal/query/physical"], expected=1, required=("physical plan resource limit exceeded", "--- FAIL: TestDirectLookupKeepsGraphLocalScalarIDs"))
     finally:
         product.write_bytes(candidate_product)
+    # A once-per-lookup mutant must not evade the frozen collision-work bound.
+    start = candidate_product.index(b"\tdirectBucket := func")
+    end = candidate_product.index(b"\n\tvar visit", start)
+    bucket_source = candidate_product[start:end]
+    work = b"\t\t\tif remaining == 0 {\n\t\t\t\treturn nil, ErrLimit\n\t\t\t}\n\t\t\tremaining--\n"
+    assert bucket_source.count(work) == 1 and bucket_source.count(b"\t\tfor {") == 1
+    once = b"\t\t\tif first {\n\t\t\t\tif remaining == 0 {\n\t\t\t\t\treturn nil, ErrLimit\n\t\t\t\t}\n\t\t\t\tremaining--\n\t\t\t\tfirst = false\n\t\t\t}\n"
+    mutant_bucket = bucket_source.replace(b"\t\tfor {", b"\t\tfirst := true\n\t\tfor {", 1).replace(work, once)
+    try:
+        product.write_bytes(candidate_product[:start] + mutant_bucket + candidate_product[end:])
+        run("collision-probe-accounting-mutation", ["go", "test", "-count=1", "-v", "-run", "^TestDirectLookupBoundsDistinctCollisions/collision_probes_charged$", "./internal/query/physical"], expected=1, required=("error=<nil>, want physical plan resource limit exceeded", "--- FAIL: TestDirectLookupBoundsDistinctCollisions/collision_probes_charged"))
+    finally:
+        product.write_bytes(candidate_product)
     identity("candidate-after-mutation", candidate_hashes)
     run("candidate-build-cgo-zero", ["go", "build", "./..."])
     run("modules", ["go", "mod", "download"])
@@ -244,7 +257,7 @@ try:
     run("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
     identity("candidate-final", candidate_hashes)
     run("final-whitespace", ["git", "diff", "--cached", "--check"], extra_environment={"GIT_INDEX_FILE": str(output / "candidate.git-index")})
-    status = "Candidate passed native five-case parity, preserved phase/resource and graph controls, graph-qualification mutation, required CGO0 build/vet/license/full short/race/generation gates; all exact candidate blobs verified."
+    status = "Candidate passed native five-case parity, preserved phase/resource and graph controls, graph-qualification and collision-accounting mutations, required CGO0 build/vet/license/full short/race/generation gates; all exact candidate blobs verified."
 finally:
     for path in temporary:
         path.unlink(missing_ok=True)

@@ -191,6 +191,7 @@ func TestDirectLookupBoundsDistinctCollisions(t *testing.T) {
     }{
         {"hit and miss", 512, nil},
         {"collision work exhausted", 22, ErrLimit},
+        {"collision probes charged", 56, ErrLimit},
     } {
         t.Run(test.name, func(t *testing.T) {
             limits := testLimits()
