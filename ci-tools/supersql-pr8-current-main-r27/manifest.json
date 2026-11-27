@@ -1,0 +1,52 @@
+{
+  "repository": "gosuda/supersql-alpha",
+  "pr": 8,
+  "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+  "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+  "pr_head": "383083aa576949343562207bc2c1f04f62b979e8",
+  "main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "base": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+  "parents": [
+    "383083aa576949343562207bc2c1f04f62b979e8",
+    "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+  ],
+  "expected_main_only": 1,
+  "expected_feature_only": 1,
+  "overlap": [
+    ".github/workflows/ci.yml"
+  ],
+  "main_different_paths": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/postgres-regression.yml"
+  ],
+  "workflow_sha256": {
+    ".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723",
+    ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+  },
+  "source_branch": "ci/supersql-pr8-current-main-candidate-20261127-r27",
+  "proof_branch": "ci/supersql-pr8-current-main-proof-20261127-r27",
+  "privacy": "Private source, metadata, logs and artifacts stay in gosuda/supersql-alpha only.",
+  "manual_corpus_limit": "The unchanged complete ordered corpus remains manual-only, unfiltered, with its existing360-minute bound. Its prior six-hour cancellation remains a failure. This proof neither reruns it nor claims engine throughput or corpus completion.",
+  "baseline_policy": "No product or corpus baseline changes. Vet accepts only the prescribed generated scan.rl unreachable-code baseline; every raw exit is recorded.",
+  "proof_files": [
+    {
+      "path": ".github/workflows/supersql-pr8-current-main-r27.yml",
+      "sha256": "8b812846ab25d68cf4a3efa7b0c3e9aad38adc7a7cd891164fabfcf665465655"
+    },
+    {
+      "path": "ci-tools/supersql-pr8-current-main-r27/identity.py",
+      "sha256": "40550c69b2e9634506a5ea37c2147881d5ef4a3c7e763715ff6764c181ac4e31"
+    },
+    {
+      "path": "ci-tools/supersql-pr8-current-main-r27/required.py",
+      "sha256": "d92a20eeee7308135a7a59333a59e53527db87b842beed7b2b03126e5560f84b"
+    }
+  ],
+  "expected_required_decisions": 41,
+  "runner": "depot-ubuntu-24.04-4",
+  "historical_complete_runs": [
+    45875820484,
+    45877987137
+  ],
+  "current_proof": "Fresh full gates on the exact new integration; six current-main jobs and both old feature workflow bytes preserved."
+}

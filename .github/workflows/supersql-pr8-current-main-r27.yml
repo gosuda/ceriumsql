@@ -1,0 +1,95 @@
+name: Private PR8 actual-main integration proof
+on:
+  push:
+    branches: [ci/supersql-pr8-current-main-proof-20261127-r27]
+    paths:
+      - .github/workflows/supersql-pr8-current-main-r27.yml
+      - ci-tools/supersql-pr8-current-main-r27/**
+permissions:
+  contents: read
+concurrency:
+  group: supersql-pr8-integration-${{ github.run_id }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+    working-directory: source
+jobs:
+  required:
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 95
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_PASSWORD: pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      SUPERSQL_PG184_DSN: postgres://postgres:pw@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: proof
+          sparse-checkout: |
+            .github/workflows
+            ci-tools/supersql-pr8-current-main-r27
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0abd491bef92d385fc570f22fcb3af667991d8e8
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        id: go
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        id: python
+        with:
+          version: 0.13.9
+          python-version: "3.15"
+          enable-cache: false
+      - name: Verify native merge and every preserved blob
+        id: prepare
+        run: |
+          uv run --no-project --python 3.15 -m py_compile ../proof/ci-tools/supersql-pr8-current-main-r27/identity.py ../proof/ci-tools/supersql-pr8-current-main-r27/required.py
+          uv run --no-project --python 3.15 ../proof/ci-tools/supersql-pr8-current-main-r27/identity.py
+      - name: Install required workflow validator
+        id: validator
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          command -v shellcheck
+          mkdir -p "$RUNNER_TEMP/required-gate-bin"
+          export GOENV=off GOCACHEPROG=''
+          cache_program=$(go env GOCACHEPROG)
+          test -z "$cache_program"
+          GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
+      - name: Run prescribed and ordinary CI gates with workflow controls
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.validator.outcome == 'success' }}
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr8-current-main-r27/required.py "$PWD" "$RUNNER_TEMP/supersql-pr8-current-main-required-r27"
+      - name: Confirm exact candidate after every control
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: |
+          test "$(git rev-parse HEAD)" = 0abd491bef92d385fc570f22fcb3af667991d8e8
+          test "$(git rev-parse HEAD^{tree})" = f57b865c01abaf0bb1a176d27e5551510370ef1b
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-pr8-current-main-r27-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/supersql-pr8-current-main-identity-r27
+            ${{ runner.temp }}/supersql-pr8-current-main-required-r27
+          if-no-files-found: error
+          retention-days: 14
