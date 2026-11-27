@@ -1,0 +1,814 @@
+{
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "name": "direct",
+      "steps": [
+        {
+          "id": "role",
+          "sql": "CREATE ROLE maint_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maintain_direct(n int PRIMARY KEY)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maintain_direct VALUES(1),(2)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "index",
+          "sql": "CREATE INDEX maintain_direct_idx ON maintain_direct(n)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-analyze",
+          "sql": "ANALYZE maintain_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-reindex",
+          "sql": "REINDEX TABLE maintain_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maintain_direct TO maint_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-analyze",
+          "sql": "ANALYZE maintain_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-reindex-table",
+          "sql": "REINDEX TABLE maintain_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-reindex-index",
+          "sql": "REINDEX INDEX maintain_direct_idx",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "unrelated-alter",
+          "sql": "ALTER TABLE maintain_direct ADD COLUMN denied int",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "unrelated-drop-index",
+          "sql": "DROP INDEX maintain_direct_idx",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "unrelated-drop-table",
+          "sql": "DROP TABLE maintain_direct",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "begin-access-share",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-access-share",
+          "sql": "LOCK TABLE maintain_direct IN ACCESS SHARE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-access-share",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-row-share",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-row-share",
+          "sql": "LOCK TABLE maintain_direct IN ROW SHARE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-row-share",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-row-exclusive",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-row-exclusive",
+          "sql": "LOCK TABLE maintain_direct IN ROW EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-row-exclusive",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-share-update-exclusive",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-share-update-exclusive",
+          "sql": "LOCK TABLE maintain_direct IN SHARE UPDATE EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-share-update-exclusive",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-share",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-share",
+          "sql": "LOCK TABLE maintain_direct IN SHARE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-share",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-share-row-exclusive",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-share-row-exclusive",
+          "sql": "LOCK TABLE maintain_direct IN SHARE ROW EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-share-row-exclusive",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-exclusive",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-exclusive",
+          "sql": "LOCK TABLE maintain_direct IN EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-exclusive",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin-access-exclusive",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock-access-exclusive",
+          "sql": "LOCK TABLE maintain_direct IN ACCESS EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback-access-exclusive",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoke",
+          "sql": "REVOKE MAINTAIN ON maintain_direct FROM maint_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume",
+          "sql": "SET ROLE maint_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-analyze",
+          "sql": "ANALYZE maintain_direct",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-reindex",
+          "sql": "REINDEX TABLE maintain_direct",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "revoked-lock-begin",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-lock",
+          "sql": "LOCK TABLE maintain_direct IN ACCESS EXCLUSIVE MODE",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "revoked-lock-rollback",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-retained",
+          "sql": "SELECT count(*) FROM maintain_direct",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "2"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "inherited",
+      "steps": [
+        {
+          "id": "role",
+          "sql": "CREATE ROLE maint_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maintain_inherited(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maintain_inherited VALUES(7)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "index",
+          "sql": "CREATE INDEX maintain_inherited_idx ON maintain_inherited(n)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "group",
+          "sql": "CREATE ROLE maint_group",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "membership",
+          "sql": "GRANT maint_group TO maint_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maintain_inherited TO maint_group",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-analyze",
+          "sql": "ANALYZE maintain_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-reindex",
+          "sql": "REINDEX TABLE maintain_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock",
+          "sql": "LOCK TABLE maintain_inherited IN ACCESS EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "unrelated-alter",
+          "sql": "ALTER TABLE maintain_inherited ADD COLUMN denied int",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoke",
+          "sql": "REVOKE MAINTAIN ON maintain_inherited FROM maint_group",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume",
+          "sql": "SET ROLE maint_inherited",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-reindex",
+          "sql": "REINDEX TABLE maintain_inherited",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-retained",
+          "sql": "SELECT count(*) FROM maintain_inherited",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public",
+      "steps": [
+        {
+          "id": "role",
+          "sql": "CREATE ROLE maint_public",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maintain_public(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maintain_public VALUES(7)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "index",
+          "sql": "CREATE INDEX maintain_public_idx ON maintain_public(n)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maintain_public TO PUBLIC",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_public",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-analyze",
+          "sql": "ANALYZE maintain_public",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-reindex",
+          "sql": "REINDEX TABLE maintain_public",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "begin",
+          "sql": "BEGIN",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-lock",
+          "sql": "LOCK TABLE maintain_public IN ACCESS EXCLUSIVE MODE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rollback",
+          "sql": "ROLLBACK",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "unrelated-alter",
+          "sql": "ALTER TABLE maintain_public ADD COLUMN denied int",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoke",
+          "sql": "REVOKE MAINTAIN ON maintain_public FROM PUBLIC",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume",
+          "sql": "SET ROLE maint_public",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-reindex",
+          "sql": "REINDEX TABLE maintain_public",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-retained",
+          "sql": "SELECT count(*) FROM maintain_public",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "materialized-owner",
+      "steps": [
+        {
+          "id": "owner",
+          "sql": "CREATE ROLE maint_view_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegate",
+          "sql": "CREATE ROLE maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "schema",
+          "sql": "CREATE SCHEMA maint_view_schema AUTHORIZATION maint_view_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-owner",
+          "sql": "SET ROLE maint_view_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "base",
+          "sql": "CREATE TABLE maint_view_schema.base(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maint_view_schema.base VALUES(1)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "view",
+          "sql": "CREATE MATERIALIZED VIEW maint_view_schema.mv AS SELECT n, current_user::text AS who FROM maint_view_schema.base",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "schema-grant",
+          "sql": "GRANT USAGE ON SCHEMA maint_view_schema TO maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maint_view_schema.mv TO maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-refresh",
+          "sql": "REFRESH MATERIALIZED VIEW maint_view_schema.mv",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "no-base-select",
+          "sql": "SELECT * FROM maint_view_schema.base",
+          "state": "42501",
+          "query": true
+        },
+        {
+          "id": "unrelated-alter",
+          "sql": "ALTER MATERIALIZED VIEW maint_view_schema.mv RENAME TO denied",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-for-data",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "add-row",
+          "sql": "INSERT INTO maint_view_schema.base VALUES(2)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume",
+          "sql": "SET ROLE maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "refresh-data",
+          "sql": "REFRESH MATERIALIZED VIEW maint_view_schema.mv WITH DATA",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "refresh-no-data",
+          "sql": "REFRESH MATERIALIZED VIEW maint_view_schema.mv WITH NO DATA",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "refresh-again",
+          "sql": "REFRESH MATERIALIZED VIEW maint_view_schema.mv",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset-for-result",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-result",
+          "sql": "SELECT n, who FROM maint_view_schema.mv ORDER BY n",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1",
+              "maint_view_owner"
+            ],
+            [
+              "2",
+              "maint_view_owner"
+            ]
+          ]
+        },
+        {
+          "id": "revoke",
+          "sql": "REVOKE MAINTAIN ON maint_view_schema.mv FROM maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume-revoked",
+          "sql": "SET ROLE maint_view_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "revoked-refresh",
+          "sql": "REFRESH MATERIALIZED VIEW maint_view_schema.mv",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-retained",
+          "sql": "SELECT count(*) FROM maint_view_schema.mv",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "2"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "analyze-all",
+      "steps": [
+        {
+          "id": "role",
+          "sql": "CREATE ROLE maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maintain_all(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maintain_all VALUES(1),(2)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "other-table",
+          "sql": "CREATE TABLE maintain_all_other(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "other-rows",
+          "sql": "INSERT INTO maintain_all_other VALUES(3)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maintain_all TO maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-analyze-all",
+          "sql": "ANALYZE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "granted-stats",
+          "sql": "SELECT count(*) FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maintain_all'",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        },
+        {
+          "id": "ungranted-stats",
+          "sql": "SELECT count(*) FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maintain_all_other'",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "0"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

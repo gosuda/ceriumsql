@@ -1,0 +1,45 @@
+{
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "id": "syntax-send",
+      "sql": "CREATE TABLE\n\\g\n",
+      "state": "42601"
+    },
+    {
+      "id": "success-send",
+      "sql": "SELECT 1 AS ok\n\\g\n",
+      "state": "00000"
+    },
+    {
+      "id": "divide-send",
+      "sql": "SELECT 1 / 0\n\\g\n",
+      "state": "22012"
+    },
+    {
+      "id": "quoted-send",
+      "sql": "SELECT '\\g' AS literal\n\\g\n",
+      "state": "00000"
+    },
+    {
+      "id": "dollar-send",
+      "sql": "SELECT $tag$x\n\\g\ny$tag$ AS literal\n\\g\n",
+      "state": "00000"
+    },
+    {
+      "id": "comment-send",
+      "sql": "SELECT 2 -- \\g in a SQL comment\n\\g\n",
+      "state": "00000"
+    },
+    {
+      "id": "missing-send",
+      "sql": "SELECT missing_send_probe()\n\\g\n",
+      "state": "42883"
+    },
+    {
+      "id": "ordinary-semicolon",
+      "sql": "SELECT 3;\n",
+      "state": "00000"
+    }
+  ]
+}

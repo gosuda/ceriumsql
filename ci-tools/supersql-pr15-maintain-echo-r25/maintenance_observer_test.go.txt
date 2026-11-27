@@ -1,0 +1,64 @@
+package supersql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+)
+
+type reviewMaintenanceStep struct {
+	ID string
+	SQL string
+	State string
+	Query bool
+	Rows [][]string
+}
+
+func TestPR15MaintenanceObservation(t *testing.T) {
+	var fixture struct { PostgresVersion int; Cases []struct { Name string; Steps []reviewMaintenanceStep } }
+	data, err := os.ReadFile(os.Getenv("PR15_MAINTENANCE_CASES"))
+	if err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(data, &fixture); err != nil { t.Fatal(err) }
+	total := 0
+	for _, test := range fixture.Cases {
+		t.Run(test.Name, func(t *testing.T) {
+			ctx := t.Context()
+			nativeDB, err := sql.Open("pgx", os.Getenv("SUPERSQL_PG184_DSN"))
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := nativeDB.Close(); err != nil { t.Error(err) } })
+			native, err := nativeDB.Conn(ctx)
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := native.Close(); err != nil { t.Error(err) } })
+			var version string
+			if err := native.QueryRowContext(ctx, "SHOW server_version_num").Scan(&version); err != nil { t.Fatal(err) }
+			if version != "180004" { t.Fatalf("native version=%s", version) }
+			embeddedDB := sql.OpenDB(mustConnector(t, ctx))
+			t.Cleanup(func() { if err := embeddedDB.Close(); err != nil { t.Error(err) } })
+			embedded, err := embeddedDB.Conn(ctx)
+			if err != nil { t.Fatal(err) }
+			t.Cleanup(func() { if err := embedded.Close(); err != nil { t.Error(err) } })
+			for index, step := range test.Steps {
+				call := func(conn *sql.Conn) diffOutcome {
+					ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+					defer cancel()
+					return runDiffStep(ctx, conn, diffStep{sql: step.SQL, query: step.Query, ordered: true})
+				}
+				reference, actual := call(native), call(embedded)
+				value := func(result diffOutcome) map[string]any {
+					return map[string]any{"state": result.state, "rows": result.rows, "columns": result.columns, "error": result.errText}
+				}
+				record, err := json.Marshal(map[string]any{"case": test.Name, "id": step.ID, "index": index, "sql": step.SQL, "postgres_version": version, "native": value(reference), "embedded": value(actual)})
+				if err != nil { t.Fatal(err) }
+				t.Logf("MAINTENANCE_RECORD %s", record)
+				total++
+				if reference.state != step.State { t.Errorf("%s native state=%s want=%s: %s", step.ID, reference.state, step.State, reference.summary()) }
+				if step.Rows != nil && !reflect.DeepEqual(reference.rows, step.Rows) { t.Errorf("%s native rows=%v want=%v", step.ID, reference.rows, step.Rows) }
+			}
+		})
+	}
+	if total != 124 { t.Fatalf("maintenance observations=%d want124", total) }
+}

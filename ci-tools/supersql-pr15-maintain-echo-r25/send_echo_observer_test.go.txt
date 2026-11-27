@@ -1,0 +1,41 @@
+package supersql
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+)
+
+func reviewSendEchoCases(t *testing.T, strict bool) {
+	t.Helper()
+	var fixture struct { Cases []struct { ID string; SQL string; State string } }
+	data, err := os.ReadFile(os.Getenv("PR15_SEND_CASES"))
+	if err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(data, &fixture); err != nil { t.Fatal(err) }
+	source, err := os.ReadFile(os.Getenv("PR15_SEND_SOURCE"))
+	if err != nil { t.Fatal(err) }
+	statements, err := splitRegressionSQL(string(source))
+	if err != nil { t.Fatal(err) }
+	actual := expectedErrorSet(t, os.Getenv("PR15_SEND_CORPUS"), "send", statements)
+	states := make(map[string]string)
+	for _, test := range fixture.Cases { states[test.ID] = test.State }
+	last, count := -1, 0
+	for i, statement := range statements {
+		if statement.kind == regSQL { last = i; continue }
+		fields := strings.Fields(statement.text)
+		if len(fields) < 3 || fields[0] != "\\echo" || fields[1] != "SEND_STATE" { continue }
+		if last < 0 { t.Fatal("native marker lacks SQL") }
+		state, ok := states[fields[2]]
+		if !ok { t.Fatalf("unknown native marker %s", fields[2]) }
+		record, err := json.Marshal(map[string]any{"id": fields[2], "line": statements[last].line, "sql": statements[last].text, "expected_state": state, "matched_error": actual[last]})
+		if err != nil { t.Fatal(err) }
+		t.Logf("SEND_ECHO_RECORD %s", record)
+		count++
+		if strict && actual[last] != (state != "00000") { t.Errorf("%s matched_error=%t native_state=%s", fields[2], actual[last], state) }
+	}
+	if count != len(fixture.Cases) { t.Fatalf("markers=%d want%d", count, len(fixture.Cases)) }
+}
+
+func TestPR15SendEchoObservation(t *testing.T) { reviewSendEchoCases(t, false) }
+func TestPR15SendEchoContract(t *testing.T) { reviewSendEchoCases(t, true) }
