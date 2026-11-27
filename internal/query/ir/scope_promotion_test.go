@@ -36,7 +36,7 @@ func TestScopePromotionPreservesEarlierCapturesAndChildQueries(t *testing.T) {
 	body := child.rel(RelSpec{Rel: Rel{Kind: Values, Scope: child.scope, Rows: 1}, Outputs: []model.SlotID{childOutput}, Expressions: []ScalarID{value}})
 	argument := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Subquery, Scope: source.scope, Layout: f.integer, Nullable: true, Effects: Effects{MayError: true}, SubqueryKind: ScalarSubquery, Relation: body}})
 	bytes := f.b.bytes
-	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, nil); err != nil {
+	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if f.b.bytes != bytes {
@@ -75,7 +75,7 @@ func TestScopePromotionRestoresGroupedInputsAndNullability(t *testing.T) {
 	childOutput := child.slot(f.integer, true, 0, 0)
 	body := child.rel(RelSpec{Rel: Rel{Kind: Values, Scope: child.scope, Rows: 1}, Outputs: []model.SlotID{childOutput}, Expressions: []ScalarID{once}})
 	argument := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Subquery, Scope: source.scope, Layout: f.integer, Nullable: true, Effects: Effects{MayError: true}, SubqueryKind: ScalarSubquery, Relation: body}})
-	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, map[model.SlotID]model.SlotID{grouped: input}); err != nil {
+	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, map[model.SlotID]model.SlotID{grouped: input}, nil, []ScalarID{argument}); err != nil {
 		t.Fatal(err)
 	}
 	if captured, ok := f.b.Capture(child.scope, 0); !ok || captured != input || f.b.CaptureCount(source.scope) != 0 {
@@ -98,7 +98,7 @@ func TestScopePromotionRejectsEarlierOperands(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Once, Scope: source.scope, Layout: f.integer}, Operands: []ScalarID{prior}})
-	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil)
+	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, nil)
 	requireInvalid(t, err)
 	if f.b.graph.scalars[prior-1].Scope != source.scope || f.b.graph.scalars[later-1].Scope != source.scope {
 		t.Fatal("rejected promotion changed existing scalar scopes")
@@ -113,10 +113,10 @@ func TestScopePromotionRejectsReusedMarks(t *testing.T) {
 		t.Fatal(err)
 	}
 	source.constant(1)
-	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, nil); err != nil {
+	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil)
+	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, nil)
 	requireInvalid(t, err)
 }
 
@@ -143,7 +143,7 @@ func TestScopePromotionPreservesNestedCTEBarrier(t *testing.T) {
 	consumerOutput := consumer.slot(f.integer, false, 0, 0)
 	consumerRel := consumer.rel(RelSpec{Rel: Rel{Kind: CTEConsumer, Scope: consumer.scope, CTE: cte}, Outputs: []model.SlotID{consumerOutput}})
 	argument := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Subquery, Scope: source.scope, Layout: f.integer, Nullable: true, Effects: Effects{MayError: true}, SubqueryKind: ScalarSubquery, Relation: consumerRel}})
-	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil)
+	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, nil)
 	if !errors.Is(err, ErrScopeDependency) {
 		t.Fatalf("nested CTE promotion = %v, want dependency error", err)
 	}

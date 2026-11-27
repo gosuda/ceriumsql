@@ -50,10 +50,14 @@ func (b *Builder) MarkScope(ctx context.Context, source ScopeID) (*ScopeMark, er
 // PromoteScope moves the marked expression to an ancestor. The suffix may
 // contain child queries, but may not declare a relation or slot in the source
 // scope. replacements map grouped output slots to their original input slots.
+// Only rowRoots and their subquery descendants receive those replacements.
+// directRoots retain grouped slots. An affected node or subquery shared by both
+// phases is rejected before mutation; unaffected shared expressions are valid.
+// Roots must be newly constructed scalars in the marked source scope.
 // Every changed capture scope is returned so the binder can update its mirrors.
 // Arena capacities and resource charges are preserved; Build still validates
 // every node, including nodes that are not reachable from the final root.
-func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target ScopeID, replacements map[model.SlotID]model.SlotID) ([]ScopeID, error) {
+func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target ScopeID, replacements map[model.SlotID]model.SlotID, directRoots, rowRoots []ScalarID) ([]ScopeID, error) {
 	if err := b.check(ctx); err != nil {
 		return nil, err
 	}
@@ -90,9 +94,18 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 			}
 		}
 	}
-	for _, scalar := range b.graph.scalars[mark.scalars:] {
+	scalarPhases, scopePhases, err := b.scopePromotionPhases(ctx, mark, directRoots, rowRoots)
+	if err != nil {
+		return nil, err
+	}
+	for index, scalar := range b.graph.scalars[mark.scalars:] {
 		if err := b.check(ctx); err != nil {
 			return nil, err
+		}
+		if scalar.Kind == Slot && scalarPhases[index] == promotionDirect|promotionRow {
+			if next, ok := replacements[scalar.Slot]; ok && next != scalar.Slot {
+				return nil, b.fail(invalid("scope promotion shares a grouped slot across argument phases"))
+			}
 		}
 		if scalar.Scope != mark.source {
 			continue
@@ -104,8 +117,10 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 		}
 		if scalar.Kind == Slot {
 			slot := scalar.Slot
-			if next, ok := replacements[slot]; ok {
-				slot = next
+			if scalarPhases[index]&promotionRow != 0 {
+				if next, ok := replacements[slot]; ok {
+					slot = next
+				}
 			}
 			if !b.graph.visible(slot, target) {
 				return nil, b.fail(invalid("promoted expression captures an unavailable slot"))
@@ -121,6 +136,19 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 		}
 		if b.graph.scopes[capture.id-1].captures.count < capture.count {
 			return nil, b.fail(invalid("scope capture prefix was replaced"))
+		}
+	}
+	for index, phase := range scopePhases {
+		if phase != promotionDirect|promotionRow {
+			continue
+		}
+		for _, slot := range sliceAt(b.graph.slotRefs, b.graph.scopes[mark.scopes+index].captures) {
+			if err := b.check(ctx); err != nil {
+				return nil, err
+			}
+			if next, ok := replacements[slot]; ok && next != slot {
+				return nil, b.fail(invalid("scope promotion shares a grouped capture across argument phases"))
+			}
 		}
 	}
 	mark.used = true
@@ -143,8 +171,10 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 		slots := sliceAt(b.graph.slotRefs, scope.captures)
 		retained := slots[:0]
 		for _, slot := range slots {
-			if next, ok := replacements[slot]; ok {
-				slot = next
+			if scopePhases[index-mark.scopes]&promotionRow != 0 {
+				if next, ok := replacements[slot]; ok {
+					slot = next
+				}
 			}
 			if !contains(retained, slot) {
 				retained = append(retained, slot)
@@ -161,7 +191,7 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 		if scalar.Scope == mark.source {
 			scalar.Scope = target
 		}
-		if scalar.Kind == Slot {
+		if scalar.Kind == Slot && scalarPhases[index-mark.scalars]&promotionRow != 0 {
 			if next, ok := replacements[scalar.Slot]; ok {
 				scalar.Slot = next
 				scalar.Nullable = b.graph.slots[next-1].Nullable

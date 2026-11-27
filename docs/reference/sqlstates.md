@@ -87,7 +87,7 @@
 | 42725 | 42 | syntax error or access rule violation | 13 | internal/query/bind/aggregate_invocation.go:54 | bindError call, model.Error Code field, sqlError call |
 | 42803 | 42 | syntax error or access rule violation | 10 | internal/query/bind/aggregate_scope.go:55 | bindError call |
 | 42804 | 42 | syntax error or access rule violation | 411 | internal/controlplane/schema/index_encoding.go:306 | bindError call, model.Error Code field, sqlError call |
-| 42809 | 42 | syntax error or access rule violation | 89 | internal/query/bind/aggregate_order.go:189 | bindError call, model.Error Code field, sqlError call |
+| 42809 | 42 | syntax error or access rule violation | 89 | internal/query/bind/aggregate_order.go:198 | bindError call, model.Error Code field, sqlError call |
 | 42830 | 42 | syntax error or access rule violation | 5 | internal/query/bind/declaration_constraint.go:238 | bindError call |
 | 42846 | 42 | syntax error or access rule violation | 5 | internal/query/bind/record_coerce.go:11 | bindError call |
 | 42883 | 42 | syntax error or access rule violation | 96 | internal/query/bind/aggregate_invocation.go:80 | bindError call, model.Error Code field, sqlError call |
@@ -101,7 +101,7 @@
 | 42P07 | 42 | syntax error or access rule violation | 10 | internal/query/bind/constraint_rename.go:156 | bindError call, model.Error Code field |
 | 42P08 | 42 | syntax error or access rule violation | 2 | internal/query/bind/bind.go:263 | bindError call |
 | 42P09 | 42 | syntax error or access rule violation | 3 | internal/query/bind/relation_qualifier.go:23 | bindError call |
-| 42P10 | 42 | syntax error or access rule violation | 17 | internal/query/bind/aggregate_order.go:89 | bindError call |
+| 42P10 | 42 | syntax error or access rule violation | 17 | internal/query/bind/aggregate_order.go:98 | bindError call |
 | 42P11 | 42 | syntax error or access rule violation | 2 | internal/query/session/cursor.go:161 | model.Error Code field |
 | 42P13 | 42 | syntax error or access rule violation | 45 | internal/query/bind/definition_declaration.go:1389 | bindError call, model.Error Code field, sqlError call |
 | 42P16 | 42 | syntax error or access rule violation | 29 | internal/query/bind/constraint_rename.go:121 | bindError call, model.Error Code field |
@@ -116,7 +116,7 @@
 | 53300 | 53 | insufficient resources | 3 | internal/dataplane/txn/locks.go:24 | model.Error Code field |
 | 54000 | 54 | program limit exceeded | 451 | internal/controlplane/catalog/object_service.go:132 | bindError call, model.Error Code field, sqlError call |
 | 54001 | 54 | program limit exceeded | 13 | internal/query/bind/view_mutation.go:240 | bindError call, sqlError call |
-| 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:12 | bindError call |
+| 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:14 | bindError call |
 | 55000 | 55 | object not in prerequisite state | 179 | bootstrap.go:87 | bindError call, model.Error Code field, sqlError call |
 | 55006 | 55 | object not in prerequisite state | 3 | internal/controlplane/schema/index_scheduler.go:27 | model.Error Code field |
 | 55P03 | 55 | object not in prerequisite state | 4 | internal/dataplane/txn/locks.go:27 | model.Error Code field |
