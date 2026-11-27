@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "status": "Unapplied physical contract proposal; native verification pending",
+  "base": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+  "path": "internal/query/physical/scalar_subplan.go",
+  "source_sha256": "21cc6013b5914b78080474a9a65c47832b9107b860c34e88d9a657f1980d0694",
+  "source_scope": "For an actual aggregate Direct-root traversal, admit only typed grouping-output prefix and enclosing captures. Ordinary traversals continue using child outputs and enclosing captures. Aggregate result slots remain unavailable. A shared dependency is checked separately in both phases; replayed physical expressions classify only exact Direct root identities. Traversal bounds and final IR/physical verification remain active.",
+  "enrollment": {
+    "producer": "11286b2f86551597bfdc94b6e2aa6b4a5becbf5c",
+    "run": 45930412870,
+    "job": 140281476457,
+    "tree": "1fc8968c30cd56bd8a57ed106dd981379e84d523",
+    "artifact": 15168661379,
+    "zip_sha256": "73bd9a4d9bd79d7d5e3dcc7e6e9bfcf17df5ddf92adae1a9f0138d340dfdb663",
+    "actual_exit": 1,
+    "mismatches": 3,
+    "actual_errors": "Three direct-subquery cases now report unavailable scalar capture instead of missing scalar dependency; all eleven controls remain correct.",
+    "public_builder_control": "Cross-scope operand rejected by AddScalar on both sources; same-scope prefix passes full Build.",
+    "source_restored": true,
+    "api_verified": true
+  },
+  "gates": "Frozen14 native contracts, frozenIR,45 native scope cases,55 permanent scan/scope controls, full binder/IR/optimizer/physical/exec package gates, source identity and original mutation remain mandatory."
+}
