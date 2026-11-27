@@ -105,3 +105,28 @@ func TestPR15NativeAggregateScope(t *testing.T) {
 	}
 	t.Logf("PR15_SCOPE_CONTRACTS native_failures=%d mismatches=%d cases=%d", nativeFailures, mismatches, len(fixture.Cases))
 }
+
+
+func TestPR15DeclaredAggregateLookup(t *testing.T) {
+	fixture := readAggregateScopeFixture(t)
+	native, embedded := pr15ScanConnections(t)
+	for _, statement := range fixture.Setup {
+		reference, actual := pr15ScanObserve(t, native, embedded, "lookup-setup", statement, false)
+		if reference.state != "" || actual.state != "" {
+			t.Fatalf("lookup setup: native=%s embedded=%s", reference.summary(), actual.summary())
+		}
+	}
+	cases := []struct{ id, sql, want string }{
+		{"lookup-literal", "SELECT public.review_sum(1::integer)", "1"},
+		{"lookup-local", "SELECT public.review_sum(unique2) FROM tenk1", "10048"},
+		{"lookup-correlated", "SELECT (SELECT public.review_sum(o.unique2)) FROM tenk1 o", "10048"},
+		{"lookup-correlated-cast", "SELECT (SELECT public.review_sum(o.unique2::integer)) FROM tenk1 o", "10048"},
+	}
+	for _, test := range cases {
+		reference, _ := pr15ScanObserve(t, native, embedded, test.id, test.sql, true)
+		if reference.state != "" || !reflect.DeepEqual(reference.rows, [][]string{{test.want}}) {
+			t.Errorf("native lookup contract %s: %s", test.id, reference.summary())
+		}
+	}
+	t.Log("DECLARED_LOOKUP_NATIVE_CONTRACTS cases=4")
+}

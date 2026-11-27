@@ -164,8 +164,7 @@ try:
     write_candidate({path: candidate[path] for path in test_paths})
     run("format-frozen-tests", ["gofmt", "-w", str(observer), str(source / test_paths[0])])
     baseline_tests = {path: (source / path).read_bytes() for path in test_paths}
-    native_stage("baseline", 1)
-    identity("baseline", baseline_tests)
+    identity("frozen-tests", baseline_tests)
     write_candidate(candidate)
     go_files = [str(source / path) for path in candidate if path.endswith(".go")]
     run("format-candidate", ["gofmt", "-w", *go_files])
@@ -178,16 +177,33 @@ try:
         destination = output / "candidate" / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(value)
-    native_stage("candidate", 0)
-    identity("candidate", formatted)
-    run("permanent-aggregate-race", ["go", "test", "-race", "-count=1", "-run", "^(TestAggregateSemanticScope|TestAggregateScanPlanLifetime)$", "-v", "-timeout", "4m", "."], required=("\nPASS\n",), updates={"CGO_ENABLED": "1"})
+    trace_path = source / "internal/query/bind/aggregate_invocation.go"
+    trace_text = formatted["internal/query/bind/aggregate_invocation.go"].decode()
+    trace_text = trace_text.replace('import (\n', 'import (\n\t"fmt"\n', 1)
+    anchor = '\tif b.catalog == nil || n == nil {'
+    assert trace_text.count(anchor) == 1
+    trace_text = trace_text.replace(anchor, '\tif name == "review_sum" {\n\t\tfmt.Printf("DECLARED_LOOKUP_ENTRY schema=%q catalog=%t direct=%d args=%#v\\n", schema, b.catalog != nil, directCount, call.values)\n\t}\n' + anchor)
+    anchor = '\t\tif spec.Aggregate == nil {'
+    assert trace_text.count(anchor) == 1
+    trace_text = trace_text.replace(anchor, '\t\tif name == "review_sum" {\n\t\t\tfmt.Printf("DECLARED_LOOKUP_DESCRIPTOR name=%#v aggregate=%+v\\n", p.Descriptor.Name(), spec.Aggregate)\n\t\t}\n' + anchor)
+    anchor = '\t\tif !aggregateCallMatches(spec.Aggregate, n, call, directCount) {'
+    assert trace_text.count(anchor) == 1
+    trace_text = trace_text.replace(anchor, '\t\tif name == "review_sum" {\n\t\t\tfmt.Printf("DECLARED_LOOKUP_MATCH matched=%t arguments=%#v\\n", aggregateCallMatches(spec.Aggregate, n, call, directCount), spec.Aggregate.Arguments)\n\t\t}\n' + anchor)
+    trace_path.write_text(trace_text, encoding="utf-8")
+    try:
+        run("lookup-format", ["gofmt", "-w", str(trace_path)])
+        run("lookup-database", ["docker", "exec", os.environ["PG_ORACLE_CONTAINER"], "createdb", "-U", "postgres", "pr15_lookup"])
+        run("declared-lookup", ["go", "test", "-count=1", "-v", "-run", "^TestPR15DeclaredAggregateLookup$", "-timeout", "4m", "."],
+            required=("DECLARED_LOOKUP_NATIVE_CONTRACTS cases=4", "\nPASS\n"),
+            updates={"SUPERSQL_PG184_DSN": "postgres://postgres:pw@localhost:5432/pr15_lookup?sslmode=disable&default_query_exec_mode=simple_protocol"})
+    finally:
+        trace_path.write_bytes(formatted["internal/query/bind/aggregate_invocation.go"])
+    identity("diagnostic-restored", formatted)
     run("binder-and-ir-race", ["go", "test", "-race", "-short", "-count=1", "./internal/query/bind", "./internal/query/ir"], updates={"CGO_ENABLED": "1"})
-    restore_production()
-    native_stage("mutant", 1)
-    identity("mutant", baseline_tests)
-    write_candidate(formatted)
-    run("restored-permanent-race", ["go", "test", "-race", "-count=1", "-run", "^TestAggregateSemanticScope$", "-v", "-timeout", "4m", "."], required=("\nPASS\n",), updates={"CGO_ENABLED": "1"})
-    identity("restored", formatted)
+    run("permanent-scan-race", ["go", "test", "-race", "-count=1", "-run", "^TestAggregateScanPlanLifetime$", "-v", "-timeout", "4m", "."], required=("\nPASS\n",), updates={"CGO_ENABLED": "1"})
+    identity("diagnostic-gates-complete", formatted)
+    raise RuntimeError("diagnostic only: declared aggregate native mismatch remains unresolved; candidate is ineligible")
+
 finally:
     for path, original in originals.items():
         destination = source / path

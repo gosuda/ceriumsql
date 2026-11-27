@@ -1,0 +1,2405 @@
+{
+  "producer": "b624021a7692858b6f6216af02740a2e97fdc094",
+  "tree": "6b6a536c727d6992a69965cf64950594a4ffe36f",
+  "branch": "ci/supersql-aggregate-scope-20261127-r24",
+  "source": {
+    "head": "b650c298047033a8255960045e64c7245946db6b",
+    "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+  },
+  "status": "completed",
+  "previous_failures": [
+    {
+      "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+      "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "status": "completed",
+      "created_at": "2026-11-27T00:08:10.177Z",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "run": 45914951819,
+      "conclusion": "failure",
+      "job": 140231822765,
+      "artifact": 15162270219,
+      "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+      "stage": "baseline; no candidate applied",
+      "source_restored": true
+    },
+    {
+      "producer": "050ebbcae30af127257efe98fe310bc3d307e67f",
+      "tree": "adefff922563f49740e18a786e89a47b47d63928",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "status": "completed",
+      "previous_failure": {
+        "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+        "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+        "branch": "ci/supersql-aggregate-scope-20261127-r24",
+        "status": "completed",
+        "created_at": "2026-11-27T00:08:10.177Z",
+        "source": {
+          "head": "b650c298047033a8255960045e64c7245946db6b",
+          "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+        },
+        "run": 45914951819,
+        "conclusion": "failure",
+        "job": 140231822765,
+        "artifact": 15162270219,
+        "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+        "stage": "baseline; no candidate applied",
+        "source_restored": true
+      },
+      "run": 45915259402,
+      "conclusion": "failure",
+      "job": 140232806238,
+      "artifact": 15162530426,
+      "artifact_zip_sha256": "8ecf55ce87ea7b1d886516aed38bb311883d9734490b680169cb075674f04ffd",
+      "stage": "baseline; no candidate applied",
+      "native_contract_failures": 1,
+      "native_cases": 32,
+      "embedded_mismatches": 22,
+      "source_restored": true
+    }
+  ],
+  "run": 45915869768,
+  "conclusion": "failure",
+  "job": 140234817617,
+  "artifact": 15162326436,
+  "artifact_zip_sha256": "ecd60a6503b2759b3936fdd87317617d17938ec98d7be7ddfca3b506e3ecd6df",
+  "candidate_tree": "e2eb06e8754d143bf8b00d5ea5b21f1751febd82",
+  "native_contract_failures": 0,
+  "native_cases": 32,
+  "baseline_mismatches": 23,
+  "candidate_mismatches": 1,
+  "remaining": "declared-aggregate returns42883 on both old and candidate",
+  "source_restored": true,
+  "records": [
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE tenk1(unique1 integer, unique2 integer)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO tenk1 VALUES (0, 7), (1, 9999), (2, 42)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE review_keys(y integer NOT NULL)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO review_keys SELECT unique1 FROM tenk1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE AGGREGATE public.review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "original-nested-correlated",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT\n  (SELECT max((SELECT i.unique2 FROM tenk1 i WHERE i.unique1 = o.unique1)))\nFROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "direct-outer",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT max(o.unique2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "two-level-promotion",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT (SELECT max(o.unique2))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "6"
+          ],
+          [
+            "2",
+            "6"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "6"
+          ],
+          [
+            "2",
+            "6"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "mixed-local-and-outer",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v + o.unique1) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "no-variable-local",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT count(*)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "0"
+          ],
+          [
+            "1"
+          ],
+          [
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "filter-only-owner",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT count(*) FILTER (WHERE o.unique1 > 0)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "\u0000"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "outer-argument-and-filter",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10006"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT sum(o.unique2) FILTER (WHERE o.unique1 < 2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-filter-owner",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT sum(o.unique2) FILTER (WHERE i.v > 4) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{0}"
+          ],
+          [
+            "{1}"
+          ],
+          [
+            "{2}"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "aggregate-order",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{0,2,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT array_agg(o.unique1 ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{1}"
+          ],
+          [
+            "{1}"
+          ],
+          [
+            "{1}"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "order-only-owner",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{1,1,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT array_agg(1 ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "ordered-set",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "column must appear in GROUP BY or be used in an aggregate",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "lower-direct-argument",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: outer-level aggregate cannot contain a lower-level variable in its direct arguments (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT percentile_cont(i.v) WITHIN GROUP (ORDER BY o.unique2) FROM (VALUES (0.5)) i(v)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate calls cannot be nested",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "nested-same-level",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate function calls cannot be nested (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT max(sum(o.unique2))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "nested-subquery-same-level",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate function calls cannot be nested (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT max((SELECT sum(o.unique2)))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "0"
+          ],
+          [
+            "1"
+          ],
+          [
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "outer-where-rejection",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate functions are not allowed in WHERE (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT unique1 FROM tenk1 o WHERE (SELECT max(o.unique2)) > 0"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate function is not allowed in this scope",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "child-where-promotion",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT 1 WHERE max(o.unique2) > 0) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "column must appear in GROUP BY or be used in an aggregate",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "grouped-outer-input",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(o.unique2)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-same-column",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(o.unique1)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "NULL",
+            "\u0000"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouping-sets-nullability",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "NULL",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT coalesce(y::text, 'NULL'), (SELECT max(y)) FROM review_keys GROUP BY GROUPING SETS ((y), ()) ORDER BY y NULLS LAST"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "empty-outer-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "NULL"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT coalesce((SELECT max(o.unique2))::text, 'NULL') FROM tenk1 o WHERE false"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "nested-cte-barrier",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: outer-level aggregate cannot use a nested CTE (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT (WITH c AS (SELECT 1 v) SELECT sum((SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "argument-local-cte",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT sum((WITH c AS (SELECT 1 v) SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "9999"
+          ],
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "ancestor-cte",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "WITH c AS (SELECT 1 v) SELECT (SELECT sum((SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "declared-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT public.review_sum(o.unique2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "required SQL binding not implemented: cast between resolved types (position 30)",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "sqljson-array",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[0, 1, 2]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT JSON_ARRAYAGG(o.unique1 ORDER BY o.unique1 RETURNING jsonb))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "required SQL binding not implemented: cast between resolved types (position 32)",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "sqljson-object",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{\"0\": 7, \"1\": 9999, \"2\": 42}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT JSON_OBJECTAGG((o.unique1::text) VALUE o.unique2 RETURNING jsonb))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "more than one row returned by a scalar subquery",
+        "rows": null,
+        "state": "21000"
+      },
+      "id": "scalar-cardinality-error",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: more than one row returned by a subquery used as an expression (SQLSTATE 21000)",
+        "rows": null,
+        "state": "21000"
+      },
+      "sql": "SELECT (SELECT max((SELECT i.unique2 FROM tenk1 i WHERE i.unique1 >= o.unique1))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "more than one row returned by a scalar subquery",
+        "rows": null,
+        "state": "21000"
+      },
+      "id": "nearest-intermediate-owner",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT (SELECT max(i.v + o.unique1)) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-aggregate-outer-group",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v + o.unique1) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "column must appear in GROUP BY or be used in an aggregate",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "earlier-capture-prefix",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT o.unique1 + max(o.unique2)) FROM tenk1 o GROUP BY o.unique1 ORDER BY o.unique1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "column must appear in GROUP BY or be used in an aggregate",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "later-capture-reference",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT max(o.unique2) + o.unique1) FROM tenk1 o GROUP BY o.unique1 ORDER BY o.unique1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE tenk1(unique1 integer, unique2 integer)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO tenk1 VALUES (0, 7), (1, 9999), (2, 42)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE review_keys(y integer NOT NULL)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO review_keys SELECT unique1 FROM tenk1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE AGGREGATE public.review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "original-nested-correlated",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT\n  (SELECT max((SELECT i.unique2 FROM tenk1 i WHERE i.unique1 = o.unique1)))\nFROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "direct-outer",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT max(o.unique2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "two-level-promotion",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "9999"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT (SELECT max(o.unique2))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "6"
+          ],
+          [
+            "2",
+            "6"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "6"
+          ],
+          [
+            "2",
+            "6"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "mixed-local-and-outer",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v + o.unique1) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "no-variable-local",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "1"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT count(*)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "filter-only-owner",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT count(*) FILTER (WHERE o.unique1 > 0)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10006"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "outer-argument-and-filter",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10006"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT sum(o.unique2) FILTER (WHERE o.unique1 < 2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-filter-owner",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT sum(o.unique2) FILTER (WHERE i.v > 4) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{0,2,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "aggregate-order",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{0,2,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT array_agg(o.unique1 ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{1,1,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "order-only-owner",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{1,1,1}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT array_agg(1 ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "ordered-set",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.unique2))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "column must appear in GROUP BY or be used in an aggregate",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "lower-direct-argument",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: outer-level aggregate cannot contain a lower-level variable in its direct arguments (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT percentile_cont(i.v) WITHIN GROUP (ORDER BY o.unique2) FROM (VALUES (0.5)) i(v)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate calls cannot be nested",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "nested-same-level",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate function calls cannot be nested (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT max(sum(o.unique2))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate calls cannot be nested",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "nested-subquery-same-level",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate function calls cannot be nested (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT max((SELECT sum(o.unique2)))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate function is not allowed in this scope",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "outer-where-rejection",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: aggregate functions are not allowed in WHERE (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT unique1 FROM tenk1 o WHERE (SELECT max(o.unique2)) > 0"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "child-where-promotion",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT 1 WHERE max(o.unique2) > 0) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-outer-input",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "7"
+          ],
+          [
+            "1",
+            "9999"
+          ],
+          [
+            "2",
+            "42"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(o.unique2)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-same-column",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(o.unique1)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "NULL",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouping-sets-nullability",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "1",
+            "1"
+          ],
+          [
+            "2",
+            "2"
+          ],
+          [
+            "NULL",
+            "2"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT coalesce(y::text, 'NULL'), (SELECT max(y)) FROM review_keys GROUP BY GROUPING SETS ((y), ()) ORDER BY y NULLS LAST"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "NULL"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "empty-outer-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "NULL"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT coalesce((SELECT max(o.unique2))::text, 'NULL') FROM tenk1 o WHERE false"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "outer-level aggregate cannot use a nested CTE",
+        "rows": null,
+        "state": "0A000"
+      },
+      "id": "nested-cte-barrier",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: outer-level aggregate cannot use a nested CTE (SQLSTATE 0A000)",
+        "rows": null,
+        "state": "0A000"
+      },
+      "sql": "SELECT (WITH c AS (SELECT 1 v) SELECT sum((SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "argument-local-cte",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT sum((WITH c AS (SELECT 1 v) SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "ancestor-cte",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "WITH c AS (SELECT 1 v) SELECT (SELECT sum((SELECT o.unique2 FROM c))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "declared-aggregate",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT public.review_sum(o.unique2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[0, 1, 2]"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "sqljson-array",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "[0, 1, 2]"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT JSON_ARRAYAGG(o.unique1 ORDER BY o.unique1 RETURNING jsonb))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{\"0\": 7, \"1\": 9999, \"2\": 42}"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "sqljson-object",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "{\"0\": 7, \"1\": 9999, \"2\": 42}"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT JSON_OBJECTAGG((o.unique1::text) VALUE o.unique2 RETURNING jsonb))::text FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "more than one row returned by a scalar subquery",
+        "rows": null,
+        "state": "21000"
+      },
+      "id": "scalar-cardinality-error",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: more than one row returned by a subquery used as an expression (SQLSTATE 21000)",
+        "rows": null,
+        "state": "21000"
+      },
+      "sql": "SELECT (SELECT max((SELECT i.unique2 FROM tenk1 i WHERE i.unique1 >= o.unique1))) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "nearest-intermediate-owner",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT (SELECT max(i.v + o.unique1)) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-aggregate-outer-group",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0",
+            "6"
+          ],
+          [
+            "1",
+            "7"
+          ],
+          [
+            "2",
+            "8"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.unique1, (SELECT max(i.v + o.unique1) FROM (VALUES (4), (6)) i(v)) FROM tenk1 o GROUP BY o.unique1 ORDER BY 1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "earlier-capture-prefix",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT o.unique1 + max(o.unique2)) FROM tenk1 o GROUP BY o.unique1 ORDER BY o.unique1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "later-capture-reference",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "7"
+          ],
+          [
+            "10000"
+          ],
+          [
+            "44"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT max(o.unique2) + o.unique1) FROM tenk1 o GROUP BY o.unique1 ORDER BY o.unique1"
+    }
+  ],
+  "formatted_sha256": [
+    {
+      "path": "internal/query/ir/scope_promotion.go",
+      "sha256": "3b41a6a59705a6b8917618a28cac91842ae7bc853612795a0b5705018e44c5e7"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_test.go",
+      "sha256": "6ca7742dd078580f14c3ff963115272999e40173b1e94362f06fbfe64c366e17"
+    },
+    {
+      "path": "internal/query/bind/aggregate_scope.go",
+      "sha256": "c1b6a5d3c507cb1e59e39da1d6044848a75be11d1a904ba5c7399bee84f32b44"
+    },
+    {
+      "path": "internal/query/bind/function.go",
+      "sha256": "e3b7acc855b0947c2973717942f270ab2dc3d43c1128c25538fb3d999a8553fc"
+    },
+    {
+      "path": "internal/query/bind/aggregate_invocation.go",
+      "sha256": "41d9a16473013674ac8b994ff791f84d134602b4642a092b6b58ffdf3c3eb530"
+    },
+    {
+      "path": "internal/query/bind/sqljson.go",
+      "sha256": "0e6d66f8ea3ce1551ff2f3f47af2b0f75b02aadd1c0d848c04fe575322efc984"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "sha256": "cba4322f368b143c5aad7d56f7e0b37aeecb5013fdbf79f8e43592b7af3151fb"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "sha256": "404068616f2dd4c84446ce8185f97ea3e6cc8ffca91cca6a84dc2fbeb1ee7f82"
+    }
+  ],
+  "command_results": [
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0018954650000004847
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "version"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+      "name": "go-version",
+      "raw_exit": 0,
+      "seconds": 0.0013048739999987902
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scope_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-frozen-tests",
+      "raw_exit": 0,
+      "seconds": 0.0012248230000011517
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "952d5693d7522b55b5d0d7f73792668f2857cdc6022bf106c70c53501a53a12c",
+        "createdb",
+        "-U",
+        "postgres",
+        "pr15_scope_baseline"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-database",
+      "raw_exit": 0,
+      "seconds": 0.05466334799999828
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPR15NativeAggregateScope$",
+        "-timeout",
+        "4m",
+        "."
+      ],
+      "expected_exit": 1,
+      "log_sha256": "94100b66fb124b71c6668b918f1c66a104bf7e4aa7aea5120e124c770d7b19ff",
+      "name": "baseline",
+      "raw_exit": 1,
+      "seconds": 29.097142419
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/scope_promotion.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/scope_promotion_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/aggregate_scope.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/function.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/aggregate_invocation.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/sqljson.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-candidate",
+      "raw_exit": 0,
+      "seconds": 0.003405417999999827
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "952d5693d7522b55b5d0d7f73792668f2857cdc6022bf106c70c53501a53a12c",
+        "createdb",
+        "-U",
+        "postgres",
+        "pr15_scope_candidate"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "candidate-database",
+      "raw_exit": 0,
+      "seconds": 0.05034468800000269
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPR15NativeAggregateScope$",
+        "-timeout",
+        "4m",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "9f197504526fd0808a29f9ef1b588b76e23e41bbe9f2983c9373916256124671",
+      "name": "candidate",
+      "raw_exit": 1,
+      "seconds": 7.44540009
+    }
+  ],
+  "decoded_job_log_sha256": "f9157bf34949e5f947eee85ec66f2b86759d6726f53a826756f10ee8208cff90"
+}
