@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "status": "Unexecuted candidate proposal; not eligible for publication.",
+  "source": {
+    "head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "tracked_blobs": 3439,
+    "tree": "09a2f8e4060ef97232af444b110c79dedf2f8a32"
+  },
+  "base": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "source_paths": [
+    {
+      "path": "internal/query/physical/scalar_subplan.go",
+      "sha256": "56b9e4633a0934223e839342c9a0caf11d7ed00fa2ba2667e947bafcffe6a7c2"
+    },
+    {
+      "path": "internal/query/physical/aggregate_direct_lookup_test.go",
+      "sha256": "b5bfd2658cc5c20e215862486eff167b2a890246cdf9a8274199b89414b4444b"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "sha256": "730e122714cc52e923992c3844ecfe9c0a1be7e0034cc12c8d4f853b5e6e1034"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "sha256": "f768c2c453a1a6eafa3fd200a23a85593149a26b6301cf2bb4035fd989501670"
+    }
+  ],
+  "production_scope": [
+    "internal/query/physical/scalar_subplan.go"
+  ],
+  "unchanged_phase_fixture_sha256": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998",
+  "algorithm": "Count Direct-root entries once under local work limits; allocate a checked power-of-two scalar-ID table with at least half empty, precharge full capacity bytes and initialization work, populate during unchanged logical Direct traversal, probe only for matching graph identity. Existing two-phase visit/capture semantics and limits are unchanged.",
+  "tests": {
+    "frozen": "Existing distinct/duplicate 16-call IR regression and native 128-call SQL witnesses are unchanged. Five native cases are appended to the 45-case permanent fixture.",
+    "additional": "Graph-local constant IDs control is frozen here and will run on unchanged source before applying production. Scratch release checks success, byte rejection, and work exhaustion after allocation; existing phase/capture/depth/cancellation controls stay unchanged."
+  },
+  "source_accounting": "The physical scratch capacity is charged through copier.charge before make and released on every exit via a defer registered immediately after charge. Collision and lookup probes spend remaining, with cancellation checks. No graph-sized allocation or limit increase."
+}
