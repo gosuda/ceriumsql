@@ -1,0 +1,427 @@
+{
+  "schema": 1,
+  "status": "retired",
+  "retired_at": "2026-11-27T00:11:36.124Z",
+  "workflow_removed": ".github/workflows/supersql-aggregate-scan-r24.yml",
+  "proof": {
+    "producer": "5a2123ef06c87007d7635688d9d101d82a4a1879",
+    "tree": "40e2acfa056e2e2049b959a49bdf5c20320b48c3",
+    "branch": "ci/supersql-aggregate-scan-20261126-r24",
+    "source": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+    "source_tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a",
+    "status": "completed",
+    "purpose": "Isolated diagnostic and single-line scan lifetime candidate; no maintained source publication.",
+    "run": 45910954206,
+    "conclusion": "success",
+    "job": 140218910127,
+    "artifact": 15160266314,
+    "artifact_zip_sha256": "eae55fa11e70a72dd0caab4363469cc7e4e5113d690407d05274cc2e7ddcba3b"
+  },
+  "source_repair": {
+    "head": "b650c298047033a8255960045e64c7245946db6b",
+    "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a",
+    "branch": "ci/supersql-pr15-aggregate-repair-20261126-r24"
+  },
+  "evidence": {
+    "schema": 1,
+    "status": "targeted native and race proof passed; full combined application gates pending",
+    "source": {
+      "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+      "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
+    },
+    "producer": "5a2123ef06c87007d7635688d9d101d82a4a1879",
+    "producer_tree": "40e2acfa056e2e2049b959a49bdf5c20320b48c3",
+    "run": 45910954206,
+    "job": 140218910127,
+    "artifact": 15160266314,
+    "artifact_zip_sha256": "eae55fa11e70a72dd0caab4363469cc7e4e5113d690407d05274cc2e7ddcba3b",
+    "decoded_job_log_sha256": "1770c1dda1db9d43bb3d837ba9ed2aea97e331a815c673fe1afaadc1a48ceae6",
+    "scan_baseline_sha256": "3ea630e1dfa8c3fbb55c06d9ee2f7bc2b70f28f36218c5eb3931543990ea2353",
+    "scan_candidate_sha256": "066d3ba230cb210cfe927d409debf8647f918517d84a3d6887def12462e96b47",
+    "native_version": "180004",
+    "native_cases": 10,
+    "driver_sha256": "edf32acd0ea6df4c27b757273267620a6119329c85372abe9902136a5a853d0d",
+    "formatted_witness_sha256": "8cab7ec091962604999c57ad02b2dabfafc3c7ffaf995d2df7f9231de28b5807",
+    "primary_records": [
+      {
+        "stage": "baseline",
+        "embedded": {
+          "affected": 0,
+          "columns": 1,
+          "error": "transaction resource limit exceeded",
+          "rows": null,
+          "state": "53200"
+        },
+        "id": "original-filter",
+        "native": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "sql": "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1"
+      },
+      {
+        "stage": "diagnostic",
+        "embedded": {
+          "affected": 0,
+          "columns": 1,
+          "error": "transaction resource limit exceeded: retained scan plan count",
+          "rows": null,
+          "state": "53200"
+        },
+        "id": "original-filter",
+        "native": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "sql": "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1"
+      },
+      {
+        "stage": "candidate",
+        "embedded": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "id": "original-filter",
+        "native": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "sql": "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1"
+      },
+      {
+        "stage": "mutant",
+        "embedded": {
+          "affected": 0,
+          "columns": 1,
+          "error": "transaction resource limit exceeded",
+          "rows": null,
+          "state": "53200"
+        },
+        "id": "original-filter",
+        "native": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "sql": "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1"
+      },
+      {
+        "stage": "restored",
+        "embedded": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "id": "original-filter",
+        "native": {
+          "affected": 0,
+          "columns": 1,
+          "error": "",
+          "rows": [
+            [
+              "4950"
+            ]
+          ],
+          "state": ""
+        },
+        "sql": "SELECT sum(unique1) FILTER (WHERE\n  unique1 IN (SELECT unique1 FROM onek WHERE unique1 < 100)) FROM tenk1"
+      }
+    ],
+    "commands": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0031311679999994624
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.0016981350000015993
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "inspect",
+          "--format={{.Image}}",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e7929412a349791f2bc34c73911775a60812653810a6ccda35a06ec278148510",
+        "name": "native-image",
+        "raw_exit": 0,
+        "seconds": 0.007915990000000761
+      },
+      {
+        "accepted": true,
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scan_review_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "format-frozen-test",
+        "raw_exit": 0,
+        "seconds": 0.0014226229999998452
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_scan_baseline"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "baseline-database",
+        "raw_exit": 0,
+        "seconds": 0.057001653000000374
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15AggregateScanPlanLifetime$",
+          "-timeout",
+          "3m",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "e499d1546e1414fed9beacfb6483a01d78ded2c645d6067df4da86ac4c9ea3e4",
+        "name": "baseline",
+        "raw_exit": 1,
+        "seconds": 27.458539752
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_scan_diagnostic"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "diagnostic-database",
+        "raw_exit": 0,
+        "seconds": 0.07274131600000544
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15AggregateScanPlanLifetime$",
+          "-timeout",
+          "3m",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "ac0ae2154c1b60d72ed1a11dcbce42c5de50bd47b1a510604a1068317c2d9945",
+        "name": "diagnostic",
+        "raw_exit": 1,
+        "seconds": 7.045587486000002
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_scan_candidate"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "candidate-database",
+        "raw_exit": 0,
+        "seconds": 0.07923479699999803
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15AggregateScanPlanLifetime$",
+          "-timeout",
+          "3m",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "9d55b281f48f2e7562e0db32ecf25ad2c530af1f0a98cc39b3bf078171ba7755",
+        "name": "candidate",
+        "raw_exit": 0,
+        "seconds": 3.9164099509999986
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_scan_mutant"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "mutant-database",
+        "raw_exit": 0,
+        "seconds": 0.08742276400000293
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15AggregateScanPlanLifetime$",
+          "-timeout",
+          "3m",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "8b828343d6651442610bff41d3012afd27634de38c8fc13d2e69f15b94ad7455",
+        "name": "mutant",
+        "raw_exit": 1,
+        "seconds": 0.873283524999998
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "39e745cab5b88f8065f3f443c6186eb36bd5e490ae2c54f5cad96cfe416b3177",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_scan_restored"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "restored-database",
+        "raw_exit": 0,
+        "seconds": 0.09030947299999781
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15AggregateScanPlanLifetime$",
+          "-timeout",
+          "3m",
+          "-race",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "4029ca03baf2bb716027bbb4696e60119adcc610f8149b48785b64701f3ebeae",
+        "name": "restored",
+        "raw_exit": 0,
+        "seconds": 49.895426228999995
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-short",
+          "-count=1",
+          "./internal/query/exec",
+          "./internal/dataplane/txn"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "4fd7f5866609002f7e711b5e0de9442bcd39802d044d79bfc91d59e7b1bdf552",
+        "name": "scan-and-transaction-race",
+        "raw_exit": 0,
+        "seconds": 21.581553594000013
+      }
+    ],
+    "all_3406_source_blobs_restored": true,
+    "limits": "Only the scan lifetime defect is fixed. Correlated aggregate ownership remains under investigation. New embedded-only regression is derived from the ten frozen native cases and awaits the combined application gate.",
+    "embedded_regression_sha256": "6f28c6c206223493d7c2bb40b9b57ee3d397d1969c43b53f6eea433d0e5cbf88"
+  },
+  "limits": "Only the diagnostic workflow is retired. The verified executor line is on an isolated branch; maintained PR publication and full combined repository gates remain pending."
+}
