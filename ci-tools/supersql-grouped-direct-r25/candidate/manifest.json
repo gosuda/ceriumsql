@@ -78,6 +78,27 @@
       "sha256": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f",
       "bytes": 1958,
       "kind": "regression"
+    },
+    {
+      "path": "internal/query/opt/dependencies.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/opt/dependencies.go.txt",
+      "sha256": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
+      "bytes": 19786,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/physical/scalar_subplan.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/physical/scalar_subplan.go.txt",
+      "sha256": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8",
+      "bytes": 8831,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/physical/aggregate_direct_capture_test.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/physical/aggregate_direct_capture_test.go.txt",
+      "sha256": "15d464e57141a06de05be2e667d05c1d97d507c8d84cb43e67dd2b9fc52a3ec6",
+      "bytes": 6100,
+      "kind": "regression"
     }
   ],
   "adapter": {
@@ -106,6 +127,20 @@
     "baseline_exit": 1,
     "assertion_sha256": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598"
   },
-  "scope": "Early ordered-set availability admits resolved ancestor group outputs only. Promotion keeps direct roots and their descendants grouped while rewriting row roots and their descendants to original inputs. Affected cross-phase node/capture sharing is rejected before mutation; unaffected sharing stays valid. Generic availability, graph verification, limits and prior source bytes outside these paths are unchanged.",
-  "status": "Unapplied proposal; native candidate gates pending."
+  "scope": "Early ordered-set availability admits resolved ancestor group outputs only. Promotion keeps direct roots and their descendants grouped while rewriting row roots and their descendants to original inputs. Affected cross-phase node/capture sharing is rejected before mutation; unaffected sharing stays valid. Generic availability, graph verification, limits and prior source bytes outside these paths are unchanged. The optimizer enrolls direct subquery dependencies. Physical validation uses exact typed per-group versus per-row captures and checks shared subquery identities independently in each phase.",
+  "status": "Revised thirteen-file proposal; native candidate gates pending.",
+  "physical_enrollment": {
+    "producer": "11286b2f86551597bfdc94b6e2aa6b4a5becbf5c",
+    "run": 45930412870,
+    "job": 140281476457,
+    "tree": "1fc8968c30cd56bd8a57ed106dd981379e84d523",
+    "artifact": 15168661379,
+    "zip_sha256": "73bd9a4d9bd79d7d5e3dcc7e6e9bfcf17df5ddf92adae1a9f0138d340dfdb663",
+    "actual_exit": 1,
+    "mismatches": 3,
+    "actual_errors": "Three direct-subquery cases now report unavailable scalar capture instead of missing scalar dependency; all eleven controls remain correct.",
+    "public_builder_control": "Cross-scope operand rejected by AddScalar on both sources; same-scope prefix passes full Build.",
+    "source_restored": true,
+    "api_verified": true
+  }
 }
