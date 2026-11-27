@@ -1,0 +1,426 @@
+{
+  "schema": 1,
+  "source": {
+    "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081",
+    "tracked_blobs": 3432
+  },
+  "compiled_tree": "3cbf8c91f37902a4b55bea9802d2fb1356b26192",
+  "compiled_index_sha256": "319b9f3ada1e132c20f8ebee44a5bcd961e505298e547b8d10dfe598411e0067",
+  "final_tree": "530cbf2f21db7220d4f524fade5b0fd1109d420b",
+  "source_index_sha256": "144a548f3db567e939bf7f92f63d6fa7bc22199050356b1557f752f3ce7ce4a8",
+  "compiled_files": [
+    {
+      "path": "internal/query/bind/aggregate_order.go",
+      "sha256": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be"
+    },
+    {
+      "path": "internal/query/bind/aggregate_scope.go",
+      "sha256": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690"
+    },
+    {
+      "path": "internal/query/bind/function.go",
+      "sha256": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde"
+    },
+    {
+      "path": "internal/query/bind/aggregate_invocation.go",
+      "sha256": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion.go",
+      "sha256": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_phase.go",
+      "sha256": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_test.go",
+      "sha256": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea"
+    },
+    {
+      "path": "internal/query/ir/grouped_direct_promotion_test.go",
+      "sha256": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "sha256": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "sha256": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f"
+    },
+    {
+      "path": "internal/query/opt/dependencies.go",
+      "sha256": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943"
+    },
+    {
+      "path": "internal/query/physical/scalar_subplan.go",
+      "sha256": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8"
+    },
+    {
+      "path": "internal/query/physical/aggregate_direct_capture_test.go",
+      "sha256": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998"
+    }
+  ],
+  "generated_files": [
+    {
+      "path": "docs/reference/sql-compatibility.md",
+      "proof_path": "completion-docs/docs/reference/sql-compatibility.md.txt",
+      "sha256": "a3f8a34709b5b1262cbd048dd81ca164a63da249e41458a01b5d9b32bfb910bc"
+    },
+    {
+      "path": "docs/reference/sqlstates.md",
+      "proof_path": "completion-docs/docs/reference/sqlstates.md.txt",
+      "sha256": "357271f499daead45df3b1a0a92d2330f252703e4eabd74ca2c3b8a31244bd72"
+    }
+  ],
+  "generated_edits": [
+    {
+      "path": "docs/reference/sql-compatibility.md",
+      "before": "internal/query/bind/aggregate_scope.go:157",
+      "after": "internal/query/bind/aggregate_scope.go:166"
+    },
+    {
+      "path": "docs/reference/sqlstates.md",
+      "before": "internal/query/bind/aggregate_order.go:189",
+      "after": "internal/query/bind/aggregate_order.go:198"
+    },
+    {
+      "path": "docs/reference/sqlstates.md",
+      "before": "internal/query/bind/aggregate_order.go:89",
+      "after": "internal/query/bind/aggregate_order.go:98"
+    },
+    {
+      "path": "docs/reference/sqlstates.md",
+      "before": "internal/query/bind/aggregate_order.go:12",
+      "after": "internal/query/bind/aggregate_order.go:14"
+    }
+  ],
+  "execution": {
+    "producer": "9277168d5c44f25226f752f5c3e6f14db23dee90",
+    "run": 45931389419,
+    "job": 140284595534,
+    "conclusion": "failure",
+    "artifact": 15169090034,
+    "artifact_size": 1506439,
+    "artifact_zip_sha256": "0d8bca687e68694a52bfeebb30eaa513d41063ae09364da348194937788f9135",
+    "all_command_exits_as_expected": true,
+    "failure": "Final candidate identity and restoration failed on two newly generated documentation files; all22 execution commands had reached their expected exits.",
+    "required_commands": [
+      {
+        "name": "cache-program",
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      {
+        "name": "go-version",
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b"
+      },
+      {
+        "name": "format-candidate",
+        "command": [
+          "gofmt",
+          "-w",
+          "internal/query/bind/aggregate_order.go",
+          "internal/query/bind/aggregate_scope.go",
+          "internal/query/bind/function.go",
+          "internal/query/bind/aggregate_invocation.go",
+          "internal/query/ir/scope_promotion.go",
+          "internal/query/ir/scope_promotion_phase.go",
+          "internal/query/ir/scope_promotion_test.go",
+          "internal/query/ir/grouped_direct_promotion_test.go",
+          "aggregate_scope_test.go",
+          "internal/query/opt/dependencies.go",
+          "internal/query/physical/scalar_subplan.go",
+          "internal/query/physical/aggregate_direct_capture_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "format-observers",
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_grouped_direct_review_test.go",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scope_review_test.go",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/grouped_direct_promotion_witness_test.go",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/grouped_direct_promotion_adapter_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "compile-frozen-ir",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-run",
+          "^$",
+          "./internal/query/ir"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "72f87af8ecf464fac232c8744fda641734ce7c6fcc0910fe1a3b639a0c2c3406"
+      },
+      {
+        "name": "candidate-frozen-ir",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestGroupedDirectPromotion",
+          "-timeout",
+          "3m",
+          "./internal/query/ir"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "997a03c24212844f5647dff32ac34f53e25b2972873914f5546dffebe4365368"
+      },
+      {
+        "name": "physical-phase-capture-controls",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestAggregateDirect(SubqueryValidationUsesEachPhase|CaptureInputs)$",
+          "./internal/query/physical"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "638a938f1cfe33e941ce72700f7a2739c436eca64c9d7a5671cf18cedfa075c4"
+      },
+      {
+        "name": "compile-frozen-native",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-run",
+          "^$",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "79c4e498b84b53635db38376297f579e1b3fb2aa46fa7bcca8850a8d82876d3b"
+      },
+      {
+        "name": "candidate-native-direct",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestGroupedDirectNativeWitnesses$",
+          "-timeout",
+          "6m",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "6efd828a723cff59bee9979eb90b1515f4c584b7476799ff4f785e635a57e414"
+      },
+      {
+        "name": "compile-original-mutation",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-run",
+          "^$",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "9d93bd50de38cf983c37f168618d289325936a3b044b53162b6e769880b608b6"
+      },
+      {
+        "name": "original-native-mutation",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestGroupedDirectNativeWitnesses$",
+          "-timeout",
+          "6m",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "7ebfcda805422bca68e9288cef0f37741255ee027489f1784c91b6944ae679bb"
+      },
+      {
+        "name": "restored-native-direct",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestGroupedDirectNativeWitnesses$",
+          "-timeout",
+          "6m",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "30adfb53a05d72de8c16032850ee0be7f86a1d8566b859746c1c31a2a2cfc109"
+      },
+      {
+        "name": "native-all-aggregate-scope",
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestPR15NativeAggregateScope$",
+          "-timeout",
+          "8m",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "22fd4243e724ae76140bd7bdc3c8f6badbeed8baabd651e34d75d1dc3dd556dd"
+      },
+      {
+        "name": "permanent-scan-and-scope-race",
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "-v",
+          "-run",
+          "^(TestAggregateSemanticScope|TestAggregateScanPlanLifetime)$",
+          "-timeout",
+          "12m",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "c7d7d1466489d38622853b5a6a9326cbb1cd50dee147aabe60d2c7cd9347e544"
+      },
+      {
+        "name": "query-packages-full-race",
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-short",
+          "-count=1",
+          "-timeout",
+          "12m",
+          "./internal/query/bind",
+          "./internal/query/ir",
+          "./internal/query/opt",
+          "./internal/query/physical",
+          "./internal/query/exec/..."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "3e10ed8a7fff9d8d46d582d5da523d3115058bf5f08eeaf6bd8c96742923970a"
+      },
+      {
+        "name": "build",
+        "command": [
+          "go",
+          "build",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06"
+      },
+      {
+        "name": "focused-vet",
+        "command": [
+          "go",
+          "vet",
+          "./internal/query/bind",
+          "./internal/query/ir",
+          "./internal/query/opt",
+          "./internal/query/physical",
+          "./internal/query/exec/..."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "generate-bind-builtin",
+        "command": [
+          "go",
+          "generate",
+          "./internal/query/bind",
+          "./internal/query/builtin"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "generate-docs",
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a"
+      },
+      {
+        "name": "check-generated-docs",
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen",
+          "-check"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "format-check",
+        "command": [
+          "gofmt",
+          "-l",
+          "internal/query/bind/aggregate_order.go",
+          "internal/query/bind/aggregate_scope.go",
+          "internal/query/bind/function.go",
+          "internal/query/bind/aggregate_invocation.go",
+          "internal/query/ir/scope_promotion.go",
+          "internal/query/ir/scope_promotion_phase.go",
+          "internal/query/ir/scope_promotion_test.go",
+          "internal/query/ir/grouped_direct_promotion_test.go",
+          "aggregate_scope_test.go",
+          "internal/query/opt/dependencies.go",
+          "internal/query/physical/scalar_subplan.go",
+          "internal/query/physical/aggregate_direct_capture_test.go"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "whitespace-check",
+        "command": [
+          "git",
+          "diff",
+          "--check",
+          "HEAD",
+          "3cbf8c91f37902a4b55bea9802d2fb1356b26192"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "driver_sha256": "b66d0b7788e5c30ef072aec0b70297b1ab7aeac82c465a1f64020867bb662f26",
+  "workflow_sha256": "1f70e2a1a2c90a337f3bd6ca56efcbedeff0e6f942c96eb97655d28064c9c705"
+}
