@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "status": "frozen diagnostic candidate, not a maintained source publication",
+  "source": {
+    "head": "b650c298047033a8255960045e64c7245946db6b",
+    "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+  },
+  "maintained_source": {
+    "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+    "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
+  },
+  "actual_base": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+  "source_index_sha256": "f2be5ff7d19f338c9d97c9fa92424b24917a2d0cfe57ebd5df80a78bb0fe910b",
+  "driver_sha256": "6f5d89d34ed47f7d7a58eeb6dbaaabd5547a2fb1373e43eb8cde5ae20160ea0c",
+  "observer_sha256": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798",
+  "candidate_sha256": {
+    "internal/query/ir/scope_promotion.go": "b44697ba7aa5fa78ea4ff0fe77350164bfb857eb0eb384b4a945b98d04eb1105",
+    "internal/query/ir/scope_promotion_test.go": "6ca7742dd078580f14c3ff963115272999e40173b1e94362f06fbfe64c366e17",
+    "internal/query/bind/aggregate_scope.go": "c1b6a5d3c507cb1e59e39da1d6044848a75be11d1a904ba5c7399bee84f32b44",
+    "internal/query/bind/function.go": "e3b7acc855b0947c2973717942f270ab2dc3d43c1128c25538fb3d999a8553fc",
+    "internal/query/bind/aggregate_invocation.go": "41d9a16473013674ac8b994ff791f84d134602b4642a092b6b58ffdf3c3eb530",
+    "internal/query/bind/sqljson.go": "11b6d08b2ffe3c560bb07adf0dc1ca475f28a6719170bd65440d67803a27e5ed",
+    "aggregate_scope_test.go": "cba4322f368b143c5aad7d56f7e0b37aeecb5013fdbf79f8e43592b7af3151fb",
+    "testdata/postgres184/review/aggregate-scope.json": "4f8becd4f9339bccfef1ec0dce04e2f2506a25b5c2128317141dad467d0ec96f"
+  },
+  "postgres_version": 180004,
+  "native_cases": 32,
+  "resource_limits_changed": false,
+  "preserves": "Full IR validation, source/CTE resolution, earlier captures, arena charges, native errors, old scan fix.",
+  "previous_rejected_design": "Capture truncation with abandoned original nodes was rejected before implementation because the verifier validates every arena node.",
+  "gates": "Exact old-source native RED, candidate native GREEN, permanent aggregate race, existing binder and IR short race, original-source causal mutant RED, restored permanent race. Full application and prescribed generation/docgen gates remain pending combined integration."
+}
