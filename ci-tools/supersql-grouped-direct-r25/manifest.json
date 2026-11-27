@@ -10,7 +10,7 @@
   "integration_source": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
   "postgres_version": 180004,
   "go_version": "1.27.3",
-  "source_changes": "Apply exactly the ten reviewed proposal files on an isolated source checkout, format Go files, freeze all 3434 source blobs, execute gates, and restore every original byte in finally. No maintained source write.",
+  "source_changes": "Apply the reviewed ten-file proposal plus the four-line optimizer Direct enrollment on an isolated checkout. Preserve the three actual failing native direct-subquery cases and all eleven controls, then restore original source. This diagnostic is not publication evidence.",
   "proof_sha256": {
     "cases.json": "d94de7f4e441d34da48dcd3250d0992469d461640f5822fe971dfc3bcf767afb",
     "observe_test.go.txt": "fa2ca853158852170c42dc1ff1bc1558366af9acbb15310fd35dec03a94d9f52",
@@ -32,10 +32,13 @@
     "candidate/internal/query/ir/scope_promotion_test.go.txt": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea",
     "candidate/internal/query/ir/grouped_direct_promotion_test.go.txt": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898",
     "candidate/testdata/postgres184/review/aggregate-scope.json.txt": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7",
-    "candidate/aggregate_scope_test.go.txt": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f"
+    "candidate/aggregate_scope_test.go.txt": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f",
+    "enrollment-prove.py": "b25f7a13e95c236985cce50018d27535677c3b09377a42683bcf08f943ff47ea",
+    "enrollment-dependencies.go.txt": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
+    "prefix-boundary.go.txt": "c7f7132f3d232276afcac4e3df7b2b7135a82762d84b43f335931096decb0042"
   },
-  "workflow_sha256": "6e7ed85961cb751661ab06b42570789fc094283652891e1ffbfbb4df08ea46f7",
-  "gates": "Unchanged frozen IR witnesses; all14 native contracts; restored original source mutation requiring the same10 mismatches; restored candidateGREEN; original32+13 strict-native scope contracts;45scope+10scan permanent race controls; full binder/IR short race;CGO0fullbuild;focusedvet;bind/builtin generation;docgen andcheck;gofmt/whitespace;all3434candidateblobsstable;original3432restored. Full combined repository checks remain integration-owner responsibility.",
+  "workflow_sha256": "fbcfa5f64217345cc274022caedf050b25b39d6d0b0de13784bbe61546bedf2b",
+  "gates": "Public Builder ancestor-operand rejection and same-scope full Build control on original and candidate; successful observer compilation; unchanged14native contracts with actual exit1 and3discrepancies required; allsourceidentityrestored.",
   "native_rejection_contract": "The ungrouped control freezes native42803 and requires embedded rejection. It records the embedded state without asserting SQLSTATE equivalence not yet established.",
   "previous_evidence": {
     "scope_run": 45916828069,
@@ -43,7 +46,7 @@
     "baseline_receipt": "573453b691cd718ce86007bc48a6ca4a15d41313"
   },
   "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits.",
-  "active_stage": "Native phased candidate GREEN with restored-original mutation",
+  "active_stage": "Enrollment-only diagnostic; no physical verifier edits",
   "native_baseline": {
     "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
     "run": 45926329423,
@@ -76,5 +79,18 @@
     "commit": "753a46ae9ba0807d87c09253ed5212453f3abd59",
     "path": "ci-tools/supersql-aggregate-scope-r24/observe_test.go.txt",
     "sha256": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798"
+  },
+  "enrollment_sha256": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
+  "rejected_candidate": {
+    "producer": "5a13ba2b42f7312257ae3a2ed6d1a2e7b39996ec",
+    "run": 45929511807,
+    "job": 140278620976,
+    "artifact": 15167891279,
+    "zip_sha256": "8e28502b3b3733bc217227cf1db9fbaaa27fa44d6aa69faa78d23eec37debdfd",
+    "candidate_tree": "a5e902ed88472388bc9e674c980826b2c180652a",
+    "ir_exit": 0,
+    "native_exit": 1,
+    "mismatches": 3,
+    "source_restored": true
   }
 }

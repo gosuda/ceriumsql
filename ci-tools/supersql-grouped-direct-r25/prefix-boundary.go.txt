@@ -1,0 +1,40 @@
+package ir
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
+)
+
+func TestGroupedDirectAncestorOperandBoundary(t *testing.T) {
+	t.Run("ancestor-operand-rejected-at-construction", func(t *testing.T) {
+		f := newFixture(t)
+		earlier := f.constant(7)
+		source := promotionChild(t, f, nil)
+		_, err := f.b.AddScalar(t.Context(), ScalarSpec{
+			Scalar: Scalar{Kind: Once, Scope: source.scope, Layout: f.integer},
+			Operands: []ScalarID{earlier},
+		})
+		if !errors.Is(err, ErrInvalid) {
+			t.Fatalf("cross-scope AddScalar error = %v, want invalid graph", err)
+		}
+		t.Logf("GROUPED_DIRECT_PREFIX_BOUNDARY rejected before promotion: %v", err)
+	})
+	t.Run("same-scope-prefix-survives-full-build", func(t *testing.T) {
+		f := newFixture(t)
+		earlier := f.constant(7)
+		value := f.scalar(ScalarSpec{
+			Scalar: Scalar{Kind: Once, Scope: f.scope, Layout: f.integer},
+			Operands: []ScalarID{earlier},
+		})
+		output := f.slot(f.integer, false, 0, 0)
+		root := f.rel(RelSpec{
+			Rel: Rel{Kind: Values, Scope: f.scope, Rows: 1},
+			Outputs: []model.SlotID{output},
+			Expressions: []ScalarID{value},
+		})
+		f.freeze(root)
+		t.Log("GROUPED_DIRECT_PREFIX_BOUNDARY same-scope full Build passed")
+	})
+}
