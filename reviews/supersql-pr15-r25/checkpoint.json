@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "privacy": "PRIVATE: gosuda/supersql-alpha only",
-  "captured_at": "2026-11-27T02:58:28.581Z",
+  "captured_at": "2026-11-27T03:24:02.112Z",
   "maintained": {
     "branch": "fix/postgres184-regression-reds",
     "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
@@ -19,14 +19,17 @@
   },
   "candidate": {
     "branch": "ci/supersql-pr15-review-candidate-20261127-r25",
-    "head": "b4f4bafeb66c834f8593d000af47018b98a9380d",
-    "tree": "18038b9c2e68f1b47c7ec1601d19d679c1c3fe91",
+    "head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+    "tree": "7f7c31c1ed36fba7086472e3809dc8971f8c2d14",
+    "parents": [
+      "b4f4bafeb66c834f8593d000af47018b98a9380d",
+      "b877f3373ab3b4e10db58f3c90923e0b9b2bcf62"
+    ],
+    "main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "maintained": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
     "published_to_pr": false,
-    "source_scope": "ANALYZE/REINDEX/LOCK MAINTAIN authorization through existing ACL machinery; standalone physical-line psql g echo identity; exact current-main preamble integration.",
-    "unchanged_refresh_paths": [
-      "internal/query/bind/object_declaration.go",
-      "internal/query/session/object_ddl.go"
-    ]
+    "tracked_blobs": 3439,
+    "source_scope": "Current-main integration plus exact native-verified maintenance/echo ten paths and grouped-direct fifteen paths. All231 baseline bytes unchanged; REFRESH production files unchanged."
   },
   "focused_v2": {
     "producer": "9812bd95d69548f8c0669bbcd88e2020c7d48363",
@@ -172,13 +175,13 @@
     "echo": "PRRT_kwDOUjIs1c68ndP-: candidate focused proof passed; full source/corpus and publication pending"
   },
   "pending": [
-    "Integrate only independently verified grouped-direct source bytes",
-    "Run exact combined AGENTS and ordinary CI commands on current main integration",
-    "Run exact selected29 corpus shell before any baseline change",
-    "Authenticate any causally required baseline delta and rerun generation checks",
-    "Fresh maintained/main reconciliation before additive publication",
-    "Reply/resolve only findings actually fixed",
-    "Monitor ordinary CI and retire owned temporary workflow additively"
+    "Read terminal combined job and authenticate artifact/log identities",
+    "Triage exact actual-selected29 and paired corpus results; changed_outcomes includes bucket, SQLSTATE and expected_error even when bucket stays equal",
+    "Do not refresh any baseline unless source-dependent measured change is natively justified; preserve shared context",
+    "If required, perform only narrowly justified data/generation follow-up and exact non-data source equality",
+    "Fresh raw maintained/main refs before additive publication",
+    "Finalize body and evidence replies from actual results, resolve only repaired grouped-direct/send threads; retain MAINTAIN/REFRESH limitation",
+    "Monitor ordinary CI and retire both owned temporary r25 workflows additively after disposition"
   ],
   "restrictions": [
     "Keep all source, metadata and evidence private",
@@ -187,5 +190,86 @@
     "No wholesale baseline refresh",
     "No other owner source mutations"
   ],
-  "historical_checkpoint": "84489a3916f84c4ca6e7ca5e6a04b9bafc42fe03:ci-tools/supersql-pr15-final-r24/checkpoint.json"
+  "historical_checkpoint": "84489a3916f84c4ca6e7ca5e6a04b9bafc42fe03:ci-tools/supersql-pr15-final-r24/checkpoint.json",
+  "maintenance_candidate": {
+    "branch": "ci/supersql-pr15-review-candidate-20261127-r25",
+    "head": "b4f4bafeb66c834f8593d000af47018b98a9380d",
+    "tree": "18038b9c2e68f1b47c7ec1601d19d679c1c3fe91",
+    "published_to_pr": false,
+    "source_scope": "ANALYZE/REINDEX/LOCK MAINTAIN authorization through existing ACL machinery; standalone physical-line psql g echo identity; exact current-main preamble integration.",
+    "unchanged_refresh_paths": [
+      "internal/query/bind/object_declaration.go",
+      "internal/query/session/object_ddl.go"
+    ]
+  },
+  "full_combined_proof": {
+    "producer": "a5a789b19cfcad247be2856cb1a056fb400cf19c",
+    "producer_tree": "746acedb3ef72ce2b731ab07eb04d63b1445a9ce",
+    "branch": "ci/supersql-pr15-maintain-echo-20261127-r25",
+    "run_id": 45933328603,
+    "job_id": 140290728968,
+    "status": "in_progress",
+    "conclusion": null,
+    "prepare": "success, including exact native merge-tree reconstruction",
+    "current_step": "Actual selected29 and paired affected corpus observation",
+    "proof_hashes": {
+      ".github/workflows/supersql-pr15-combined-gates-r25.yml": "cc45ed075d1aea27b6e4263d460d7b47156a9541bc36b4b0c330f98097041431",
+      "ci-tools/supersql-pr15-combined-gates-r25/prepare.py": "298846a3be5513a1cb6fa14524a67ef555a43c7e855020808b7569ee436514f6",
+      "ci-tools/supersql-pr15-combined-gates-r25/required.py": "65142cf83b07446af99c01803e6aa0db61385771670b8f9379acc71b10b7a2e4",
+      "ci-tools/supersql-pr15-combined-gates-r25/corpus.py": "f57458e3d6e4db6b59fd6df5d61d0c87ab1a3c5666d67b23157f4cd9833e8504"
+    },
+    "manifest_path": "ci-tools/supersql-pr15-combined-gates-r25/manifest.json",
+    "overall_pr_ready": false
+  },
+  "aggregate_source": {
+    "head": "b877f3373ab3b4e10db58f3c90923e0b9b2bcf62",
+    "tree": "530cbf2f21db7220d4f524fade5b0fd1109d420b",
+    "exact_copied_paths": {
+      "internal/query/bind/aggregate_order.go": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be",
+      "internal/query/bind/aggregate_scope.go": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690",
+      "internal/query/bind/function.go": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde",
+      "internal/query/bind/aggregate_invocation.go": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4",
+      "internal/query/ir/scope_promotion.go": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c",
+      "internal/query/ir/scope_promotion_phase.go": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072",
+      "internal/query/ir/scope_promotion_test.go": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea",
+      "internal/query/ir/grouped_direct_promotion_test.go": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898",
+      "testdata/postgres184/review/aggregate-scope.json": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7",
+      "aggregate_scope_test.go": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f",
+      "internal/query/opt/dependencies.go": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
+      "internal/query/physical/scalar_subplan.go": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8",
+      "internal/query/physical/aggregate_direct_capture_test.go": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998",
+      "docs/reference/sql-compatibility.md": "a3f8a34709b5b1262cbd048dd81ca164a63da249e41458a01b5d9b32bfb910bc",
+      "docs/reference/sqlstates.md": "357271f499daead45df3b1a0a92d2330f252703e4eabd74ca2c3b8a31244bd72"
+    },
+    "completion": {
+      "producer": "c279387d5aca2e0abed33ac0e45bc0b50d315e8d",
+      "run": 45932481650,
+      "job": 140288035121,
+      "artifact": 15169101234,
+      "zip_sha256": "d0f0ce51722a34c332e9037e3e4a1e0efb943bee2eac269307bac2ea080949d9",
+      "historical_execution_run": 45931389419,
+      "historical_execution_conclusion": "failure due to generated-document final identity/restoration; authentic22 command exits and thirteen compiled files carried forward only by completion proof"
+    },
+    "terminal_url": "https://github.com/gosuda/supersql-alpha/blob/275da2c3c2bbb6ab28490cd33b4c1808cef12b01/ci-tools/supersql-grouped-direct-r25/terminal.json",
+    "terminal_sha256": "5b1206fa1a724307903d217dc6a4b60d99f62fbd0c6e82b61b3c64f862a0d557",
+    "proof_retired_by_owner": true
+  },
+  "latest_refs": {
+    "main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "maintained": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "probe_at_read": "a5a789b19cfcad247be2856cb1a056fb400cf19c"
+  },
+  "publication_drafts": {
+    "body": "reviews/supersql-pr15-r25/publication/pr-body-draft.md",
+    "replies": "reviews/supersql-pr15-r25/publication/review-replies-draft.json",
+    "original_body": "reviews/supersql-pr15-r25/publication/pr-body-before-current-followup.md",
+    "posted": false,
+    "unresolved_thread_count": 3,
+    "thread_ids": [
+      "PRRT_kwDOUjIs1c68ndMf",
+      "PRRT_kwDOUjIs1c68ndOA",
+      "PRRT_kwDOUjIs1c68ndP-"
+    ],
+    "maintain_must_remain_unresolved": true
+  }
 }
