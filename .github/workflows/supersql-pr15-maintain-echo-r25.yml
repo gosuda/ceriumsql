@@ -1,4 +1,4 @@
-name: Private PR15 maintenance and echo focused proof
+name: Private PR15 owner statistics display baseline
 on:
   push:
     branches: [ci/supersql-pr15-maintain-echo-20261127-r25]
@@ -14,7 +14,19 @@ concurrency:
 jobs:
   baseline:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 30
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_PASSWORD: pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: f5ae240f8e464111384ada56626cea066af86728
+          ref: 8ae3f651829f4d591f02bdf071d384eacf31dec9
           fetch-depth: 0
           path: source
           persist-credentials: false
@@ -39,22 +51,23 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Verify native contracts and causal maintenance and echo controls
+      - name: Freeze unchanged-owner statistics row display
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-maintain-echo-r25/focused.py
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+          PGPASSWORD: pw
+        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-maintain-echo-r25/stats-owner.py
       - name: Confirm source and every baseline restored
         if: always()
         shell: bash
         run: |
-          test "$(git -C source rev-parse HEAD)" = f5ae240f8e464111384ada56626cea066af86728
-          test "$(git -C source rev-parse HEAD^{tree})" = 8c95017aec930971290fcca4bc9e70c8359ce5c5
+          test "$(git -C source rev-parse HEAD)" = 8ae3f651829f4d591f02bdf071d384eacf31dec9
+          test "$(git -C source rev-parse HEAD^{tree})" = 0bb32341c1116c9b219571f1c088b5450de0384a
           git -C source diff --exit-code
           test -z "$(git -C source status --porcelain)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-pr15-maintenance-echo-focused-${{ github.sha }}
-          path: ${{ runner.temp }}/supersql-pr15-maintenance-echo-focused-r25
+          name: private-pr15-stats-owner-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-pr15-stats-owner-r25
           if-no-files-found: error
           retention-days: 14

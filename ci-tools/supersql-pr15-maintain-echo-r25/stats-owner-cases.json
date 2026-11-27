@@ -1,0 +1,51 @@
+{
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "name": "owner-stats-display",
+      "steps": [
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maint_stats_probe(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maint_stats_probe VALUES(1),(2)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-analyze",
+          "sql": "ANALYZE maint_stats_probe",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "stats-rows",
+          "sql": "SELECT attname, inherited::text FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maint_stats_probe' ORDER BY attname, inherited",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "n",
+              "false"
+            ]
+          ]
+        },
+        {
+          "id": "visible-column-stats",
+          "sql": "SELECT count(*) FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maint_stats_probe' AND attname = 'n' AND NOT inherited",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
