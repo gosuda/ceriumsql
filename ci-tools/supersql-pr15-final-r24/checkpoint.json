@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "privacy": "PRIVATE gosuda/supersql-alpha evidence only",
-  "status": "verified exact tree published additively; ordinary PR CI pending",
+  "status": "Published exact tree and ordinary CI succeeded; later main drift and three new source findings remain pending",
   "prepared_at": "2026-11-27",
   "source": {
     "maintained_head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
@@ -1059,8 +1059,9 @@
     "mergeable": true,
     "mergeable_state": "unstable",
     "ordinary_run": 45924614903,
-    "ordinary_status": "in_progress",
-    "force": false
+    "ordinary_status": "completed",
+    "force": false,
+    "ordinary_conclusion": "success"
   },
   "retirements": [
     {
@@ -1111,10 +1112,10 @@
       "removed": [
         ".github/workflows/supersql-pr15-combined-gates-r24.yml"
       ],
-      "head": "this evidence commit"
+      "head": "533ddac205690a5ccfde149fae733260bdc32cd1"
     }
   ],
-  "thread_resolution_status": "Evidence replies and resolutions follow publication; current7listed as unresolved_before, no false closed claim.",
+  "thread_resolution_status": "All seven earlier findings have published evidence replies and are resolved. A later description-only finding is also resolved. Three new source findings remain pending.",
   "durable_files": {
     "ci-tools/supersql-pr15-final-r24/final-results.json": {
       "sha256": "72e2f883e5cbfb48d844d32a7a0524550fb99563a1d4363c661e72f6b49f1923",
@@ -1144,5 +1145,93 @@
       "sha256": "129bd3a9a041459a60fc248e2fb3ba2de52e91318c326490e8de0c6307d335ca",
       "characters": 12674
     }
+  },
+  "resolved_review_threads": [
+    {
+      "id": "PRRT_kwDOUjIs1c68jxC_",
+      "comment_id": 4713327667,
+      "reply_id": 4714909975
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68jxD2",
+      "comment_id": 4713327771,
+      "reply_id": 4714910204
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68jxFR",
+      "comment_id": 4713327911,
+      "reply_id": 4714910517
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68k2Qu",
+      "comment_id": 4713797865,
+      "reply_id": 4714910712
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68k2Rf",
+      "comment_id": 4713797957,
+      "reply_id": 4714910992
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68k2S3",
+      "comment_id": 4713798099,
+      "reply_id": 4714911187
+    },
+    {
+      "id": "PRRT_kwDOUjIs1c68lP1P",
+      "comment_id": 4713970879,
+      "reply_id": 4714911458
+    }
+  ],
+  "later_drift": {
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "maintained_head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "mergeable": false,
+    "mergeable_state": "dirty",
+    "changed_base_paths": [
+      ".github/workflows/ci.yml",
+      "regression_test.go"
+    ],
+    "isolated_integration": {
+      "head": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+      "tree": "0bb32341c1116c9b219571f1c088b5450de0384a",
+      "parents": [
+        "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+        "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+      ],
+      "branch": "ci/supersql-pr15-review-candidate-20261127-r25",
+      "native_reconstruction": "pending"
+    },
+    "unresolved": [
+      {
+        "id": "PRRT_kwDOUjIs1c68ndMf",
+        "comment_id": 4714902800,
+        "scope": "grouped direct aggregate argument promotion",
+        "owner": "/root/bitcoin_round7/bamti_relation_followup"
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68ndOA",
+        "comment_id": 4714902943,
+        "scope": "MAINTAIN privilege on supported maintenance commands"
+      },
+      {
+        "id": "PRRT_kwDOUjIs1c68ndP-",
+        "comment_id": 4714903114,
+        "scope": "standalone query-send echo boundary"
+      }
+    ],
+    "description_resolved": {
+      "id": "PRRT_kwDOUjIs1c68ndPF",
+      "comment_id": 4714903035,
+      "reply_id": 4714923413
+    },
+    "new_baseline": {
+      "producer": "bb89c01035242e315d50d75e1ac92eb68e902f5e",
+      "run": 45926829065,
+      "source": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+      "status": "in_progress",
+      "production_mutations": false
+    },
+    "proof_boundary": "Earlier final and ordinary successes remain true for43ddc/b9b against then-main0a739. They do not certify the new integration or subsequent repairs."
   }
 }
