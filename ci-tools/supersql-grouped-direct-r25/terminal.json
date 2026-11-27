@@ -1,0 +1,586 @@
+{
+  "schema": 1,
+  "scope": "Private Supersql PR15 grouped ordered-set direct arguments",
+  "review_thread": "PRRT_kwDOUjIs1c68ndMf",
+  "review_comment": 4714902800,
+  "source": {
+    "commit": "b877f3373ab3b4e10db58f3c90923e0b9b2bcf62",
+    "tree": "530cbf2f21db7220d4f524fade5b0fd1109d420b",
+    "branch": "ci/supersql-grouped-direct-source-20261127-r25",
+    "parent": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "tracked_blobs": 3435,
+    "source_index_sha256": "eb93ae76984455c517433381f99ed2f80b2d932b6b294ef0e4cb95dbe83f2372",
+    "files": [
+      {
+        "path": "internal/query/bind/aggregate_order.go",
+        "sha256": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be"
+      },
+      {
+        "path": "internal/query/bind/aggregate_scope.go",
+        "sha256": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690"
+      },
+      {
+        "path": "internal/query/bind/function.go",
+        "sha256": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde"
+      },
+      {
+        "path": "internal/query/bind/aggregate_invocation.go",
+        "sha256": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion.go",
+        "sha256": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion_phase.go",
+        "sha256": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion_test.go",
+        "sha256": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea"
+      },
+      {
+        "path": "internal/query/ir/grouped_direct_promotion_test.go",
+        "sha256": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898"
+      },
+      {
+        "path": "testdata/postgres184/review/aggregate-scope.json",
+        "sha256": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7"
+      },
+      {
+        "path": "aggregate_scope_test.go",
+        "sha256": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f"
+      },
+      {
+        "path": "internal/query/opt/dependencies.go",
+        "sha256": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943"
+      },
+      {
+        "path": "internal/query/physical/scalar_subplan.go",
+        "sha256": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8"
+      },
+      {
+        "path": "internal/query/physical/aggregate_direct_capture_test.go",
+        "sha256": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998"
+      },
+      {
+        "path": "docs/reference/sql-compatibility.md",
+        "sha256": "a3f8a34709b5b1262cbd048dd81ca164a63da249e41458a01b5d9b32bfb910bc"
+      },
+      {
+        "path": "docs/reference/sqlstates.md",
+        "sha256": "357271f499daead45df3b1a0a92d2330f252703e4eabd74ca2c3b8a31244bd72"
+      }
+    ],
+    "git_changes": [
+      {
+        "path": "aggregate_scope_test.go",
+        "before": "de060bcf44d9dcc101c2ce98dd8c90d0059c16cb",
+        "after": "d439fd321ce660a5019e28d856a6055af6c95edf"
+      },
+      {
+        "path": "docs/reference/sql-compatibility.md",
+        "before": "bd146fc9622749b6d8cc9f0c8b1d94b6410786e5",
+        "after": "74ed9d82f0c76a144c17a8db91e6853fc2978beb"
+      },
+      {
+        "path": "docs/reference/sqlstates.md",
+        "before": "f0ee24268be8ad7896ae5a2b7bdc7f07b3b64b17",
+        "after": "4d4573d2b27188716c4d97b9f1d5b6a9722596e4"
+      },
+      {
+        "path": "internal/query/bind/aggregate_invocation.go",
+        "before": "4c34c11b7caf3adba96183fa6ad36f34781b8768",
+        "after": "ce672179b486d789b9f85e654c209a74af8eade4"
+      },
+      {
+        "path": "internal/query/bind/aggregate_order.go",
+        "before": "1d00fc110c3416abf786da26528e882f014d1e0f",
+        "after": "8e2f009b9869e421a3c793183e873e5a0c4b9854"
+      },
+      {
+        "path": "internal/query/bind/aggregate_scope.go",
+        "before": "6381cf7eb7ef72c312171634ab438156a58ed2a3",
+        "after": "cad84b62fdb75f5cc9badb0139fb5716b1650595"
+      },
+      {
+        "path": "internal/query/bind/function.go",
+        "before": "724954d7f2dddd40b99a3f02fc3f156f7a0924d0",
+        "after": "0be2ef743db9ab0262e1c2207664d9f17c48be43"
+      },
+      {
+        "path": "internal/query/ir/grouped_direct_promotion_test.go",
+        "before": null,
+        "after": "b28a066ed2427ea2e75177c35ed24a395532a275"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion.go",
+        "before": "dd2c581f0e2cb6fb6be5bd0a5cd437fbc4a8ef86",
+        "after": "312e7f855a59fac91429609a6f47a5fc8b6e5660"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion_phase.go",
+        "before": null,
+        "after": "975206b756b076d89d7679fa3a7374b7e6c6c912"
+      },
+      {
+        "path": "internal/query/ir/scope_promotion_test.go",
+        "before": "9d404d878f51be31c3e9acb983b54889fb20fb8e",
+        "after": "fdf5a60579d0de7f871a92369c22d6b03367bcfa"
+      },
+      {
+        "path": "internal/query/opt/dependencies.go",
+        "before": "a4592a689ed36f4726534d76bb6b840f345beb4d",
+        "after": "d8ed97687c0d0fd5d7467cbaf5da2f125add653a"
+      },
+      {
+        "path": "internal/query/physical/aggregate_direct_capture_test.go",
+        "before": null,
+        "after": "d890e3377a03d2e051f562c3096ec2c62ce3d4e8"
+      },
+      {
+        "path": "internal/query/physical/scalar_subplan.go",
+        "before": "a7d3878b84a155f456bdcd0f2187697aeacf320e",
+        "after": "a29c1535b23a26732e9d8fa002ff34a8f5829f09"
+      },
+      {
+        "path": "testdata/postgres184/review/aggregate-scope.json",
+        "before": "c56e86270ee42a1319d0e37e40b75f9682851cfa",
+        "after": "cd6582e46836b61034b4f23110f253bc05a96ce4"
+      }
+    ]
+  },
+  "handoff": {
+    "owner": "charamel_console_review",
+    "status": "Workflow-free exact source transferred for one combined full repository gate. No maintained PR ref or review thread changed by this worker.",
+    "combined_base": "b4f4bafeb66c834f8593d000af47018b98a9380d"
+  },
+  "history": [
+    {
+      "stage": "native unchanged baseline",
+      "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
+      "run": 45926329423,
+      "job": 140268364169,
+      "workflow_conclusion": "success",
+      "compile_exit": 0,
+      "test_exit": 1,
+      "native_failures": 0,
+      "mismatches": 10,
+      "cases": 14,
+      "original_restored": true,
+      "artifact": 15166503031,
+      "zip_sha256": "947f06ebe0b542ceaf29b48bc0057250a06e1cdf3b14b4259cb51d1e454fe18c"
+    },
+    {
+      "stage": "unchanged-production IR regression",
+      "producer": "bf1d6cc45c799df346c98ccaeba2224150347d97",
+      "run": 45927421057,
+      "job": 140271930115,
+      "workflow_conclusion": "success",
+      "compile_exit": 0,
+      "test_exit": 1,
+      "intended_assertions_failed": 2,
+      "original_restored": true,
+      "artifact": 15167665096,
+      "zip_sha256": "3552baa469cc60196c89f42f0e593e899a28dfae18c93587089b1f0d7dbc89af"
+    },
+    {
+      "stage": "binder and IR candidate rejected",
+      "producer": "5a13ba2b42f7312257ae3a2ed6d1a2e7b39996ec",
+      "run": 45929511807,
+      "job": 140278620976,
+      "workflow_conclusion": "failure",
+      "ir_exit": 0,
+      "native_exit": 1,
+      "mismatches": 3,
+      "failure": "Direct subquery scalar dependencies absent from optimizer inventory",
+      "original_restored": true,
+      "artifact": 15167891279,
+      "zip_sha256": "8e28502b3b3733bc217227cf1db9fbaaa27fa44d6aa69faa78d23eec37debdfd"
+    },
+    {
+      "stage": "optimizer enrollment diagnostic",
+      "producer": "11286b2f86551597bfdc94b6e2aa6b4a5becbf5c",
+      "run": 45930412870,
+      "job": 140281476457,
+      "workflow_conclusion": "success",
+      "native_exit": 1,
+      "mismatches": 3,
+      "failure": "Direct subquery grouped captures need phase-qualified physical validation",
+      "builder_controls_exit": 0,
+      "original_restored": true,
+      "artifact": 15168661379,
+      "zip_sha256": "73bd9a4d9bd79d7d5e3dcc7e6e9bfcf17df5ddf92adae1a9f0138d340dfdb663"
+    },
+    {
+      "stage": "complete compiled candidate",
+      "producer": "9277168d5c44f25226f752f5c3e6f14db23dee90",
+      "run": 45931389419,
+      "job": 140284595534,
+      "workflow_conclusion": "failure",
+      "compiled_tree": "3cbf8c91f37902a4b55bea9802d2fb1356b26192",
+      "compiled_index_sha256": "319b9f3ada1e132c20f8ebee44a5bcd961e505298e547b8d10dfe598411e0067",
+      "artifact": 15169090034,
+      "zip_sha256": "0d8bca687e68694a52bfeebb30eaa513d41063ae09364da348194937788f9135",
+      "failure": "Final candidate identity and restoration failed on two newly generated documentation files; all22 execution commands had reached their expected exits.",
+      "commands": [
+        {
+          "name": "cache-program",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        },
+        {
+          "name": "go-version",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b"
+        },
+        {
+          "name": "format-candidate",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "format-observers",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "compile-frozen-ir",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "72f87af8ecf464fac232c8744fda641734ce7c6fcc0910fe1a3b639a0c2c3406"
+        },
+        {
+          "name": "candidate-frozen-ir",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "997a03c24212844f5647dff32ac34f53e25b2972873914f5546dffebe4365368"
+        },
+        {
+          "name": "physical-phase-capture-controls",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "638a938f1cfe33e941ce72700f7a2739c436eca64c9d7a5671cf18cedfa075c4"
+        },
+        {
+          "name": "compile-frozen-native",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "79c4e498b84b53635db38376297f579e1b3fb2aa46fa7bcca8850a8d82876d3b"
+        },
+        {
+          "name": "candidate-native-direct",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "6efd828a723cff59bee9979eb90b1515f4c584b7476799ff4f785e635a57e414"
+        },
+        {
+          "name": "compile-original-mutation",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "9d93bd50de38cf983c37f168618d289325936a3b044b53162b6e769880b608b6"
+        },
+        {
+          "name": "original-native-mutation",
+          "raw_exit": 1,
+          "expected_exit": 1,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "7ebfcda805422bca68e9288cef0f37741255ee027489f1784c91b6944ae679bb"
+        },
+        {
+          "name": "restored-native-direct",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "30adfb53a05d72de8c16032850ee0be7f86a1d8566b859746c1c31a2a2cfc109"
+        },
+        {
+          "name": "native-all-aggregate-scope",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "22fd4243e724ae76140bd7bdc3c8f6badbeed8baabd651e34d75d1dc3dd556dd"
+        },
+        {
+          "name": "permanent-scan-and-scope-race",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "c7d7d1466489d38622853b5a6a9326cbb1cd50dee147aabe60d2c7cd9347e544"
+        },
+        {
+          "name": "query-packages-full-race",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "3e10ed8a7fff9d8d46d582d5da523d3115058bf5f08eeaf6bd8c96742923970a"
+        },
+        {
+          "name": "build",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06"
+        },
+        {
+          "name": "focused-vet",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "generate-bind-builtin",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "generate-docs",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a"
+        },
+        {
+          "name": "check-generated-docs",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "format-check",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "whitespace-check",
+          "raw_exit": 0,
+          "expected_exit": 0,
+          "accepted": true,
+          "timed_out": false,
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "stage": "authenticated generated-document completion",
+      "producer": "c279387d5aca2e0abed33ac0e45bc0b50d315e8d",
+      "run": 45932481650,
+      "job": 140288035121,
+      "workflow_conclusion": "success",
+      "artifact": 15169101234,
+      "zip_sha256": "d0f0ce51722a34c332e9037e3e4a1e0efb943bee2eac269307bac2ea080949d9",
+      "size_in_bytes": 2716997,
+      "identities": [
+        {
+          "label": "initial",
+          "source_index_sha256": "4fc1f32afb0c2eec80f69ead8d4dd5b6f2cb4b536c6180c7e1ad6bb0e033215b",
+          "tracked_blobs": 3432,
+          "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
+        },
+        {
+          "label": "authenticated-compiled-source",
+          "source_index_sha256": "319b9f3ada1e132c20f8ebee44a5bcd961e505298e547b8d10dfe598411e0067",
+          "tracked_blobs": 3435,
+          "tree": "3cbf8c91f37902a4b55bea9802d2fb1356b26192"
+        },
+        {
+          "label": "final-generated-source",
+          "source_index_sha256": "eb93ae76984455c517433381f99ed2f80b2d932b6b294ef0e4cb95dbe83f2372",
+          "tracked_blobs": 3435,
+          "tree": "530cbf2f21db7220d4f524fade5b0fd1109d420b"
+        },
+        {
+          "label": "final-verified-source",
+          "source_index_sha256": "eb93ae76984455c517433381f99ed2f80b2d932b6b294ef0e4cb95dbe83f2372",
+          "tracked_blobs": 3435,
+          "tree": "530cbf2f21db7220d4f524fade5b0fd1109d420b"
+        },
+        {
+          "label": "final-restored-original",
+          "source_index_sha256": "4fc1f32afb0c2eec80f69ead8d4dd5b6f2cb4b536c6180c7e1ad6bb0e033215b",
+          "tracked_blobs": 3432,
+          "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
+        }
+      ],
+      "commands": [
+        {
+          "command": [
+            "go",
+            "env",
+            "GOCACHEPROG"
+          ],
+          "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "name": "cache-program",
+          "raw_exit": 0,
+          "seconds": 0.002100136999999336,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "version"
+          ],
+          "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+          "name": "go-version",
+          "raw_exit": 0,
+          "seconds": 0.0020036650000001544,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "generate",
+            "./internal/query/bind",
+            "./internal/query/builtin"
+          ],
+          "log_sha256": "0ca09f72f07af52ee66ef5a07ea849407009c56132b71f3764aaa9371b8ca75c",
+          "name": "generate-bind-builtin",
+          "raw_exit": 0,
+          "seconds": 13.491588965999998,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "run",
+            "./internal/tools/docgen"
+          ],
+          "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a",
+          "name": "generate-docs",
+          "raw_exit": 0,
+          "seconds": 6.312222132000002,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "run",
+            "./internal/tools/docgen",
+            "-check"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "check-generated-docs",
+          "raw_exit": 0,
+          "seconds": 1.0360673240000011,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "gofmt",
+            "-l",
+            "internal/query/bind/aggregate_order.go",
+            "internal/query/bind/aggregate_scope.go",
+            "internal/query/bind/function.go",
+            "internal/query/bind/aggregate_invocation.go",
+            "internal/query/ir/scope_promotion.go",
+            "internal/query/ir/scope_promotion_phase.go",
+            "internal/query/ir/scope_promotion_test.go",
+            "internal/query/ir/grouped_direct_promotion_test.go",
+            "aggregate_scope_test.go",
+            "internal/query/opt/dependencies.go",
+            "internal/query/physical/scalar_subplan.go",
+            "internal/query/physical/aggregate_direct_capture_test.go"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "format-check",
+          "raw_exit": 0,
+          "seconds": 0.005092215000004785,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "git",
+            "diff",
+            "--check",
+            "HEAD",
+            "530cbf2f21db7220d4f524fade5b0fd1109d420b"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "whitespace-check",
+          "raw_exit": 0,
+          "seconds": 0.0035512810000000172,
+          "timed_out": false
+        }
+      ]
+    }
+  ],
+  "contracts": {
+    "native_cases": 14,
+    "strict_native_cases": 13,
+    "rejection_only_case": "ungrouped-direct remains a frozen rejection-only control; embedded SQLSTATE XX000 is not claimed equal to native42803",
+    "permanent_native_scope_cases": 45,
+    "prior_scope_cases_preserved": 32,
+    "prior_scan_cases_preserved": 10,
+    "grouping_and_capture_ir_assertions": "byte-identical frozen assertions via separate current-API adapter",
+    "physical_controls": "real NewPlan acceptance, same subquery revalidated per phase, grouped/input/result ownership, exact slot nullability metadata and budget exhaustion",
+    "generated_edits": [
+      {
+        "path": "docs/reference/sql-compatibility.md",
+        "before": "internal/query/bind/aggregate_scope.go:157",
+        "after": "internal/query/bind/aggregate_scope.go:166"
+      },
+      {
+        "path": "docs/reference/sqlstates.md",
+        "before": "internal/query/bind/aggregate_order.go:189",
+        "after": "internal/query/bind/aggregate_order.go:198"
+      },
+      {
+        "path": "docs/reference/sqlstates.md",
+        "before": "internal/query/bind/aggregate_order.go:89",
+        "after": "internal/query/bind/aggregate_order.go:98"
+      },
+      {
+        "path": "docs/reference/sqlstates.md",
+        "before": "internal/query/bind/aggregate_order.go:12",
+        "after": "internal/query/bind/aggregate_order.go:14"
+      }
+    ],
+    "limits_and_verifiers": "unchanged configured bounds and whole-graph verification; no baseline relaxation"
+  },
+  "retirement": {
+    "workflow": ".github/workflows/supersql-grouped-direct-r25.yml",
+    "state": "removed additively with this checkpoint after terminal completion; immutable producer and all historical failures retained"
+  }
+}
