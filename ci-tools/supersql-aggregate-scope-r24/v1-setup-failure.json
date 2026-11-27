@@ -1,0 +1,190 @@
+{
+  "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+  "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+  "branch": "ci/supersql-aggregate-scope-20261127-r24",
+  "status": "completed",
+  "created_at": "2026-11-27T00:08:10.177Z",
+  "source": {
+    "head": "b650c298047033a8255960045e64c7245946db6b",
+    "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+  },
+  "run": 45914951819,
+  "conclusion": "failure",
+  "job": 140231822765,
+  "artifact": 15162270219,
+  "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+  "stage": "baseline; no candidate applied",
+  "source_restored": true,
+  "log_sha256": "5de8419b62e33355d5a26d1fe6f36b330de7d58ddc15471605d1b61561cfba23",
+  "setup_records": [
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE tenk1(unique1 integer, unique2 integer)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO tenk1 VALUES (0, 7), (1, 9999), (2, 42)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE review_keys(y integer NOT NULL)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO review_keys SELECT unique1 FROM tenk1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "schema does not exist",
+        "rows": null,
+        "state": "3F000"
+      },
+      "id": "setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE AGGREGATE review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
+    }
+  ],
+  "command_results": [
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "cache-program",
+      "raw_exit": 0,
+      "seconds": 0.002678747000000925
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "version"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+      "name": "go-version",
+      "raw_exit": 0,
+      "seconds": 0.002077694000000463
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scope_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-frozen-tests",
+      "raw_exit": 0,
+      "seconds": 0.0016814350000018408
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "d198723280c46b97e989dd20c2903a747fda97fe1e3dd0b803dd63dbc2d25055",
+        "createdb",
+        "-U",
+        "postgres",
+        "pr15_scope_baseline"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "baseline-database",
+      "raw_exit": 0,
+      "seconds": 0.06164884399999693
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPR15NativeAggregateScope$",
+        "-timeout",
+        "4m",
+        "."
+      ],
+      "expected_exit": 1,
+      "log_sha256": "d9483245b70af5d7d1b46621e8c8159d23366ef3c9a1d5290d00406e5f9b5098",
+      "name": "baseline",
+      "raw_exit": 1,
+      "seconds": 29.445531253
+    }
+  ],
+  "correction": "Qualify only the aggregate declaration with public, following existing repository aggregate fixtures. All32 SQL cases and expectations unchanged.",
+  "cases_sha256": "3fafd60517b7b07bae07e8e5e8ac111f3186b0b177468f2e04605173371e31f9"
+}

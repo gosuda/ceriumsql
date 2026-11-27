@@ -5,7 +5,7 @@
     "INSERT INTO tenk1 VALUES (0, 7), (1, 9999), (2, 42)",
     "CREATE TABLE review_keys(y integer NOT NULL)",
     "INSERT INTO review_keys SELECT unique1 FROM tenk1",
-    "CREATE AGGREGATE review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
+    "CREATE AGGREGATE public.review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
   ],
   "cases": [
     {

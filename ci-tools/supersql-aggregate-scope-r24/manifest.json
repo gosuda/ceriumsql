@@ -21,12 +21,33 @@
     "internal/query/bind/aggregate_invocation.go": "41d9a16473013674ac8b994ff791f84d134602b4642a092b6b58ffdf3c3eb530",
     "internal/query/bind/sqljson.go": "11b6d08b2ffe3c560bb07adf0dc1ca475f28a6719170bd65440d67803a27e5ed",
     "aggregate_scope_test.go": "cba4322f368b143c5aad7d56f7e0b37aeecb5013fdbf79f8e43592b7af3151fb",
-    "testdata/postgres184/review/aggregate-scope.json": "4f8becd4f9339bccfef1ec0dce04e2f2506a25b5c2128317141dad467d0ec96f"
+    "testdata/postgres184/review/aggregate-scope.json": "0d5db6f225f20d4a7bdf1ac757ec9cf93f959b89698a5b28de56cef582de806d"
   },
   "postgres_version": 180004,
   "native_cases": 32,
   "resource_limits_changed": false,
   "preserves": "Full IR validation, source/CTE resolution, earlier captures, arena charges, native errors, old scan fix.",
   "previous_rejected_design": "Capture truncation with abandoned original nodes was rejected before implementation because the verifier validates every arena node.",
-  "gates": "Exact old-source native RED, candidate native GREEN, permanent aggregate race, existing binder and IR short race, original-source causal mutant RED, restored permanent race. Full application and prescribed generation/docgen gates remain pending combined integration."
+  "gates": "Exact old-source native RED, candidate native GREEN, permanent aggregate race, existing binder and IR short race, original-source causal mutant RED, restored permanent race. Full application and prescribed generation/docgen gates remain pending combined integration.",
+  "previous_failed_proof": {
+    "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+    "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+    "branch": "ci/supersql-aggregate-scope-20261127-r24",
+    "status": "completed",
+    "created_at": "2026-11-27T00:08:10.177Z",
+    "source": {
+      "head": "b650c298047033a8255960045e64c7245946db6b",
+      "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+    },
+    "run": 45914951819,
+    "conclusion": "failure",
+    "job": 140231822765,
+    "artifact": 15162270219,
+    "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+    "stage": "baseline; no candidate applied",
+    "source_restored": true,
+    "cause": "Unqualified CREATE AGGREGATE setup selected absent first search-path schema and returned embedded3F000; native accepted. No test cases or candidate were run.",
+    "fixture_correction": "Qualify only the aggregate declaration with public, following existing repository aggregate fixtures. All32 SQL cases and expectations unchanged.",
+    "cases_sha256": "3fafd60517b7b07bae07e8e5e8ac111f3186b0b177468f2e04605173371e31f9"
+  }
 }
