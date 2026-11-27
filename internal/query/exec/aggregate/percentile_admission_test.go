@@ -23,19 +23,25 @@ func percentileAdmissionOptions(t *testing.T, q *runtime.Query, input, output []
 }
 
 func TestWideFloatPercentileAdmission(t *testing.T) {
-	for _, repeated := range []bool{false, true} {
-		name := "distinct"
-		if repeated {
-			name = "duplicate"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		repeated bool
+		rows     int
+		spill    bool
+	}{
+		{name: "distinct", rows: 2},
+		{name: "duplicate", repeated: true, rows: 2},
+		{name: "distinct spill", rows: 1025, spill: true},
+		{name: "duplicate spill", repeated: true, rows: 1025, spill: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			q, dir := query(t, false, 64<<20)
 			calls := make([]aggregate.Call, 128)
 			outputs := make([]model.TypeLayout, len(calls))
 			evaluators := make([]*fixedDirect, len(calls))
 			for i := range calls {
 				fraction := float64(i) / 128
-				if repeated {
+				if test.repeated {
 					fraction = .5
 				}
 				evaluators[i] = &fixedDirect{values: []model.Value{model.Float64Val(fraction)}}
@@ -45,7 +51,16 @@ func TestWideFloatPercentileAdmission(t *testing.T) {
 				}
 				outputs[i] = float8
 			}
-			input := newSource(t, []model.TypeLayout{float8}, [][]model.Value{{model.Float64Val(0)}, {model.Float64Val(128)}})
+			values := make([][]model.Value, test.rows)
+			for i := range values {
+				index := i
+				if test.spill {
+					index = len(values) - 1 - i
+				}
+				// Both grids span [0, 128] exactly; spill cases arrive descending.
+				values[i] = []model.Value{model.Float64Val(float64(index) * 128 / float64(len(values)-1))}
+			}
+			input := newSource(t, []model.TypeLayout{float8}, values)
 			cursor, err := aggregate.New(t.Context(), input, percentileAdmissionOptions(t, q, []model.TypeLayout{float8}, outputs, calls))
 			if err != nil {
 				t.Fatalf("128 inline float percentile states: %v", err)
@@ -57,7 +72,7 @@ func TestWideFloatPercentileAdmission(t *testing.T) {
 			}
 			for i, value := range rows[0] {
 				want := float64(i)
-				if repeated {
+				if test.repeated {
 					want = 64
 				}
 				if value.Type != model.TypeFloat64 || value.IsNull || value.FloatVal != want {
@@ -66,6 +81,11 @@ func TestWideFloatPercentileAdmission(t *testing.T) {
 				if evaluators[i].calls != 1 {
 					t.Fatalf("column %d direct evaluations=%d, want 1", i, evaluators[i].calls)
 				}
+			}
+			usage := q.Usage()
+			t.Logf("wide percentile usage: spill=%t work_peak=%d spill_peak=%d peak_files=%d peak_readers=%d", test.spill, usage.Work.Peak, usage.Spill.Peak, usage.PeakFiles, usage.PeakReaders)
+			if (usage.Spill.Peak > 0) != test.spill || (usage.PeakFiles > 0) != test.spill || (usage.PeakReaders > 0) != test.spill {
+				t.Fatalf("spill=%v, usage=%+v", test.spill, usage)
 			}
 			if err := cursor.Close(); err != nil {
 				t.Fatal(err)
