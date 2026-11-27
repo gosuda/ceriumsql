@@ -1,0 +1,2521 @@
+{
+  "producer": "5670fa482853d1f83ca932499944c8913b9e7754",
+  "run": 45914618891,
+  "job": 140230762120,
+  "conclusion": "success",
+  "artifact": 15161677230,
+  "artifact_sha256": "f144bea51d7e2fba87b3684e5533b1f559bb795d706737a708bbb0c4bdd9fa67",
+  "decoded_log_sha256": "04a4265eef4d79278b33dbee0c91c212899517651fc4d0e1fbb1e989012472d9",
+  "scope": "Frozen2statement result-row RED on both sources,13explicitSQLtext comparisons0,same5filebaseline attribution; no production source change.",
+  "complete": {
+    "failures": [],
+    "manifest": {
+      "actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+      "baseline_sha256": {
+        "testdata/postgres184/baseline/advisory_lock.txt": "1d0b045a137e7e94cb6c031d4918a9d0728ec8ef8e9de141bf0202be53ca4429",
+        "testdata/postgres184/baseline/aggregates.txt": "49e73f7815e7c8a314c9eda58ae82c7cbb81e8e91867e48acbf437f3005fbd15",
+        "testdata/postgres184/baseline/alter_generic.txt": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97",
+        "testdata/postgres184/baseline/alter_operator.txt": "29a4b5e047a9e2c68e0292ef04ca81d9a82333466c8facd72100fe636edff135",
+        "testdata/postgres184/baseline/alter_table.txt": "f460da0a75aff714df95de5fb02f4613ecc7a5f53641ea7fa11791752d862973",
+        "testdata/postgres184/baseline/amutils.txt": "4feeaee75e3e32ad682081e6009aa90fcebfc2aeef0eee9077131d5cd1436cd5",
+        "testdata/postgres184/baseline/arrays.txt": "49a9ac4e0bfe2ab7d9cb4e27406d77dd8e1afc37d4b3788e04138e3ec22df5b1",
+        "testdata/postgres184/baseline/async.txt": "a87fc726db69ccfbe375345ff840bf204c6148e4356168fd18f6272558838981",
+        "testdata/postgres184/baseline/bit.txt": "4cd725bd77d68437f44515c8e3f63e39b0e32a2407fa3b4727cf1adaa78e0981",
+        "testdata/postgres184/baseline/bitmapops.txt": "5c34e3ff0926e1c9b2513a93094b71117c796df9dbae25b9593ae52dbcb5156f",
+        "testdata/postgres184/baseline/boolean.txt": "d45cbf7fa6a138d2d62e5b6a4b85d0c73ddfa2f4e0621636adfe20bbcbf7bff7",
+        "testdata/postgres184/baseline/box.txt": "4678272c115a1a72177a6fe45d0da6e042ec85a427f7e3a12e0e4519af88958f",
+        "testdata/postgres184/baseline/brin.txt": "7ac8aaa34b4130d25661e734a0a359bbe059421f4433882cfc4c402fcb4561fd",
+        "testdata/postgres184/baseline/brin_bloom.txt": "27c6a3520aa4bd336d2f76594685f15b1125897965eb8da6f136f94633d9b5cf",
+        "testdata/postgres184/baseline/brin_multi.txt": "64cd22eddd12ddd5a8b8ca8589b3a116a0f1a693654f4e14a8fcf8fed7fcd758",
+        "testdata/postgres184/baseline/btree_index.txt": "5d385dc820f804b0c6cd47d2c1bb93580fb9e8bedfcf08f5af04cee2b704f661",
+        "testdata/postgres184/baseline/case.txt": "307cb70367254c0d01bcf01ad2de08d21a38776c9674e5b0d732df7aecf6d718",
+        "testdata/postgres184/baseline/char.txt": "7bfd19332028d6c49bf14c83993af00240943a3fb69f75f7d3cb4e51f7dd9479",
+        "testdata/postgres184/baseline/circle.txt": "e61c0f212ba463d83a933b3e2cb13de6ad746181bbef7b66ea9d290a0f40870d",
+        "testdata/postgres184/baseline/cluster.txt": "d2834f9292eddbf49efc495392cd4b10869f9e76514a92536e2c1e23707c933b",
+        "testdata/postgres184/baseline/collate.icu.utf8.txt": "27311af808bbaa7728da11f061f2b17f9a7b22c435478f20130b269c8fa36ac2",
+        "testdata/postgres184/baseline/collate.linux.utf8.txt": "741925f6c9c4634393437df452ebb2747aea80fc4f02da5f1ccd369a6ca6eb28",
+        "testdata/postgres184/baseline/collate.txt": "e5ee60d98ee704385c051519e0829096f0bbd559f175c97baf37a5c699a41cbe",
+        "testdata/postgres184/baseline/collate.utf8.txt": "5a987b728cfcec966acbcace6b6dd998aa624048349403037f5079cfce31a06d",
+        "testdata/postgres184/baseline/collate.windows.win1252.txt": "5651b400384cf1331ff9073ae9e3129a698f95d5c8e9c136528736970358f0ad",
+        "testdata/postgres184/baseline/combocid.txt": "39641826638ce71ebb4f47c8bf0e3b7ca61dea0b03a6de53a6ed3494d008e3d0",
+        "testdata/postgres184/baseline/comments.txt": "5169766954d1c0785782b4d98e7c28aa2df7d08a4c25b662b67c846872840ebb",
+        "testdata/postgres184/baseline/compression.txt": "b878f1472f44d7c5649fd2070b339febe29c232eed9eda5653904aa93c2a1ac6",
+        "testdata/postgres184/baseline/compression_pglz.txt": "f8a3acbff1574b197d50d715acd908807d3d842375628326205b3d4e97b68b88",
+        "testdata/postgres184/baseline/constraints.txt": "355062a68969c14b7172bb04a237834adc35e4d858358249186c6ce759a1b233",
+        "testdata/postgres184/baseline/conversion.txt": "c2f37c6609bddb29721ac864a6072603a4444f5f5a3321d57f5dde72c6fdb760",
+        "testdata/postgres184/baseline/copy.txt": "21f2de74d7255e4c81bab192f598a25506c8bbb94896ee3133241cb18da6fcf5",
+        "testdata/postgres184/baseline/copy2.txt": "7daf61596c3b997f6da24841efe4cc6b69f846fa36325d3984071e3461379ee8",
+        "testdata/postgres184/baseline/copydml.txt": "82724d7215c7672cf6b834accd902429662a3f987e76b86f8f795d6f39eb7949",
+        "testdata/postgres184/baseline/copyencoding.txt": "93c99b9c1e6023b81b57d8baab3b691535cf5d51ca6233652c0310500ca21693",
+        "testdata/postgres184/baseline/copyselect.txt": "d4d7860e5496f1a39d0ea20caa555dc5903ce3e3813bc05f896361fd43d33f44",
+        "testdata/postgres184/baseline/create_aggregate.txt": "e24365c08da232ae4bcbbf908de3be9b6d20b99f438a8efab5a9d15e37a44909",
+        "testdata/postgres184/baseline/create_am.txt": "6efc210e46c2c17074b0cccfcc0c1583e9e4eb8be945fabd445fd3b53415100f",
+        "testdata/postgres184/baseline/create_cast.txt": "7b8c3dd6442b0ba3da8c5420a6fc8f43789bef306fb94186bda28d0d94d3ee08",
+        "testdata/postgres184/baseline/create_function_c.txt": "991c3beedff9f08117e90f7f65bac3dbbf00d2519a60d3fe9210f9bf3b61cce4",
+        "testdata/postgres184/baseline/create_function_sql.txt": "1811cbb364ff5fe955f772c65a3d2f0821b25b099f80bccaf5ab2a1aa5156d68",
+        "testdata/postgres184/baseline/create_index.txt": "62a5338c13f54f1a8da35a1c60e8ba9ee795bf37f49557d08572bbfeca412e6b",
+        "testdata/postgres184/baseline/create_index_spgist.txt": "1360955113dfe6fdf2132e562cdaf79d755ed80b38bdf84a092c6d3668a992c5",
+        "testdata/postgres184/baseline/create_misc.txt": "cd563d036cb15682e59903a44c53a1b38dfd350d18058e47889275d7d5459ffa",
+        "testdata/postgres184/baseline/create_operator.txt": "438f525ae9d8d7255b312e4d61fd561baecdc0d447bd11613934551730622fe4",
+        "testdata/postgres184/baseline/create_procedure.txt": "491a05dc14e394f705f9b01f02c8494dce1d24603c61aaa588530aa6ea846dd6",
+        "testdata/postgres184/baseline/create_role.txt": "6a08f635b656fcbccbc29c5b9bb86884b1e641ad6e9316c1d38712bfaca5e560",
+        "testdata/postgres184/baseline/create_schema.txt": "1e8b0efb0a0bbd0a4b93d6a8a2f79f78244260c8b130b4e067dbe90fcbf4e1c3",
+        "testdata/postgres184/baseline/create_table.txt": "532c6282e0c43c06cfd1afd50deb890064e7dca9b65d42b83bc336130ae03f92",
+        "testdata/postgres184/baseline/create_table_like.txt": "58d0ea745092652b10663e9e55a865521c009a4f4e30c1d2ae12e00af1bce4d4",
+        "testdata/postgres184/baseline/create_type.txt": "e68a1532f63a6349f509b773afdc70d99c77a4d1d8e7071d1a58b624aacdcddc",
+        "testdata/postgres184/baseline/create_view.txt": "a4ea9854e4000c3fb44baa40ae6196c7754abc6b2416458e045f9f5e4a12dead",
+        "testdata/postgres184/baseline/database.txt": "751d082edc8c70aaccb2a0f0a0ee42c9907a95273383e8521b91ba490c62360b",
+        "testdata/postgres184/baseline/date.txt": "e16617bf8e1bf57ff92552698807da446df11af906e53e25eace86f1d148cb0f",
+        "testdata/postgres184/baseline/dbsize.txt": "b87f5ca3fbddbaf2c9dea51a31af4501397907fdb84213e6753cbd28fbc0d42c",
+        "testdata/postgres184/baseline/delete.txt": "a560fe514516a301d2270ce75d9dd66766f9298b157072cd56a0a81c70b3ab76",
+        "testdata/postgres184/baseline/dependency.txt": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6",
+        "testdata/postgres184/baseline/domain.txt": "743b558762d5f01b21fd57d3f0ebad66ef87d9b4160d041e70a5fa4a71138f16",
+        "testdata/postgres184/baseline/drop_if_exists.txt": "4355162e2ca8daa2147571d529494ae565f01e8bc1aaeb3f81b6a9b4ccc4e193",
+        "testdata/postgres184/baseline/drop_operator.txt": "413c656bd2c4607e9953b99740ffc3dfc9b327037ca77b6e95ddccf2b29c182e",
+        "testdata/postgres184/baseline/encoding.txt": "7c37f539dbcf4d120876ec960e448c89ec95075983de4c7386a57668ec8d43f2",
+        "testdata/postgres184/baseline/enum.txt": "feb250f4e4f71b30730c47864ec41f8d427f5a1d06ce012bf17b41d132aca763",
+        "testdata/postgres184/baseline/equivclass.txt": "099baa7185ff99808a42e0882249ce5dcf5f06f2bc8fe32fe554c1c6aa183e2a",
+        "testdata/postgres184/baseline/errors.txt": "e5dbb6da2477113dc2d5e95f7a9aa6b6fe1c89a47d64741497ea815e1a0de504",
+        "testdata/postgres184/baseline/euc_kr.txt": "f14179e5526612450ab0e8d57d0179dfa6486a9e1aff5e0cc2b63a209619ae83",
+        "testdata/postgres184/baseline/event_trigger.txt": "bc4b43c81e1a3d18b396ebe3783bb17e1250f2706cdbdb182401cf3cff6af544",
+        "testdata/postgres184/baseline/event_trigger_login.txt": "be9229ad04d7aa642c8cdbc3d12ceeda6acd2070fd81362441a280d4ccf2d8d3",
+        "testdata/postgres184/baseline/explain.txt": "72d9d501f3a98b1d1c7fa0d4f08bab4bba10ef964b298439d8533b24e61b5378",
+        "testdata/postgres184/baseline/expressions.txt": "3e8a491b27fded866e45e24a9358ce6ee14e898087147030e9d51e85bd2971c0",
+        "testdata/postgres184/baseline/fast_default.txt": "767ac087c57563fb256214798eed5f5c0d62624bdd67843fa96ccbac1f765b70",
+        "testdata/postgres184/baseline/float4.txt": "e63702799d55183c9855d6f86ddf204902e7546fbb29dfb3c4fa7c3094211d71",
+        "testdata/postgres184/baseline/float8.txt": "c90b7796ddc8753c77d651c5d57bfcde297384f3cff821721fb4f119050d6bc6",
+        "testdata/postgres184/baseline/foreign_data.txt": "969a187c73cfaee2bb0f40ca79fd2968c203dde11dc341d7f2de591e2f098bad",
+        "testdata/postgres184/baseline/foreign_key.txt": "bcbd31262c289ec683bd280bfd5a066ea538cbce22b66ba5d1266de4765f337c",
+        "testdata/postgres184/baseline/functional_deps.txt": "a6ca79c4560e26771a1943879611f1f2997ddb93f8e816f6e8b80940b4e01995",
+        "testdata/postgres184/baseline/generated_stored.txt": "48c93139f5bf1e4c5814b60219b404229c09c0050f4bac7449d12b6bb29af864",
+        "testdata/postgres184/baseline/generated_virtual.txt": "cf81af7dfae3159e2c1816b2184eb5580dc68bb19d2cefa3461e988a8b19e62a",
+        "testdata/postgres184/baseline/geometry.txt": "afe04ec8e8159345bcd9ff8d192f08bf44c8b24b01ba340e2488e649af194049",
+        "testdata/postgres184/baseline/gin.txt": "cdfcd9dce8068dd24c611cf5016731b753e6e05c275b77f74fbf2ae8d519f2f7",
+        "testdata/postgres184/baseline/gist.txt": "057cce7c2fc7dde1e09b6aabd4b7a657e9addda282b59282d3ac3f3c9f90abec",
+        "testdata/postgres184/baseline/groupingsets.txt": "6121d6db9830a7da9da396179ba71ad15d67ecac6c65e97da0f61cef110c9b7d",
+        "testdata/postgres184/baseline/guc.txt": "f2332eb82a13f90234923586f23f853d0481d2fcfcb0f512c0e34a00e2f1467f",
+        "testdata/postgres184/baseline/hash_func.txt": "1afc7953b8385f7215274d7f7c8c1c0a27634113ddca4683e218dcc2f4b9d3d7",
+        "testdata/postgres184/baseline/hash_index.txt": "6584e77611a4c448c29155a3c7edc4120017ce4a2957c1c6df6cfc4acbca6085",
+        "testdata/postgres184/baseline/hash_part.txt": "caa5788e61cb634c0b4760bb1738c3e7f9fcfc388cdf2cc15d3ee7af939f4412",
+        "testdata/postgres184/baseline/horology.txt": "e5265f092a0f68832eafbd79037a91d3b3ea364b67734d6657829f6bb236c5c2",
+        "testdata/postgres184/baseline/identity.txt": "a0a4a685e05107eb619900ea28ecac7c4f5e1b94d89ca37222b0b561428b57c5",
+        "testdata/postgres184/baseline/incremental_sort.txt": "4ce32c7a3afc1b4ecad2011609b512e12145b3f12c92f623ca9a7870da46b80a",
+        "testdata/postgres184/baseline/index_including.txt": "7fdcfe09446a17227ba7bacc68fa2e50f5e57fdcb73a634f5dea2e9ac573f611",
+        "testdata/postgres184/baseline/index_including_gist.txt": "8aa5b459602e3effe6b2c698ad52af84f6feb3cd46de42d6c78d59771f721c9d",
+        "testdata/postgres184/baseline/indexing.txt": "caea263257205983bf51f2d3b2c2ddbd41036cadf2da74a065b9baeaa6407af5",
+        "testdata/postgres184/baseline/indirect_toast.txt": "b5d5b1de557a2b31ad4a3be85ac209d5b25dd6d8b8ad8777ae9ef6ee4897db10",
+        "testdata/postgres184/baseline/inet.txt": "55a403384ed7073dfdfc24c266cce1edc12912510f6d9978e132c4a3d7dfd417",
+        "testdata/postgres184/baseline/infinite_recurse.txt": "cb7916750c9d2847bde29b760829564522d70b3789e4c636d4159ccd2ccdb134",
+        "testdata/postgres184/baseline/inherit.txt": "385a4b51c7b9a24f0d96e016c757660978f6678076a76f5af4a9ce0fee0be505",
+        "testdata/postgres184/baseline/init_privs.txt": "c6d650e326cf353da2a03c9a8e7464a11240316603de38f928223657ae9f4234",
+        "testdata/postgres184/baseline/insert.txt": "8b1f140bb58cb19178638b71a4b7112166de2eceda8a42110224ec03b605f2ac",
+        "testdata/postgres184/baseline/insert_conflict.txt": "ecc9c45e95fb378f564554c8112e9224a0ed8f4c4ff6e7a848071b7c79716eb2",
+        "testdata/postgres184/baseline/int2.txt": "ac1ef9d2c4b848eed381221c3723ba05a61877edfd8e220fcb02d6db4fd37e78",
+        "testdata/postgres184/baseline/int4.txt": "242a1be851fdd9040cda2bbb345391fa1f8098362801a0ffce023d31b79d64a1",
+        "testdata/postgres184/baseline/int8.txt": "928a6161f77c5a4e82ae31f1e5921028e75fd31086f69ff73d9a03ef214415da",
+        "testdata/postgres184/baseline/interval.txt": "bf9da55c19b4c684047e66d1cc264b095a71804a9bada0eb32804e44eb570c6e",
+        "testdata/postgres184/baseline/join.txt": "c38897c5d8b4777a2bbc982d5620d14b82322aa23e392dfdc6a2cc1b375c64b6",
+        "testdata/postgres184/baseline/join_hash.txt": "1e247fc789d821373a9777debd57d56c585b09368ace43f2b28acc3252cd8d1e",
+        "testdata/postgres184/baseline/json.txt": "b2993791da5d054b11b97c11127c3f1ae0ab014b63c2d763ac66b5173294bdf8",
+        "testdata/postgres184/baseline/json_encoding.txt": "46bb7e36d580ec7788814bc0a452b62c267cd5b9d5c49fe761cb61246cdc0a2b",
+        "testdata/postgres184/baseline/jsonb.txt": "0640e681bd734c450b2713de5eec0d3c41b7a38a040cdd6a2039977b0d077a60",
+        "testdata/postgres184/baseline/jsonb_jsonpath.txt": "42d8accecf56fa0b215d1b7e34a7382b808818234884c96a23b7f54615c49d44",
+        "testdata/postgres184/baseline/jsonpath.txt": "7eb7af412595df8d7a8a052fd0198ac97b0f49e3e467012267404662584958f5",
+        "testdata/postgres184/baseline/jsonpath_encoding.txt": "c970a062d17b6e4d7cd3b2fb03fd0899dde758c1ec3060766a691a80305dfcef",
+        "testdata/postgres184/baseline/largeobject.txt": "5193a478a52a331eeaad1c0d67a103952c06f5847e4ce255daab9ee6ba79d7b4",
+        "testdata/postgres184/baseline/limit.txt": "32735f4f91f7caa498b16bbf65c74ad1d980d955e0f7bb02b057db750141a398",
+        "testdata/postgres184/baseline/line.txt": "1dbb8834aa31f53fcdcfe8a9092165af6988fc299c8e855623eabcd0e6e8cf7b",
+        "testdata/postgres184/baseline/lock.txt": "0254d6bab63abb624624e02be253d11d04599210608d7a88d8ab78c4346a0c6b",
+        "testdata/postgres184/baseline/lseg.txt": "d2d51fce74df1d796c03acd66c514b723a405e83940a5dccc055c404e4b27b9c",
+        "testdata/postgres184/baseline/macaddr.txt": "025d85ac8e8784db46af4b9da6c0fd72947a4c5b15750de9fdb1c9187a05f5c6",
+        "testdata/postgres184/baseline/macaddr8.txt": "c79c7e9d8d35cf79b7d80e796c77028a8f7aa8e4df7fae69a88f1d6f1da287df",
+        "testdata/postgres184/baseline/maintain_every.txt": "65bed7fceccbd33f5fb4ff964a60412da6bc37891b64a5a02cbf2d3448471d2b",
+        "testdata/postgres184/baseline/matview.txt": "f1943a98d090959077bbf09fc9855e0648873499064bb97888eed0ffda483a1b",
+        "testdata/postgres184/baseline/md5.txt": "a335d2a08f4a049aaad7faf4b22236c190e74f6e39df46717cb549d124538a4a",
+        "testdata/postgres184/baseline/memoize.txt": "773a3867412d083c094aa896aa24e8d3e3d6c27d43ceec003e1fafe11acc7f0b",
+        "testdata/postgres184/baseline/merge.txt": "4729d6aa24e15403a0bccfbbd5fb7a0c781b9cd9a0e3e58942bcfb2e1d452df1",
+        "testdata/postgres184/baseline/misc.txt": "649104a5ddf005dcdb49d47707fa928a27d90d25a89982e26673fcef4a597972",
+        "testdata/postgres184/baseline/misc_functions.txt": "2d723d671ecc5df4b6cf188726f4bbc0b06a3d518291996e910c95236d7ec2f3",
+        "testdata/postgres184/baseline/misc_sanity.txt": "009b9deeef40b7cbafd1e6c68c9249cdca2c98b99a5df829f9d9a0c2052e377c",
+        "testdata/postgres184/baseline/money.txt": "ff7849c6f9d14409c69a1db9b6ab40485d9dbc8ed0ec894d6f2cbf3fb29963f4",
+        "testdata/postgres184/baseline/multirangetypes.txt": "2fe61de7cafbbe95c973cda2487df7dea41ae69ea7e719dae580d08dc95afb6f",
+        "testdata/postgres184/baseline/mvcc.txt": "524a6bc53930262339cdf61bcd09d9c2c1ad8e862fd46ee67331c185e2c74c16",
+        "testdata/postgres184/baseline/name.txt": "1f8bfa5596ac481d1ff71d72966352cc238787bc9b7f008bd5e994236d8b67c7",
+        "testdata/postgres184/baseline/namespace.txt": "81be87eebe1a3f549152cd34513f16a7e075af3005e35cd50aaa7439e57cc74a",
+        "testdata/postgres184/baseline/numa.txt": "027de219488a5bd7aef3ee97d690ff1bab99958039f4cb704e539469e6484001",
+        "testdata/postgres184/baseline/numeric.txt": "0881b707658b359d8ed926a6e66075661747e98a67b6c9416b6c45a0e8dab5e6",
+        "testdata/postgres184/baseline/numerology.txt": "ceefcdad621e38de6845e5e9603693b784421b0326dda69981d156ecadc40ddf",
+        "testdata/postgres184/baseline/object_address.txt": "c5746b92c50e97376f2d682e7467e3d743a108194a0b9e9a8fff7f7f2abc0427",
+        "testdata/postgres184/baseline/oid.txt": "4ee077ecbbabf35a93b13af3da944d82da77a76adcd21aced6ebb3318f0c82cc",
+        "testdata/postgres184/baseline/oidjoins.txt": "0814afbfc71857f11a86d0415efbeafb3cafc12e604b3a7aa6c055107c71ae1f",
+        "testdata/postgres184/baseline/opr_sanity.txt": "570615e80731be09fee834556e3bc487e7542f7c3320f322baef056bef16f1ff",
+        "testdata/postgres184/baseline/partition_aggregate.txt": "5f3437312469a9545dfb750ce6a3bb7497ce872cd46d4e9de3fe2a58b28fe0dc",
+        "testdata/postgres184/baseline/partition_info.txt": "af3fac5c2f639135b9b74f97eb5eb102e8327bd35db15237d41c80b467fefc70",
+        "testdata/postgres184/baseline/partition_join.txt": "1e5c932cf911b56c65c0d643af23f347ec66534eb50e2d3d5aa292284961954e",
+        "testdata/postgres184/baseline/partition_prune.txt": "e79e5b5ec53859595b04e555e52badaff729374888161e104b40e7dace8d26bd",
+        "testdata/postgres184/baseline/password.txt": "5d62279ccccf746f99f43a3042a3ea61987f1d44959f80c15ac39b2ddfbf9cde",
+        "testdata/postgres184/baseline/path.txt": "cb3e84a154e6fe6c180633d8f4d955d71fbc5e7dfff71389a3c05274eb7fb76e",
+        "testdata/postgres184/baseline/pg_lsn.txt": "7b24cedec982f548d7e13986b8cfb4db4aad04136868ba359a440d79192e60bb",
+        "testdata/postgres184/baseline/plancache.txt": "96e25984b4732ae867c39c42814891271c7c9d3a1432a3c4e04419656bc7befd",
+        "testdata/postgres184/baseline/plpgsql.txt": "d9b9995a1c5c6fda5507aa01e77c67b8dc8bab2c3997a21848466f5d75672419",
+        "testdata/postgres184/baseline/point.txt": "543cde70944d7ea4953605b16817c346f525c7019d06d037e480e590e5147d83",
+        "testdata/postgres184/baseline/polygon.txt": "ac01416f422909435417d247949ec02f3bbea4b0d8833ef33fc7c4495eb357a1",
+        "testdata/postgres184/baseline/polymorphism.txt": "3d91178a12b982291ac65274e1af6315b9ab0accbf1012a9c83574f11cab35a5",
+        "testdata/postgres184/baseline/portals.txt": "70c9d8c37d2433be742bd94135db076e820377f9c3db273797ab5e470a119216",
+        "testdata/postgres184/baseline/portals_p2.txt": "889061b45523a6849c7d34706a1be861cf9628432af6aa91be7f3e0c1c21263b",
+        "testdata/postgres184/baseline/predicate.txt": "1087cf391dd41f42ac385069b46300052cb482bca5d16d655028061c97bfb10e",
+        "testdata/postgres184/baseline/prepare.txt": "4be599d010ba4bc743a7b68ed1cabd721bdea54acc42245872b88c44da72c7ac",
+        "testdata/postgres184/baseline/prepared_xacts.txt": "d770fd5136959e0bad068f15ac89266f26d1a28aa2da48f564987ca57d3d3620",
+        "testdata/postgres184/baseline/privileges.txt": "4b4717815b389bf03231fa5a8e26f05ee64d6aadbf419d452215b4306a1dc137",
+        "testdata/postgres184/baseline/psql.txt": "5328bbed09cd240c21268f5b681baed22932db9a72569604b377aa80b2e69ed9",
+        "testdata/postgres184/baseline/psql_crosstab.txt": "986cfeac34df456a6a5109a814d8b491c4a9ecd275721076b03cf36300368a88",
+        "testdata/postgres184/baseline/psql_pipeline.txt": "18b7778d751126269f30361bf5d19d3b02913fef04c14ae11a3320071993c755",
+        "testdata/postgres184/baseline/publication.txt": "c62b42bc64911337f1086faeff472d6589681f1d13bc79974ce3d74922912826",
+        "testdata/postgres184/baseline/random.txt": "270da8d9ca805756d7ed8db059b6fab84982c17d282aeb464c2dcfe1f8b2115d",
+        "testdata/postgres184/baseline/rangefuncs.txt": "adacbb968b834cbd75a8174f4e62602a4d3b0c79667bf66ba135e40910f83ff7",
+        "testdata/postgres184/baseline/rangetypes.txt": "480c4b591e3d6330fd4fed6236c815a0812c9dea3e0b051833aca741cb8e2315",
+        "testdata/postgres184/baseline/regex.txt": "3e2a518a90ffc0e3dddc7b198039fd606c3524facae20d7d5306e046c820dec3",
+        "testdata/postgres184/baseline/regproc.txt": "83acb592d68facbb09c9045a8249975b84b295149acc4d6ca220f8b4c0eea9e9",
+        "testdata/postgres184/baseline/reloptions.txt": "74295d176db6dfab46b8833fa5b712b2b695341d6e922cad029774bdeb5ff218",
+        "testdata/postgres184/baseline/replica_identity.txt": "2a4e1bfe02406c8ff4b8fcaa683dc4b1289195cad609ab5aacf5fb812ef2bc58",
+        "testdata/postgres184/baseline/returning.txt": "47f86a99ed82d5ff2a6c4c506ac997c57ee3686bd324556b661b1f0a0486b750",
+        "testdata/postgres184/baseline/roleattributes.txt": "75d1fe7b6450758fc4ac2e09538c61e928e790e75f35cf9af1ef380d91698c97",
+        "testdata/postgres184/baseline/rowsecurity.txt": "63702284b5c3c6e9d39c61f168d686de09eebde50cf97a6fd3c8dfed28cd66e4",
+        "testdata/postgres184/baseline/rowtypes.txt": "359d1a95066c1bcfc64a34a483daf2b92476af7c97216772c6829858095317b7",
+        "testdata/postgres184/baseline/rules.txt": "e0d77ce21e24de16cf160665f4cc39393f0d8123ed116849e534dc13897e5396",
+        "testdata/postgres184/baseline/sanity_check.txt": "df87773d52902213c891c190802510b01cc7c41833666eb2f01aeb316bd0afad",
+        "testdata/postgres184/baseline/security_label.txt": "a8e2ee66012eb23ebe1c6378938f60e0fc32f0ff091df480c89ad214fa37cae3",
+        "testdata/postgres184/baseline/select.txt": "66c66a520bd79196dc9ce4e016e3fee9c7fa2e5f975c3ed53cb796a10d786264",
+        "testdata/postgres184/baseline/select_distinct.txt": "beb58785a9344f8b5d48e43cb3636d5baa427baea1ed3636f5ea055d1ddfea90",
+        "testdata/postgres184/baseline/select_distinct_on.txt": "f802a8057d7a48beacf9b5222cae63a97f0319e62dc79ca4124058fb1d3bf1fa",
+        "testdata/postgres184/baseline/select_having.txt": "040b1f847b6966047b27daf1b15f65bf90ba901b4e0addf80d9742ef0462a0b4",
+        "testdata/postgres184/baseline/select_implicit.txt": "fb371e1a3e980a22246e637ec41a53204bebd2106b2a5398962809fd556deb62",
+        "testdata/postgres184/baseline/select_into.txt": "b117f46ae8c987b46708dcf279633f8852c2be0baf1950687636c9a17ac503b7",
+        "testdata/postgres184/baseline/select_parallel.txt": "cf776810fa0af03b15bffc4dc7b0dbda1d96ebca161b9d9fd8df9c890855f150",
+        "testdata/postgres184/baseline/select_views.txt": "f39025fa8aee68fef080895d45566a79ad077df8cb92176643447ed783c89f98",
+        "testdata/postgres184/baseline/sequence.txt": "bcdfb9b49cf705922462a298c2a5abbfd30ac452b62ef28cb0c114142ef809ba",
+        "testdata/postgres184/baseline/spgist.txt": "4bfbb3c37bf22daf134b5eaed5ac3b5b0e8f27e13d602226b74b774d10cd9920",
+        "testdata/postgres184/baseline/sqljson.txt": "9aa7289359787f87a6832bc3988a07bcbbccd7c6f3400c5522dcb12abb976d0e",
+        "testdata/postgres184/baseline/sqljson_jsontable.txt": "a7f8d39afc37ba6354d9d366ea31da5a15ebdccb16c7e488b54b06888afa4636",
+        "testdata/postgres184/baseline/sqljson_queryfuncs.txt": "a6eb6a590dca15a7b53cef79d8a3f20c1d9582e754517d6606a792020e20a75e",
+        "testdata/postgres184/baseline/stats.txt": "0372b7a457710b768077ed44e78b63430dced33ef59031ebd6ae77431b348c4f",
+        "testdata/postgres184/baseline/stats_ext.txt": "28fb9df9bb0341e0aa361bafd63d1be3ff8248c4a3b10b7599c10814fbb56a0b",
+        "testdata/postgres184/baseline/stats_import.txt": "6f8cb30fd3339a6bf9876207866ebef1c9025c572487c74dda6622514d343f98",
+        "testdata/postgres184/baseline/strings.txt": "b8c2e53988be1c109e25a7d0d956b9c9645441978643651bf9eeaf2ba3569f04",
+        "testdata/postgres184/baseline/subscription.txt": "103e70a41f147e7718f54ac6964f5495fabcbe7d38e01f7921c8bd22375362a8",
+        "testdata/postgres184/baseline/subselect.txt": "f69d1178de220dc867606dd747952525e6f2c433287471f2a58092215993e25d",
+        "testdata/postgres184/baseline/sysviews.txt": "fefcb56c7d4f9ac33e7c24d853fb240242722b0a3e47d5ceb66d919e2f9a656b",
+        "testdata/postgres184/baseline/tablesample.txt": "51771facf0b73555ad815b490da4e631eaa23123f3f3751c0af8faf1424b2175",
+        "testdata/postgres184/baseline/tablespace.txt": "4e80e0da31fe26b29e3a24e5d9025d9bdc8a0e79d492a378e740cd6480abeca6",
+        "testdata/postgres184/baseline/temp.txt": "bd319a9097ce560685d6d0de95bc7dda46587c4eb035a229ff3667320fb87c39",
+        "testdata/postgres184/baseline/test_setup.txt": "8c73ac3d4d7591340172a17574edbe101e6cce03d21f39ee37cb2d9654a85e4c",
+        "testdata/postgres184/baseline/text.txt": "d86a6a4140b06cd68e0a3573593a6b6200ba6bb23fdc6ee0cb432c86028a2b96",
+        "testdata/postgres184/baseline/tid.txt": "99d47c80f21fd708f4a48637ccd1c008bfffa76952427cdce34252bcfcf0fd99",
+        "testdata/postgres184/baseline/tidrangescan.txt": "91f44f01c307bd45b0336d354d6513c65f0893f1b7ff640909969ba2dd0bc3ea",
+        "testdata/postgres184/baseline/tidscan.txt": "99ccdb65ce06cce5c7bd4a18136500a241373af5a0a687639e9eb964e98a32f0",
+        "testdata/postgres184/baseline/time.txt": "7ae206c8517adb37bc0ad6a17260b2e0e84de3a779735add52ec7602111346c4",
+        "testdata/postgres184/baseline/timestamp.txt": "5687cc92cc1bea8ac2d498fc63f6674193fd12ab9628fc5d98f45fdd8a7143e2",
+        "testdata/postgres184/baseline/timestamptz.txt": "69d8d0abbc8b246dc49c77648f044448927a6eea0da556b355a5e7d1ef21fcd7",
+        "testdata/postgres184/baseline/timetz.txt": "d00e537ece186b56317222c946bd695f364acb516ad5512a2376659dc7fb131a",
+        "testdata/postgres184/baseline/transactions.txt": "55a5ac2b13c38d2eb062a42cd90123e94c3b378f2316d697e28d6b9984c9c5ac",
+        "testdata/postgres184/baseline/triggers.txt": "ab8958c98ca3394be3a0d76c4e6fd58c16cd98d2513541082c2fca5a47519c44",
+        "testdata/postgres184/baseline/truncate.txt": "45907d26c310b43b24458b24304a22d26089a17ff0e0c42c1fb9dd1d03e67038",
+        "testdata/postgres184/baseline/tsdicts.txt": "07a360f44ab2626fd0cbdefc568901e8f3dd98194f8f79a51ba2469159c3107c",
+        "testdata/postgres184/baseline/tsearch.txt": "9df91b1b2431eb5f5dee1800f13f30f69b123cfa5439f19379c84da926fce8c9",
+        "testdata/postgres184/baseline/tsrf.txt": "4dbd794dfd523d8da371ceceec0dda95a7f4582ef0a4fdc06247b60493decd04",
+        "testdata/postgres184/baseline/tstypes.txt": "7a5fc8ade0819d9c887db57ab9f84baf64c7945e83cc7df4e6f7894abd685a98",
+        "testdata/postgres184/baseline/tuplesort.txt": "fff42648cf05f497724d182b5662da27fcd7a92a6ecf9eca28b58f04c01b403c",
+        "testdata/postgres184/baseline/txid.txt": "5274625a963ea0e0f73c2cad693c8f103e0a15d4ca28a339db88d03654a72036",
+        "testdata/postgres184/baseline/type_sanity.txt": "ac2dd9844ce1a4c93770588d022d1b1d5059ed04c5142e9bc50838505f0e4eef",
+        "testdata/postgres184/baseline/typed_table.txt": "f9bf266d29a281fd0e723b8f6fcfa73a265d16474a3ed1d86add9154689ee67b",
+        "testdata/postgres184/baseline/unicode.txt": "a3fcfec72a239f46a159d95863907382dd4e6d05fb3edb45c1ae8c54ec060beb",
+        "testdata/postgres184/baseline/union.txt": "acbe0afad8565a266fafeb55536af55f1d95b7c43c1ced29241a47459df42302",
+        "testdata/postgres184/baseline/updatable_views.txt": "d9e79591722ad2158b67eb42d207af19164d01c62915641ac38155080f2c5a80",
+        "testdata/postgres184/baseline/update.txt": "4343a1019bcbde7c5e4ad0641db98c99a64662922452af904104a9c11adb0120",
+        "testdata/postgres184/baseline/uuid.txt": "721a94ba14fe4bbac709d76508af5631097a425e3b40cd8867b7b9d4745bbdee",
+        "testdata/postgres184/baseline/vacuum.txt": "85128416b8590b6b0f342ef5a474f815b170f634f071567dfd82d88ecc2b7130",
+        "testdata/postgres184/baseline/vacuum_parallel.txt": "b6c5dac5a4e07f9f23af03f6500dce106bcfc8c058d55f620703ce9cacd6515a",
+        "testdata/postgres184/baseline/varchar.txt": "bdd90bd8f6192e3872cbc1cbe312a18932930e488a7bcf6d66114adb26d19e9e",
+        "testdata/postgres184/baseline/window.txt": "435fc708d68f951ff8b38722a31bf8e6cb85a739aaf20477b33a5858ca599bd9",
+        "testdata/postgres184/baseline/with.txt": "b582f9970b6cc8e43f5ad55665afbfb3a4efbe6d56bd5c6549e5b73fc58ba8d2",
+        "testdata/postgres184/baseline/without_overlaps.txt": "9208aa885d531f75606db81a7271993e4ce07b0579a57b83120a6ed84e274553",
+        "testdata/postgres184/baseline/write_parallel.txt": "7b89391adeae56b008776fd1db9a22b38cb95db2d1135ced2426c8412bc8b135",
+        "testdata/postgres184/baseline/xid.txt": "f2692beccb00fb2f9585974d5cd0a609e99feb5364eb17772f17b51f0ff41a46",
+        "testdata/postgres184/baseline/xml.txt": "500137f51b0817c5d347142e9d731f220948c33cce46c019d788a5fb6c36ddbc",
+        "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141"
+      },
+      "candidate_sha256": {
+        ".github/workflows/ci.yml": "2e2e37b9542e233cd6356505fc0791fe99b308c65bc88cb9b0174b789f23c070",
+        "ci_regression_fix_test.go": "325d7d33d54f5d3cc1cc5fcd0303ca3b82165798871d3263914f829872d933ec",
+        "cursor_proof_test.go": "1e428827eb5e7e72cdde027f5e5ce486b7c26c83d36b9a9cb4ffe7fb0f165281",
+        "docs/reference/sql-compatibility.md": "9a220adadfa2f3bc1b26fc93712e735af7974fe95f23ee6197ed45a12924e09d",
+        "docs/reference/sqlstates.md": "9a628f0e487d9c5d6c046a19598d6349d475a8281640800ab15ff72b4fcf4a19",
+        "internal/model/descriptor.go": "b0122ee5713bd49e3dd6dd945396f61337bb4e511006cb40f78d73a61359b590",
+        "internal/query/bind/grant_ddl.go": "177291c75b40c0a3999eb501d3c9d627b1d057af8ab09f81251ba8641bffa4c4",
+        "internal/query/bind/rls_ddl.go": "83b84087ac6b8c9d9bd75ca5bd761405893c1068b017eb6c857265cd1c63b789",
+        "internal/query/bind/role_grant_dependencies.go": "7ac36382bad768ef63cbe7447481fad169fc4c33a3e79252416b7b1867519367",
+        "internal/query/builtin/json_datetime_output.go": "1dabba4021cf04a77f366316627f8643389b2ad1b5666e83ba9dcc1fa788fba0",
+        "internal/query/builtin/jsonb_build_typed.go": "013e2abb7e4c3a48debf6ba305289133330393f0288163481e7d512c9f2cf26a",
+        "internal/query/builtin/jsonpath_execute.go": "0f7a9f18fc23028164d34384feeff1569e28989aaffd1e9a100b84c1a49a4daa",
+        "internal/query/session/object_ddl.go": "31565894c908ed933142723344dc64c6246b64de14f4ad8748fc3b6ba7a43280",
+        "jsonpath_temporal_output_test.go": "835130ac99e24d6f4db8c924e08ac40f3b3cae36ce023b766464ffc2bdc2729c",
+        "jsonpath_timezone_test.go": "f4b0a66a9153e87fec0e81fbe712b7b567bbf8634a402e4c69d981250ad2d757",
+        "regression_echo_test.go": "f68ebd9b8d8793b0878f1135036b01004d312c10723954ee10ed87570a7f7779",
+        "regression_psql_boundary_test.go": "e275c3cfa2d71f9081ba3099991b5101155ad24e859726b381d5d990cb5c7cac",
+        "regression_test.go": "4bb22b92816bf395a589fc53783924ab67199d90e6a0d810e2ce53ac3bc250a3",
+        "role_grant_lifecycle_test.go": "4f20cac36d7d089168cbc2b18815bec813df301a61765f0c3679577334c68d4f",
+        "testdata/postgres184/pr_baselines.txt": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
+        "testdata/postgres184/review/echo-cases.json": "a15d842c51ae1227fb517e018ceaadf90292df8076951a42594117b67e77dd55",
+        "testdata/postgres184/review/expected/echo.out": "8d30a95df38ba5eafab20d1f88dfc883c24ed9ea06a3c2f4583ec3efed695aca",
+        "testdata/postgres184/review/temporal.json": "60c5740f1f8cfb9a9b3ac01d6b396653549d18b2281a8888f6f809f1a6351d7a"
+      },
+      "limitations": [
+        "No production source mutation in this proof.",
+        "Native result-row fixture is expected to fail both existing matchers; expected RED is not a repair acceptance.",
+        "Same five-corpus schedule is observed on maintained1680. Candidate observations are source-bound to identical canonical tree and retained prior proof.",
+        "No full mandatory-gate run or baseline rewrite is authorized by this observation."
+      ],
+      "maintained_head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+      "observed_corpora": [
+        "collate.windows.win1252",
+        "txid",
+        "jsonb_jsonpath",
+        "plpgsql",
+        "dependency"
+      ],
+      "prior_focused_proof": {
+        "artifact": 15160758109,
+        "artifact_sha256": "4a8a357f090f87ddc01c01facae08104dcdacdba0d0d9bf3fbeda5c6d4d8c8fa",
+        "conclusion": "failure",
+        "decoded_log_sha256": "a8031f104438e9498026780d0b4a659453a8e0f793967d85ec0606bec6019e38",
+        "failures": [
+          "native-affected-jsonpath"
+        ],
+        "input_head": "a20b60710afbed68d904b1167eb55b7faaa704a8",
+        "input_tree": "9cb8a8c70f399ac80ccbb50fbea54aced077b644",
+        "job": 140226182846,
+        "limitation": "Only added13query comparison failed: native raw JSONB[]byte is hex-encoded by runDiffStep, while embedded produces string. The frozen raw records are retained. New proof uses explicit SQL text projection, not post-hoc outcome relabeling. Other suites passed but this run is still FAILURE.",
+        "prepared_tree": "00eecbd97a0d106530fe1d17bee68490d85fc2fc",
+        "producer": "49fb85d2e4b8a5306d7d3f9d176400e88536f63f",
+        "results": [
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "env",
+              "GOCACHEPROG"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+            "name": "baseline-go-cache-program",
+            "raw_exit": 0,
+            "seconds": 0.0019430559999982222
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "env",
+              "GOCACHEPROG"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+            "name": "candidate-go-cache-program",
+            "raw_exit": 0,
+            "seconds": 0.0014394039999992003
+          },
+          {
+            "accepted": true,
+            "command": [
+              "gofmt",
+              "-w",
+              "internal/query/builtin/json_datetime_output.go",
+              "internal/query/bind/role_grant_dependencies.go",
+              "jsonpath_temporal_output_test.go",
+              "regression_echo_test.go",
+              "role_grant_lifecycle_test.go",
+              "cursor_proof_test.go",
+              "ci_regression_fix_test.go",
+              "jsonpath_timezone_test.go",
+              "regression_psql_boundary_test.go"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "name": "format-authored-files",
+            "raw_exit": 0,
+            "seconds": 0.0016025940000012895
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "generate",
+              "./internal/query/bind",
+              "./internal/query/builtin"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "37c96e562b7564890e27edfd4bb4803f405b88a62066b8777a72b4e9677670dd",
+            "name": "generate-catalogs",
+            "raw_exit": 0,
+            "seconds": 11.456877735999996
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "run",
+              "./internal/tools/docgen"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "bf1b962d3423f28e2664a6c48be57eda264682c297f717343ab50222b7b36008",
+            "name": "generate-docs",
+            "raw_exit": 0,
+            "seconds": 5.177935957999999
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "run",
+              "./internal/tools/docgen",
+              "-check"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "name": "generated-doc-check",
+            "raw_exit": 0,
+            "seconds": 0.8851431790000035
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestJSONPathTemporalOutputPostgres184$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "f20e70d5311d5957a7a262ea514a8f1c3c02fb0b6f8cca3141458f17a2690ef0",
+            "name": "old-TestJSONPathTemporalOutputPostgres184",
+            "raw_exit": 1,
+            "seconds": 20.566443639999996
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestRegressionEchoPostgres184$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "29c5cf683f1021fd4ca8a5ad1a350832b3a0df84668a463f7e8d289770b66aae",
+            "name": "old-TestRegressionEchoPostgres184",
+            "raw_exit": 1,
+            "seconds": 0.5344260119999973
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestDropRoleRetainsObjectGrants$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "f1e2853607294c92230c892e2f2a1f36479d93d6382683fe0c1ee968e219e2cb",
+            "name": "old-TestDropRoleRetainsObjectGrants",
+            "raw_exit": 1,
+            "seconds": 0.8234584160000011
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestJSONPathTimestampTimezoneConversions$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "71cd5a92f02d18a0feed836374864862d64d4c804202d3dbcc0faf712568b6df",
+            "name": "old-TestJSONPathTimestampTimezoneConversions",
+            "raw_exit": 1,
+            "seconds": 0.7291452990000025
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestRegressionPsqlCommandKeepsFollowingTransaction$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "78836918836170336e199826e73d701845f6fe23c76a65859524dc9ad96c2837",
+            "name": "old-TestRegressionPsqlCommandKeepsFollowingTransaction",
+            "raw_exit": 1,
+            "seconds": 0.5248702539999996
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestRegressionEchoKeepsLiteralIdentity$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 1,
+            "log_sha256": "a773b95142eba936b890b1a9042a9b25552314900f4ab572534fc7cf8355857e",
+            "name": "old-literal-identity",
+            "raw_exit": 1,
+            "seconds": 0.5279553579999998
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15ExpectedErrorMaps$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e705e4d49e46e1a0fea7f165f21a5ab34942b241f50d658338f1a50e3e9473c8",
+            "name": "baseline-expected-map",
+            "raw_exit": 0,
+            "seconds": 0.6361981330000006
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15ExpectedErrorMaps$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e97eb860454c13b8ee174b31a0e68fdf0393e97ab9f2c555dcd71dd645b3e9cf",
+            "name": "candidate-expected-map",
+            "raw_exit": 0,
+            "seconds": 9.161578622999997
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|RegressionEchoKeepsEncodingBytes|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e45ecb641338703213c0348b36ed57f778f3fbf5f738828ad95d65762c53a39b",
+            "name": "candidate-permanent-regressions",
+            "raw_exit": 0,
+            "seconds": 1.670351022999995
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "./internal/query/bind",
+              "-run",
+              "^TestHasObjectPrivilegeAndGrantOption$"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "ccb26e57cef57f5a5f50a67d7debcc4eec889f0b5fa81299d1640b1f4b87c673",
+            "name": "candidate-role-binder-control",
+            "raw_exit": 0,
+            "seconds": 4.862422289000008
+          },
+          {
+            "accepted": true,
+            "command": [
+              "docker",
+              "exec",
+              "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+              "createdb",
+              "-U",
+              "postgres",
+              "pr15_repair_echo"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "name": "create-echo-database",
+            "raw_exit": 0,
+            "seconds": 0.05584896300000253
+          },
+          {
+            "accepted": true,
+            "command": [
+              "docker",
+              "exec",
+              "-i",
+              "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+              "sh",
+              "-c",
+              "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_repair_echo 2>&1"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "8d30a95df38ba5eafab20d1f88dfc883c24ed9ea06a3c2f4583ec3efed695aca",
+            "name": "native-echo-output",
+            "raw_exit": 0,
+            "seconds": 0.046522910999996725
+          },
+          {
+            "accepted": true,
+            "command": [
+              "docker",
+              "exec",
+              "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+              "createdb",
+              "-U",
+              "postgres",
+              "pr15_repair_candidate"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "name": "create-candidate-oracle",
+            "raw_exit": 0,
+            "seconds": 0.06131461700000784
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15FocusedTemporalFormats$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "76f1f60d81a92ba2638bfb9df3f067a666faeb19d005d4a2b0ec7374984dfac2",
+            "name": "native-temporal",
+            "raw_exit": 0,
+            "seconds": 1.2189210820000085
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15FocusedRoleDependency$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "d654f49c91108828e323a987cd4d832a84f42ad1084ce74d2aa6b42e3e68d238",
+            "name": "native-lifecycle",
+            "raw_exit": 0,
+            "seconds": 0.8383254070000135
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15FocusedEchoClassification$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "0f9aa6a955137108be5d09798fd27d2c7ca7eb405bb2e2377c8e518c3d0c55ce",
+            "name": "native-echo",
+            "raw_exit": 0,
+            "seconds": 0.5496760599999959
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15FocusedCursorAbort$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "473d55a24a731e3deb723ffddba25876cf701d36e8941d1e79fdae8b169507c6",
+            "name": "native-cursor",
+            "raw_exit": 0,
+            "seconds": 0.8583967930000114
+          },
+          {
+            "accepted": false,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^TestPR15AffectedJSONPathRows$",
+              "-v",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "ffaf2017deed1ee53e0f3749a0997d5798ccb83ae384ebd5085a918295393e56",
+            "name": "native-affected-jsonpath",
+            "raw_exit": 1,
+            "seconds": 0.7208211439999985
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-race",
+              "-count=1",
+              "-timeout=12m",
+              "-run",
+              "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|RegressionEchoKeepsEncodingBytes|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+              "."
+            ],
+            "expected_exit": 0,
+            "log_sha256": "859f21fea4fe5ec5922e9958de1d589e60bb1e4db291ce96826c488cf2a70b4a",
+            "name": "candidate-focused-race",
+            "raw_exit": 0,
+            "seconds": 53.43910031900002
+          },
+          {
+            "accepted": true,
+            "command": [
+              "go",
+              "test",
+              "-count=1",
+              "-timeout=15m",
+              "-run",
+              "^TestPostgres18OfficialRegression$",
+              "-v",
+              ".",
+              "-args",
+              "-update"
+            ],
+            "expected_exit": 0,
+            "log_sha256": "00b18a7889dace3ecfbe19268eebc1bb8eab731f3391d9de5f6f89112e297b80",
+            "name": "candidate-scoped-corpus-observation",
+            "raw_exit": 0,
+            "seconds": 18.295337427999982
+          }
+        ],
+        "run": 45913200413,
+        "source_restore": "Both inputs and all231saved baseline blobs restored."
+      },
+      "privacy": "PRIVATE gosuda/supersql-alpha only",
+      "proof_sha256": {
+        ".github/workflows/supersql-pr15-repair-focused-r24.yml": "8b4bf4979936ea99bc520f572fe5a1032d0e942ee545c7b9093233ee0984ec3e",
+        "ci-tools/supersql-pr15-repair-focused-r24/affected-jsonpath.json": "4e508ae70cd984be103eebc3e32da5ef75c2c640c2562e935a4ac5b1424b2fa9",
+        "ci-tools/supersql-pr15-repair-focused-r24/observe_test.go.txt": "b4493df6dbee2ae3cef9963351d4629e4ae2bd72362d5464e9dd2dacdc11eec8",
+        "ci-tools/supersql-pr15-repair-focused-r24/previous-candidate-scoped.json": "4bd31dc1ed3477416a7565a9bed59120e11d98cdbb0351c3ab3fadcbca508e54",
+        "ci-tools/supersql-pr15-repair-focused-r24/previous-focused-v3-expected-map-changes.json": "f8d95921a2c5ce118ce755813104c7ab05476c5c5bf7ff8fae79891bc4b2104f",
+        "ci-tools/supersql-pr15-repair-focused-r24/previous-focused-v3-failure.json": "7dd535d8572e009e7f4d4ce36028e86ec6ad94cb0e96bd0c4167c59da0d86a21",
+        "ci-tools/supersql-pr15-repair-focused-r24/previous-focused-v3-failure.log": "a8031f104438e9498026780d0b4a659453a8e0f793967d85ec0606bec6019e38",
+        "ci-tools/supersql-pr15-repair-focused-r24/result-row-echo.sql": "6f63f514c61fae2cbc801e891faaeeeb9859e14dd52b08d0f030aff83a61aaed",
+        "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "38847e625cb232cfb366dd119e41031cd52061b9cb8382c95d24dde7fc0bba26"
+      },
+      "schema": 1,
+      "sources": [
+        {
+          "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea",
+          "name": "baseline",
+          "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
+        },
+        {
+          "head": "a7578c34d4439d5a243e3c36adadb346c88ed1ad",
+          "name": "candidate",
+          "tree": "00eecbd97a0d106530fe1d17bee68490d85fc2fc"
+        }
+      ]
+    },
+    "observations": {
+      "affected_jsonpath_text": {
+        "records": [
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00016243,
+            "id": "affected-setting/606",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000408351,
+            "sql": "SET TimeZone = 'America/Los_Angeles'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.0000727,
+            "id": "affected-setting/606",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000084541,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56-07:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.004477461,
+            "id": "affected-jsonpath/606",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56-07:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000511291,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz('\"2023-08-15 12:34:56\"', '$.timestamp_tz().string()')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00015675,
+            "id": "affected-setting/742",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000194741,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000100201,
+            "id": "affected-setting/742",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00005001,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002350456,
+            "id": "affected-jsonpath/742",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.00023498,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz('\"2023-08-15 12:34:56\"', '$.timestamp_tz()')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.0001226,
+            "id": "affected-setting/765",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000227961,
+            "sql": "SET TimeZone = '+10'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000082171,
+            "id": "affected-setting/765",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00005985,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56+10:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002025055,
+            "id": "affected-jsonpath/765",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2023-08-15T12:34:56+10:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.00016595,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz('\"2023-08-15 12:34:56\"', '$.timestamp_tz()')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000110151,
+            "id": "affected-setting/991",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000084,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.0000713,
+            "id": "affected-setting/991",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00005778,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-10T13:35:00+01:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.001994805,
+            "id": "affected-jsonpath/991",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-10T13:35:00+01:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000168331,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00\", \"2017-03-10 12:35:00\", \"2017-03-10 12:36:00\", \"2017-03-10 12:35:00+01\", \"2017-03-10 13:35:00+01\", \"2017-03-10 12:35:00-01\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ == \"2017-03-10 12:35:00\".timestamp())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.0001078,
+            "id": "affected-setting/994",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00006244,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000091421,
+            "id": "affected-setting/994",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00003904,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00\""
+                ],
+                [
+                  "\"2017-03-10T13:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-01:00\""
+                ],
+                [
+                  "\"2017-03-11\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002169895,
+            "id": "affected-jsonpath/994",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00\""
+                ],
+                [
+                  "\"2017-03-10T13:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-01:00\""
+                ],
+                [
+                  "\"2017-03-11\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.00014966,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00\", \"2017-03-10 12:35:00\", \"2017-03-10 12:36:00\", \"2017-03-10 12:35:00+01\", \"2017-03-10 13:35:00+01\", \"2017-03-10 12:35:00-01\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ >= \"2017-03-10 12:35:00\".timestamp())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00010077,
+            "id": "affected-setting/997",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000094901,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00009337,
+            "id": "affected-setting/997",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00004721,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002447946,
+            "id": "affected-jsonpath/997",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000160461,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00\", \"2017-03-10 12:35:00\", \"2017-03-10 12:36:00\", \"2017-03-10 12:35:00+01\", \"2017-03-10 13:35:00+01\", \"2017-03-10 12:35:00-01\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ < \"2017-03-10 12:35:00\".timestamp())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000134971,
+            "id": "affected-setting/1045",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00009536,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00008337,
+            "id": "affected-setting/1045",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00005908,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002253335,
+            "id": "affected-jsonpath/1045",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000195341,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ == \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000107601,
+            "id": "affected-setting/1048",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.0000628,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00006661,
+            "id": "affected-setting/1048",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.0000766,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-02:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-11\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002077995,
+            "id": "affected-jsonpath/1048",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-02:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00\""
+                ],
+                [
+                  "\"2017-03-11\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000154691,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ >= \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00011072,
+            "id": "affected-setting/1051",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00006491,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000074571,
+            "id": "affected-setting/1051",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.0000401,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+02:00\""
+                ],
+                [
+                  "\"2017-03-10T10:35:00\""
+                ],
+                [
+                  "\"2017-03-10\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.001996115,
+            "id": "affected-jsonpath/1051",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+02:00\""
+                ],
+                [
+                  "\"2017-03-10T10:35:00\""
+                ],
+                [
+                  "\"2017-03-10\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.00012846,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].datetime() ? (@ < \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000119331,
+            "id": "affected-setting/1066",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00009733,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00009274,
+            "id": "affected-setting/1066",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.0000422,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002208725,
+            "id": "affected-jsonpath/1066",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000173231,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].timestamp_tz() ? (@ == \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000107591,
+            "id": "affected-setting/1069",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.0001039,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00007995,
+            "id": "affected-setting/1069",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00004527,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-02:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-11T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002769166,
+            "id": "affected-jsonpath/1069",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00-02:00\""
+                ],
+                [
+                  "\"2017-03-10T11:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-11T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000161011,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].timestamp_tz() ? (@ >= \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00022063,
+            "id": "affected-setting/1072",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00007993,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00008082,
+            "id": "affected-setting/1072",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.000068881,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+02:00\""
+                ],
+                [
+                  "\"2017-03-10T10:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-10T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002345766,
+            "id": "affected-jsonpath/1072",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:34:00+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00+02:00\""
+                ],
+                [
+                  "\"2017-03-10T10:35:00+00:00\""
+                ],
+                [
+                  "\"2017-03-10T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.00016804,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00+01\", \"2017-03-10 12:35:00+01\", \"2017-03-10 12:36:00+01\", \"2017-03-10 12:35:00+02\", \"2017-03-10 12:35:00-02\", \"2017-03-10 10:35:00\", \"2017-03-10 11:35:00\", \"2017-03-10 12:35:00\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].timestamp_tz() ? (@ < \"2017-03-10 12:35:00 +1\".timestamp_tz())')) AS observed(value)"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.000108121,
+            "id": "affected-setting/1075",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00007675,
+            "sql": "SET TimeZone = '+00'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "embedded_seconds": 0.00008549,
+            "id": "affected-setting/1075",
+            "native": {
+              "affected": 0,
+              "columns": 0,
+              "error": "",
+              "rows": null,
+              "state": ""
+            },
+            "native_seconds": 0.00004469,
+            "sql": "SET DateStyle = 'ISO, MDY'"
+          },
+          {
+            "embedded": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00.12+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00.11+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00.12-02:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00.12+00:00\""
+                ],
+                [
+                  "\"2017-03-11T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "embedded_seconds": 0.002497556,
+            "id": "affected-jsonpath/1075",
+            "native": {
+              "affected": 0,
+              "columns": 1,
+              "error": "",
+              "rows": [
+                [
+                  "\"2017-03-10T12:35:00.12+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:36:00.11+01:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00.12-02:00\""
+                ],
+                [
+                  "\"2017-03-10T12:35:00.12+00:00\""
+                ],
+                [
+                  "\"2017-03-11T00:00:00+00:00\""
+                ]
+              ],
+              "state": ""
+            },
+            "native_seconds": 0.000148141,
+            "sql": "SELECT value::text FROM (select jsonb_path_query_tz(\n\t'[\"2017-03-10 12:34:00.123+01\", \"2017-03-10 12:35:00.123+01\", \"2017-03-10 12:36:00.1123+01\", \"2017-03-10 12:35:00.1123+02\", \"2017-03-10 12:35:00.123-02\", \"2017-03-10 10:35:00.123\", \"2017-03-10 11:35:00.1\", \"2017-03-10 12:35:00.123\", \"2017-03-10\", \"2017-03-11\"]',\n\t'$[*].timestamp_tz(2) ? (@ >= \"2017-03-10 12:35:00.123 +1\".timestamp_tz(2))')) AS observed(value)"
+          }
+        ],
+        "status": "same13 exact queries with explicit SQL text projection on both engines; original native JSONB byte transport remains in prior failed proof"
+      },
+      "result_row_echo": {
+        "native_output": "\\set VERBOSITY terse\nSELECT 'SELECT missing_echo_probe();' AS echoed;\n            echoed            \n------------------------------\n SELECT missing_echo_probe();\n(1 row)\n\n\\echo ECHO_LITERAL :SQLSTATE\nECHO_LITERAL 00000\nSELECT missing_echo_probe();\nERROR:  function missing_echo_probe() does not exist at character 8\n\\echo ECHO_MISSING :SQLSTATE\nECHO_MISSING 42883\n",
+        "native_output_sha256": "f8784d1f8e37c2318444dcc4a7f927435fef477738ef11077be0e8d555db8be8",
+        "source_sha256": "6f63f514c61fae2cbc801e891faaeeeb9859e14dd52b08d0f030aff83a61aaed",
+        "status": "frozen old and current candidate mismatch before any new matcher repair"
+      },
+      "scoped_corpus_causality": {
+        "candidate_proof": {
+          "artifact": 15160758109,
+          "artifact_sha256": "4a8a357f090f87ddc01c01facae08104dcdacdba0d0d9bf3fbeda5c6d4d8c8fa",
+          "conclusion": "failure",
+          "decoded_log_sha256": "a8031f104438e9498026780d0b4a659453a8e0f793967d85ec0606bec6019e38",
+          "failures": [
+            "native-affected-jsonpath"
+          ],
+          "input_head": "a20b60710afbed68d904b1167eb55b7faaa704a8",
+          "input_tree": "9cb8a8c70f399ac80ccbb50fbea54aced077b644",
+          "job": 140226182846,
+          "limitation": "Only added13query comparison failed: native raw JSONB[]byte is hex-encoded by runDiffStep, while embedded produces string. The frozen raw records are retained. New proof uses explicit SQL text projection, not post-hoc outcome relabeling. Other suites passed but this run is still FAILURE.",
+          "prepared_tree": "00eecbd97a0d106530fe1d17bee68490d85fc2fc",
+          "producer": "49fb85d2e4b8a5306d7d3f9d176400e88536f63f",
+          "results": [
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "env",
+                "GOCACHEPROG"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+              "name": "baseline-go-cache-program",
+              "raw_exit": 0,
+              "seconds": 0.0019430559999982222
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "env",
+                "GOCACHEPROG"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+              "name": "candidate-go-cache-program",
+              "raw_exit": 0,
+              "seconds": 0.0014394039999992003
+            },
+            {
+              "accepted": true,
+              "command": [
+                "gofmt",
+                "-w",
+                "internal/query/builtin/json_datetime_output.go",
+                "internal/query/bind/role_grant_dependencies.go",
+                "jsonpath_temporal_output_test.go",
+                "regression_echo_test.go",
+                "role_grant_lifecycle_test.go",
+                "cursor_proof_test.go",
+                "ci_regression_fix_test.go",
+                "jsonpath_timezone_test.go",
+                "regression_psql_boundary_test.go"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "name": "format-authored-files",
+              "raw_exit": 0,
+              "seconds": 0.0016025940000012895
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "generate",
+                "./internal/query/bind",
+                "./internal/query/builtin"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "37c96e562b7564890e27edfd4bb4803f405b88a62066b8777a72b4e9677670dd",
+              "name": "generate-catalogs",
+              "raw_exit": 0,
+              "seconds": 11.456877735999996
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "run",
+                "./internal/tools/docgen"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "bf1b962d3423f28e2664a6c48be57eda264682c297f717343ab50222b7b36008",
+              "name": "generate-docs",
+              "raw_exit": 0,
+              "seconds": 5.177935957999999
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "run",
+                "./internal/tools/docgen",
+                "-check"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "name": "generated-doc-check",
+              "raw_exit": 0,
+              "seconds": 0.8851431790000035
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestJSONPathTemporalOutputPostgres184$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "f20e70d5311d5957a7a262ea514a8f1c3c02fb0b6f8cca3141458f17a2690ef0",
+              "name": "old-TestJSONPathTemporalOutputPostgres184",
+              "raw_exit": 1,
+              "seconds": 20.566443639999996
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestRegressionEchoPostgres184$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "29c5cf683f1021fd4ca8a5ad1a350832b3a0df84668a463f7e8d289770b66aae",
+              "name": "old-TestRegressionEchoPostgres184",
+              "raw_exit": 1,
+              "seconds": 0.5344260119999973
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestDropRoleRetainsObjectGrants$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "f1e2853607294c92230c892e2f2a1f36479d93d6382683fe0c1ee968e219e2cb",
+              "name": "old-TestDropRoleRetainsObjectGrants",
+              "raw_exit": 1,
+              "seconds": 0.8234584160000011
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestJSONPathTimestampTimezoneConversions$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "71cd5a92f02d18a0feed836374864862d64d4c804202d3dbcc0faf712568b6df",
+              "name": "old-TestJSONPathTimestampTimezoneConversions",
+              "raw_exit": 1,
+              "seconds": 0.7291452990000025
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestRegressionPsqlCommandKeepsFollowingTransaction$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "78836918836170336e199826e73d701845f6fe23c76a65859524dc9ad96c2837",
+              "name": "old-TestRegressionPsqlCommandKeepsFollowingTransaction",
+              "raw_exit": 1,
+              "seconds": 0.5248702539999996
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestRegressionEchoKeepsLiteralIdentity$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 1,
+              "log_sha256": "a773b95142eba936b890b1a9042a9b25552314900f4ab572534fc7cf8355857e",
+              "name": "old-literal-identity",
+              "raw_exit": 1,
+              "seconds": 0.5279553579999998
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15ExpectedErrorMaps$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e705e4d49e46e1a0fea7f165f21a5ab34942b241f50d658338f1a50e3e9473c8",
+              "name": "baseline-expected-map",
+              "raw_exit": 0,
+              "seconds": 0.6361981330000006
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15ExpectedErrorMaps$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e97eb860454c13b8ee174b31a0e68fdf0393e97ab9f2c555dcd71dd645b3e9cf",
+              "name": "candidate-expected-map",
+              "raw_exit": 0,
+              "seconds": 9.161578622999997
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|RegressionEchoKeepsEncodingBytes|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e45ecb641338703213c0348b36ed57f778f3fbf5f738828ad95d65762c53a39b",
+              "name": "candidate-permanent-regressions",
+              "raw_exit": 0,
+              "seconds": 1.670351022999995
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "./internal/query/bind",
+                "-run",
+                "^TestHasObjectPrivilegeAndGrantOption$"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "ccb26e57cef57f5a5f50a67d7debcc4eec889f0b5fa81299d1640b1f4b87c673",
+              "name": "candidate-role-binder-control",
+              "raw_exit": 0,
+              "seconds": 4.862422289000008
+            },
+            {
+              "accepted": true,
+              "command": [
+                "docker",
+                "exec",
+                "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+                "createdb",
+                "-U",
+                "postgres",
+                "pr15_repair_echo"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "name": "create-echo-database",
+              "raw_exit": 0,
+              "seconds": 0.05584896300000253
+            },
+            {
+              "accepted": true,
+              "command": [
+                "docker",
+                "exec",
+                "-i",
+                "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+                "sh",
+                "-c",
+                "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_repair_echo 2>&1"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "8d30a95df38ba5eafab20d1f88dfc883c24ed9ea06a3c2f4583ec3efed695aca",
+              "name": "native-echo-output",
+              "raw_exit": 0,
+              "seconds": 0.046522910999996725
+            },
+            {
+              "accepted": true,
+              "command": [
+                "docker",
+                "exec",
+                "c47b2698b30820bccdef2532b08746ed5ed7c128707bc4a9e36a57122aa3629d",
+                "createdb",
+                "-U",
+                "postgres",
+                "pr15_repair_candidate"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "name": "create-candidate-oracle",
+              "raw_exit": 0,
+              "seconds": 0.06131461700000784
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15FocusedTemporalFormats$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "76f1f60d81a92ba2638bfb9df3f067a666faeb19d005d4a2b0ec7374984dfac2",
+              "name": "native-temporal",
+              "raw_exit": 0,
+              "seconds": 1.2189210820000085
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15FocusedRoleDependency$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "d654f49c91108828e323a987cd4d832a84f42ad1084ce74d2aa6b42e3e68d238",
+              "name": "native-lifecycle",
+              "raw_exit": 0,
+              "seconds": 0.8383254070000135
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15FocusedEchoClassification$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "0f9aa6a955137108be5d09798fd27d2c7ca7eb405bb2e2377c8e518c3d0c55ce",
+              "name": "native-echo",
+              "raw_exit": 0,
+              "seconds": 0.5496760599999959
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15FocusedCursorAbort$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "473d55a24a731e3deb723ffddba25876cf701d36e8941d1e79fdae8b169507c6",
+              "name": "native-cursor",
+              "raw_exit": 0,
+              "seconds": 0.8583967930000114
+            },
+            {
+              "accepted": false,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^TestPR15AffectedJSONPathRows$",
+                "-v",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "ffaf2017deed1ee53e0f3749a0997d5798ccb83ae384ebd5085a918295393e56",
+              "name": "native-affected-jsonpath",
+              "raw_exit": 1,
+              "seconds": 0.7208211439999985
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-race",
+                "-count=1",
+                "-timeout=12m",
+                "-run",
+                "^Test(JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|RegressionEchoPostgres184|RegressionEchoKeepsLiteralIdentity|RegressionEchoKeepsEncodingBytes|DropRoleRetainsObjectGrants|RegressionPsqlCommandKeepsFollowingTransaction|RegressionPsqlCommandIgnoresSQLLexicalContents|CIFixExpectedErrorTrailingComments|CursorEvaluatesRowErrors)$",
+                "."
+              ],
+              "expected_exit": 0,
+              "log_sha256": "859f21fea4fe5ec5922e9958de1d589e60bb1e4db291ce96826c488cf2a70b4a",
+              "name": "candidate-focused-race",
+              "raw_exit": 0,
+              "seconds": 53.43910031900002
+            },
+            {
+              "accepted": true,
+              "command": [
+                "go",
+                "test",
+                "-count=1",
+                "-timeout=15m",
+                "-run",
+                "^TestPostgres18OfficialRegression$",
+                "-v",
+                ".",
+                "-args",
+                "-update"
+              ],
+              "expected_exit": 0,
+              "log_sha256": "00b18a7889dace3ecfbe19268eebc1bb8eab731f3391d9de5f6f89112e297b80",
+              "name": "candidate-scoped-corpus-observation",
+              "raw_exit": 0,
+              "seconds": 18.295337427999982
+            }
+          ],
+          "run": 45913200413,
+          "source_restore": "Both inputs and all231saved baseline blobs restored."
+        },
+        "files": {
+          "collate.windows.win1252": {
+            "candidate_observed": "8 client\n12 client\n13 client\n14 client\n16 unsupported\n18 pass\n19 pass\n22 dependent\n27 client\n29 expected_error\n34 expected_error\n39 expected_error\n44 dependent\n48 client\n50 dependent\n55 pass\n60 failed\n61 dependent\n62 dependent\n64 dependent\n65 dependent\n66 pass\n67 pass\n69 dependent\n70 dependent\n71 dependent\n72 expected_error\n75 dependent\n76 expected_error\n77 dependent\n81 dependent\n82 dependent\n84 dependent\n88 dependent\n89 dependent\n92 dependent\n93 dependent\n94 pass\n96 dependent\n99 dependent\n100 dependent\n101 pass\n104 failed\n105 failed\n109 dependent\n110 dependent\n111 dependent\n112 dependent\n113 dependent\n114 dependent\n118 pass\n122 dependent\n123 dependent\n124 dependent\n125 dependent\n126 dependent\n127 dependent\n129 dependent\n133 failed\n136 client\n150 pass\n155 dependent\n156 dependent\n158 pass\n164 dependent\n165 dependent\n166 pass\n168 dependent\n169 dependent\n170 pass\n172 dependent\n173 dependent\n174 pass\n176 dependent\n177 dependent\n178 pass\n180 pass\n181 client\n182 client\n183 client\n184 client\n186 dependent\n187 dependent\n188 pass\n190 dependent\n191 dependent\n192 pass\n194 dependent\n195 dependent\n196 pass\n197 pass\n199 expected_error\n200 dependent\n201 expected_error\n202 dependent\n203 expected_error\n204 expected_error\n206 expected_error\n209 expected_error\n218 expected_error\n220 dependent\n221 dependent\n222 pass\n228 pass\n231 pass\n234 pass\n237 dependent\n242 dependent\n251 pass\n260 dependent\n262 pass\n272 pass\n273 expected_error\n274 failed\n279 dependent\n280 dependent\n281 pass\n283 pass\n286 dependent\n287 dependent\n288 pass\n293 dependent\n294 dependent\n295 dependent\n296 dependent\n298 expected_error\n299 expected_error\n301 pass\n306 pass\n307 pass\n310 failed\n316 unexpected_success\n317 pass\n318 pass\n319 failed\n327 expected_error\n328 expected_error\n330 expected_error\n331 pass\n333 pass\n335 unsupported\n336 unsupported\n337 unsupported\n339 unsupported\n340 unsupported\n341 unsupported\n343 unsupported\n345 pass\n350 dependent\n351 unexpected_success\n352 pass\n354 pass\n356 pass\n357 pass\n362 unsupported\n365 client\n366 client\n371 pass\n373 pass\n374 pass\n375 pass\n376 pass\n377 pass\n378 pass\n380 expected_error\n381 pass\n383 client\n384 client\n386 dependent\n387 dependent\n391 pass\n392 dependent\n394 client\n395 client\n397 pass\n398 dependent\n403 failed\n410 unexpected_success\n414 pass\n415 pass\n",
+            "candidate_observed_sha256": "d96c1577124755feff34b0f99c64573c6b4b6489a1d872dd40eee2f232b9a7e2",
+            "maintained_observed": "8 client\n12 client\n13 client\n14 client\n16 unsupported\n18 pass\n19 pass\n22 dependent\n27 client\n29 expected_error\n34 expected_error\n39 expected_error\n44 dependent\n48 client\n50 dependent\n55 pass\n60 failed\n61 dependent\n62 dependent\n64 dependent\n65 dependent\n66 pass\n67 pass\n69 dependent\n70 dependent\n71 dependent\n72 expected_error\n75 dependent\n76 expected_error\n77 dependent\n81 dependent\n82 dependent\n84 dependent\n88 dependent\n89 dependent\n92 dependent\n93 dependent\n94 pass\n96 dependent\n99 dependent\n100 dependent\n101 pass\n104 failed\n105 failed\n109 dependent\n110 dependent\n111 dependent\n112 dependent\n113 dependent\n114 dependent\n118 pass\n122 dependent\n123 dependent\n124 dependent\n125 dependent\n126 dependent\n127 dependent\n129 dependent\n133 failed\n136 client\n150 pass\n155 dependent\n156 dependent\n158 pass\n164 dependent\n165 dependent\n166 pass\n168 dependent\n169 dependent\n170 pass\n172 dependent\n173 dependent\n174 pass\n176 dependent\n177 dependent\n178 pass\n180 pass\n181 client\n182 client\n183 client\n184 client\n186 dependent\n187 dependent\n188 pass\n190 dependent\n191 dependent\n192 pass\n194 dependent\n195 dependent\n196 pass\n197 pass\n199 expected_error\n200 dependent\n201 expected_error\n202 dependent\n203 expected_error\n204 expected_error\n206 expected_error\n209 expected_error\n218 expected_error\n220 dependent\n221 dependent\n222 pass\n228 pass\n231 pass\n234 pass\n237 dependent\n242 dependent\n251 pass\n260 dependent\n262 pass\n272 pass\n273 expected_error\n274 failed\n279 dependent\n280 dependent\n281 pass\n283 pass\n286 dependent\n287 dependent\n288 pass\n293 dependent\n294 dependent\n295 dependent\n296 dependent\n298 expected_error\n299 expected_error\n301 pass\n306 pass\n307 pass\n310 failed\n316 unexpected_success\n317 pass\n318 pass\n319 failed\n327 expected_error\n328 expected_error\n330 expected_error\n331 pass\n333 pass\n335 unsupported\n336 unsupported\n337 unsupported\n339 unsupported\n340 unsupported\n341 unsupported\n343 unsupported\n345 pass\n350 dependent\n351 unexpected_success\n352 pass\n354 pass\n356 pass\n357 pass\n362 unsupported\n365 client\n371 pass\n373 pass\n374 pass\n375 pass\n376 pass\n377 pass\n378 pass\n380 expected_error\n381 pass\n383 client\n384 client\n386 dependent\n387 dependent\n391 pass\n392 dependent\n394 client\n395 client\n397 pass\n398 dependent\n403 failed\n410 unexpected_success\n414 pass\n415 pass\n",
+            "maintained_observed_sha256": "5651b400384cf1331ff9073ae9e3129a698f95d5c8e9c136528736970358f0ad",
+            "maintained_to_candidate": "--- maintained-observed/collate.windows.win1252\n+++ candidate-observed/collate.windows.win1252\n@@ -154,6 +154,7 @@\n 357 pass\n 362 unsupported\n 365 client\n+366 client\n 371 pass\n 373 pass\n 374 pass\n",
+            "saved": "8 client\n12 client\n13 client\n14 client\n16 unsupported\n18 pass\n19 pass\n22 dependent\n27 client\n29 expected_error\n34 expected_error\n39 expected_error\n44 dependent\n48 client\n50 dependent\n55 pass\n60 failed\n61 dependent\n62 dependent\n64 dependent\n65 dependent\n66 pass\n67 pass\n69 dependent\n70 dependent\n71 dependent\n72 expected_error\n75 dependent\n76 expected_error\n77 dependent\n81 dependent\n82 dependent\n84 dependent\n88 dependent\n89 dependent\n92 dependent\n93 dependent\n94 pass\n96 dependent\n99 dependent\n100 dependent\n101 pass\n104 failed\n105 failed\n109 dependent\n110 dependent\n111 dependent\n112 dependent\n113 dependent\n114 dependent\n118 pass\n122 dependent\n123 dependent\n124 dependent\n125 dependent\n126 dependent\n127 dependent\n129 dependent\n133 failed\n136 client\n150 pass\n155 dependent\n156 dependent\n158 pass\n164 dependent\n165 dependent\n166 pass\n168 dependent\n169 dependent\n170 pass\n172 dependent\n173 dependent\n174 pass\n176 dependent\n177 dependent\n178 pass\n180 pass\n181 client\n182 client\n183 client\n184 client\n186 dependent\n187 dependent\n188 pass\n190 dependent\n191 dependent\n192 pass\n194 dependent\n195 dependent\n196 pass\n197 pass\n199 expected_error\n200 dependent\n201 expected_error\n202 dependent\n203 expected_error\n204 expected_error\n206 expected_error\n209 expected_error\n218 expected_error\n220 dependent\n221 dependent\n222 pass\n228 pass\n231 pass\n234 pass\n237 dependent\n242 dependent\n251 pass\n260 dependent\n262 pass\n272 pass\n273 expected_error\n274 failed\n279 dependent\n280 dependent\n281 pass\n283 pass\n286 dependent\n287 dependent\n288 pass\n293 dependent\n294 dependent\n295 dependent\n296 dependent\n298 expected_error\n299 expected_error\n301 pass\n306 pass\n307 pass\n310 failed\n316 unexpected_success\n317 pass\n318 pass\n319 failed\n327 expected_error\n328 expected_error\n330 expected_error\n331 pass\n333 pass\n335 unsupported\n336 unsupported\n337 unsupported\n339 unsupported\n340 unsupported\n341 unsupported\n343 unsupported\n345 pass\n350 dependent\n351 unexpected_success\n352 pass\n354 pass\n356 pass\n357 pass\n362 unsupported\n365 client\n371 pass\n373 pass\n374 pass\n375 pass\n376 pass\n377 pass\n378 pass\n380 expected_error\n381 pass\n383 client\n384 client\n386 dependent\n387 dependent\n391 pass\n392 dependent\n394 client\n395 client\n397 pass\n398 dependent\n403 failed\n410 unexpected_success\n414 pass\n415 pass\n",
+            "saved_sha256": "5651b400384cf1331ff9073ae9e3129a698f95d5c8e9c136528736970358f0ad",
+            "saved_to_maintained": ""
+          },
+          "dependency": {
+            "candidate_observed": "5 pass\n6 pass\n7 pass\n8 pass\n10 pass\n12 pass\n13 pass\n16 expected_error\n17 expected_error\n20 pass\n21 pass\n24 pass\n25 expected_error\n28 pass\n29 pass\n32 pass\n33 pass\n38 client\n39 pass\n40 unexpected_success\n41 client\n44 failed\n45 dependent\n48 pass\n49 pass\n50 pass\n51 unsupported\n53 unsupported\n54 unsupported\n55 unsupported\n56 unsupported\n58 unsupported\n60 pass\n61 pass\n63 unsupported\n64 failed\n65 pass\n66 unsupported\n67 client\n69 unsupported\n71 client\n73 client\n76 pass\n77 unsupported\n79 unsupported\n80 pass\n81 failed\n82 unsupported\n84 pass\n86 pass\n87 pass\n89 pass\n91 pass\n92 pass\n93 pass\n97 pass\n98 pass\n101 unsupported\n102 unsupported\n103 client\n105 pass\n109 expected_error\n110 unsupported\n111 failed\n113 expected_error\n114 unsupported\n115 failed\n116 pass\n",
+            "candidate_observed_sha256": "fcd9164c48a40776f038927388ec51bc93eea5aff6827f1d3e9285c38f948cc6",
+            "maintained_observed": "5 pass\n6 pass\n7 pass\n8 pass\n10 pass\n12 pass\n13 pass\n16 unexpected_success\n17 unexpected_success\n20 failed\n21 dependent\n24 failed\n25 expected_error\n28 dependent\n29 dependent\n32 pass\n33 pass\n38 client\n39 pass\n40 unexpected_success\n41 client\n44 failed\n45 dependent\n48 pass\n49 pass\n50 pass\n51 unsupported\n53 unsupported\n54 unsupported\n55 unsupported\n56 unsupported\n58 unsupported\n60 pass\n61 pass\n63 unsupported\n64 failed\n65 pass\n66 unsupported\n67 client\n69 unsupported\n71 client\n73 client\n76 pass\n77 unsupported\n79 unsupported\n80 pass\n81 failed\n82 unsupported\n84 pass\n86 pass\n87 pass\n89 pass\n91 pass\n92 pass\n93 pass\n97 pass\n98 pass\n101 unsupported\n102 unsupported\n103 client\n105 pass\n109 unexpected_success\n110 unsupported\n111 dependent\n113 unexpected_success\n114 unsupported\n115 dependent\n116 pass\n",
+            "maintained_observed_sha256": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6",
+            "maintained_to_candidate": "--- maintained-observed/dependency\n+++ candidate-observed/dependency\n@@ -5,14 +5,14 @@\n 10 pass\n 12 pass\n 13 pass\n-16 unexpected_success\n-17 unexpected_success\n-20 failed\n-21 dependent\n-24 failed\n+16 expected_error\n+17 expected_error\n+20 pass\n+21 pass\n+24 pass\n 25 expected_error\n-28 dependent\n-29 dependent\n+28 pass\n+29 pass\n 32 pass\n 33 pass\n 38 client\n@@ -59,10 +59,10 @@\n 102 unsupported\n 103 client\n 105 pass\n-109 unexpected_success\n+109 expected_error\n 110 unsupported\n-111 dependent\n-113 unexpected_success\n+111 failed\n+113 expected_error\n 114 unsupported\n-115 dependent\n+115 failed\n 116 pass\n",
+            "saved": "5 pass\n6 pass\n7 pass\n8 pass\n10 pass\n12 pass\n13 pass\n16 unexpected_success\n17 unexpected_success\n20 failed\n21 dependent\n24 failed\n25 expected_error\n28 dependent\n29 dependent\n32 pass\n33 pass\n38 client\n39 pass\n40 unexpected_success\n41 client\n44 failed\n45 dependent\n48 pass\n49 pass\n50 pass\n51 unsupported\n53 unsupported\n54 unsupported\n55 unsupported\n56 unsupported\n58 unsupported\n60 pass\n61 pass\n63 unsupported\n64 failed\n65 pass\n66 unsupported\n67 client\n69 unsupported\n71 client\n73 client\n76 pass\n77 unsupported\n79 unsupported\n80 pass\n81 failed\n82 unsupported\n84 pass\n86 pass\n87 pass\n89 pass\n91 pass\n92 pass\n93 pass\n97 pass\n98 pass\n101 unsupported\n102 unsupported\n103 client\n105 pass\n109 unexpected_success\n110 unsupported\n111 dependent\n113 unexpected_success\n114 unsupported\n115 dependent\n116 pass\n",
+            "saved_sha256": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6",
+            "saved_to_maintained": ""
+          },
+          "jsonb_jsonpath": {
+            "candidate_observed": "1 pass\n2 pass\n3 pass\n4 pass\n5 pass\n6 failed\n7 pass\n8 pass\n9 pass\n10 pass\n11 failed\n12 pass\n13 pass\n14 pass\n15 pass\n16 pass\n17 pass\n18 pass\n19 pass\n20 pass\n21 unexpected_success\n22 pass\n23 failed\n24 failed\n25 expected_error\n26 expected_error\n27 pass\n28 failed\n29 failed\n30 failed\n31 failed\n32 failed\n33 pass\n34 pass\n35 pass\n36 pass\n37 pass\n38 pass\n39 pass\n40 pass\n42 pass\n43 pass\n44 unexpected_success\n45 pass\n47 pass\n48 expected_error\n49 expected_error\n50 pass\n51 pass\n52 pass\n53 expected_error\n54 pass\n55 pass\n56 expected_error\n57 pass\n59 expected_error\n60 expected_error\n61 unexpected_success\n62 expected_error\n63 pass\n64 pass\n65 pass\n66 pass\n68 pass\n69 pass\n70 pass\n71 pass\n72 pass\n73 pass\n74 pass\n75 pass\n76 pass\n77 pass\n78 pass\n79 expected_error\n80 failed\n81 pass\n82 pass\n83 pass\n84 pass\n85 pass\n86 expected_error\n87 pass\n88 failed\n89 failed\n90 expected_error\n91 failed\n92 pass\n93 pass\n94 pass\n95 pass\n96 expected_error\n97 pass\n99 pass\n100 expected_error\n101 expected_error\n102 expected_error\n103 pass\n104 pass\n105 pass\n106 pass\n107 pass\n108 pass\n109 pass\n110 pass\n111 pass\n112 pass\n113 pass\n114 pass\n115 pass\n117 pass\n118 pass\n119 pass\n120 pass\n121 pass\n122 pass\n123 pass\n124 pass\n125 pass\n126 pass\n127 pass\n128 pass\n129 pass\n130 pass\n131 pass\n132 pass\n133 pass\n134 pass\n135 pass\n136 pass\n137 pass\n138 pass\n140 pass\n141 pass\n142 pass\n143 pass\n144 pass\n145 pass\n146 pass\n147 pass\n148 pass\n149 pass\n150 pass\n151 pass\n152 pass\n154 pass\n155 pass\n156 pass\n157 pass\n158 failed\n159 failed\n160 failed\n161 failed\n162 pass\n163 pass\n166 pass\n179 pass\n192 pass\n193 pass\n194 pass\n195 pass\n196 pass\n197 pass\n198 pass\n200 pass\n201 pass\n202 pass\n203 pass\n204 pass\n205 pass\n206 pass\n207 pass\n208 pass\n209 pass\n210 pass\n211 pass\n212 pass\n213 pass\n214 pass\n215 pass\n218 failed\n219 failed\n220 expected_error\n221 expected_error\n222 expected_error\n223 expected_error\n224 expected_error\n225 expected_error\n226 expected_error\n227 pass\n228 pass\n229 pass\n230 pass\n231 failed\n232 pass\n233 failed\n234 pass\n237 pass\n238 pass\n239 pass\n241 expected_error\n242 pass\n245 pass\n246 pass\n247 pass\n248 expected_error\n249 pass\n250 pass\n251 pass\n252 pass\n253 failed\n256 pass\n257 pass\n258 pass\n259 pass\n261 pass\n262 pass\n263 pass\n264 failed\n265 failed\n266 failed\n267 failed\n268 failed\n269 pass\n270 pass\n272 pass\n273 pass\n274 pass\n275 pass\n278 pass\n279 pass\n280 pass\n281 pass\n282 pass\n283 pass\n284 pass\n286 pass\n287 pass\n288 pass\n289 pass\n290 pass\n291 failed\n293 expected_error\n294 pass\n295 pass\n297 pass\n298 pass\n299 pass\n300 pass\n301 pass\n303 expected_error\n304 pass\n305 pass\n306 pass\n307 pass\n308 expected_error\n309 pass\n310 expected_error\n311 pass\n312 pass\n314 expected_error\n315 expected_error\n316 pass\n317 pass\n318 pass\n319 expected_error\n320 expected_error\n321 pass\n322 pass\n323 pass\n324 pass\n325 expected_error\n326 expected_error\n327 expected_error\n328 expected_error\n329 expected_error\n330 expected_error\n331 pass\n332 pass\n334 expected_error\n335 expected_error\n336 expected_error\n337 pass\n338 pass\n339 pass\n341 pass\n342 pass\n343 pass\n344 pass\n345 pass\n346 pass\n347 pass\n348 pass\n350 pass\n351 pass\n352 pass\n353 pass\n354 pass\n355 pass\n356 pass\n357 pass\n358 pass\n359 pass\n361 expected_error\n362 expected_error\n363 expected_error\n364 pass\n365 expected_error\n366 expected_error\n367 expected_error\n368 expected_error\n369 expected_error\n371 pass\n372 pass\n373 pass\n374 expected_error\n375 expected_error\n377 client\n378 client\n379 client\n380 client\n382 client\n383 client\n384 client\n387 expected_error\n388 expected_error\n389 pass\n390 pass\n391 pass\n392 expected_error\n393 expected_error\n394 pass\n395 pass\n396 unexpected_success\n397 expected_error\n398 expected_error\n399 expected_error\n400 expected_error\n401 expected_error\n402 expected_error\n403 pass\n404 pass\n405 pass\n406 pass\n407 pass\n408 pass\n409 pass\n410 pass\n411 expected_error\n412 expected_error\n413 pass\n414 pass\n415 pass\n416 pass\n419 expected_error\n420 pass\n421 pass\n422 expected_error\n423 expected_error\n424 pass\n425 pass\n426 unexpected_success\n427 expected_error\n428 expected_error\n429 unexpected_success\n430 expected_error\n431 expected_error\n432 expected_error\n433 expected_error\n434 pass\n435 pass\n436 expected_error\n437 pass\n438 pass\n439 pass\n440 pass\n441 pass\n442 pass\n443 pass\n444 pass\n445 pass\n446 pass\n447 pass\n448 pass\n449 pass\n450 pass\n451 pass\n452 pass\n453 pass\n454 pass\n455 pass\n456 pass\n457 pass\n458 pass\n461 expected_error\n462 expected_error\n463 expected_error\n464 pass\n465 expected_error\n466 expected_error\n467 expected_error\n469 pass\n470 pass\n471 pass\n473 expected_error\n474 expected_error\n475 pass\n476 expected_error\n477 pass\n479 expected_error\n482 expected_error\n483 expected_error\n484 pass\n485 pass\n486 pass\n487 expected_error\n488 expected_error\n489 pass\n490 pass\n491 pass\n492 pass\n493 expected_error\n494 pass\n495 unexpected_success\n496 unexpected_success\n497 unexpected_success\n498 unexpected_success\n499 pass\n500 pass\n501 pass\n502 pass\n503 pass\n504 pass\n505 pass\n506 pass\n507 pass\n508 pass\n509 pass\n510 expected_error\n511 pass\n512 expected_error\n513 expected_error\n514 expected_error\n515 pass\n516 pass\n517 expected_error\n518 expected_error\n519 expected_error\n520 pass\n521 pass\n522 pass\n523 pass\n524 expected_error\n525 expected_error\n528 expected_error\n529 expected_error\n530 pass\n531 pass\n532 pass\n533 expected_error\n534 expected_error\n535 pass\n536 pass\n537 unexpected_success\n538 expected_error\n539 expected_error\n540 expected_error\n541 expected_error\n542 expected_error\n543 expected_error\n544 pass\n545 pass\n546 pass\n547 pass\n548 pass\n549 pass\n550 expected_error\n551 expected_error\n552 pass\n553 pass\n554 pass\n555 pass\n558 expected_error\n559 expected_error\n560 pass\n561 pass\n562 pass\n563 expected_error\n564 expected_error\n565 pass\n566 pass\n567 pass\n568 pass\n569 expected_error\n570 pass\n571 unexpected_success\n572 unexpected_success\n573 unexpected_success\n574 unexpected_success\n575 pass\n576 pass\n577 pass\n578 pass\n579 pass\n580 pass\n581 pass\n582 pass\n583 pass\n584 pass\n587 expected_error\n588 pass\n589 pass\n590 expected_error\n591 expected_error\n592 pass\n593 pass\n594 pass\n595 pass\n596 pass\n597 pass\n598 pass\n599 pass\n600 pass\n601 pass\n602 pass\n603 expected_error\n604 pass\n605 expected_error\n606 pass\n607 pass\n608 pass\n609 failed\n611 pass\n612 pass\n613 pass\n614 pass\n615 pass\n616 pass\n619 pass\n620 pass\n621 pass\n622 pass\n623 pass\n624 pass\n627 expected_error\n628 expected_error\n629 expected_error\n630 pass\n631 expected_error\n632 expected_error\n633 expected_error\n635 pass\n636 pass\n637 pass\n639 expected_error\n640 expected_error\n641 failed\n642 pass\n644 expected_error\n645 expected_error\n646 expected_error\n647 pass\n648 pass\n649 pass\n650 failed\n651 failed\n654 expected_error\n655 expected_error\n656 expected_error\n657 pass\n658 expected_error\n659 expected_error\n660 expected_error\n662 failed\n663 failed\n664 failed\n666 expected_error\n667 expected_error\n669 expected_error\n670 expected_error\n671 expected_error\n672 failed\n673 failed\n674 failed\n675 failed\n676 failed\n679 expected_error\n680 expected_error\n681 expected_error\n682 pass\n683 expected_error\n684 expected_error\n685 expected_error\n687 pass\n688 pass\n689 pass\n691 pass\n692 expected_error\n693 expected_error\n695 expected_error\n696 expected_error\n697 expected_error\n698 pass\n699 pass\n700 pass\n701 failed\n702 failed\n705 expected_error\n706 expected_error\n707 expected_error\n708 pass\n709 expected_error\n710 expected_error\n711 expected_error\n713 pass\n714 pass\n715 pass\n717 expected_error\n718 pass\n719 expected_error\n720 expected_error\n722 expected_error\n723 expected_error\n724 expected_error\n725 pass\n726 pass\n727 pass\n728 failed\n729 failed\n732 pass\n734 expected_error\n735 pass\n736 pass\n737 expected_error\n738 pass\n739 expected_error\n740 pass\n741 expected_error\n742 pass\n744 client\n745 client\n746 client\n747 client\n748 client\n749 client\n750 client\n751 client\n752 client\n753 client\n754 client\n755 client\n757 pass\n759 expected_error\n760 pass\n761 pass\n762 expected_error\n763 pass\n764 expected_error\n765 pass\n766 pass\n768 client\n769 client\n770 client\n771 client\n772 client\n773 client\n774 client\n775 client\n776 client\n777 client\n778 client\n779 client\n781 pass\n783 expected_error\n784 pass\n785 pass\n786 expected_error\n787 pass\n788 pass\n790 pass\n791 pass\n792 pass\n793 pass\n794 pass\n795 pass\n796 pass\n797 pass\n798 pass\n799 expected_error\n800 pass\n801 pass\n802 expected_error\n803 pass\n804 pass\n805 pass\n806 pass\n807 pass\n808 pass\n809 pass\n810 pass\n812 pass\n815 expected_error\n818 expected_error\n821 expected_error\n824 pass\n827 pass\n830 pass\n834 pass\n837 pass\n840 pass\n843 expected_error\n846 expected_error\n849 expected_error\n852 pass\n855 pass\n858 pass\n863 client\n866 client\n869 client\n872 client\n875 client\n878 client\n882 pass\n885 pass\n888 pass\n891 expected_error\n894 expected_error\n897 expected_error\n900 expected_error\n903 pass\n906 pass\n909 pass\n912 pass\n918 client\n921 client\n924 client\n927 client\n930 client\n933 client\n937 failed\n940 failed\n943 failed\n946 expected_error\n949 expected_error\n952 expected_error\n955 expected_error\n958 failed\n961 failed\n964 failed\n967 failed\n972 client\n975 client\n978 client\n981 client\n984 client\n987 client\n991 pass\n994 pass\n997 pass\n1000 expected_error\n1003 expected_error\n1006 expected_error\n1009 expected_error\n1012 pass\n1015 pass\n1018 pass\n1021 pass\n1026 client\n1029 client\n1032 client\n1035 client\n1038 client\n1041 client\n1045 pass\n1048 pass\n1051 pass\n1054 expected_error\n1057 expected_error\n1060 expected_error\n1063 expected_error\n1066 pass\n1069 pass\n1072 pass\n1075 pass\n1081 client\n1083 pass\n1087 pass\n1088 pass\n1089 expected_error\n1090 pass\n1092 expected_error\n1093 pass\n1094 pass\n1095 pass\n1096 pass\n1097 pass\n1099 unexpected_success\n1100 pass\n1101 pass\n1102 pass\n1103 pass\n1104 pass\n1105 pass\n1106 expected_error\n1107 pass\n1109 pass\n1110 pass\n1111 pass\n1112 pass\n1113 pass\n1114 expected_error\n1115 pass\n1117 pass\n1118 pass\n1119 pass\n1120 pass\n1121 expected_error\n1122 expected_error\n1123 expected_error\n1124 expected_error\n1125 expected_error\n1126 expected_error\n1127 pass\n1128 expected_error\n1129 pass\n1130 pass\n1131 pass\n1132 expected_error\n1133 pass\n1136 client\n",
+            "candidate_observed_sha256": "23757a553247252538cb5d383ccd9b64648e3784e6fac4c61b1b7ab2bfb03fb7",
+            "maintained_observed": "1 pass\n2 pass\n3 pass\n4 pass\n5 pass\n6 failed\n7 pass\n8 pass\n9 pass\n10 pass\n11 failed\n12 pass\n13 pass\n14 pass\n15 pass\n16 pass\n17 pass\n18 pass\n19 pass\n20 pass\n21 unexpected_success\n22 pass\n23 failed\n24 failed\n25 expected_error\n26 expected_error\n27 pass\n28 failed\n29 failed\n30 failed\n31 failed\n32 failed\n33 pass\n34 pass\n35 pass\n36 pass\n37 pass\n38 pass\n39 pass\n40 pass\n42 pass\n43 pass\n44 unexpected_success\n45 pass\n47 pass\n48 expected_error\n49 expected_error\n50 pass\n51 pass\n52 pass\n53 expected_error\n54 pass\n55 pass\n56 expected_error\n57 pass\n59 expected_error\n60 expected_error\n61 unexpected_success\n62 expected_error\n63 pass\n64 pass\n65 pass\n66 pass\n68 pass\n69 pass\n70 pass\n71 pass\n72 pass\n73 pass\n74 pass\n75 pass\n76 pass\n77 pass\n78 pass\n79 expected_error\n80 failed\n81 pass\n82 pass\n83 pass\n84 pass\n85 pass\n86 expected_error\n87 pass\n88 failed\n89 failed\n90 expected_error\n91 failed\n92 pass\n93 pass\n94 pass\n95 pass\n96 expected_error\n97 pass\n99 pass\n100 expected_error\n101 expected_error\n102 expected_error\n103 pass\n104 pass\n105 pass\n106 pass\n107 pass\n108 pass\n109 pass\n110 pass\n111 pass\n112 pass\n113 pass\n114 pass\n115 pass\n117 pass\n118 pass\n119 pass\n120 pass\n121 pass\n122 pass\n123 pass\n124 pass\n125 pass\n126 pass\n127 pass\n128 pass\n129 pass\n130 pass\n131 pass\n132 pass\n133 pass\n134 pass\n135 pass\n136 pass\n137 pass\n138 pass\n140 pass\n141 pass\n142 pass\n143 pass\n144 pass\n145 pass\n146 pass\n147 pass\n148 pass\n149 pass\n150 pass\n151 pass\n152 pass\n154 pass\n155 pass\n156 pass\n157 pass\n158 failed\n159 failed\n160 failed\n161 failed\n162 pass\n163 pass\n166 pass\n179 pass\n192 pass\n193 pass\n194 pass\n195 pass\n196 pass\n197 pass\n198 pass\n200 pass\n201 pass\n202 pass\n203 pass\n204 pass\n205 pass\n206 pass\n207 pass\n208 pass\n209 pass\n210 pass\n211 pass\n212 pass\n213 pass\n214 pass\n215 pass\n218 failed\n219 failed\n220 expected_error\n221 expected_error\n222 expected_error\n223 expected_error\n224 expected_error\n225 expected_error\n226 expected_error\n227 pass\n228 pass\n229 pass\n230 pass\n231 failed\n232 pass\n233 failed\n234 pass\n237 pass\n238 pass\n239 pass\n241 expected_error\n242 pass\n245 pass\n246 pass\n247 pass\n248 expected_error\n249 pass\n250 pass\n251 pass\n252 pass\n253 failed\n256 pass\n257 pass\n258 pass\n259 pass\n261 pass\n262 pass\n263 pass\n264 failed\n265 failed\n266 failed\n267 failed\n268 failed\n269 pass\n270 pass\n272 pass\n273 pass\n274 pass\n275 pass\n278 pass\n279 pass\n280 pass\n281 pass\n282 pass\n283 pass\n284 pass\n286 pass\n287 pass\n288 pass\n289 pass\n290 pass\n291 failed\n293 expected_error\n294 pass\n295 pass\n297 pass\n298 pass\n299 pass\n300 pass\n301 pass\n303 expected_error\n304 pass\n305 pass\n306 pass\n307 pass\n308 expected_error\n309 pass\n310 expected_error\n311 pass\n312 pass\n314 expected_error\n315 expected_error\n316 pass\n317 pass\n318 pass\n319 expected_error\n320 expected_error\n321 pass\n322 pass\n323 pass\n324 pass\n325 expected_error\n326 expected_error\n327 expected_error\n328 expected_error\n329 expected_error\n330 expected_error\n331 pass\n332 pass\n334 expected_error\n335 expected_error\n336 expected_error\n337 pass\n338 pass\n339 pass\n341 pass\n342 pass\n343 pass\n344 pass\n345 pass\n346 pass\n347 pass\n348 pass\n350 pass\n351 pass\n352 pass\n353 pass\n354 pass\n355 pass\n356 pass\n357 pass\n358 pass\n359 pass\n361 expected_error\n362 expected_error\n363 expected_error\n364 pass\n365 expected_error\n366 expected_error\n367 expected_error\n368 expected_error\n369 expected_error\n371 pass\n372 pass\n373 pass\n374 expected_error\n375 expected_error\n377 client\n378 client\n379 client\n380 client\n382 client\n383 client\n384 client\n387 expected_error\n388 expected_error\n389 pass\n390 pass\n391 pass\n392 expected_error\n393 expected_error\n394 pass\n395 pass\n396 unexpected_success\n397 expected_error\n398 expected_error\n399 expected_error\n400 expected_error\n401 expected_error\n402 expected_error\n403 pass\n404 pass\n405 pass\n406 pass\n407 pass\n408 pass\n409 pass\n410 pass\n411 expected_error\n412 expected_error\n413 pass\n414 pass\n415 pass\n416 pass\n419 expected_error\n420 pass\n421 pass\n422 expected_error\n423 expected_error\n424 pass\n425 pass\n426 unexpected_success\n427 expected_error\n428 expected_error\n429 unexpected_success\n430 expected_error\n431 expected_error\n432 expected_error\n433 expected_error\n434 pass\n435 pass\n436 expected_error\n437 pass\n438 pass\n439 pass\n440 pass\n441 pass\n442 pass\n443 pass\n444 pass\n445 pass\n446 pass\n447 pass\n448 pass\n449 pass\n450 pass\n451 pass\n452 pass\n453 pass\n454 pass\n455 pass\n456 pass\n457 pass\n458 pass\n461 expected_error\n462 expected_error\n463 expected_error\n464 pass\n465 expected_error\n466 expected_error\n467 expected_error\n469 pass\n470 pass\n471 pass\n473 expected_error\n474 expected_error\n475 pass\n476 expected_error\n477 pass\n479 expected_error\n482 expected_error\n483 expected_error\n484 pass\n485 pass\n486 pass\n487 expected_error\n488 expected_error\n489 pass\n490 pass\n491 pass\n492 pass\n493 expected_error\n494 pass\n495 unexpected_success\n496 unexpected_success\n497 unexpected_success\n498 unexpected_success\n499 pass\n500 pass\n501 pass\n502 pass\n503 pass\n504 pass\n505 pass\n506 pass\n507 pass\n508 pass\n509 pass\n510 expected_error\n511 pass\n512 expected_error\n513 expected_error\n514 expected_error\n515 pass\n516 pass\n517 expected_error\n518 expected_error\n519 expected_error\n520 pass\n521 pass\n522 pass\n523 pass\n524 expected_error\n525 expected_error\n528 expected_error\n529 expected_error\n530 pass\n531 pass\n532 pass\n533 expected_error\n534 expected_error\n535 pass\n536 pass\n537 unexpected_success\n538 expected_error\n539 expected_error\n540 expected_error\n541 expected_error\n542 expected_error\n543 expected_error\n544 pass\n545 pass\n546 pass\n547 pass\n548 pass\n549 pass\n550 expected_error\n551 expected_error\n552 pass\n553 pass\n554 pass\n555 pass\n558 expected_error\n559 expected_error\n560 pass\n561 pass\n562 pass\n563 expected_error\n564 expected_error\n565 pass\n566 pass\n567 pass\n568 pass\n569 expected_error\n570 pass\n571 unexpected_success\n572 unexpected_success\n573 unexpected_success\n574 unexpected_success\n575 pass\n576 pass\n577 pass\n578 pass\n579 pass\n580 pass\n581 pass\n582 pass\n583 pass\n584 pass\n587 expected_error\n588 pass\n589 pass\n590 expected_error\n591 expected_error\n592 pass\n593 pass\n594 pass\n595 pass\n596 pass\n597 pass\n598 pass\n599 pass\n600 pass\n601 pass\n602 pass\n603 expected_error\n604 pass\n605 expected_error\n606 failed\n607 pass\n608 pass\n609 failed\n611 pass\n612 pass\n613 pass\n614 pass\n615 pass\n616 pass\n619 pass\n620 pass\n621 pass\n622 pass\n623 pass\n624 pass\n627 expected_error\n628 expected_error\n629 expected_error\n630 pass\n631 expected_error\n632 expected_error\n633 expected_error\n635 pass\n636 pass\n637 pass\n639 expected_error\n640 expected_error\n641 failed\n642 pass\n644 expected_error\n645 expected_error\n646 expected_error\n647 pass\n648 pass\n649 pass\n650 failed\n651 failed\n654 expected_error\n655 expected_error\n656 expected_error\n657 pass\n658 expected_error\n659 expected_error\n660 expected_error\n662 failed\n663 failed\n664 failed\n666 expected_error\n667 expected_error\n669 expected_error\n670 expected_error\n671 expected_error\n672 failed\n673 failed\n674 failed\n675 failed\n676 failed\n679 expected_error\n680 expected_error\n681 expected_error\n682 pass\n683 expected_error\n684 expected_error\n685 expected_error\n687 pass\n688 pass\n689 pass\n691 pass\n692 expected_error\n693 expected_error\n695 expected_error\n696 expected_error\n697 expected_error\n698 pass\n699 pass\n700 pass\n701 failed\n702 failed\n705 expected_error\n706 expected_error\n707 expected_error\n708 pass\n709 expected_error\n710 expected_error\n711 expected_error\n713 pass\n714 pass\n715 pass\n717 expected_error\n718 pass\n719 expected_error\n720 expected_error\n722 expected_error\n723 expected_error\n724 expected_error\n725 pass\n726 pass\n727 pass\n728 failed\n729 failed\n732 pass\n734 expected_error\n735 pass\n736 pass\n737 expected_error\n738 pass\n739 expected_error\n740 pass\n741 expected_error\n742 failed\n744 client\n745 client\n746 client\n747 client\n748 client\n749 client\n750 client\n751 client\n752 client\n753 client\n754 client\n755 client\n757 pass\n759 expected_error\n760 pass\n761 pass\n762 expected_error\n763 pass\n764 expected_error\n765 failed\n766 pass\n768 client\n769 client\n770 client\n771 client\n772 client\n773 client\n774 client\n775 client\n776 client\n777 client\n778 client\n779 client\n781 pass\n783 expected_error\n784 pass\n785 pass\n786 expected_error\n787 pass\n788 pass\n790 pass\n791 pass\n792 pass\n793 pass\n794 pass\n795 pass\n796 pass\n797 pass\n798 pass\n799 expected_error\n800 pass\n801 pass\n802 expected_error\n803 pass\n804 pass\n805 pass\n806 pass\n807 pass\n808 pass\n809 pass\n810 pass\n812 pass\n815 expected_error\n818 expected_error\n821 expected_error\n824 pass\n827 pass\n830 pass\n834 pass\n837 pass\n840 pass\n843 expected_error\n846 expected_error\n849 expected_error\n852 pass\n855 pass\n858 pass\n863 client\n866 client\n869 client\n872 client\n875 client\n878 client\n882 pass\n885 pass\n888 pass\n891 expected_error\n894 expected_error\n897 expected_error\n900 expected_error\n903 pass\n906 pass\n909 pass\n912 pass\n918 client\n921 client\n924 client\n927 client\n930 client\n933 client\n937 failed\n940 failed\n943 failed\n946 expected_error\n949 expected_error\n952 expected_error\n955 expected_error\n958 failed\n961 failed\n964 failed\n967 failed\n972 client\n975 client\n978 client\n981 client\n984 client\n987 client\n991 failed\n994 failed\n997 failed\n1000 expected_error\n1003 expected_error\n1006 expected_error\n1009 expected_error\n1012 pass\n1015 pass\n1018 pass\n1021 pass\n1026 client\n1029 client\n1032 client\n1035 client\n1038 client\n1041 client\n1045 failed\n1048 failed\n1051 failed\n1054 expected_error\n1057 expected_error\n1060 expected_error\n1063 expected_error\n1066 failed\n1069 failed\n1072 failed\n1075 failed\n1081 client\n1083 pass\n1087 pass\n1088 pass\n1089 expected_error\n1090 pass\n1092 expected_error\n1093 pass\n1094 pass\n1095 pass\n1096 pass\n1097 pass\n1099 unexpected_success\n1100 pass\n1101 pass\n1102 pass\n1103 pass\n1104 pass\n1105 pass\n1106 expected_error\n1107 pass\n1109 pass\n1110 pass\n1111 pass\n1112 pass\n1113 pass\n1114 expected_error\n1115 pass\n1117 pass\n1118 pass\n1119 pass\n1120 pass\n1121 expected_error\n1122 expected_error\n1123 expected_error\n1124 expected_error\n1125 expected_error\n1126 expected_error\n1127 pass\n1128 expected_error\n1129 pass\n1130 pass\n1131 pass\n1132 expected_error\n1133 pass\n1136 client\n",
+            "maintained_observed_sha256": "42d8accecf56fa0b215d1b7e34a7382b808818234884c96a23b7f54615c49d44",
+            "maintained_to_candidate": "--- maintained-observed/jsonb_jsonpath\n+++ candidate-observed/jsonb_jsonpath\n@@ -526,7 +526,7 @@\n 603 expected_error\n 604 pass\n 605 expected_error\n-606 failed\n+606 pass\n 607 pass\n 608 pass\n 609 failed\n@@ -636,7 +636,7 @@\n 739 expected_error\n 740 pass\n 741 expected_error\n-742 failed\n+742 pass\n 744 client\n 745 client\n 746 client\n@@ -656,7 +656,7 @@\n 762 expected_error\n 763 pass\n 764 expected_error\n-765 failed\n+765 pass\n 766 pass\n 768 client\n 769 client\n@@ -754,9 +754,9 @@\n 981 client\n 984 client\n 987 client\n-991 failed\n-994 failed\n-997 failed\n+991 pass\n+994 pass\n+997 pass\n 1000 expected_error\n 1003 expected_error\n 1006 expected_error\n@@ -771,17 +771,17 @@\n 1035 client\n 1038 client\n 1041 client\n-1045 failed\n-1048 failed\n-1051 failed\n+1045 pass\n+1048 pass\n+1051 pass\n 1054 expected_error\n 1057 expected_error\n 1060 expected_error\n 1063 expected_error\n-1066 failed\n-1069 failed\n-1072 failed\n-1075 failed\n+1066 pass\n+1069 pass\n+1072 pass\n+1075 pass\n 1081 client\n 1083 pass\n 1087 pass\n",
+            "saved": "1 pass\n2 pass\n3 pass\n4 pass\n5 pass\n6 failed\n7 pass\n8 pass\n9 pass\n10 pass\n11 failed\n12 pass\n13 pass\n14 pass\n15 pass\n16 pass\n17 pass\n18 pass\n19 pass\n20 pass\n21 unexpected_success\n22 pass\n23 failed\n24 failed\n25 expected_error\n26 expected_error\n27 pass\n28 failed\n29 failed\n30 failed\n31 failed\n32 failed\n33 pass\n34 pass\n35 pass\n36 pass\n37 pass\n38 pass\n39 pass\n40 pass\n42 pass\n43 pass\n44 unexpected_success\n45 pass\n47 pass\n48 expected_error\n49 expected_error\n50 pass\n51 pass\n52 pass\n53 expected_error\n54 pass\n55 pass\n56 expected_error\n57 pass\n59 expected_error\n60 expected_error\n61 unexpected_success\n62 expected_error\n63 pass\n64 pass\n65 pass\n66 pass\n68 pass\n69 pass\n70 pass\n71 pass\n72 pass\n73 pass\n74 pass\n75 pass\n76 pass\n77 pass\n78 pass\n79 expected_error\n80 failed\n81 pass\n82 pass\n83 pass\n84 pass\n85 pass\n86 expected_error\n87 pass\n88 failed\n89 failed\n90 expected_error\n91 failed\n92 pass\n93 pass\n94 pass\n95 pass\n96 expected_error\n97 pass\n99 pass\n100 expected_error\n101 expected_error\n102 expected_error\n103 pass\n104 pass\n105 pass\n106 pass\n107 pass\n108 pass\n109 pass\n110 pass\n111 pass\n112 pass\n113 pass\n114 pass\n115 pass\n117 pass\n118 pass\n119 pass\n120 pass\n121 pass\n122 pass\n123 pass\n124 pass\n125 pass\n126 pass\n127 pass\n128 pass\n129 pass\n130 pass\n131 pass\n132 pass\n133 pass\n134 pass\n135 pass\n136 pass\n137 pass\n138 pass\n140 pass\n141 pass\n142 pass\n143 pass\n144 pass\n145 pass\n146 pass\n147 pass\n148 pass\n149 pass\n150 pass\n151 pass\n152 pass\n154 pass\n155 pass\n156 pass\n157 pass\n158 failed\n159 failed\n160 failed\n161 failed\n162 pass\n163 pass\n166 pass\n179 pass\n192 pass\n193 pass\n194 pass\n195 pass\n196 pass\n197 pass\n198 pass\n200 pass\n201 pass\n202 pass\n203 pass\n204 pass\n205 pass\n206 pass\n207 pass\n208 pass\n209 pass\n210 pass\n211 pass\n212 pass\n213 pass\n214 pass\n215 pass\n218 failed\n219 failed\n220 expected_error\n221 expected_error\n222 expected_error\n223 expected_error\n224 expected_error\n225 expected_error\n226 expected_error\n227 pass\n228 pass\n229 pass\n230 pass\n231 failed\n232 pass\n233 failed\n234 pass\n237 pass\n238 pass\n239 pass\n241 expected_error\n242 pass\n245 pass\n246 pass\n247 pass\n248 expected_error\n249 pass\n250 pass\n251 pass\n252 pass\n253 failed\n256 pass\n257 pass\n258 pass\n259 pass\n261 pass\n262 pass\n263 pass\n264 failed\n265 failed\n266 failed\n267 failed\n268 failed\n269 pass\n270 pass\n272 pass\n273 pass\n274 pass\n275 pass\n278 pass\n279 pass\n280 pass\n281 pass\n282 pass\n283 pass\n284 pass\n286 pass\n287 pass\n288 pass\n289 pass\n290 pass\n291 failed\n293 expected_error\n294 pass\n295 pass\n297 pass\n298 pass\n299 pass\n300 pass\n301 pass\n303 expected_error\n304 pass\n305 pass\n306 pass\n307 pass\n308 expected_error\n309 pass\n310 expected_error\n311 pass\n312 pass\n314 expected_error\n315 expected_error\n316 pass\n317 pass\n318 pass\n319 expected_error\n320 expected_error\n321 pass\n322 pass\n323 pass\n324 pass\n325 expected_error\n326 expected_error\n327 expected_error\n328 expected_error\n329 expected_error\n330 expected_error\n331 pass\n332 pass\n334 expected_error\n335 expected_error\n336 expected_error\n337 pass\n338 pass\n339 pass\n341 pass\n342 pass\n343 pass\n344 pass\n345 pass\n346 pass\n347 pass\n348 pass\n350 pass\n351 pass\n352 pass\n353 pass\n354 pass\n355 pass\n356 pass\n357 pass\n358 pass\n359 pass\n361 expected_error\n362 expected_error\n363 expected_error\n364 pass\n365 expected_error\n366 expected_error\n367 expected_error\n368 expected_error\n369 expected_error\n371 pass\n372 pass\n373 pass\n374 expected_error\n375 expected_error\n377 client\n378 client\n379 client\n380 client\n382 client\n383 client\n384 client\n387 expected_error\n388 expected_error\n389 pass\n390 pass\n391 pass\n392 expected_error\n393 expected_error\n394 pass\n395 pass\n396 unexpected_success\n397 expected_error\n398 expected_error\n399 expected_error\n400 expected_error\n401 expected_error\n402 expected_error\n403 pass\n404 pass\n405 pass\n406 pass\n407 pass\n408 pass\n409 pass\n410 pass\n411 expected_error\n412 expected_error\n413 pass\n414 pass\n415 pass\n416 pass\n419 expected_error\n420 pass\n421 pass\n422 expected_error\n423 expected_error\n424 pass\n425 pass\n426 unexpected_success\n427 expected_error\n428 expected_error\n429 unexpected_success\n430 expected_error\n431 expected_error\n432 expected_error\n433 expected_error\n434 pass\n435 pass\n436 expected_error\n437 pass\n438 pass\n439 pass\n440 pass\n441 pass\n442 pass\n443 pass\n444 pass\n445 pass\n446 pass\n447 pass\n448 pass\n449 pass\n450 pass\n451 pass\n452 pass\n453 pass\n454 pass\n455 pass\n456 pass\n457 pass\n458 pass\n461 expected_error\n462 expected_error\n463 expected_error\n464 pass\n465 expected_error\n466 expected_error\n467 expected_error\n469 pass\n470 pass\n471 pass\n473 expected_error\n474 expected_error\n475 pass\n476 expected_error\n477 pass\n479 expected_error\n482 expected_error\n483 expected_error\n484 pass\n485 pass\n486 pass\n487 expected_error\n488 expected_error\n489 pass\n490 pass\n491 pass\n492 pass\n493 expected_error\n494 pass\n495 unexpected_success\n496 unexpected_success\n497 unexpected_success\n498 unexpected_success\n499 pass\n500 pass\n501 pass\n502 pass\n503 pass\n504 pass\n505 pass\n506 pass\n507 pass\n508 pass\n509 pass\n510 expected_error\n511 pass\n512 expected_error\n513 expected_error\n514 expected_error\n515 pass\n516 pass\n517 expected_error\n518 expected_error\n519 expected_error\n520 pass\n521 pass\n522 pass\n523 pass\n524 expected_error\n525 expected_error\n528 expected_error\n529 expected_error\n530 pass\n531 pass\n532 pass\n533 expected_error\n534 expected_error\n535 pass\n536 pass\n537 unexpected_success\n538 expected_error\n539 expected_error\n540 expected_error\n541 expected_error\n542 expected_error\n543 expected_error\n544 pass\n545 pass\n546 pass\n547 pass\n548 pass\n549 pass\n550 expected_error\n551 expected_error\n552 pass\n553 pass\n554 pass\n555 pass\n558 expected_error\n559 expected_error\n560 pass\n561 pass\n562 pass\n563 expected_error\n564 expected_error\n565 pass\n566 pass\n567 pass\n568 pass\n569 expected_error\n570 pass\n571 unexpected_success\n572 unexpected_success\n573 unexpected_success\n574 unexpected_success\n575 pass\n576 pass\n577 pass\n578 pass\n579 pass\n580 pass\n581 pass\n582 pass\n583 pass\n584 pass\n587 expected_error\n588 pass\n589 pass\n590 expected_error\n591 expected_error\n592 pass\n593 pass\n594 pass\n595 pass\n596 pass\n597 pass\n598 pass\n599 pass\n600 pass\n601 pass\n602 pass\n603 expected_error\n604 pass\n605 expected_error\n606 failed\n607 pass\n608 pass\n609 failed\n611 pass\n612 pass\n613 pass\n614 pass\n615 pass\n616 pass\n619 pass\n620 pass\n621 pass\n622 pass\n623 pass\n624 pass\n627 expected_error\n628 expected_error\n629 expected_error\n630 pass\n631 expected_error\n632 expected_error\n633 expected_error\n635 pass\n636 pass\n637 pass\n639 expected_error\n640 expected_error\n641 failed\n642 pass\n644 expected_error\n645 expected_error\n646 expected_error\n647 pass\n648 pass\n649 pass\n650 failed\n651 failed\n654 expected_error\n655 expected_error\n656 expected_error\n657 pass\n658 expected_error\n659 expected_error\n660 expected_error\n662 failed\n663 failed\n664 failed\n666 expected_error\n667 expected_error\n669 expected_error\n670 expected_error\n671 expected_error\n672 failed\n673 failed\n674 failed\n675 failed\n676 failed\n679 expected_error\n680 expected_error\n681 expected_error\n682 pass\n683 expected_error\n684 expected_error\n685 expected_error\n687 pass\n688 pass\n689 pass\n691 pass\n692 expected_error\n693 expected_error\n695 expected_error\n696 expected_error\n697 expected_error\n698 pass\n699 pass\n700 pass\n701 failed\n702 failed\n705 expected_error\n706 expected_error\n707 expected_error\n708 pass\n709 expected_error\n710 expected_error\n711 expected_error\n713 pass\n714 pass\n715 pass\n717 expected_error\n718 pass\n719 expected_error\n720 expected_error\n722 expected_error\n723 expected_error\n724 expected_error\n725 pass\n726 pass\n727 pass\n728 failed\n729 failed\n732 pass\n734 expected_error\n735 pass\n736 pass\n737 expected_error\n738 pass\n739 expected_error\n740 pass\n741 expected_error\n742 failed\n744 client\n745 client\n746 client\n747 client\n748 client\n749 client\n750 client\n751 client\n752 client\n753 client\n754 client\n755 client\n757 pass\n759 expected_error\n760 pass\n761 pass\n762 expected_error\n763 pass\n764 expected_error\n765 failed\n766 pass\n768 client\n769 client\n770 client\n771 client\n772 client\n773 client\n774 client\n775 client\n776 client\n777 client\n778 client\n779 client\n781 pass\n783 expected_error\n784 pass\n785 pass\n786 expected_error\n787 pass\n788 pass\n790 pass\n791 pass\n792 pass\n793 pass\n794 pass\n795 pass\n796 pass\n797 pass\n798 pass\n799 expected_error\n800 pass\n801 pass\n802 expected_error\n803 pass\n804 pass\n805 pass\n806 pass\n807 pass\n808 pass\n809 pass\n810 pass\n812 pass\n815 expected_error\n818 expected_error\n821 expected_error\n824 pass\n827 pass\n830 pass\n834 pass\n837 pass\n840 pass\n843 expected_error\n846 expected_error\n849 expected_error\n852 pass\n855 pass\n858 pass\n863 client\n866 client\n869 client\n872 client\n875 client\n878 client\n882 pass\n885 pass\n888 pass\n891 expected_error\n894 expected_error\n897 expected_error\n900 expected_error\n903 pass\n906 pass\n909 pass\n912 pass\n918 client\n921 client\n924 client\n927 client\n930 client\n933 client\n937 failed\n940 failed\n943 failed\n946 expected_error\n949 expected_error\n952 expected_error\n955 expected_error\n958 failed\n961 failed\n964 failed\n967 failed\n972 client\n975 client\n978 client\n981 client\n984 client\n987 client\n991 failed\n994 failed\n997 failed\n1000 expected_error\n1003 expected_error\n1006 expected_error\n1009 expected_error\n1012 pass\n1015 pass\n1018 pass\n1021 pass\n1026 client\n1029 client\n1032 client\n1035 client\n1038 client\n1041 client\n1045 failed\n1048 failed\n1051 failed\n1054 expected_error\n1057 expected_error\n1060 expected_error\n1063 expected_error\n1066 failed\n1069 failed\n1072 failed\n1075 failed\n1081 client\n1083 pass\n1087 pass\n1088 pass\n1089 expected_error\n1090 pass\n1092 expected_error\n1093 pass\n1094 pass\n1095 pass\n1096 pass\n1097 pass\n1099 unexpected_success\n1100 pass\n1101 pass\n1102 pass\n1103 pass\n1104 pass\n1105 pass\n1106 expected_error\n1107 pass\n1109 pass\n1110 pass\n1111 pass\n1112 pass\n1113 pass\n1114 expected_error\n1115 pass\n1117 pass\n1118 pass\n1119 pass\n1120 pass\n1121 expected_error\n1122 expected_error\n1123 expected_error\n1124 expected_error\n1125 expected_error\n1126 expected_error\n1127 pass\n1128 expected_error\n1129 pass\n1130 pass\n1131 pass\n1132 expected_error\n1133 pass\n1136 client\n",
+            "saved_sha256": "42d8accecf56fa0b215d1b7e34a7382b808818234884c96a23b7f54615c49d44",
+            "saved_to_maintained": ""
+          },
+          "plpgsql": {
+            "candidate_observed": "25 pass\n30 pass\n33 pass\n40 pass\n43 pass\n48 pass\n51 pass\n58 pass\n61 pass\n68 pass\n71 pass\n77 pass\n80 pass\n87 pass\n88 pass\n91 pass\n96 pass\n99 pass\n106 pass\n109 pass\n115 pass\n130 pass\n139 pass\n147 pass\n154 pass\n162 pass\n171 pass\n179 pass\n188 pass\n196 pass\n203 pass\n211 pass\n224 pass\n232 pass\n241 pass\n249 pass\n269 pass\n277 failed\n300 dependent\n307 pass\n328 expected_error\n329 pass\n330 pass\n337 client\n366 dependent\n374 pass\n389 pass\n397 pass\n406 pass\n409 pass\n412 pass\n415 pass\n418 pass\n426 pass\n435 pass\n438 pass\n441 pass\n444 pass\n447 pass\n455 pass\n464 pass\n467 pass\n470 pass\n478 pass\n499 pass\n507 pass\n528 pass\n536 pass\n557 pass\n565 pass\n586 pass\n594 pass\n615 pass\n623 pass\n642 pass\n650 dependent\n685 dependent\n688 dependent\n691 dependent\n699 pass\n755 pass\n802 dependent\n837 dependent\n840 dependent\n843 dependent\n846 dependent\n849 dependent\n857 pass\n943 pass\n1009 dependent\n1054 client\n1090 pass\n1141 dependent\n1150 pass\n1151 pass\n1152 pass\n1153 pass\n1154 pass\n1155 pass\n1156 pass\n1157 pass\n1158 pass\n1159 pass\n1164 failed\n1165 failed\n1166 failed\n1167 failed\n1168 failed\n1169 failed\n1171 failed\n1172 failed\n1173 failed\n1174 failed\n1175 failed\n1176 failed\n1178 failed\n1179 failed\n1180 failed\n1181 failed\n1182 failed\n1183 failed\n1185 failed\n1186 failed\n1187 failed\n1188 failed\n1189 failed\n1190 failed\n1192 failed\n1193 failed\n1194 failed\n1195 failed\n1196 failed\n1197 failed\n1199 failed\n1200 failed\n1201 failed\n1202 failed\n1203 failed\n1204 failed\n1206 failed\n1207 failed\n1208 failed\n1209 failed\n1210 failed\n1211 failed\n1216 pass\n1221 failed\n1222 failed\n1223 failed\n1224 failed\n1225 failed\n1226 failed\n1231 failed\n1232 failed\n1233 failed\n1234 failed\n1235 failed\n1236 failed\n1238 failed\n1239 failed\n1240 failed\n1241 failed\n1242 failed\n1243 failed\n1249 pass\n1251 failed\n1252 failed\n1253 failed\n1254 failed\n1255 failed\n1256 failed\n1258 failed\n1259 failed\n1260 failed\n1261 failed\n1262 failed\n1263 failed\n1265 pass\n1267 failed\n1268 failed\n1269 failed\n1270 failed\n1271 failed\n1272 failed\n1274 failed\n1275 failed\n1276 failed\n1277 failed\n1278 failed\n1279 failed\n1281 failed\n1282 failed\n1283 failed\n1284 failed\n1285 failed\n1286 failed\n1288 failed\n1289 failed\n1290 failed\n1291 failed\n1292 failed\n1293 failed\n1300 pass\n1301 pass\n1302 pass\n1303 pass\n1304 pass\n1305 pass\n1306 pass\n1307 pass\n1308 pass\n1309 pass\n1316 pass\n1317 pass\n1318 pass\n1319 pass\n1320 pass\n1321 pass\n1322 pass\n1323 pass\n1324 pass\n1325 pass\n1327 pass\n1329 failed\n1330 failed\n1331 failed\n1332 failed\n1333 failed\n1334 failed\n1336 failed\n1337 failed\n1338 failed\n1339 failed\n1340 failed\n1341 failed\n1346 failed\n1348 pass\n1349 pass\n1357 failed\n1358 failed\n1359 failed\n1360 failed\n1361 failed\n1362 failed\n1363 failed\n1364 failed\n1365 failed\n1366 failed\n1367 failed\n1368 failed\n1369 failed\n1370 failed\n1371 failed\n1372 failed\n1373 failed\n1374 failed\n1375 failed\n1376 failed\n1382 failed\n1383 pass\n1384 failed\n1385 pass\n1386 failed\n1387 pass\n1388 failed\n1389 pass\n1395 pass\n1396 pass\n1397 failed\n1398 pass\n1403 dependent\n1404 dependent\n1409 expected_error\n1410 unexpected_success\n1411 unexpected_success\n1412 unexpected_success\n1413 unexpected_success\n1414 expected_error\n1415 expected_error\n1416 unexpected_success\n1417 expected_error\n1418 expected_error\n1429 dependent\n1440 dependent\n1445 pass\n1447 pass\n1483 pass\n1484 pass\n1490 pass\n1500 pass\n1502 pass\n1512 pass\n1514 pass\n1524 pass\n1526 client\n1542 dependent\n1543 dependent\n1545 client\n1558 dependent\n1559 dependent\n1565 dependent\n1570 dependent\n1571 expected_error\n1573 failed\n1575 dependent\n1580 dependent\n1582 failed\n1584 failed\n1589 dependent\n1591 expected_error\n1593 failed\n1595 pass\n1600 pass\n1602 unexpected_success\n1604 failed\n1607 expected_error\n1612 dependent\n1617 dependent\n1619 failed\n1621 failed\n1626 dependent\n1628 failed\n1630 dependent\n1635 client\n1637 expected_error\n1639 failed\n1642 expected_error\n1647 pass\n1652 dependent\n1654 failed\n1656 dependent\n1665 dependent\n1667 dependent\n1669 dependent\n1671 expected_error\n1674 failed\n1683 expected_error\n1688 pass\n1694 pass\n1695 pass\n1697 pass\n1702 pass\n1703 pass\n1705 pass\n1707 pass\n1716 pass\n1718 pass\n1720 pass\n1727 pass\n1728 pass\n1730 pass\n1732 pass\n1742 pass\n1744 pass\n1746 failed\n1753 dependent\n1754 client\n1756 failed\n1758 dependent\n1765 dependent\n1766 dependent\n1768 failed\n1774 pass\n1779 pass\n1789 pass\n1810 pass\n1811 pass\n1813 failed\n1819 pass\n1821 dependent\n1829 pass\n1831 dependent\n1832 dependent\n1834 dependent\n1849 dependent\n1850 dependent\n1851 dependent\n1852 dependent\n1853 dependent\n1855 dependent\n1856 dependent\n1861 pass\n1862 failed\n1868 failed\n1877 failed\n1888 dependent\n1890 failed\n1897 failed\n1904 pass\n1906 dependent\n1907 dependent\n1909 dependent\n1910 dependent\n1912 pass\n1915 expected_error\n1917 pass\n1933 pass\n1937 failed\n1946 expected_error\n1949 failed\n1958 dependent\n1963 pass\n1979 pass\n1983 pass\n1998 pass\n2002 expected_error\n2011 expected_error\n2020 expected_error\n2030 expected_error\n2041 dependent\n2048 expected_error\n2053 dependent\n2064 dependent\n2067 dependent\n2080 dependent\n2085 expected_error\n2092 expected_error\n2099 pass\n2106 pass\n2111 pass\n2131 pass\n2137 expected_error\n2146 expected_error\n2157 expected_error\n2162 expected_error\n2168 pass\n2173 pass\n2176 pass\n2181 expected_error\n2183 pass\n2184 pass\n2190 pass\n2191 pass\n2193 client\n2213 dependent\n2215 pass\n2216 pass\n2222 dependent\n2228 expected_error\n2230 dependent\n2239 expected_error\n2241 pass\n2260 pass\n2262 pass\n2267 pass\n2269 dependent\n2270 dependent\n2271 pass\n2272 pass\n2275 pass\n2285 failed\n2286 pass\n2292 dependent\n2301 dependent\n2309 pass\n2311 pass\n2313 dependent\n2321 dependent\n2323 dependent\n2331 expected_error\n2333 pass\n2341 dependent\n2343 pass\n2351 dependent\n2353 pass\n2355 dependent\n2363 dependent\n2365 dependent\n2373 expected_error\n2375 dependent\n2383 expected_error\n2385 pass\n2393 dependent\n2395 pass\n2403 expected_error\n2405 pass\n2413 expected_error\n2415 pass\n2419 pass\n2421 client\n2432 expected_error\n2434 client\n2445 expected_error\n2447 client\n2458 expected_error\n2460 dependent\n2468 expected_error\n2470 client\n2478 expected_error\n2480 pass\n2488 expected_error\n2490 pass\n2498 expected_error\n2500 client\n2513 expected_error\n2515 pass\n2517 client\n2530 expected_error\n2533 pass\n2534 pass\n2535 pass\n2536 pass\n2540 pass\n2543 pass\n2551 pass\n2553 pass\n2554 pass\n2555 pass\n2563 pass\n2564 pass\n2567 pass\n2577 pass\n2580 pass\n2590 pass\n2593 pass\n2600 pass\n2604 pass\n2606 unexpected_success\n2610 expected_error\n2612 pass\n2613 pass\n2615 pass\n2619 failed\n2622 pass\n2624 pass\n2631 pass\n2633 unexpected_success\n2640 pass\n2641 pass\n2643 pass\n2645 failed\n2656 pass\n2658 expected_error\n2669 pass\n2671 pass\n2674 pass\n2676 failed\n2687 pass\n2697 unexpected_success\n2705 pass\n2707 pass\n2708 pass\n2712 dependent\n2727 dependent\n2729 dependent\n2744 expected_error\n2746 dependent\n2761 dependent\n2763 pass\n2778 dependent\n2780 pass\n2796 dependent\n2798 pass\n2818 pass\n2820 pass\n2835 pass\n2837 pass\n2841 pass\n2858 pass\n2860 pass\n2863 pass\n2873 pass\n2875 pass\n2877 client\n2884 dependent\n2887 pass\n2898 pass\n2900 pass\n2902 pass\n2918 pass\n2920 pass\n2924 pass\n2964 dependent\n2968 pass\n2971 dependent\n2982 dependent\n2984 pass\n2987 dependent\n3002 dependent\n3004 pass\n3006 pass\n3010 dependent\n3027 expected_error\n3039 pass\n3047 pass\n3049 pass\n3053 pass\n3054 pass\n3056 pass\n3064 pass\n3066 pass\n3068 failed\n3070 pass\n3072 failed\n3074 pass\n3076 failed\n3078 pass\n3079 pass\n3085 pass\n3088 pass\n3097 pass\n3100 client\n3109 pass\n3112 client\n3118 pass\n3121 pass\n3127 unexpected_success\n3130 client\n3136 pass\n3138 pass\n3141 pass\n3150 failed\n3153 pass\n3159 failed\n3161 pass\n3164 client\n3175 dependent\n3177 dependent\n3180 pass\n3186 expected_error\n3189 pass\n3196 expected_error\n3198 pass\n3201 pass\n3210 expected_error\n3213 client\n3219 expected_error\n3221 pass\n3222 pass\n3228 pass\n3237 failed\n3242 pass\n3253 failed\n3255 pass\n3266 failed\n3269 pass\n3280 failed\n3282 pass\n3292 failed\n3294 pass\n3300 expected_error\n3302 pass\n3308 expected_error\n3310 pass\n3316 expected_error\n3318 pass\n3324 expected_error\n3327 pass\n3333 unexpected_success\n3336 pass\n3342 expected_error\n3345 pass\n3351 expected_error\n3354 pass\n3361 pass\n3369 pass\n3385 pass\n3387 pass\n3402 pass\n3405 pass\n3418 expected_error\n3420 pass\n3424 pass\n3433 unsupported\n3435 pass\n3436 pass\n3438 unsupported\n3440 pass\n3441 pass\n3445 pass\n3455 failed\n3457 pass\n3462 pass\n3487 pass\n3489 pass\n3493 failed\n3501 dependent\n3502 dependent\n3503 dependent\n3505 dependent\n3508 failed\n3519 dependent\n3520 dependent\n3521 dependent\n3522 dependent\n3525 pass\n3533 pass\n3535 dependent\n3536 pass\n3540 pass\n3546 pass\n3548 failed\n3557 pass\n3559 pass\n3561 pass\n3580 pass\n3584 failed\n3591 unexpected_success\n3593 pass\n3600 expected_error\n3602 expected_error\n3604 pass\n3609 dependent\n3622 pass\n3634 dependent\n3635 dependent\n3637 dependent\n3638 pass\n3643 pass\n3658 failed\n3660 pass\n3662 client\n3676 dependent\n3678 dependent\n3686 dependent\n3698 dependent\n3701 dependent\n3703 client\n3706 dependent\n3711 pass\n3712 pass\n3713 pass\n3714 expected_error\n3715 pass\n3716 dependent\n3717 pass\n3719 dependent\n3720 dependent\n3724 client\n3728 dependent\n3730 pass\n3735 failed\n3736 failed\n3738 pass\n3739 failed\n3740 dependent\n3741 dependent\n3742 dependent\n3743 expected_error\n3744 failed\n3745 dependent\n3746 dependent\n3747 pass\n3749 pass\n3750 dependent\n3756 pass\n3757 client\n3758 client\n3759 pass\n3763 pass\n3769 expected_error\n3770 expected_error\n3772 pass\n3776 pass\n3778 pass\n3785 pass\n3787 pass\n3794 pass\n3796 pass\n3798 pass\n3805 pass\n3807 pass\n3814 pass\n3816 pass\n3820 pass\n3830 expected_error\n3832 expected_error\n3842 pass\n3864 expected_error\n3871 expected_error\n3879 pass\n3887 pass\n3901 pass\n3903 dependent\n3913 expected_error\n3915 dependent\n3926 dependent\n3928 dependent\n3939 dependent\n3941 dependent\n3945 pass\n3954 pass\n3956 pass\n3965 pass\n3967 pass\n3977 pass\n3979 client\n3981 pass\n3987 pass\n3998 pass\n3999 pass\n4001 pass\n4013 expected_error\n4014 expected_error\n4016 pass\n4027 pass\n4028 pass\n4031 pass\n4043 expected_error\n4045 pass\n4046 pass\n4048 pass\n4051 pass\n4062 client\n4063 client\n4065 pass\n4076 client\n4077 client\n4080 failed\n4091 client\n4092 client\n4094 failed\n4095 pass\n4101 pass\n4103 client\n4112 dependent\n4113 dependent\n4115 pass\n4118 client\n4119 client\n4121 pass\n4130 failed\n4131 failed\n4132 expected_error\n4133 expected_error\n4135 dependent\n4136 pass\n4143 pass\n4149 pass\n4154 pass\n4157 pass\n4162 pass\n4166 pass\n4169 pass\n4171 pass\n4175 pass\n4178 pass\n4190 pass\n4204 pass\n4216 pass\n4228 pass\n4230 pass\n4232 pass\n4233 pass\n4234 pass\n4237 pass\n4259 pass\n4271 pass\n4283 pass\n4285 pass\n4287 pass\n4288 pass\n4289 pass\n4292 pass\n4302 pass\n4304 pass\n4307 pass\n4320 pass\n4326 expected_error\n4332 expected_error\n4339 pass\n4340 failed\n4345 pass\n4348 expected_error\n4356 expected_error\n4366 pass\n4370 pass\n4372 pass\n4379 expected_error\n4388 pass\n4392 pass\n4394 dependent\n4402 expected_error\n4413 pass\n4415 pass\n4437 expected_error\n4443 pass\n4449 pass\n4450 pass\n4452 pass\n4474 pass\n4480 pass\n4484 pass\n4491 pass\n4499 pass\n4507 dependent\n4521 dependent\n4527 dependent\n4550 dependent\n4556 dependent\n4572 dependent\n4578 dependent\n4585 pass\n4587 pass\n4589 pass\n4592 pass\n4594 pass\n4597 pass\n4599 pass\n4601 pass\n4603 pass\n4606 dependent\n4616 dependent\n4622 unexpected_success\n4625 dependent\n4629 unexpected_success\n4632 unexpected_success\n4635 unexpected_success\n4638 unexpected_success\n4643 pass\n4646 pass\n4649 pass\n4651 pass\n4654 pass\n4656 pass\n4662 dependent\n4676 expected_error\n4683 dependent\n4689 pass\n4691 pass\n4695 client\n4697 client\n4701 pass\n4703 unexpected_success\n4710 pass\n4711 pass\n4713 dependent\n4723 dependent\n4727 pass\n4729 pass\n4730 dependent\n4736 pass\n4737 pass\n4738 pass\n4740 failed\n4741 failed\n4743 pass\n4754 pass\n4756 pass\n4769 pass\n4774 expected_error\n",
+            "candidate_observed_sha256": "04b7684244459a4fd2bb939e3f9c17f47bb3af53ffd9d04845749661ccbf3b24",
+            "maintained_observed": "25 pass\n30 pass\n33 pass\n40 pass\n43 pass\n48 pass\n51 pass\n58 pass\n61 pass\n68 pass\n71 pass\n77 pass\n80 pass\n87 pass\n88 pass\n91 pass\n96 pass\n99 pass\n106 pass\n109 pass\n115 pass\n130 pass\n139 pass\n147 pass\n154 pass\n162 pass\n171 pass\n179 pass\n188 pass\n196 pass\n203 pass\n211 pass\n224 pass\n232 pass\n241 pass\n249 pass\n269 pass\n277 failed\n300 dependent\n307 pass\n328 expected_error\n329 pass\n330 pass\n337 client\n366 dependent\n374 pass\n389 pass\n397 pass\n406 pass\n409 pass\n412 pass\n415 pass\n418 pass\n426 pass\n435 pass\n438 pass\n441 pass\n444 pass\n447 pass\n455 pass\n464 pass\n467 pass\n470 pass\n478 pass\n499 pass\n507 pass\n528 pass\n536 pass\n557 pass\n565 pass\n586 pass\n594 pass\n615 pass\n623 pass\n642 pass\n650 dependent\n685 dependent\n688 dependent\n691 dependent\n699 pass\n755 pass\n802 dependent\n837 dependent\n840 dependent\n843 dependent\n846 dependent\n849 dependent\n857 pass\n943 pass\n1009 dependent\n1054 client\n1090 pass\n1141 dependent\n1150 pass\n1151 pass\n1152 pass\n1153 pass\n1154 pass\n1155 pass\n1156 pass\n1157 pass\n1158 pass\n1159 pass\n1164 failed\n1165 failed\n1166 failed\n1167 failed\n1168 failed\n1169 failed\n1171 failed\n1172 failed\n1173 failed\n1174 failed\n1175 failed\n1176 failed\n1178 failed\n1179 failed\n1180 failed\n1181 failed\n1182 failed\n1183 failed\n1185 failed\n1186 failed\n1187 failed\n1188 failed\n1189 failed\n1190 failed\n1192 failed\n1193 failed\n1194 failed\n1195 failed\n1196 failed\n1197 failed\n1199 failed\n1200 failed\n1201 failed\n1202 failed\n1203 failed\n1204 failed\n1206 failed\n1207 failed\n1208 failed\n1209 failed\n1210 failed\n1211 failed\n1216 pass\n1221 failed\n1222 failed\n1223 failed\n1224 failed\n1225 failed\n1226 failed\n1231 failed\n1232 failed\n1233 failed\n1234 failed\n1235 failed\n1236 failed\n1238 failed\n1239 failed\n1240 failed\n1241 failed\n1242 failed\n1243 failed\n1249 pass\n1251 failed\n1252 failed\n1253 failed\n1254 failed\n1255 failed\n1256 failed\n1258 failed\n1259 failed\n1260 failed\n1261 failed\n1262 failed\n1263 failed\n1265 pass\n1267 failed\n1268 failed\n1269 failed\n1270 failed\n1271 failed\n1272 failed\n1274 failed\n1275 failed\n1276 failed\n1277 failed\n1278 failed\n1279 failed\n1281 failed\n1282 failed\n1283 failed\n1284 failed\n1285 failed\n1286 failed\n1288 failed\n1289 failed\n1290 failed\n1291 failed\n1292 failed\n1293 failed\n1300 pass\n1301 pass\n1302 pass\n1303 pass\n1304 pass\n1305 pass\n1306 pass\n1307 pass\n1308 pass\n1309 pass\n1316 pass\n1317 pass\n1318 pass\n1319 pass\n1320 pass\n1321 pass\n1322 pass\n1323 pass\n1324 pass\n1325 pass\n1327 pass\n1329 failed\n1330 failed\n1331 failed\n1332 failed\n1333 failed\n1334 failed\n1336 failed\n1337 failed\n1338 failed\n1339 failed\n1340 failed\n1341 failed\n1346 failed\n1348 pass\n1349 pass\n1357 failed\n1358 failed\n1359 failed\n1360 failed\n1361 failed\n1362 failed\n1363 failed\n1364 failed\n1365 failed\n1366 failed\n1367 failed\n1368 failed\n1369 failed\n1370 failed\n1371 failed\n1372 failed\n1373 failed\n1374 failed\n1375 failed\n1376 failed\n1382 failed\n1383 pass\n1384 failed\n1385 pass\n1386 failed\n1387 pass\n1388 failed\n1389 pass\n1395 pass\n1396 pass\n1397 failed\n1398 pass\n1403 dependent\n1404 dependent\n1409 expected_error\n1410 unexpected_success\n1411 unexpected_success\n1412 unexpected_success\n1413 unexpected_success\n1414 expected_error\n1415 expected_error\n1416 unexpected_success\n1417 expected_error\n1418 expected_error\n1429 dependent\n1440 dependent\n1445 pass\n1447 pass\n1483 pass\n1484 pass\n1490 pass\n1500 pass\n1502 pass\n1512 pass\n1514 pass\n1524 pass\n1526 client\n1542 dependent\n1543 dependent\n1545 client\n1558 dependent\n1559 dependent\n1565 dependent\n1570 dependent\n1571 expected_error\n1573 failed\n1575 dependent\n1580 dependent\n1582 failed\n1584 failed\n1589 dependent\n1591 expected_error\n1593 failed\n1595 pass\n1600 pass\n1602 unexpected_success\n1604 failed\n1607 expected_error\n1612 dependent\n1617 dependent\n1619 failed\n1621 failed\n1626 dependent\n1628 failed\n1630 dependent\n1635 client\n1637 expected_error\n1639 failed\n1642 expected_error\n1647 pass\n1652 dependent\n1654 failed\n1656 dependent\n1665 dependent\n1667 dependent\n1669 dependent\n1671 expected_error\n1674 failed\n1683 expected_error\n1688 pass\n1694 pass\n1695 pass\n1697 pass\n1702 pass\n1703 pass\n1705 pass\n1707 pass\n1716 pass\n1718 pass\n1720 pass\n1727 pass\n1728 pass\n1730 pass\n1732 pass\n1742 pass\n1744 pass\n1746 failed\n1753 dependent\n1754 client\n1756 failed\n1758 dependent\n1765 dependent\n1766 dependent\n1768 failed\n1774 pass\n1779 pass\n1789 pass\n1810 pass\n1811 pass\n1813 failed\n1819 pass\n1821 dependent\n1829 pass\n1831 dependent\n1832 dependent\n1834 dependent\n1849 dependent\n1850 dependent\n1851 dependent\n1852 dependent\n1853 dependent\n1855 dependent\n1856 dependent\n1861 pass\n1862 failed\n1868 failed\n1877 failed\n1888 dependent\n1890 failed\n1897 failed\n1904 pass\n1906 dependent\n1907 dependent\n1909 dependent\n1910 dependent\n1912 pass\n1915 expected_error\n1917 pass\n1933 pass\n1937 failed\n1946 expected_error\n1949 failed\n1958 dependent\n1963 pass\n1979 pass\n1983 pass\n1998 pass\n2002 expected_error\n2011 expected_error\n2020 expected_error\n2030 expected_error\n2041 dependent\n2048 expected_error\n2053 dependent\n2064 dependent\n2067 dependent\n2080 dependent\n2085 expected_error\n2092 expected_error\n2099 pass\n2106 pass\n2111 pass\n2131 pass\n2137 expected_error\n2146 expected_error\n2157 expected_error\n2162 expected_error\n2168 pass\n2173 pass\n2176 pass\n2181 expected_error\n2183 pass\n2184 pass\n2190 pass\n2191 pass\n2193 client\n2213 dependent\n2215 pass\n2216 pass\n2222 dependent\n2228 expected_error\n2230 dependent\n2239 expected_error\n2241 pass\n2260 pass\n2262 pass\n2267 pass\n2269 dependent\n2270 dependent\n2271 pass\n2272 pass\n2275 pass\n2285 failed\n2286 pass\n2292 dependent\n2301 dependent\n2309 pass\n2311 pass\n2313 dependent\n2321 dependent\n2323 dependent\n2331 expected_error\n2333 pass\n2341 dependent\n2343 pass\n2351 dependent\n2353 pass\n2355 dependent\n2363 dependent\n2365 dependent\n2373 expected_error\n2375 dependent\n2383 expected_error\n2385 pass\n2393 dependent\n2395 pass\n2403 expected_error\n2405 pass\n2413 expected_error\n2415 pass\n2419 pass\n2421 client\n2432 expected_error\n2434 client\n2445 expected_error\n2447 client\n2458 expected_error\n2460 dependent\n2468 expected_error\n2470 client\n2478 expected_error\n2480 pass\n2488 expected_error\n2490 pass\n2498 expected_error\n2500 client\n2513 expected_error\n2515 pass\n2517 client\n2530 expected_error\n2533 pass\n2534 pass\n2535 pass\n2536 pass\n2540 pass\n2543 pass\n2551 pass\n2553 pass\n2554 pass\n2555 pass\n2563 pass\n2564 pass\n2567 pass\n2577 pass\n2580 pass\n2590 pass\n2593 pass\n2600 pass\n2604 pass\n2606 unexpected_success\n2610 expected_error\n2612 pass\n2613 pass\n2615 pass\n2619 failed\n2622 pass\n2624 pass\n2631 pass\n2633 unexpected_success\n2640 pass\n2641 pass\n2643 pass\n2645 failed\n2656 pass\n2658 expected_error\n2669 pass\n2671 pass\n2674 pass\n2676 failed\n2687 pass\n2697 pass\n2705 pass\n2707 pass\n2708 pass\n2712 dependent\n2727 dependent\n2729 dependent\n2744 expected_error\n2746 dependent\n2761 dependent\n2763 pass\n2778 dependent\n2780 pass\n2796 dependent\n2798 pass\n2818 pass\n2820 pass\n2835 pass\n2837 pass\n2841 pass\n2858 pass\n2860 pass\n2863 pass\n2873 pass\n2875 pass\n2877 client\n2884 dependent\n2887 pass\n2898 pass\n2900 pass\n2902 pass\n2918 pass\n2920 pass\n2924 pass\n2964 dependent\n2968 pass\n2971 dependent\n2982 dependent\n2984 pass\n2987 dependent\n3002 dependent\n3004 pass\n3006 pass\n3010 dependent\n3027 expected_error\n3039 pass\n3047 pass\n3049 pass\n3053 pass\n3054 pass\n3056 pass\n3064 pass\n3066 pass\n3068 failed\n3070 pass\n3072 failed\n3074 pass\n3076 failed\n3078 pass\n3079 pass\n3085 pass\n3088 pass\n3097 pass\n3100 client\n3109 pass\n3112 client\n3118 pass\n3121 pass\n3127 unexpected_success\n3130 client\n3136 pass\n3138 pass\n3141 pass\n3150 failed\n3153 pass\n3159 failed\n3161 pass\n3164 client\n3175 dependent\n3177 dependent\n3180 pass\n3186 expected_error\n3189 pass\n3196 expected_error\n3198 pass\n3201 pass\n3210 expected_error\n3213 client\n3219 expected_error\n3221 pass\n3222 pass\n3228 pass\n3237 failed\n3242 pass\n3253 failed\n3255 pass\n3266 failed\n3269 pass\n3280 failed\n3282 pass\n3292 failed\n3294 pass\n3300 expected_error\n3302 pass\n3308 expected_error\n3310 pass\n3316 expected_error\n3318 pass\n3324 expected_error\n3327 pass\n3333 unexpected_success\n3336 pass\n3342 expected_error\n3345 pass\n3351 expected_error\n3354 pass\n3361 pass\n3369 pass\n3385 pass\n3387 pass\n3402 pass\n3405 pass\n3418 expected_error\n3420 pass\n3424 pass\n3433 unsupported\n3435 pass\n3436 pass\n3438 unsupported\n3440 pass\n3441 pass\n3445 pass\n3455 failed\n3457 pass\n3462 pass\n3487 pass\n3489 pass\n3493 failed\n3501 dependent\n3502 dependent\n3503 dependent\n3505 dependent\n3508 failed\n3519 dependent\n3520 dependent\n3521 dependent\n3522 dependent\n3525 pass\n3533 pass\n3535 dependent\n3536 pass\n3540 pass\n3546 pass\n3548 failed\n3557 pass\n3559 pass\n3561 pass\n3580 pass\n3584 failed\n3591 unexpected_success\n3593 pass\n3600 expected_error\n3602 expected_error\n3604 pass\n3609 dependent\n3622 pass\n3634 dependent\n3635 dependent\n3637 dependent\n3638 pass\n3643 pass\n3658 failed\n3660 pass\n3662 client\n3676 dependent\n3678 dependent\n3686 dependent\n3698 dependent\n3701 dependent\n3703 client\n3706 dependent\n3711 pass\n3712 pass\n3713 pass\n3714 expected_error\n3715 pass\n3716 dependent\n3717 pass\n3719 dependent\n3720 dependent\n3724 client\n3728 dependent\n3730 pass\n3735 failed\n3736 failed\n3738 pass\n3739 failed\n3740 dependent\n3741 dependent\n3742 dependent\n3743 expected_error\n3744 failed\n3745 dependent\n3746 dependent\n3747 pass\n3749 pass\n3750 dependent\n3756 pass\n3757 client\n3758 client\n3759 pass\n3763 pass\n3769 expected_error\n3770 expected_error\n3772 pass\n3776 pass\n3778 pass\n3785 pass\n3787 pass\n3794 pass\n3796 pass\n3798 pass\n3805 pass\n3807 pass\n3814 pass\n3816 pass\n3820 pass\n3830 expected_error\n3832 expected_error\n3842 pass\n3864 dependent\n3871 dependent\n3879 pass\n3887 pass\n3901 pass\n3903 dependent\n3913 expected_error\n3915 dependent\n3926 dependent\n3928 dependent\n3939 dependent\n3941 dependent\n3945 pass\n3954 pass\n3956 pass\n3965 pass\n3967 pass\n3977 pass\n3979 client\n3981 pass\n3987 pass\n3998 pass\n3999 pass\n4001 pass\n4013 expected_error\n4014 expected_error\n4016 pass\n4027 pass\n4028 pass\n4031 pass\n4043 expected_error\n4045 pass\n4046 pass\n4048 pass\n4051 pass\n4062 client\n4063 client\n4065 pass\n4076 client\n4077 client\n4080 failed\n4091 client\n4092 client\n4094 failed\n4095 pass\n4101 pass\n4103 client\n4112 dependent\n4113 dependent\n4115 pass\n4118 client\n4119 client\n4121 pass\n4130 failed\n4131 failed\n4132 expected_error\n4133 expected_error\n4135 dependent\n4136 pass\n4143 pass\n4149 pass\n4154 pass\n4157 pass\n4162 pass\n4166 pass\n4169 pass\n4171 pass\n4175 pass\n4178 pass\n4190 pass\n4204 pass\n4216 pass\n4228 pass\n4230 pass\n4232 pass\n4233 pass\n4234 pass\n4237 pass\n4259 pass\n4271 pass\n4283 pass\n4285 pass\n4287 pass\n4288 pass\n4289 pass\n4292 pass\n4302 pass\n4304 pass\n4307 pass\n4320 pass\n4326 failed\n4332 failed\n4339 pass\n4340 failed\n4345 pass\n4348 expected_error\n4356 failed\n4366 pass\n4370 pass\n4372 pass\n4379 failed\n4388 pass\n4392 pass\n4394 dependent\n4402 dependent\n4413 pass\n4415 pass\n4437 expected_error\n4443 pass\n4449 pass\n4450 pass\n4452 pass\n4474 pass\n4480 pass\n4484 pass\n4491 pass\n4499 pass\n4507 dependent\n4521 dependent\n4527 dependent\n4550 dependent\n4556 dependent\n4572 dependent\n4578 dependent\n4585 pass\n4587 pass\n4589 pass\n4592 pass\n4594 pass\n4597 pass\n4599 pass\n4601 pass\n4603 pass\n4606 dependent\n4616 dependent\n4622 unexpected_success\n4625 dependent\n4629 unexpected_success\n4632 unexpected_success\n4635 unexpected_success\n4638 unexpected_success\n4643 pass\n4646 pass\n4649 pass\n4651 pass\n4654 pass\n4656 pass\n4662 dependent\n4676 expected_error\n4683 dependent\n4689 pass\n4691 pass\n4695 client\n4697 client\n4701 pass\n4703 unexpected_success\n4710 pass\n4711 pass\n4713 dependent\n4723 dependent\n4727 pass\n4729 pass\n4730 dependent\n4736 pass\n4737 pass\n4738 pass\n4740 failed\n4741 failed\n4743 pass\n4754 pass\n4756 pass\n4769 pass\n4774 expected_error\n",
+            "maintained_observed_sha256": "a4f1c9dbfe017d403972e66720d0a292abd3d8c08be61abbccb6b2479e5096f9",
+            "maintained_to_candidate": "--- maintained-observed/plpgsql\n+++ candidate-observed/plpgsql\n@@ -536,7 +536,7 @@\n 2674 pass\n 2676 failed\n 2687 pass\n-2697 pass\n+2697 unexpected_success\n 2705 pass\n 2707 pass\n 2708 pass\n@@ -766,8 +766,8 @@\n 3830 expected_error\n 3832 expected_error\n 3842 pass\n-3864 dependent\n-3871 dependent\n+3864 expected_error\n+3871 expected_error\n 3879 pass\n 3887 pass\n 3901 pass\n@@ -856,21 +856,21 @@\n 4304 pass\n 4307 pass\n 4320 pass\n-4326 failed\n-4332 failed\n+4326 expected_error\n+4332 expected_error\n 4339 pass\n 4340 failed\n 4345 pass\n 4348 expected_error\n-4356 failed\n+4356 expected_error\n 4366 pass\n 4370 pass\n 4372 pass\n-4379 failed\n+4379 expected_error\n 4388 pass\n 4392 pass\n 4394 dependent\n-4402 dependent\n+4402 expected_error\n 4413 pass\n 4415 pass\n 4437 expected_error\n",
+            "saved": "25 pass\n30 pass\n33 pass\n40 pass\n43 pass\n48 pass\n51 pass\n58 pass\n61 pass\n68 pass\n71 pass\n77 pass\n80 pass\n87 pass\n88 pass\n91 pass\n96 pass\n99 pass\n106 pass\n109 pass\n115 pass\n130 pass\n139 pass\n147 pass\n154 pass\n162 pass\n171 pass\n179 pass\n188 pass\n196 pass\n203 pass\n211 pass\n224 pass\n232 pass\n241 pass\n249 pass\n269 pass\n277 failed\n300 dependent\n307 pass\n328 expected_error\n329 pass\n330 pass\n337 client\n366 dependent\n374 pass\n389 pass\n397 pass\n406 pass\n409 pass\n412 pass\n415 pass\n418 pass\n426 pass\n435 pass\n438 pass\n441 pass\n444 pass\n447 pass\n455 pass\n464 pass\n467 pass\n470 pass\n478 pass\n499 pass\n507 pass\n528 pass\n536 pass\n557 pass\n565 pass\n586 pass\n594 pass\n615 pass\n623 pass\n642 pass\n650 dependent\n685 dependent\n688 dependent\n691 dependent\n699 pass\n755 pass\n802 dependent\n837 dependent\n840 dependent\n843 dependent\n846 dependent\n849 dependent\n857 pass\n943 pass\n1009 dependent\n1054 client\n1090 pass\n1141 dependent\n1150 pass\n1151 pass\n1152 pass\n1153 pass\n1154 pass\n1155 pass\n1156 pass\n1157 pass\n1158 pass\n1159 pass\n1164 failed\n1165 failed\n1166 failed\n1167 failed\n1168 failed\n1169 failed\n1171 failed\n1172 failed\n1173 failed\n1174 failed\n1175 failed\n1176 failed\n1178 failed\n1179 failed\n1180 failed\n1181 failed\n1182 failed\n1183 failed\n1185 failed\n1186 failed\n1187 failed\n1188 failed\n1189 failed\n1190 failed\n1192 failed\n1193 failed\n1194 failed\n1195 failed\n1196 failed\n1197 failed\n1199 failed\n1200 failed\n1201 failed\n1202 failed\n1203 failed\n1204 failed\n1206 failed\n1207 failed\n1208 failed\n1209 failed\n1210 failed\n1211 failed\n1216 pass\n1221 failed\n1222 failed\n1223 failed\n1224 failed\n1225 failed\n1226 failed\n1231 failed\n1232 failed\n1233 failed\n1234 failed\n1235 failed\n1236 failed\n1238 failed\n1239 failed\n1240 failed\n1241 failed\n1242 failed\n1243 failed\n1249 pass\n1251 failed\n1252 failed\n1253 failed\n1254 failed\n1255 failed\n1256 failed\n1258 failed\n1259 failed\n1260 failed\n1261 failed\n1262 failed\n1263 failed\n1265 pass\n1267 failed\n1268 failed\n1269 failed\n1270 failed\n1271 failed\n1272 failed\n1274 failed\n1275 failed\n1276 failed\n1277 failed\n1278 failed\n1279 failed\n1281 failed\n1282 failed\n1283 failed\n1284 failed\n1285 failed\n1286 failed\n1288 failed\n1289 failed\n1290 failed\n1291 failed\n1292 failed\n1293 failed\n1300 pass\n1301 pass\n1302 pass\n1303 pass\n1304 pass\n1305 pass\n1306 pass\n1307 pass\n1308 pass\n1309 pass\n1316 pass\n1317 pass\n1318 pass\n1319 pass\n1320 pass\n1321 pass\n1322 pass\n1323 pass\n1324 pass\n1325 pass\n1327 pass\n1329 failed\n1330 failed\n1331 failed\n1332 failed\n1333 failed\n1334 failed\n1336 failed\n1337 failed\n1338 failed\n1339 failed\n1340 failed\n1341 failed\n1346 failed\n1348 pass\n1349 pass\n1357 failed\n1358 failed\n1359 failed\n1360 failed\n1361 failed\n1362 failed\n1363 failed\n1364 failed\n1365 failed\n1366 failed\n1367 failed\n1368 failed\n1369 failed\n1370 failed\n1371 failed\n1372 failed\n1373 failed\n1374 failed\n1375 failed\n1376 failed\n1382 failed\n1383 pass\n1384 failed\n1385 pass\n1386 failed\n1387 pass\n1388 failed\n1389 pass\n1395 pass\n1396 pass\n1397 failed\n1398 pass\n1403 dependent\n1404 dependent\n1409 expected_error\n1410 unexpected_success\n1411 unexpected_success\n1412 unexpected_success\n1413 unexpected_success\n1414 expected_error\n1415 expected_error\n1416 unexpected_success\n1417 expected_error\n1418 expected_error\n1429 dependent\n1440 dependent\n1445 pass\n1447 pass\n1483 pass\n1484 pass\n1490 pass\n1500 pass\n1502 pass\n1512 pass\n1514 pass\n1524 pass\n1526 client\n1542 dependent\n1543 dependent\n1545 client\n1558 dependent\n1559 dependent\n1565 dependent\n1570 dependent\n1571 expected_error\n1573 failed\n1575 dependent\n1580 dependent\n1582 failed\n1584 failed\n1589 dependent\n1591 expected_error\n1593 failed\n1595 pass\n1600 pass\n1602 unexpected_success\n1604 failed\n1607 expected_error\n1612 dependent\n1617 dependent\n1619 failed\n1621 failed\n1626 dependent\n1628 failed\n1630 dependent\n1635 client\n1637 expected_error\n1639 failed\n1642 expected_error\n1647 pass\n1652 dependent\n1654 failed\n1656 dependent\n1665 dependent\n1667 dependent\n1669 dependent\n1671 expected_error\n1674 failed\n1683 expected_error\n1688 pass\n1694 pass\n1695 pass\n1697 pass\n1702 pass\n1703 pass\n1705 pass\n1707 pass\n1716 pass\n1718 pass\n1720 pass\n1727 pass\n1728 pass\n1730 pass\n1732 pass\n1742 pass\n1744 pass\n1746 failed\n1753 dependent\n1754 client\n1756 failed\n1758 dependent\n1765 dependent\n1766 dependent\n1768 failed\n1774 pass\n1779 pass\n1789 pass\n1810 pass\n1811 pass\n1813 failed\n1819 pass\n1821 dependent\n1829 pass\n1831 dependent\n1832 dependent\n1834 dependent\n1849 dependent\n1850 dependent\n1851 dependent\n1852 dependent\n1853 dependent\n1855 dependent\n1856 dependent\n1861 pass\n1862 failed\n1868 failed\n1877 failed\n1888 dependent\n1890 failed\n1897 failed\n1904 pass\n1906 dependent\n1907 dependent\n1909 dependent\n1910 dependent\n1912 pass\n1915 expected_error\n1917 pass\n1933 pass\n1937 failed\n1946 expected_error\n1949 failed\n1958 dependent\n1963 pass\n1979 pass\n1983 pass\n1998 pass\n2002 expected_error\n2011 expected_error\n2020 expected_error\n2030 expected_error\n2041 pass\n2048 expected_error\n2053 pass\n2064 pass\n2067 pass\n2080 pass\n2085 expected_error\n2092 expected_error\n2099 pass\n2106 pass\n2111 pass\n2131 pass\n2137 expected_error\n2146 expected_error\n2157 expected_error\n2162 expected_error\n2168 pass\n2173 pass\n2176 pass\n2181 expected_error\n2183 pass\n2184 pass\n2190 pass\n2191 pass\n2193 client\n2213 dependent\n2215 pass\n2216 pass\n2222 dependent\n2228 expected_error\n2230 dependent\n2239 expected_error\n2241 pass\n2260 pass\n2262 pass\n2267 pass\n2269 dependent\n2270 dependent\n2271 pass\n2272 pass\n2275 pass\n2285 failed\n2286 pass\n2292 pass\n2301 pass\n2309 pass\n2311 pass\n2313 dependent\n2321 dependent\n2323 dependent\n2331 expected_error\n2333 pass\n2341 dependent\n2343 pass\n2351 dependent\n2353 pass\n2355 dependent\n2363 dependent\n2365 dependent\n2373 expected_error\n2375 dependent\n2383 expected_error\n2385 pass\n2393 dependent\n2395 pass\n2403 expected_error\n2405 pass\n2413 expected_error\n2415 pass\n2419 pass\n2421 client\n2432 expected_error\n2434 client\n2445 expected_error\n2447 client\n2458 expected_error\n2460 dependent\n2468 expected_error\n2470 client\n2478 expected_error\n2480 pass\n2488 expected_error\n2490 pass\n2498 expected_error\n2500 client\n2513 expected_error\n2515 pass\n2517 client\n2530 expected_error\n2533 pass\n2534 pass\n2535 pass\n2536 pass\n2540 pass\n2543 pass\n2551 pass\n2553 pass\n2554 pass\n2555 pass\n2563 pass\n2564 pass\n2567 pass\n2577 pass\n2580 pass\n2590 pass\n2593 pass\n2600 pass\n2604 pass\n2606 unexpected_success\n2610 expected_error\n2612 pass\n2613 pass\n2615 pass\n2619 failed\n2622 pass\n2624 pass\n2631 pass\n2633 unexpected_success\n2640 pass\n2641 pass\n2643 pass\n2645 failed\n2656 pass\n2658 expected_error\n2669 pass\n2671 pass\n2674 pass\n2676 failed\n2687 pass\n2697 pass\n2705 pass\n2707 pass\n2708 pass\n2712 pass\n2727 pass\n2729 pass\n2744 expected_error\n2746 pass\n2761 pass\n2763 pass\n2778 pass\n2780 pass\n2796 pass\n2798 pass\n2818 pass\n2820 pass\n2835 pass\n2837 pass\n2841 pass\n2858 pass\n2860 pass\n2863 pass\n2873 pass\n2875 pass\n2877 client\n2884 dependent\n2887 pass\n2898 pass\n2900 pass\n2902 pass\n2918 pass\n2920 pass\n2924 pass\n2964 dependent\n2968 pass\n2971 dependent\n2982 dependent\n2984 pass\n2987 dependent\n3002 dependent\n3004 pass\n3006 pass\n3010 dependent\n3027 expected_error\n3039 pass\n3047 pass\n3049 pass\n3053 pass\n3054 pass\n3056 pass\n3064 pass\n3066 pass\n3068 failed\n3070 pass\n3072 failed\n3074 pass\n3076 failed\n3078 pass\n3079 pass\n3085 pass\n3088 pass\n3097 pass\n3100 client\n3109 pass\n3112 client\n3118 pass\n3121 pass\n3127 unexpected_success\n3130 client\n3136 pass\n3138 pass\n3141 pass\n3150 failed\n3153 pass\n3159 failed\n3161 pass\n3164 client\n3175 dependent\n3177 dependent\n3180 pass\n3186 expected_error\n3189 pass\n3196 expected_error\n3198 pass\n3201 pass\n3210 expected_error\n3213 client\n3219 expected_error\n3221 pass\n3222 pass\n3228 pass\n3237 failed\n3242 pass\n3253 failed\n3255 pass\n3266 failed\n3269 pass\n3280 failed\n3282 pass\n3292 failed\n3294 pass\n3300 expected_error\n3302 pass\n3308 expected_error\n3310 pass\n3316 expected_error\n3318 pass\n3324 expected_error\n3327 pass\n3333 unexpected_success\n3336 pass\n3342 expected_error\n3345 pass\n3351 expected_error\n3354 pass\n3361 pass\n3369 pass\n3385 pass\n3387 pass\n3402 pass\n3405 pass\n3418 expected_error\n3420 pass\n3424 pass\n3433 unsupported\n3435 pass\n3436 pass\n3438 unsupported\n3440 pass\n3441 pass\n3445 pass\n3455 failed\n3457 pass\n3462 pass\n3487 pass\n3489 pass\n3493 failed\n3501 dependent\n3502 dependent\n3503 dependent\n3505 dependent\n3508 failed\n3519 dependent\n3520 dependent\n3521 dependent\n3522 dependent\n3525 pass\n3533 pass\n3535 dependent\n3536 pass\n3540 pass\n3546 pass\n3548 failed\n3557 pass\n3559 pass\n3561 pass\n3580 pass\n3584 failed\n3591 unexpected_success\n3593 pass\n3600 expected_error\n3602 expected_error\n3604 pass\n3609 dependent\n3622 pass\n3634 dependent\n3635 dependent\n3637 dependent\n3638 pass\n3643 pass\n3658 failed\n3660 pass\n3662 client\n3676 dependent\n3678 dependent\n3686 dependent\n3698 dependent\n3701 dependent\n3703 client\n3706 dependent\n3711 pass\n3712 pass\n3713 pass\n3714 expected_error\n3715 pass\n3716 dependent\n3717 pass\n3719 dependent\n3720 dependent\n3724 client\n3728 dependent\n3730 pass\n3735 failed\n3736 failed\n3738 pass\n3739 failed\n3740 dependent\n3741 dependent\n3742 dependent\n3743 expected_error\n3744 failed\n3745 dependent\n3746 dependent\n3747 pass\n3749 pass\n3750 dependent\n3756 pass\n3757 client\n3758 client\n3759 pass\n3763 pass\n3769 expected_error\n3770 expected_error\n3772 pass\n3776 pass\n3778 pass\n3785 pass\n3787 pass\n3794 pass\n3796 pass\n3798 pass\n3805 pass\n3807 pass\n3814 pass\n3816 pass\n3820 pass\n3830 expected_error\n3832 expected_error\n3842 pass\n3864 dependent\n3871 dependent\n3879 pass\n3887 pass\n3901 pass\n3903 pass\n3913 unexpected_success\n3915 pass\n3926 pass\n3928 pass\n3939 pass\n3941 pass\n3945 pass\n3954 pass\n3956 pass\n3965 pass\n3967 pass\n3977 pass\n3979 client\n3981 pass\n3987 pass\n3998 pass\n3999 pass\n4001 pass\n4013 expected_error\n4014 expected_error\n4016 pass\n4027 pass\n4028 pass\n4031 pass\n4043 expected_error\n4045 pass\n4046 pass\n4048 pass\n4051 pass\n4062 client\n4063 client\n4065 pass\n4076 client\n4077 client\n4080 failed\n4091 client\n4092 client\n4094 failed\n4095 pass\n4101 pass\n4103 client\n4112 dependent\n4113 dependent\n4115 pass\n4118 client\n4119 client\n4121 pass\n4130 failed\n4131 failed\n4132 expected_error\n4133 expected_error\n4135 dependent\n4136 pass\n4143 pass\n4149 pass\n4154 pass\n4157 pass\n4162 pass\n4166 pass\n4169 pass\n4171 pass\n4175 pass\n4178 pass\n4190 pass\n4204 pass\n4216 pass\n4228 pass\n4230 pass\n4232 pass\n4233 pass\n4234 pass\n4237 pass\n4259 pass\n4271 pass\n4283 pass\n4285 pass\n4287 pass\n4288 pass\n4289 pass\n4292 pass\n4302 pass\n4304 pass\n4307 pass\n4320 pass\n4326 failed\n4332 failed\n4339 pass\n4340 failed\n4345 pass\n4348 expected_error\n4356 failed\n4366 pass\n4370 pass\n4372 pass\n4379 failed\n4388 pass\n4392 pass\n4394 dependent\n4402 dependent\n4413 pass\n4415 pass\n4437 expected_error\n4443 pass\n4449 pass\n4450 pass\n4452 pass\n4474 pass\n4480 pass\n4484 pass\n4491 pass\n4499 pass\n4507 dependent\n4521 dependent\n4527 dependent\n4550 dependent\n4556 dependent\n4572 dependent\n4578 dependent\n4585 pass\n4587 pass\n4589 pass\n4592 pass\n4594 pass\n4597 pass\n4599 pass\n4601 pass\n4603 pass\n4606 dependent\n4616 dependent\n4622 unexpected_success\n4625 dependent\n4629 unexpected_success\n4632 unexpected_success\n4635 unexpected_success\n4638 unexpected_success\n4643 pass\n4646 pass\n4649 pass\n4651 pass\n4654 pass\n4656 pass\n4662 dependent\n4676 expected_error\n4683 dependent\n4689 pass\n4691 pass\n4695 client\n4697 client\n4701 pass\n4703 unexpected_success\n4710 pass\n4711 pass\n4713 dependent\n4723 dependent\n4727 pass\n4729 pass\n4730 dependent\n4736 pass\n4737 pass\n4738 pass\n4740 failed\n4741 failed\n4743 pass\n4754 pass\n4756 pass\n4769 pass\n4774 expected_error\n",
+            "saved_sha256": "d9b9995a1c5c6fda5507aa01e77c67b8dc8bab2c3997a21848466f5d75672419",
+            "saved_to_maintained": "--- saved/plpgsql\n+++ maintained-observed/plpgsql\n@@ -407,12 +407,12 @@\n 2011 expected_error\n 2020 expected_error\n 2030 expected_error\n-2041 pass\n+2041 dependent\n 2048 expected_error\n-2053 pass\n-2064 pass\n-2067 pass\n-2080 pass\n+2053 dependent\n+2064 dependent\n+2067 dependent\n+2080 dependent\n 2085 expected_error\n 2092 expected_error\n 2099 pass\n@@ -450,8 +450,8 @@\n 2275 pass\n 2285 failed\n 2286 pass\n-2292 pass\n-2301 pass\n+2292 dependent\n+2301 dependent\n 2309 pass\n 2311 pass\n 2313 dependent\n@@ -540,16 +540,16 @@\n 2705 pass\n 2707 pass\n 2708 pass\n-2712 pass\n-2727 pass\n-2729 pass\n+2712 dependent\n+2727 dependent\n+2729 dependent\n 2744 expected_error\n-2746 pass\n-2761 pass\n+2746 dependent\n+2761 dependent\n 2763 pass\n-2778 pass\n+2778 dependent\n 2780 pass\n-2796 pass\n+2796 dependent\n 2798 pass\n 2818 pass\n 2820 pass\n@@ -771,13 +771,13 @@\n 3879 pass\n 3887 pass\n 3901 pass\n-3903 pass\n-3913 unexpected_success\n-3915 pass\n-3926 pass\n-3928 pass\n-3939 pass\n-3941 pass\n+3903 dependent\n+3913 expected_error\n+3915 dependent\n+3926 dependent\n+3928 dependent\n+3939 dependent\n+3941 dependent\n 3945 pass\n 3954 pass\n 3956 pass\n"
+          },
+          "txid": {
+            "candidate_observed": "7 client\n8 client\n9 client\n12 client\n13 client\n14 client\n15 client\n17 unsupported\n22 dependent\n23 dependent\n24 dependent\n25 dependent\n26 dependent\n28 dependent\n33 dependent\n38 dependent\n43 unsupported\n47 unsupported\n51 unsupported\n52 unsupported\n53 unsupported\n56 unsupported\n57 unsupported\n60 pass\n61 unsupported\n62 client\n63 client\n64 pass\n67 pass\n68 client\n69 pass\n71 pass\n72 client\n73 pass\n75 pass\n76 client\n78 client\n79 client\n80 client\n81 unsupported\n82 dependent\n83 dependent\n85 pass\n87 pass\n88 unsupported\n101 client\n102 pass\n",
+            "candidate_observed_sha256": "116e56e50c13f49645c8429d2a8608d887a3e579e0a1d1791f2bdc2194be064c",
+            "maintained_observed": "7 client\n8 client\n9 client\n12 client\n13 client\n14 client\n15 client\n17 unsupported\n22 dependent\n23 dependent\n24 dependent\n25 dependent\n26 dependent\n28 dependent\n33 dependent\n38 dependent\n43 unsupported\n47 unsupported\n51 unsupported\n52 unsupported\n53 unsupported\n56 unsupported\n57 unsupported\n60 pass\n61 unsupported\n62 client\n64 pass\n67 pass\n68 client\n71 pass\n72 client\n75 pass\n76 client\n79 client\n80 client\n81 unsupported\n82 dependent\n83 dependent\n85 pass\n87 pass\n88 unsupported\n101 client\n102 pass\n",
+            "maintained_observed_sha256": "5274625a963ea0e0f73c2cad693c8f103e0a15d4ca28a339db88d03654a72036",
+            "maintained_to_candidate": "--- maintained-observed/txid\n+++ candidate-observed/txid\n@@ -24,13 +24,17 @@\n 60 pass\n 61 unsupported\n 62 client\n+63 client\n 64 pass\n 67 pass\n 68 client\n+69 pass\n 71 pass\n 72 client\n+73 pass\n 75 pass\n 76 client\n+78 client\n 79 client\n 80 client\n 81 unsupported\n",
+            "saved": "7 client\n8 client\n9 client\n12 client\n13 client\n14 client\n15 client\n17 unsupported\n22 dependent\n23 dependent\n24 dependent\n25 dependent\n26 dependent\n28 dependent\n33 dependent\n38 dependent\n43 unsupported\n47 unsupported\n51 unsupported\n52 unsupported\n53 unsupported\n56 unsupported\n57 unsupported\n60 pass\n61 unsupported\n62 client\n64 pass\n67 pass\n68 client\n71 pass\n72 client\n75 pass\n76 client\n79 client\n80 client\n81 unsupported\n82 dependent\n83 dependent\n85 pass\n87 pass\n88 unsupported\n101 client\n102 pass\n",
+            "saved_sha256": "5274625a963ea0e0f73c2cad693c8f103e0a15d4ca28a339db88d03654a72036",
+            "saved_to_maintained": ""
+          }
+        },
+        "mode": "same five-file schedule; both observations preserved, no baseline rewrite accepted"
+      }
+    },
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "baseline-go-cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0020362140000003137
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "candidate-go-cache-program",
+        "raw_exit": 0,
+        "seconds": 0.001967404000001949
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "d379b6809344c7fd9d49afc14c06d505e57b8afb1383f14a2aa04c40d4761b7d",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_result_row"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "create-result-row-database",
+        "raw_exit": 0,
+        "seconds": 0.05273333399999913
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "-i",
+          "d379b6809344c7fd9d49afc14c06d505e57b8afb1383f14a2aa04c40d4761b7d",
+          "sh",
+          "-c",
+          "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres -d pr15_result_row 2>&1"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "f8784d1f8e37c2318444dcc4a7f927435fef477738ef11077be0e8d555db8be8",
+        "name": "native-result-row-output",
+        "raw_exit": 0,
+        "seconds": 0.04002091199999924
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^TestPR15EchoResultRowObservation$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "ae15c3eede9e8354f7fe8d56923f0055707a98c97cf19b615fe7d6eae88dbf1d",
+        "name": "baseline-result-row-red",
+        "raw_exit": 1,
+        "seconds": 26.744240731
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^TestPR15EchoResultRowObservation$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 1,
+        "log_sha256": "dbd90b03141f5323f416b744a77d9ea5989e15a8e7320b7089b0a54ad0284b75",
+        "name": "candidate-result-row-red",
+        "raw_exit": 1,
+        "seconds": 19.086194583999998
+      },
+      {
+        "accepted": true,
+        "command": [
+          "docker",
+          "exec",
+          "d379b6809344c7fd9d49afc14c06d505e57b8afb1383f14a2aa04c40d4761b7d",
+          "createdb",
+          "-U",
+          "postgres",
+          "pr15_projected"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "create-projected-oracle",
+        "raw_exit": 0,
+        "seconds": 0.05064915700000938
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=12m",
+          "-run",
+          "^TestPR15AffectedJSONPathRows$",
+          "-v",
+          "."
+        ],
+        "expected_exit": 0,
+        "log_sha256": "5d7c76f1a8c17a368ba724e37c00dc3c28dee206d9a63b81fbc6b021cd02d3cc",
+        "name": "native-affected-jsonpath-text",
+        "raw_exit": 0,
+        "seconds": 0.770502246999996
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-timeout=15m",
+          "-run",
+          "^TestPostgres18OfficialRegression$",
+          "-v",
+          ".",
+          "-args",
+          "-update"
+        ],
+        "expected_exit": 0,
+        "log_sha256": "341bad746ebd8b74429251319dfb08b3d0b63342cfb64d2142c1e53241773e74",
+        "name": "maintained-scoped-corpus-observation",
+        "raw_exit": 0,
+        "seconds": 18.930019029999997
+      }
+    ],
+    "status": "bounded native observation and harness correction; result-row matcher defect remains unfixed; no full-gate success claim"
+  }
+}

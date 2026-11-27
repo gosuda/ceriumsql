@@ -360,3 +360,65 @@ func TestPR15EchoResultRowObservation(t *testing.T) {
 	if count != 2 { t.Fatalf("SQL statements=%d want2", count) }
 	t.Logf("ECHO_RESULT_ROW_OBSERVATION count=%d mismatches=%d transcript_sha256=%x", count, mismatches, sha256.Sum256(output))
 }
+
+func TestPR15EchoHeaderObservation(t *testing.T) {
+	input, err := os.ReadFile(os.Getenv("PR15_HEADER_INPUT"))
+	if err != nil { t.Fatal(err) }
+	output, err := os.ReadFile(os.Getenv("PR15_HEADER_OUTPUT"))
+	if err != nil { t.Fatal(err) }
+	if !strings.Contains(string(output), "\nHEADER_LITERAL 00000\n") || !strings.Contains(string(output), "\nHEADER_MISSING 42883\n") {
+		t.Fatalf("native header states not established: %s", output)
+	}
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil { t.Fatal(err) }
+	corpus := t.TempDir()
+	if err := os.Mkdir(filepath.Join(corpus, "expected"), 0o755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(corpus, "expected", "echo.out"), output, 0o600); err != nil { t.Fatal(err) }
+	actual := expectedErrorSet(t, corpus, "echo", statements)
+	count, mismatches := 0, 0
+	for i, statement := range statements {
+		if statement.kind != regSQL { continue }
+		want := count == 1
+		record, err := json.Marshal(map[string]any{"sql": statement.text, "line": statement.line, "expected_error": want, "matched_error": actual[i]})
+		if err != nil { t.Fatal(err) }
+		t.Logf("ECHO_HEADER_RECORD %s", record)
+		count++
+		if actual[i] != want {
+			mismatches++
+			t.Errorf("header echo classification at line%d = %t, want%t", statement.line, actual[i], want)
+		}
+	}
+	if count != 2 { t.Fatalf("SQL statements=%d want2", count) }
+	t.Logf("ECHO_HEADER_OBSERVATION count=%d mismatches=%d transcript_sha256=%x", count, mismatches, sha256.Sum256(output))
+}
+
+func TestPR15EchoLayoutObservation(t *testing.T) {
+	input, err := os.ReadFile(os.Getenv("PR15_LAYOUT_INPUT"))
+	if err != nil { t.Fatal(err) }
+	output, err := os.ReadFile(os.Getenv("PR15_LAYOUT_OUTPUT"))
+	if err != nil { t.Fatal(err) }
+	if !strings.Contains(string(output), "\nINDENTED_STATE 42883\n") || !strings.Contains(string(output), "\nDIVIDER_STATE 42883\n") {
+		t.Fatalf("native layout states not established: %s", output)
+	}
+	statements, err := splitRegressionSQL(string(input))
+	if err != nil { t.Fatal(err) }
+	corpus := t.TempDir()
+	if err := os.Mkdir(filepath.Join(corpus, "expected"), 0o755); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(corpus, "expected", "echo.out"), output, 0o600); err != nil { t.Fatal(err) }
+	actual := expectedErrorSet(t, corpus, "echo", statements)
+	count, mismatches := 0, 0
+	for i, statement := range statements {
+		if statement.kind != regSQL { continue }
+		want := true
+		record, err := json.Marshal(map[string]any{"sql": statement.text, "line": statement.line, "expected_error": want, "matched_error": actual[i]})
+		if err != nil { t.Fatal(err) }
+		t.Logf("ECHO_LAYOUT_RECORD %s", record)
+		count++
+		if actual[i] != want {
+			mismatches++
+			t.Errorf("layout echo classification at line%d = %t, want%t", statement.line, actual[i], want)
+		}
+	}
+	if count != 2 { t.Fatalf("SQL statements=%d want2", count) }
+	t.Logf("ECHO_LAYOUT_OBSERVATION count=%d mismatches=%d transcript_sha256=%x", count, mismatches, sha256.Sum256(output))
+}
