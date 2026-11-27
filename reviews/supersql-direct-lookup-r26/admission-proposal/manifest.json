@@ -13,7 +13,7 @@
   },
   "old_options_sha256": "170d47d4e586e6c753f7482c72f046a3c96932dbadc0b04d0bc0d6716dcaaf9b",
   "proposal_options_sha256": "7d65eea40e969dae8d807a6d46c7ecdfc68db46c0fdacec0286bf13c1494ea1a",
-  "test_sha256": "14fedc9608807c3cd38676564af255bcbd229d86fad6a27bf4f266a3db0870c1",
+  "test_sha256": "85c915e7170619b741f2b55ebecb3379d14b537655212cc1212cf4c758af3a6d",
   "scope": "Only scalar percentileContinuous with non-array output TypeFloat64 omits the generic2*MaxRecordBytes payload allowance. Keep sizeof(transition), output/base headers,9*M shared group reserve, remaining type-specific additions, spoolPeak, shared finalization scratch, all configured limits and semantics unchanged.",
   "native": "The five frozen PostgreSQL18.4 SQL strings/expected results and both128-call vectors remain unchanged.",
   "tests": {
@@ -26,5 +26,6 @@
     "internal/query/exec/aggregate/options.go"
   ],
   "excluded": "No scalar representation, shared spool, finalization, variable-width estimate, runtime/planner limit, SQL oracle, maintenance/REFRESH, or maintained CI change.",
-  "gate_strategy": "The same combined Depot source job installs this frozen fixture on the exact original source first, requires controls0 and both primary REDs1, then applies the combined six-file candidate. Its GREEN controls, native5 parity, two planner mutations, full CGO0 build/vet/license/short/race/generation gates and final source identity remain mandatory."
+  "gate_strategy": "The same combined Depot source job installs this frozen fixture on the exact original source first, requires controls0 and both primary REDs1, then applies the combined six-file candidate. Its GREEN controls, native5 parity, two planner mutations, full CGO0 build/vet/license/short/race/generation gates and final source identity remain mandatory.",
+  "fixture_correction": "Unexecuted proposal expected work-budget denial was corrected from 'admit aggregate schema' to the actual earlier 'admit aggregate ordering' guard, reached by the nonempty ORDER BY list before schema admission. No budget or source change."
 }

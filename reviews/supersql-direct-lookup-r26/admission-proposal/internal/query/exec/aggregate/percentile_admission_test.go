@@ -158,7 +158,7 @@ func TestPercentileAdmissionPreservesResourceFailures(t *testing.T) {
 			} else {
 				want := "aggregate group exceeds group workspace"
 				if name == "work bytes" {
-					want = "admit aggregate schema"
+					want = "admit aggregate ordering"
 				}
 				var diagnostic *model.Error
 				if cursor != nil || !errors.As(err, &diagnostic) || diagnostic.Code != "53200" || diagnostic.Message != want {
