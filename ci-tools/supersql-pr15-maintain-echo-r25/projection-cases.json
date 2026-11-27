@@ -1,0 +1,86 @@
+{
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "name": "analyze-all",
+      "steps": [
+        {
+          "id": "role",
+          "sql": "CREATE ROLE maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "table",
+          "sql": "CREATE TABLE maintain_all(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maintain_all VALUES(1),(2)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "other-table",
+          "sql": "CREATE TABLE maintain_all_other(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "other-rows",
+          "sql": "INSERT INTO maintain_all_other VALUES(3)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maintain_all TO maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume",
+          "sql": "SET ROLE maint_all",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-analyze-all",
+          "sql": "ANALYZE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "granted-stats",
+          "sql": "SELECT count(*) FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maintain_all' AND attname = 'n' AND NOT inherited",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1"
+            ]
+          ]
+        },
+        {
+          "id": "ungranted-stats",
+          "sql": "SELECT count(*) FROM pg_stats WHERE schemaname = 'public' AND tablename = 'maintain_all_other' AND attname = 'n' AND NOT inherited",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "0"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

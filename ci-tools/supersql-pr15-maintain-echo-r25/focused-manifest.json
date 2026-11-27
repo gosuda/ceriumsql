@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "privacy": "PRIVATE gosuda/supersql-alpha only",
-  "head": "f5ae240f8e464111384ada56626cea066af86728",
-  "tree": "8c95017aec930971290fcca4bc9e70c8359ce5c5",
+  "head": "b4f4bafeb66c834f8593d000af47018b98a9380d",
+  "tree": "18038b9c2e68f1b47c7ec1601d19d679c1c3fe91",
   "maintained": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
   "main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
   "previous_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
@@ -240,11 +240,13 @@
     "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141"
   },
   "proof_sha256": {
-    ".github/workflows/supersql-pr15-maintain-echo-r25.yml": "d3c3e6b33dd1e51569064d459dca80668823a454a139a41522e2f4cdc9c05473",
-    "ci-tools/supersql-pr15-maintain-echo-r25/focused.py": "8c28773752860e29f7984984580f99623c75678d85064f024504ba7a5d572d5b",
-    "ci-tools/supersql-pr15-maintain-echo-r25/echo-map-observer_test.go.txt": "f58137c4999e888345d93747bd9e252c4e44c40e93eb1f5446d54b891fa85d16"
+    ".github/workflows/supersql-pr15-maintain-echo-r25.yml": "868f1286cafabc3da691c6dbf4a6e204a3879e18811f2c78f86b17eef827ce19",
+    "ci-tools/supersql-pr15-maintain-echo-r25/focused.py": "9730b71a3c0174f7e3837577727604dda1b74f3c46ba939947eb69e7421a6320",
+    "ci-tools/supersql-pr15-maintain-echo-r25/echo-map-observer_test.go.txt": "f58137c4999e888345d93747bd9e252c4e44c40e93eb1f5446d54b891fa85d16",
+    "ci-tools/supersql-pr15-maintain-echo-r25/projection-observer_test.go.txt": "9d9132cbb105e78699d9be2ccc8acfed92044f2a61a803dc8aeda550464e9c0e",
+    "ci-tools/supersql-pr15-maintain-echo-r25/projection-cases.json": "4753ca2e2c4fb8453413453ef390f8c465f875e54f92c4fa2a50ac750234db61"
   },
-  "scope": "Focused independent maintenance/echo repair; REFRESH delegation unresolved, no baseline changes, full combined gates pending.",
+  "scope": "Focused repair, revised11-step analyze-all fixture verified live;86 historical maintenance steps retained; REFRESH unresolved and source unchanged.",
   "base": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
   "source_sha256": {
     "internal/query/bind/grant_auth.go": "95363200d64248ea325dd457a82a874e10febd07693ebcf6b0b41df9786d3593",
@@ -252,10 +254,10 @@
     "internal/query/bind/ordinary_reindex.go": "ae0b9e16ee5978926e344257f4eb51af1a4c7a3c6e4661a4f563ce5b8f137d16",
     "internal/query/bind/table_lock.go": "98962bdf27c641b29ecbedfb2a7da19bc9f741b3e41b3354a2127521836eb0a9",
     "regression_test.go": "fc6f8d94049fb450c46c4eca61972136c902c73d9ff2531d86bcb4e871d6289a",
-    "regression_send_test.go": "222a427f0c41e6f83c2bccf62a98fd935dd83373b8c21413903f11d68367512e",
+    "regression_send_test.go": "8013dfe11d292e9ea402e432e2b7521f47bca9ac153e8cd4d16d380748e57c40",
     "testdata/postgres184/review/standalone-send.json": "a6d693ebb295282177e7a443dfee5f3dd8dcde6a78c9de1acb45e26de33df224",
     "phase4_ddl_ownership_security_test.go": "f2f57a1dc7d5ccb7e55d56589d38bcc2505c3848b03c4078eb732bb2e12e30dd",
-    "testdata/postgres184/review/maintenance-privileges.json": "aefd31b5bf85ccfb3382b201387daa638569bec21c2bc68ce0f03b33c4dc16a1",
+    "testdata/postgres184/review/maintenance-privileges.json": "f8fae7c60f3fdf1501c7e3b8b0a76a7ded7ad76805019edcf75078a987268d45",
     "maintenance_privilege_test.go": "b3694aa66c9eb0951424fd915dcad56df891236cacfea594bb12eb2a1130dc6e"
   },
   "maintenance_source_paths": [
@@ -281,5 +283,24 @@
     "job": 140273088335,
     "artifact": 15167581116,
     "artifact_sha256": "d92a7600c8fc21a07cbbe404e8c47c44f444cd15a96aac63906306ff278a29f7"
+  },
+  "native_owner_stats": {
+    "producer": "d4541578791392d877e7ae80dd88eba81d7d1ad0",
+    "run": 45930490978,
+    "job": 140281731302,
+    "artifact": 15168402116,
+    "artifact_sha256": "243b6ead11e71ebe9beff71836be58d51059f18a8589718030cdbcde01a8ec3d"
+  },
+  "previous_failed_focused": {
+    "producer": "cf457b55bf0abe387fe4ac935ee1dfddda1e1a1b",
+    "run": 45929889036,
+    "job": 140279823070,
+    "conclusion": "failure",
+    "artifact": 15168900070,
+    "sha256": "fa4fe47cba792e9d01362dd6526dd786868919504f428e17d3e9c1e67ea16e41",
+    "failures": [
+      "vendored CREATE TABLE witness line points at285, not286",
+      "unfiltered pg_stats count includes existing hidden-identity row"
+    ]
   }
 }

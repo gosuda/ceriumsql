@@ -170,6 +170,40 @@ native_records = {
     (string(mapping(record)["case"]), string(mapping(record)["id"])): mapping(record)
     for record in sequence(maintenance_report["maintenance_records"])
 }
+owner_files = archive(mapping(manifest["native_owner_stats"]))
+owner_report = mapping(json.loads(named(owner_files, "observation.json")))
+assert not sequence(owner_report["failures"])
+assert mapping(owner_report["manifest"])["head"] == manifest["base"]
+owner_records = {string(mapping(record)["id"]): mapping(record) for record in sequence(owner_report["records"])}
+assert mapping(owner_records["stats-rows"]["native"])["rows"] == [["n", "false"]]
+assert mapping(owner_records["stats-rows"]["embedded"])["rows"] == [["__supersql_row_identity", "false"], ["n", "false"]]
+assert mapping(owner_records["visible-column-stats"]["native"])["rows"] == [["1"]]
+assert mapping(owner_records["visible-column-stats"]["embedded"])["rows"] == [["1"]]
+print("EXISTING_STATS_CATALOG_LIMITATION " + json.dumps(owner_records["stats-rows"], sort_keys=True), flush=True)
+
+container = os.environ["PG_ORACLE_CONTAINER"]
+run("database-projection-review", ["docker", "exec", container, "createdb", "-U", "postgres", "projection_review"])
+projection_path = source / "pr15_projection_observation_test.go"
+projection_records: list[dict[str, object]] = []
+try:
+    assert not projection_path.exists()
+    projection_path.write_bytes((proof / "projection-observer_test.go.txt").read_bytes())
+    run("format-projection-observer", ["gofmt", "-w", str(projection_path)])
+    dsn = "host=localhost port=5432 user=postgres dbname=projection_review password=" + os.environ["PGPASSWORD"] + " sslmode=disable default_query_exec_mode=simple_protocol"
+    projection_result = run("native-revised-analyze-contract", ["go", "test", "-count=1", "-timeout=10m", "-run", "^TestPR15MaintenanceObservation$", "-v", "."], updates={
+        "SUPERSQL_PG184_DSN": dsn, "PR15_MAINTENANCE_CASES": str(proof / "projection-cases.json"),
+    })
+    projection_records = records(projection_result.stdout, "MAINTENANCE_RECORD ")
+    assert len(projection_records) == 11
+    for record in projection_records:
+        assert record["case"] == "analyze-all"
+        assert record["postgres_version"] == "180004"
+        native_records[(string(record["case"]), string(record["id"]))] = record
+finally:
+    projection_path.unlink(missing_ok=True)
+    print("PROJECTION_SOURCE_RESTORED " + json.dumps(identity(), sort_keys=True), flush=True)
+write_json(output / "native-revised-analyze-contract.json", projection_records)
+
 fixture = mapping(json.loads((source / "testdata/postgres184/review/maintenance-privileges.json").read_text()))
 assert fixture["postgres_version"] == 180004
 selected_count = exceptions = 0
@@ -202,7 +236,7 @@ assert sha(string(send_fixture["source"]).encode()) == "5e7df207e259e6d6098e63cc
 assert mapping(send_report["native_send_states"]) == {
     string(mapping(record)["id"]): string(mapping(record)["state"]) for record in sequence(send_fixture["cases"])
 }
-print("AUTHENTICATED_NATIVE_CONTRACTS " + json.dumps({"maintenance": 97, "maintenance_baseline_total": 124, "held_out_refresh": 27, "send": 8, "unchanged_analyze_denial_exception": 1}), flush=True)
+print("AUTHENTICATED_NATIVE_CONTRACTS " + json.dumps({"maintenance": 97, "maintenance_baseline_total": 124, "reused_maintenance": 86, "fresh_revised_analyze": 11, "held_out_refresh": 27, "send": 8, "unchanged_analyze_denial_exception": 1}), flush=True)
 
 formatted = run("new-test-format", ["gofmt", "-l", "maintenance_privilege_test.go", "regression_send_test.go"])
 if formatted.stdout.strip():
@@ -260,13 +294,13 @@ for name in sorted(old_map):
 write_json(output / "echo-map-delta.json", changes)
 print("ECHO_MAP_DELTA " + json.dumps(changes, sort_keys=True), flush=True)
 
-pattern = "^Test(MaintenancePrivilegesPostgres184|RegressionEcho|RegressionPsqlCommand|RegressionPsqlPrintBuffer|Phase3StatsSecurity|Phase4DDLOwnership|Phase4LockTriggerSecurity)"
+pattern = "^Test(MaintenancePrivilegesPostgres184|RegressionEcho|RegressionPsqlCommand|RegressionPsqlPrintBuffer|Phase3StatsPrivilegeAndOwnershipSecurity|Phase4DDLOwnership|Phase4LockTriggerSecurity)"
 run("candidate-focused", ["go", "test", "-count=1", "-timeout=10m", "-run", pattern, "-v", "."])
 run("candidate-focused-race", ["go", "test", "-race", "-count=1", "-timeout=15m", "-run", pattern, "-v", "."], updates={"CGO_ENABLED": "1"})
 print("SOURCE_RESTORED " + json.dumps(identity(), sort_keys=True), flush=True)
 report = {"manifest": manifest, "results": results, "failures": failures, "artifact_receipts": artifact_receipts,
-    "native_maintenance_contracts": 97, "native_send_contracts": 8, "echo_map_corpora": 231, "echo_map_changes": changes,
-    "scope": "Focused source-bound proof for ANALYZE, REINDEX, LOCK and standalone psql send matching. All native contracts are authenticated from exact immutable PostgreSQL18.4 artifacts. REFRESH sources remain byte-identical to8ae and its delegation finding remains unresolved. Full combined AGENTS/ordinary CI and affected baseline verification remain pending.",
+    "native_maintenance_contracts": 97, "reused_maintenance_contracts": 86, "fresh_revised_analyze_contracts": 11, "projection_records": projection_records, "native_send_contracts": 8, "echo_map_corpora": 231, "echo_map_changes": changes,
+    "scope": "Focused source-bound proof for ANALYZE, REINDEX, LOCK and standalone psql send matching. The86 unchanged maintenance contracts and8 send contracts are authenticated from immutable PostgreSQL18.4 artifacts; all11 revised analyze-all steps are verified live against18.4. The older hidden-identity statistics row remains an explicit limitation. REFRESH sources remain byte-identical to8ae and its delegation finding remains unresolved. Full combined AGENTS/ordinary CI and affected baseline verification remain pending.",
     "overall_pr_ready": False}
 write_json(output / "focused-results.json", report)
 print("R25_FOCUSED_RESULT " + json.dumps(report, sort_keys=True), flush=True)

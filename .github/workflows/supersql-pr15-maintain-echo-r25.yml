@@ -1,4 +1,4 @@
-name: Private PR15 owner statistics display baseline
+name: Private PR15 maintenance and echo focused proof
 on:
   push:
     branches: [ci/supersql-pr15-maintain-echo-20261127-r25]
@@ -14,7 +14,7 @@ concurrency:
 jobs:
   baseline:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18.4
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 8ae3f651829f4d591f02bdf071d384eacf31dec9
+          ref: b4f4bafeb66c834f8593d000af47018b98a9380d
           fetch-depth: 0
           path: source
           persist-credentials: false
@@ -51,23 +51,24 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Freeze unchanged-owner statistics row display
+      - name: Verify native contracts and causal maintenance and echo controls
         env:
+          GH_TOKEN: ${{ github.token }}
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
           PGPASSWORD: pw
-        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-maintain-echo-r25/stats-owner.py
+        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-maintain-echo-r25/focused.py
       - name: Confirm source and every baseline restored
         if: always()
         shell: bash
         run: |
-          test "$(git -C source rev-parse HEAD)" = 8ae3f651829f4d591f02bdf071d384eacf31dec9
-          test "$(git -C source rev-parse HEAD^{tree})" = 0bb32341c1116c9b219571f1c088b5450de0384a
+          test "$(git -C source rev-parse HEAD)" = b4f4bafeb66c834f8593d000af47018b98a9380d
+          test "$(git -C source rev-parse HEAD^{tree})" = 18038b9c2e68f1b47c7ec1601d19d679c1c3fe91
           git -C source diff --exit-code
           test -z "$(git -C source status --porcelain)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-pr15-stats-owner-${{ github.sha }}
-          path: ${{ runner.temp }}/supersql-pr15-stats-owner-r25
+          name: private-pr15-maintenance-echo-focused-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-pr15-maintenance-echo-focused-r25
           if-no-files-found: error
           retention-days: 14
