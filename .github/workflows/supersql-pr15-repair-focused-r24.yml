@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a20b60710afbed68d904b1167eb55b7faaa704a8
+          ref: a7578c34d4439d5a243e3c36adadb346c88ed1ad
           path: candidate
           fetch-depth: 0
           persist-credentials: false
@@ -59,7 +59,7 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Check exact native repairs, causal controls and affected corpus observations
+      - name: Freeze result-row echo, project exact native rows and attribute corpus differences
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
         run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-repair-focused-r24/verify.py
@@ -69,8 +69,8 @@ jobs:
         run: |
           test "$(git -C baseline rev-parse HEAD)" = 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
           test "$(git -C baseline rev-parse HEAD^{tree})" = 7f46e4576b3a818405d94de5a8f3dd637b10317a
-          test "$(git -C candidate rev-parse HEAD)" = a20b60710afbed68d904b1167eb55b7faaa704a8
-          test "$(git -C candidate rev-parse HEAD^{tree})" = 9cb8a8c70f399ac80ccbb50fbea54aced077b644
+          test "$(git -C candidate rev-parse HEAD)" = a7578c34d4439d5a243e3c36adadb346c88ed1ad
+          test "$(git -C candidate rev-parse HEAD^{tree})" = 00eecbd97a0d106530fe1d17bee68490d85fc2fc
           git -C baseline diff --exit-code
           git -C candidate diff --exit-code
           test -z "$(git -C baseline status --porcelain)"
