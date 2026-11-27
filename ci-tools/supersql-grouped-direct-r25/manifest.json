@@ -10,7 +10,7 @@
   "integration_source": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
   "postgres_version": 180004,
   "go_version": "1.27.3",
-  "source_changes": "Apply the reviewed ten-file proposal plus the four-line optimizer Direct enrollment on an isolated checkout. Preserve the three actual failing native direct-subquery cases and all eleven controls, then restore original source. This diagnostic is not publication evidence.",
+  "source_changes": "Apply exactly thirteen reviewed proposal paths, format Go source, freeze all3435 blobs, execute native/race/build/vet/generation gates and restore original3432 blobs in finally.",
   "proof_sha256": {
     "cases.json": "d94de7f4e441d34da48dcd3250d0992469d461640f5822fe971dfc3bcf767afb",
     "observe_test.go.txt": "fa2ca853158852170c42dc1ff1bc1558366af9acbb15310fd35dec03a94d9f52",
@@ -19,9 +19,9 @@
     "ir-witness.go.txt": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598",
     "ir-legacy-adapter.go.txt": "ebe84dac5205615d8b3ebf4fcd62583c3d49ed31315d50365af18db49b4ce648",
     "ir-prove.py": "806cf76e36dec253e3dd783c4d23e17196afa8b8b642b025b0489efdfae3fa4b",
-    "green-prove.py": "723e9364459a8d83921e2dbe5a6ce9875f9323ae408a5155acdc4b84a56a581a",
+    "green-prove.py": "6ea7359cf2aa4434143903bc10f0b20787f4590ee06c270cc5fa5467852a48c6",
     "scope-observe.go.txt": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798",
-    "candidate/manifest.json": "21d72f0fa0bca6c096fd864edac99c6ae05dbba841616f3f0d845f56ee4e307c",
+    "candidate/manifest.json": "69605cf7192eca8f5133a7ab82d347d478fed57730dc83a5e73c7085a12441eb",
     "candidate/ir-candidate-adapter.go.txt": "1c57e3323dd30a00bbcdcd9a35d15e7be267a784ba11b4ada72c0699ca55b975",
     "candidate/internal/query/bind/aggregate_order.go.txt": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be",
     "candidate/internal/query/bind/aggregate_scope.go.txt": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690",
@@ -33,12 +33,12 @@
     "candidate/internal/query/ir/grouped_direct_promotion_test.go.txt": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898",
     "candidate/testdata/postgres184/review/aggregate-scope.json.txt": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7",
     "candidate/aggregate_scope_test.go.txt": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f",
-    "enrollment-prove.py": "b25f7a13e95c236985cce50018d27535677c3b09377a42683bcf08f943ff47ea",
-    "enrollment-dependencies.go.txt": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
-    "prefix-boundary.go.txt": "c7f7132f3d232276afcac4e3df7b2b7135a82762d84b43f335931096decb0042"
+    "candidate/internal/query/opt/dependencies.go.txt": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
+    "candidate/internal/query/physical/scalar_subplan.go.txt": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8",
+    "candidate/internal/query/physical/aggregate_direct_capture_test.go.txt": "15d464e57141a06de05be2e667d05c1d97d507c8d84cb43e67dd2b9fc52a3ec6"
   },
-  "workflow_sha256": "fbcfa5f64217345cc274022caedf050b25b39d6d0b0de13784bbe61546bedf2b",
-  "gates": "Public Builder ancestor-operand rejection and same-scope full Build control on original and candidate; successful observer compilation; unchanged14native contracts with actual exit1 and3discrepancies required; allsourceidentityrestored.",
+  "workflow_sha256": "6e7ed85961cb751661ab06b42570789fc094283652891e1ffbfbb4df08ea46f7",
+  "gates": "Both unchanged frozen IR witnesses; physical NewPlan phase/capture/budget controls; all14 native contracts; whole-original-source mutation with10 mismatches; restored14GREEN;45native aggregate scope cases;45aggregate+10scan permanent race controls; full binder/IR/optimizer/physical/exec short race;CGO0fullbuild;focusedvet;bind/builtin+docgen generation/check;fmt/whitespace;all3435candidateblobs stable;original3432 restored. One combined full repository gate remains integration-owner responsibility.",
   "native_rejection_contract": "The ungrouped control freezes native42803 and requires embedded rejection. It records the embedded state without asserting SQLSTATE equivalence not yet established.",
   "previous_evidence": {
     "scope_run": 45916828069,
@@ -46,7 +46,7 @@
     "baseline_receipt": "573453b691cd718ce86007bc48a6ca4a15d41313"
   },
   "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits.",
-  "active_stage": "Enrollment-only diagnostic; no physical verifier edits",
+  "active_stage": "Final phased direct-argument candidate source gates",
   "native_baseline": {
     "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
     "run": 45926329423,
@@ -60,9 +60,9 @@
   },
   "adapter_contract": "Baseline calls the existing four-argument PromoteScope; its API has no phase-root input. The test passes distinct direct/row roots to a named adapter; only this adapter changes to call the new API, while assertion bytes remain frozen.",
   "proposal": {
-    "commit": "f6490fd5395aa57bbf569f77b1967cd2a4d2f2ce",
-    "tree": "94042ff6fa610987d417ea5017004d501559335d",
-    "manifest_sha256": "21d72f0fa0bca6c096fd864edac99c6ae05dbba841616f3f0d845f56ee4e307c"
+    "commit": "d04d1b55dac8fd8308f6d468cfb6f3910d7989c1",
+    "tree": "912730ee80d5fcbd3aa9945ed72c14108b173180",
+    "manifest_sha256": "69605cf7192eca8f5133a7ab82d347d478fed57730dc83a5e73c7085a12441eb"
   },
   "ir_red": {
     "producer": "bf1d6cc45c799df346c98ccaeba2224150347d97",
@@ -75,13 +75,7 @@
     "frozen_assertion_sha256": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598",
     "source_restored": true
   },
-  "scope_observer_source": {
-    "commit": "753a46ae9ba0807d87c09253ed5212453f3abd59",
-    "path": "ci-tools/supersql-aggregate-scope-r24/observe_test.go.txt",
-    "sha256": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798"
-  },
-  "enrollment_sha256": "f50dfd1f55d547e2b257676e86328c7d955f991c308b166baedd7b017f725943",
-  "rejected_candidate": {
+  "first_candidate": {
     "producer": "5a13ba2b42f7312257ae3a2ed6d1a2e7b39996ec",
     "run": 45929511807,
     "job": 140278620976,
@@ -92,5 +86,19 @@
     "native_exit": 1,
     "mismatches": 3,
     "source_restored": true
+  },
+  "enrollment": {
+    "producer": "11286b2f86551597bfdc94b6e2aa6b4a5becbf5c",
+    "run": 45930412870,
+    "job": 140281476457,
+    "tree": "1fc8968c30cd56bd8a57ed106dd981379e84d523",
+    "artifact": 15168661379,
+    "zip_sha256": "73bd9a4d9bd79d7d5e3dcc7e6e9bfcf17df5ddf92adae1a9f0138d340dfdb663",
+    "actual_exit": 1,
+    "mismatches": 3,
+    "actual_errors": "Three direct-subquery cases now report unavailable scalar capture instead of missing scalar dependency; all eleven controls remain correct.",
+    "public_builder_control": "Cross-scope operand rejected by AddScalar on both sources; same-scope prefix passes full Build.",
+    "source_restored": true,
+    "api_verified": true
   }
 }

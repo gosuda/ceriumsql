@@ -55,7 +55,7 @@ proposal = mapping(json.loads((proof / "candidate/manifest.json").read_text(enco
 index = [mapping(item) for item in sequence(json.loads((proof / "source-index.json").read_text(encoding="utf-8")))]
 assert len(index) == 3432
 entries = [mapping(item) for item in sequence(proposal["files"])]
-assert len(entries) == 10 and len({string(item["path"]) for item in entries}) == 10
+assert len(entries) == 13 and len({string(item["path"]) for item in entries}) == 13
 original: dict[str, bytes] = {string(item["path"]): (source / string(item["path"])).read_bytes() for item in index}
 candidate: dict[str, bytes] = {}
 temporary = {
@@ -228,6 +228,7 @@ try:
     install_temporary()
     run("compile-frozen-ir", ["go", "test", "-count=1", "-run", "^$", "./internal/query/ir"])
     run("candidate-frozen-ir", ["go", "test", "-count=1", "-v", "-run", "^TestGroupedDirectPromotion", "-timeout", "3m", "./internal/query/ir"], required=("--- PASS: TestGroupedDirectPromotionPreservesPhaseSlots", "--- PASS: TestGroupedDirectPromotionPreservesSiblingCaptures"))
+    run("physical-phase-capture-controls", ["go", "test", "-count=1", "-v", "-run", "^TestAggregateDirect(SubqueryValidationUsesEachPhase|CaptureInputs)$", "./internal/query/physical"], required=("--- PASS: TestAggregateDirectSubqueryValidationUsesEachPhase", "--- PASS: TestAggregateDirectCaptureInputs"))
     run("compile-frozen-native", ["go", "test", "-count=1", "-run", "^$", "."])
     native_direct("candidate-native-direct", 0)
     assert identity("candidate-before-mutation", candidate) == candidate_tree
@@ -272,10 +273,10 @@ try:
     assert identity("permanent-source", candidate) == candidate_tree
     environment["CGO_ENABLED"] = "1"
     run("permanent-scan-and-scope-race", ["go", "test", "-race", "-count=1", "-v", "-run", "^(TestAggregateSemanticScope|TestAggregateScanPlanLifetime)$", "-timeout", "12m", "."], required=("--- PASS: TestAggregateSemanticScope", "--- PASS: TestAggregateScanPlanLifetime"))
-    run("binder-ir-full-race", ["go", "test", "-race", "-short", "-count=1", "-timeout", "12m", "./internal/query/bind", "./internal/query/ir"])
+    run("query-packages-full-race", ["go", "test", "-race", "-short", "-count=1", "-timeout", "12m", "./internal/query/bind", "./internal/query/ir", "./internal/query/opt", "./internal/query/physical", "./internal/query/exec/..."])
     environment["CGO_ENABLED"] = "0"
     run("build", ["go", "build", "./..."])
-    run("focused-vet", ["go", "vet", "./internal/query/bind", "./internal/query/ir"])
+    run("focused-vet", ["go", "vet", "./internal/query/bind", "./internal/query/ir", "./internal/query/opt", "./internal/query/physical", "./internal/query/exec/..."])
     run("generate-bind-builtin", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
     run("generate-docs", ["go", "run", "./internal/tools/docgen"])
     run("check-generated-docs", ["go", "run", "./internal/tools/docgen", "-check"])
