@@ -1481,6 +1481,29 @@ func reconcileArchivedMeta(root *os.Root, name string, expected WALArchiveMetada
 	return nil
 }
 
+var archiveLink = func(root *os.Root, oldname, newname string) error {
+	return root.Link(oldname, newname)
+}
+
+func publishArchivedFile(archiveRoot *os.Root, pending, final string) error {
+	linkErr := archiveLink(archiveRoot, pending, final)
+	if linkErr == nil || errors.Is(linkErr, os.ErrExist) {
+		return linkErr
+	}
+	if err := renameArchivedFileNoReplace(archiveRoot, pending, final); err == nil || errors.Is(err, os.ErrExist) {
+		return err
+	} else if !errors.Is(err, errors.ErrUnsupported) {
+		return errors.Join(linkErr, err)
+	}
+	// No atomic no-replace operation: fall back to an absence check plus an
+	// ordinary rename. A competitor can still win between the check and the
+	// rename, so hardlinks and the no-replace rename stay preferred.
+	if err := renameArchivedFileChecked(archiveRoot, pending, final); err != nil {
+		return errors.Join(linkErr, err)
+	}
+	return nil
+}
+
 func (a *walArchiver) sameCipher() bool {
 	return (a.dbCipher == nil && a.archiveCipher == nil) ||
 		(a.dbCipher != nil && a.archiveCipher != nil && a.dbCipher.matchesFingerprint(a.archiveCipher.fingerprint))
@@ -1572,7 +1595,7 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 	if err := ctx.Err(); err != nil {
 		return 0, sum, err
 	}
-	if err := archiveRoot.Link(pending, walFile); err != nil {
+	if err := publishArchivedFile(archiveRoot, pending, walFile); err != nil {
 		return 0, sum, err
 	}
 	return cw.n, sum, nil
@@ -1619,7 +1642,7 @@ func writeArchivedMeta(archiveRoot *os.Root, metaFile string, meta WALArchiveMet
 	if closeErr != nil {
 		return closeErr
 	}
-	if err := archiveRoot.Link(pending, metaFile); err != nil {
+	if err := publishArchivedFile(archiveRoot, pending, metaFile); err != nil {
 		return err
 	}
 	return nil
