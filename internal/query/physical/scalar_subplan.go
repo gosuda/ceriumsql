@@ -2,6 +2,7 @@ package physical
 
 import (
 	"context"
+	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
@@ -27,6 +28,67 @@ func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier
 	seen := make([]uint8, len(n.ScalarSubplans))
 	remaining := uint64(b.limits.MaxOperands)
 	defer func() { b.used -= uint64(len(n.ScalarSubplans)) }()
+	// Classify only Direct roots, not their descendants. The two phase walks
+	// below still validate captures independently, including shared subqueries.
+	var directIDs []ir.ScalarID
+	if len(n.Expressions) != 0 {
+		var count uint64
+		for i := range logical.AggregateCount() {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if remaining == 0 {
+				return ErrLimit
+			}
+			remaining--
+			call, _ := g.Aggregate(n.Logical.Rel, i)
+			count += uint64(call.DirectArgumentCount())
+			if count > remaining {
+				return ErrLimit
+			}
+		}
+		if count != 0 {
+			// Keep at least half the table empty, even when Direct IDs repeat.
+			// Charge its full capacity and initialization before allocating it.
+			capacity := uint64(2)
+			for capacity/2 < count {
+				if capacity > remaining/2 {
+					return ErrLimit
+				}
+				capacity *= 2
+			}
+			const scalarIDBytes = uint64(unsafe.Sizeof(ir.ScalarID(0)))
+			if capacity > remaining || capacity > uint64(^uint(0)>>1)/scalarIDBytes {
+				return ErrLimit
+			}
+			bytes := capacity * scalarIDBytes
+			if err := b.charge(capacity, scalarIDBytes); err != nil {
+				return err
+			}
+			defer func() { b.used -= bytes }()
+			remaining -= capacity
+			directIDs = make([]ir.ScalarID, int(capacity))
+		}
+	}
+	// Built graphs use positive scalar IDs. Zero marks an empty bucket.
+	// Every probe, including a collision, consumes the local work budget.
+	directBucket := func(id ir.ScalarID) (*ir.ScalarID, error) {
+		mask := uint64(len(directIDs) - 1)
+		i := uint64(id) * 0x9e3779b97f4a7c15 & mask
+		for {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if remaining == 0 {
+				return nil, ErrLimit
+			}
+			remaining--
+			if directIDs[i] == 0 || directIDs[i] == id {
+				return &directIDs[i], nil
+			}
+			i = (i + 1) & mask
+		}
+	}
 	var visit func(ScalarRef, uint32, bool) error
 	visit = func(ref ScalarRef, depth uint32, direct bool) error {
 		if ref.Scalar == 0 {
@@ -170,6 +232,13 @@ func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier
 		for j := range call.DirectArgumentCount() {
 			id, _ := g.AggregateDirectArgument(n.Logical.Rel, i, j)
 			add(id, true)
+			if walkErr == nil && len(directIDs) != 0 {
+				var bucket *ir.ScalarID
+				bucket, walkErr = directBucket(id)
+				if walkErr == nil {
+					*bucket = id
+				}
+			}
 		}
 		for j := range call.ArgumentCount() {
 			id, _ := g.AggregateArgument(n.Logical.Rel, i, j)
@@ -214,18 +283,12 @@ func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier
 	}
 	for _, ref := range n.Expressions {
 		direct := false
-		if ref.Graph == n.Logical.Graph {
-			for i := range logical.AggregateCount() {
-				call, _ := g.Aggregate(n.Logical.Rel, i)
-				for j := range call.DirectArgumentCount() {
-					if remaining == 0 {
-						return ErrLimit
-					}
-					remaining--
-					id, _ := g.AggregateDirectArgument(n.Logical.Rel, i, j)
-					direct = direct || ref.Scalar == id
-				}
+		if ref.Graph == n.Logical.Graph && len(directIDs) != 0 {
+			bucket, err := directBucket(ref.Scalar)
+			if err != nil {
+				return err
 			}
+			direct = *bucket != 0
 		}
 		if err := visit(ref, 0, direct); err != nil {
 			return err

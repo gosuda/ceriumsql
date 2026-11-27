@@ -33,7 +33,7 @@ func readAggregateScopeFixture(t *testing.T) aggregateScopeFixture {
 	if err := json.Unmarshal(data, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	if fixture.Version != 180004 || len(fixture.Cases) != 45 {
+	if fixture.Version != 180004 || len(fixture.Cases) != 50 {
 		t.Fatalf("aggregate fixture identity: version=%d cases=%d", fixture.Version, len(fixture.Cases))
 	}
 	return fixture
