@@ -7,8 +7,9 @@ import (
 	"os"
 )
 
-// Without an atomic no-replace operation, keep the original link error and
-// fail closed. An existence check followed by ordinary rename can lose a WAL.
+// No atomic no-replace operation exists on this platform, so report
+// errors.ErrUnsupported. publishArchivedFile routes that sentinel to the
+// checked rename (Lstat plus root.Rename) instead of failing closed here.
 func renameArchivedFileNoReplace(_ *os.Root, _, _ string) error {
 	return errors.ErrUnsupported
 }
