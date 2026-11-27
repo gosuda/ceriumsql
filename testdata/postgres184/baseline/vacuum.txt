@@ -239,6 +239,8 @@
 378 unsupported
 379 dependent
 381 client
+383 client
+386 unsupported
 387 client
 389 client
 394 unsupported

@@ -140,7 +140,7 @@
 251 pass
 252 failed
 253 expected_error
-254 failed
+254 expected_error
 255 expected_error
 258 pass
 259 pass

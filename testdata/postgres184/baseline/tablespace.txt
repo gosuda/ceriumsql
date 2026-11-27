@@ -31,6 +31,8 @@
 65 pass
 67 unsupported
 73 client
+75 client
+82 failed
 83 unsupported
 86 unsupported
 87 unsupported

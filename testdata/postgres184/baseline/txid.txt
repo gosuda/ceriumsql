@@ -24,13 +24,17 @@
 60 pass
 61 unsupported
 62 client
+63 client
 64 pass
 67 pass
 68 client
+69 pass
 71 pass
 72 client
+73 pass
 75 pass
 76 client
+78 client
 79 client
 80 client
 81 unsupported
