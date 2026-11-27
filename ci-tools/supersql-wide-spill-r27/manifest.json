@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "privacy": "private",
+  "source": {
+    "head": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+    "tree": "f4f370300d53733f60bceb3da0de0125807b98ec",
+    "blobs": 3441
+  },
+  "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "thread": "PRRT_kwDOUjIs1c68p_Be",
+  "comment": 4715981588,
+  "scope": "Only the permanent wide percentile admission test changes; actual memory and disk-spill lanes use unchanged production limits.",
+  "proof_sha256": {
+    "verify.py": "9f7eddc2986d7e1832c1674425bba7c8bb679b7dfa89c637ae7dbbe915149ee5",
+    "authored.json": "74130c0991623d96eb6b4f388cec6032a5e771f590c918a13ff193ff840d9ffc",
+    "source-index.json": "2fffca6be2e468452f02f877f2c42fb702d4a13d3270085396b4c778a09849d6"
+  },
+  "workflow_sha256": "b4e241b8f52801f7c6dbad251c53d4ba1fd1bb09b9a84ed045ea5617cc684b3a",
+  "reused_production_evidence": {
+    "source": "30364a93e5d46273874b6a47f94b3258ddfc5719",
+    "tree": "f4f370300d53733f60bceb3da0de0125807b98ec",
+    "run": 45944218503,
+    "job": 140325109146,
+    "artifact": 15174262865,
+    "zip_sha256": "f7647c0066df95061b00a0a0e8355aed1c4382c3dcf0b19582312b2109dc2622",
+    "ordinary_run": 45945623138,
+    "ordinary_conclusion": "success",
+    "receipt": "https://github.com/gosuda/supersql-alpha/blob/eccb8f3eec0fc2fcd2012a053a507d1c6603842f/reviews/supersql-direct-lookup-r26/final-verification.json"
+  },
+  "assertions": [
+    "Both original two-row lanes retain exact distinct0..127 and duplicate64 vectors.",
+    "Two new descending1025-point dyadic lanes must return the same vectors and evaluate each Direct argument exactly once.",
+    "Actual Spill.Peak, PeakFiles and PeakReaders are positive only in the new wide-spill lanes.",
+    "Every lane closes input and releases work, output, files, readers and reservations via the original released helper.",
+    "No production bytes, session limits or existing exclusion/resource tests change."
+  ],
+  "required_gates": [
+    "fresh aggregate compilation",
+    "focused four-lane spill proof",
+    "retained admission/cleanup controls",
+    "CGO0 build",
+    "modules and vet with only generated scan.rl baseline",
+    "license",
+    "full short suite",
+    "repository race suite",
+    "aggregate package race",
+    "generation and docs",
+    "source and whitespace identity",
+    "original source restoration"
+  ]
+}
