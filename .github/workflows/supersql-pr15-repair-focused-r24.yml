@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 7b9c47379f0b6618f6303e077dca68297e163fff
+          ref: 0108b40c950308c5eb087eefe8885abd6c40dd57
           path: candidate
           fetch-depth: 0
           persist-credentials: false
@@ -59,7 +59,7 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Verify aligned-row repair, freeze header boundary and preserve echo layouts
+      - name: Verify complete aligned-result boundaries and causal header control
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
         run: uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-repair-focused-r24/verify.py
@@ -69,8 +69,8 @@ jobs:
         run: |
           test "$(git -C baseline rev-parse HEAD)" = a7578c34d4439d5a243e3c36adadb346c88ed1ad
           test "$(git -C baseline rev-parse HEAD^{tree})" = 00eecbd97a0d106530fe1d17bee68490d85fc2fc
-          test "$(git -C candidate rev-parse HEAD)" = 7b9c47379f0b6618f6303e077dca68297e163fff
-          test "$(git -C candidate rev-parse HEAD^{tree})" = 5dedbb788f127b7fa57416ef4f7be62edbdb7405
+          test "$(git -C candidate rev-parse HEAD)" = 0108b40c950308c5eb087eefe8885abd6c40dd57
+          test "$(git -C candidate rev-parse HEAD^{tree})" = 56c638016288a030b1d4791b945397abccae784e
           git -C baseline diff --exit-code
           git -C candidate diff --exit-code
           test -z "$(git -C baseline status --porcelain)"

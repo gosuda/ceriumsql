@@ -139,12 +139,28 @@ try:
         test(source, label + "-result-row", "^TestPR15EchoResultRowObservation$", expected=row_expected,
              updates={"PR15_RESULT_ROW_INPUT": str(proof / "result-row-echo.sql"), "PR15_RESULT_ROW_OUTPUT": str(output / "native-result-row-echo.log")},
              required=("ECHO_RESULT_ROW_OBSERVATION count=2 mismatches=" + str(row_expected),))
-        test(source, label + "-header-red", "^TestPR15EchoHeaderObservation$", expected=1,
+        test(source, label + "-header", "^TestPR15EchoHeaderObservation$", expected=row_expected,
              updates={"PR15_HEADER_INPUT": str(proof / "header-echo.sql"), "PR15_HEADER_OUTPUT": str(output / "native-header-echo.log")},
-             required=("ECHO_HEADER_OBSERVATION count=2 mismatches=1", "FAIL: TestPR15EchoHeaderObservation"))
+             required=("ECHO_HEADER_OBSERVATION count=2 mismatches=" + str(row_expected),))
         test(source, label + "-layout-controls", "^TestPR15EchoLayoutObservation$",
              updates={"PR15_LAYOUT_INPUT": str(proof / "layout-controls.sql"), "PR15_LAYOUT_OUTPUT": str(output / "native-layout-controls.log")},
              required=("ECHO_LAYOUT_OBSERVATION count=2 mismatches=0",))
+    for name, expected in mapping(manifest["frozen_output_sha256"]).items():
+        assert mapping(native_outputs[name])["output_sha256"] == expected
+    original_matcher = (candidate / "regression_test.go").read_bytes()
+    needle = b"\t\t\tstart, rows = previousStart, 0\n"
+    assert original_matcher.count(needle) == 1
+    try:
+        (candidate / "regression_test.go").write_bytes(original_matcher.replace(needle, needle + b"\t\t\tstart = next\n"))
+        test(candidate, "header-range-mutant-red", "^TestPR15EchoHeaderObservation$", expected=1,
+             updates={"PR15_HEADER_INPUT": str(proof / "header-echo.sql"), "PR15_HEADER_OUTPUT": str(output / "native-header-echo.log")},
+             required=("ECHO_HEADER_OBSERVATION count=2 mismatches=1", "FAIL: TestPR15EchoHeaderObservation"))
+        test(candidate, "row-range-mutant-control", "^TestPR15EchoResultRowObservation$",
+             updates={"PR15_RESULT_ROW_INPUT": str(proof / "result-row-echo.sql"), "PR15_RESULT_ROW_OUTPUT": str(output / "native-result-row-echo.log")},
+             required=("ECHO_RESULT_ROW_OBSERVATION count=2 mismatches=0",))
+    finally:
+        (candidate / "regression_test.go").write_bytes(original_matcher)
+    assert git(candidate, "diff", "--name-only") == ""
     observations["native_echo"] = native_outputs
     write_json(output / "native-echo.json", native_outputs)
     test(candidate, "candidate-permanent-echo-controls", "^TestRegressionEcho")
@@ -177,7 +193,7 @@ finally:
         git(source, "restore", "--source=HEAD", "--staged", "--worktree", "--", ".")
         print("SOURCE_RESTORED " + json.dumps({"source": label, **identity(source, spec)}), flush=True)
     report = {"manifest": manifest, "results": results, "failures": failures, "observations": observations, "prepared_tree": prepared.get("prepared_tree"),
-              "status": "bounded row repair and header-defect freeze; header remains an expected RED; no full-gate or complete-echo-identity claim"}
+              "status": "bounded aligned row/header repair and causal control; full mandatory gates and causal baseline updates remain pending; no all-psql-format identity claim"}
     write_json(output / "results.json", report)
     print("ECHO_LAYOUT_PROOF_COMPLETE " + json.dumps(report, sort_keys=True), flush=True)
 raise SystemExit(bool(failures))
