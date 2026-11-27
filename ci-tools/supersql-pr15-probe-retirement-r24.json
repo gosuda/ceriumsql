@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "privacy": "PRIVATE",
+  "branch": "ci/supersql-pr15-review-focused-20261126-r23",
+  "previous_head": "80e089e4fcdc71760b3435a4d0dceda72395d3c0",
+  "removed_workflows": [
+    ".github/workflows/supersql-pr15-review-focused-r23.yml",
+    ".github/workflows/supersql-pr15-review-r23.yml"
+  ],
+  "historical_runs": [
+    {
+      "run": 45909237367,
+      "head": "80e089e4fcdc71760b3435a4d0dceda72395d3c0",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "run": 45908781371,
+      "head": "979be97c44cd476009a12ff87fc539645db77c37",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "run": 45908520650,
+      "head": "ac75074b9456ff93f9412d92ce71d1f30ae4f12c",
+      "status": "completed",
+      "conclusion": "failure"
+    }
+  ],
+  "source_head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+  "source_tree": "b9b679831b7e80747bb9258e60fbba525b60a081",
+  "final_run": 45924244024,
+  "final_artifact": 15165881530,
+  "final_artifact_sha256": "c01409cdbb04220eec24f3a428b1406f4275dcbd73a68327f4876bcf52c9120d",
+  "reason": "Completed owned probe workflows retired additively; historical failures remain failures, and immutable producers/log evidence remain available."
+}
