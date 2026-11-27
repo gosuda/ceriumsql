@@ -62,8 +62,8 @@ func TestArchivePreservesNoOverwriteWhenLinkUnsupported(t *testing.T) {
 		return &os.LinkError{Op: "link", Old: oldname, New: newname, Err: syscall.EPERM}
 	}
 	t.Cleanup(func() { archiveLink = oldLink })
-	if err := publishArchivedFile(root, pending, final); err == nil {
-		t.Fatal("publish over existing final succeeded, want no-overwrite error")
+	if err := publishArchivedFile(root, pending, final); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("publish over existing final = %v, want already exists", err)
 	}
 	got, err := os.ReadFile(filepath.Join(dir, final))
 	if err != nil {

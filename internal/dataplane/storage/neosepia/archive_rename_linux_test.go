@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -76,10 +77,11 @@ func TestArchiveRenameUnsupportedFlagFallsBackToChecked(t *testing.T) {
 					}
 				}
 				previousLink, previousRename := archiveLink, renameNoReplaceFunc
+				t.Cleanup(func() { archiveLink = previousLink })
+				t.Cleanup(func() { renameNoReplaceFunc = previousRename })
 				archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
 				renameNoReplaceFunc = func(int, string, int, string, uint) error { return flagErr }
 				err = publishArchivedFile(root, pending, final)
-				archiveLink, renameNoReplaceFunc = previousLink, previousRename
 				got, readErr := os.ReadFile(filepath.Join(directory, final))
 				if occupied {
 					if !errors.Is(err, os.ErrExist) {
@@ -101,5 +103,48 @@ func TestArchiveRenameUnsupportedFlagFallsBackToChecked(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestArchiveRenameFatalErrorFailsClosed(t *testing.T) {
+	directory := t.TempDir()
+	root, err := os.OpenRoot(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	const pending, final = ".00000000000000000003.wal.pending", "00000000000000000003.wal"
+	if err := os.WriteFile(filepath.Join(directory, pending), []byte("pending"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Lstat(final); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("destination initially exists: %v", err)
+	}
+	linkErr := &os.LinkError{Op: "link", Old: pending, New: final, Err: syscall.EOPNOTSUPP}
+	previousLink, previousRename := archiveLink, renameNoReplaceFunc
+	t.Cleanup(func() { archiveLink = previousLink })
+	t.Cleanup(func() { renameNoReplaceFunc = previousRename })
+	archiveLink = func(*os.Root, string, string) error { return linkErr }
+	renameNoReplaceFunc = func(int, string, int, string, uint) error { return unix.EACCES }
+	err = publishArchivedFile(root, pending, final)
+	if !errors.Is(err, unix.EACCES) {
+		t.Fatalf("fatal rename publication = %v, want the rename error", err)
+	}
+	if !errors.Is(err, syscall.EOPNOTSUPP) {
+		t.Fatalf("fatal rename publication = %v, want the joined link error", err)
+	}
+	if errors.Is(err, os.ErrExist) {
+		t.Fatalf("fatal rename publication = %v, must not report already exists", err)
+	}
+	if _, statErr := root.Lstat(final); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("fatal rename error fell through to the checked rename: %v", statErr)
+	}
+	got, readErr := os.ReadFile(filepath.Join(directory, pending))
+	if readErr != nil || string(got) != "pending" {
+		t.Fatalf("failed publication changed the pending file: %q, %v", got, readErr)
 	}
 }

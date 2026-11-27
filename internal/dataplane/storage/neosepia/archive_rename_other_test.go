@@ -31,9 +31,9 @@ func TestArchiveCheckedRenamePublishesWithoutNoReplace(t *testing.T) {
 			}
 		}
 		previous := archiveLink
+		t.Cleanup(func() { archiveLink = previous })
 		archiveLink = func(*os.Root, string, string) error { return errors.ErrUnsupported }
 		err = publishArchivedFile(root, pending, final)
-		archiveLink = previous
 		got, readErr := os.ReadFile(filepath.Join(directory, final))
 		if occupied {
 			if !errors.Is(err, os.ErrExist) {
