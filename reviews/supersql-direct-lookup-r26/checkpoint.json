@@ -854,18 +854,74 @@
   "review": {
     "thread": "PRRT_kwDOUjIs1c68pC28",
     "comment": 4715578113,
-    "resolution": "pending addressed-source reply",
-    "static_reviews": "Parent and independent reviewer accepted exact778025dc; final gofmt fixture SHA recorded above."
+    "resolution": "resolved by explicit tool response and fresh thread state",
+    "static_reviews": "Parent and independent reviewer accepted exact778025dc; final gofmt fixture SHA recorded above.",
+    "reply_comment": 4715982484,
+    "is_resolved": true
   },
   "ordinary_ci": {
     "run": 45945623138,
     "head": "30364a93e5d46273874b6a47f94b3258ddfc5719",
-    "status": "in_progress",
-    "conclusion": null
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 140329523837,
+        "name": "test (full)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140329523945,
+        "name": "govulncheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140329524110,
+        "name": "fuzz smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140329524140,
+        "name": "postgres 18.4 differential",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140329524171,
+        "name": "build + vet",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140329524200,
+        "name": "race detector",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140331836331,
+        "name": "postgres 18.4 differential + regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "synthetic_merge": "a9e659c40279a83d97fd79b8c4a9c14f5edea463",
+    "merge_tree": "f4f370300d53733f60bceb3da0de0125807b98ec"
   },
   "owned_proof": {
     "branch": "ci/supersql-direct-lookup-20261127-r26",
     "workflow": ".github/workflows/supersql-direct-lookup-r26.yml",
-    "retirement": "Deleted additively with this checkpoint after terminal proof; no product workflow changed."
+    "retirement": "Deleted additively with this checkpoint after terminal proof; no product workflow changed.",
+    "retired_commit": "eccb8f3eec0fc2fcd2012a053a507d1c6603842f",
+    "workflow_absent_verified": true
+  },
+  "followup": {
+    "thread": "PRRT_kwDOUjIs1c68p_Be",
+    "comment": 4715981588,
+    "scope": "Add actual wide percentile spill coverage without changing production bytes",
+    "status": "unresolved; test-only proposal accepted for native validation"
   }
 }
