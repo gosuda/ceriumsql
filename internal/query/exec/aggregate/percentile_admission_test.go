@@ -24,15 +24,19 @@ func percentileAdmissionOptions(t *testing.T, q *runtime.Query, input, output []
 
 func TestWideFloatPercentileAdmission(t *testing.T) {
 	for _, test := range []struct {
-		name     string
-		repeated bool
-		rows     int
-		spill    bool
+		name           string
+		repeated       bool
+		rows           int
+		spill          bool
+		fractionOffset float64
+		wantOffset     float64
 	}{
 		{name: "distinct", rows: 2},
 		{name: "duplicate", repeated: true, rows: 2},
 		{name: "distinct spill", rows: 1025, spill: true},
 		{name: "duplicate spill", repeated: true, rows: 1025, spill: true},
+		{name: "distinct interpolation spill", rows: 1025, spill: true, fractionOffset: 1.0 / 2048, wantOffset: 1.0 / 16},
+		{name: "duplicate interpolation spill", repeated: true, rows: 1025, spill: true, fractionOffset: 1.0 / 2048, wantOffset: 1.0 / 16},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			q, dir := query(t, false, 64<<20)
@@ -44,6 +48,8 @@ func TestWideFloatPercentileAdmission(t *testing.T) {
 				if test.repeated {
 					fraction = .5
 				}
+				// On the 1025-point grid, 1/2048 shifts rank by exactly one half.
+				fraction += test.fractionOffset
 				evaluators[i] = &fixedDirect{values: []model.Value{model.Float64Val(fraction)}}
 				calls[i] = aggregate.Call{
 					Function: 3974, Arguments: []int{0}, OrderBy: []aggregate.OrderKey{{Column: 0}},
@@ -75,6 +81,7 @@ func TestWideFloatPercentileAdmission(t *testing.T) {
 				if test.repeated {
 					want = 64
 				}
+				want += test.wantOffset
 				if value.Type != model.TypeFloat64 || value.IsNull || value.FloatVal != want {
 					t.Fatalf("column %d=%+v, want %v", i, value, want)
 				}
