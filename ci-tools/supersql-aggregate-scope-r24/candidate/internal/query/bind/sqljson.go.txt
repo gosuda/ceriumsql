@@ -895,6 +895,11 @@ func (b *binder) invokeSQLJSONAggregate(n *zpgparse.JsonAggConstructor, s *scope
 	if !ok {
 		return expression{}, bindError("XX000", "SQL/JSON aggregate signature is unavailable", int(n.Location)+1)
 	}
+	// Ordinary function calls specialize polymorphic inputs before binding.
+	sig, err := b.specialize(sig, args, int(n.Location)+1)
+	if err != nil {
+		return expression{}, err
+	}
 	call := &zpgparse.FuncCall{Location: n.Location, AggFilter: n.AggFilter, AggOrder: n.AggOrder, Over: n.Over}
 	if n.Over != nil {
 		return b.windowFunction(call, s, sig, args)

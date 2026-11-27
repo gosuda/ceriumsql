@@ -297,7 +297,7 @@
     },
     {
       "id": "declared-aggregate",
-      "sql": "SELECT (SELECT review_sum(o.unique2)) FROM tenk1 o",
+      "sql": "SELECT (SELECT public.review_sum(o.unique2)) FROM tenk1 o",
       "rows": [
         [
           "10048"
@@ -317,7 +317,7 @@
     },
     {
       "id": "sqljson-object",
-      "sql": "SELECT (SELECT JSON_OBJECTAGG(o.unique1::text VALUE o.unique2 RETURNING jsonb))::text FROM tenk1 o",
+      "sql": "SELECT (SELECT JSON_OBJECTAGG((o.unique1::text) VALUE o.unique2 RETURNING jsonb))::text FROM tenk1 o",
       "rows": [
         [
           "{\"0\": 7, \"1\": 9999, \"2\": 42}"

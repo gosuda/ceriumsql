@@ -19,9 +19,9 @@
     "internal/query/bind/aggregate_scope.go": "c1b6a5d3c507cb1e59e39da1d6044848a75be11d1a904ba5c7399bee84f32b44",
     "internal/query/bind/function.go": "e3b7acc855b0947c2973717942f270ab2dc3d43c1128c25538fb3d999a8553fc",
     "internal/query/bind/aggregate_invocation.go": "41d9a16473013674ac8b994ff791f84d134602b4642a092b6b58ffdf3c3eb530",
-    "internal/query/bind/sqljson.go": "11b6d08b2ffe3c560bb07adf0dc1ca475f28a6719170bd65440d67803a27e5ed",
+    "internal/query/bind/sqljson.go": "89e6f80d43d74f7eccf3c0ef7e2e4e3bafc212bee81ba68bc917fe9a625fe724",
     "aggregate_scope_test.go": "cba4322f368b143c5aad7d56f7e0b37aeecb5013fdbf79f8e43592b7af3151fb",
-    "testdata/postgres184/review/aggregate-scope.json": "0d5db6f225f20d4a7bdf1ac757ec9cf93f959b89698a5b28de56cef582de806d"
+    "testdata/postgres184/review/aggregate-scope.json": "404068616f2dd4c84446ce8185f97ea3e6cc8ffca91cca6a84dc2fbeb1ee7f82"
   },
   "postgres_version": 180004,
   "native_cases": 32,
@@ -49,5 +49,47 @@
     "cause": "Unqualified CREATE AGGREGATE setup selected absent first search-path schema and returned embedded3F000; native accepted. No test cases or candidate were run.",
     "fixture_correction": "Qualify only the aggregate declaration with public, following existing repository aggregate fixtures. All32 SQL cases and expectations unchanged.",
     "cases_sha256": "3fafd60517b7b07bae07e8e5e8ac111f3186b0b177468f2e04605173371e31f9"
-  }
+  },
+  "second_failed_proof": {
+    "producer": "050ebbcae30af127257efe98fe310bc3d307e67f",
+    "tree": "adefff922563f49740e18a786e89a47b47d63928",
+    "branch": "ci/supersql-aggregate-scope-20261127-r24",
+    "source": {
+      "head": "b650c298047033a8255960045e64c7245946db6b",
+      "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+    },
+    "status": "completed",
+    "previous_failure": {
+      "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+      "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "status": "completed",
+      "created_at": "2026-11-27T00:08:10.177Z",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "run": 45914951819,
+      "conclusion": "failure",
+      "job": 140231822765,
+      "artifact": 15162270219,
+      "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+      "stage": "baseline; no candidate applied",
+      "source_restored": true
+    },
+    "run": 45915259402,
+    "conclusion": "failure",
+    "job": 140232806238,
+    "artifact": 15162530426,
+    "artifact_zip_sha256": "8ecf55ce87ea7b1d886516aed38bb311883d9734490b680169cb075674f04ffd",
+    "stage": "baseline; no candidate applied",
+    "native_contract_failures": 1,
+    "native_cases": 32,
+    "embedded_mismatches": 22,
+    "source_restored": true,
+    "cause": "31 native expectations confirmed; the JSON_OBJECTAGG cast key needed grouping before VALUE. Old SQLJSON aggregate invocation also attempts an unresolved polymorphic cast.",
+    "fixture_correction": "Parenthesize the SQLJSON object key cast and explicitly qualify public.review_sum. All32 result/error expectations remain unchanged.",
+    "expected_contracts_sha256": "a3e07aca59b8aeb8898098b093b41a50e4e80fd243e46c8d8f6b304a8a70ff65"
+  },
+  "additional_native_repair": "invokeSQLJSONAggregate now uses the same existing specialize helper as ordinary builtin calls; old baseline SQLJSON_ARRAYAGG returns XX000 for the exact integer case."
 }
