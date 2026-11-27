@@ -1,0 +1,625 @@
+{
+  "schema": 1,
+  "scope": "private grouped direct-argument repair only",
+  "source": {
+    "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "tracked_blobs": 3432,
+    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
+  },
+  "proposal": {
+    "commit": "f6490fd5395aa57bbf569f77b1967cd2a4d2f2ce",
+    "manifest_sha256": "21d72f0fa0bca6c096fd864edac99c6ae05dbba841616f3f0d845f56ee4e307c",
+    "tree": "94042ff6fa610987d417ea5017004d501559335d"
+  },
+  "producer": "5a13ba2b42f7312257ae3a2ed6d1a2e7b39996ec",
+  "run": 45929511807,
+  "job": 140278620976,
+  "conclusion": "failure",
+  "artifact": {
+    "id": 15167891279,
+    "zip_sha256": "8e28502b3b3733bc217227cf1db9fbaaa27fa44d6aa69faa78d23eec37debdfd",
+    "api_provenance_verified": true
+  },
+  "log_sha256": "9e4c0073a061bfd726ddab3a563860fca4e1fe5a2f2bd6e982c5845604ec8540",
+  "candidate_tree": "a5e902ed88472388bc9e674c980826b2c180652a",
+  "candidate_files": [
+    {
+      "path": "internal/query/bind/aggregate_order.go",
+      "sha256": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be"
+    },
+    {
+      "path": "internal/query/bind/aggregate_scope.go",
+      "sha256": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690"
+    },
+    {
+      "path": "internal/query/bind/function.go",
+      "sha256": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde"
+    },
+    {
+      "path": "internal/query/bind/aggregate_invocation.go",
+      "sha256": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion.go",
+      "sha256": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_phase.go",
+      "sha256": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_test.go",
+      "sha256": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea"
+    },
+    {
+      "path": "internal/query/ir/grouped_direct_promotion_test.go",
+      "sha256": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "sha256": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "sha256": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f"
+    }
+  ],
+  "command_results": [
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "cache-program",
+      "raw_exit": 0,
+      "seconds": 0.002086754000000468,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "version"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+      "name": "go-version",
+      "raw_exit": 0,
+      "seconds": 0.0013105240000008678,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "gofmt",
+        "-w",
+        "internal/query/bind/aggregate_order.go",
+        "internal/query/bind/aggregate_scope.go",
+        "internal/query/bind/function.go",
+        "internal/query/bind/aggregate_invocation.go",
+        "internal/query/ir/scope_promotion.go",
+        "internal/query/ir/scope_promotion_phase.go",
+        "internal/query/ir/scope_promotion_test.go",
+        "internal/query/ir/grouped_direct_promotion_test.go",
+        "aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-candidate",
+      "raw_exit": 0,
+      "seconds": 0.0031130379999986246,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_grouped_direct_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scope_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/grouped_direct_promotion_witness_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/grouped_direct_promotion_adapter_test.go"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-observers",
+      "raw_exit": 0,
+      "seconds": 0.001581663999999705,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-run",
+        "^$",
+        "./internal/query/ir"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "72f87af8ecf464fac232c8744fda641734ce7c6fcc0910fe1a3b639a0c2c3406",
+      "name": "compile-frozen-ir",
+      "raw_exit": 0,
+      "seconds": 4.104348492,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestGroupedDirectPromotion",
+        "-timeout",
+        "3m",
+        "./internal/query/ir"
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "997a03c24212844f5647dff32ac34f53e25b2972873914f5546dffebe4365368",
+      "name": "candidate-frozen-ir",
+      "raw_exit": 0,
+      "seconds": 0.09076465800000122,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-run",
+        "^$",
+        "."
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "1f41285028c032b48d618840d4908759ced986c0b2e119a8158dbfca23211bf4",
+      "name": "compile-frozen-native",
+      "raw_exit": 0,
+      "seconds": 23.208027428999998,
+      "timed_out": false
+    },
+    {
+      "accepted": false,
+      "cgo_enabled": "0",
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestGroupedDirectNativeWitnesses$",
+        "-timeout",
+        "6m",
+        "."
+      ],
+      "expected_exit": 0,
+      "gocache": "/home/runner/work/_temp/supersql-grouped-direct-green-cache-r25",
+      "log_sha256": "d4ff2b38ea180e089396edeadb3ec2e379f4c858ae89c3778f6d74b7b6772fb4",
+      "name": "candidate-native-direct",
+      "raw_exit": 1,
+      "seconds": 0.7277005810000006,
+      "timed_out": false
+    }
+  ],
+  "identities": [
+    {
+      "base_head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+      "label": "initial",
+      "source_index_sha256": "4fc1f32afb0c2eec80f69ead8d4dd5b6f2cb4b536c6180c7e1ad6bb0e033215b",
+      "temporary_files": [],
+      "tracked_blobs": 3432,
+      "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
+    },
+    {
+      "base_head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+      "label": "prepared",
+      "source_index_sha256": "616b5fa80a64d24652dd9528ca878208a241cb1db056c0e70160cef8b385f85c",
+      "temporary_files": [],
+      "tracked_blobs": 3434,
+      "tree": "a5e902ed88472388bc9e674c980826b2c180652a"
+    },
+    {
+      "base_head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+      "label": "final-restored-original",
+      "source_index_sha256": "4fc1f32afb0c2eec80f69ead8d4dd5b6f2cb4b536c6180c7e1ad6bb0e033215b",
+      "temporary_files": [],
+      "tracked_blobs": 3432,
+      "tree": "b9b679831b7e80747bb9258e60fbba525b60a081"
+    }
+  ],
+  "native_records": [
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-percentile",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p;"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-direct-expression",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p + 0::float8) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "node 2: invalid physical plan: missing scalar dependency",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "grouped-direct-subquery",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont((SELECT o.p)) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "node 2: invalid physical plan: missing scalar dependency",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "grouped-direct-nested-subquery",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont((SELECT (SELECT o.p))) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "node 2: invalid physical plan: missing scalar dependency",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "grouped-direct-local-subquery",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont((SELECT o.p + z.delta FROM (VALUES (0::float8)) z(delta))) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-order-subquery",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY (SELECT o.v))) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "0.5"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-same-column",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "0.5"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.p)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "25"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-filter",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "25"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v) FILTER (WHERE o.v > 10)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8), (0.5::float8, 30::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0.25",
+            "15"
+          ],
+          [
+            "0.75",
+            "50"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouped-two-groups",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0.25",
+            "15"
+          ],
+          [
+            "0.75",
+            "50"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT o.p, (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.25::float8, 10::float8), (0.25::float8, 30::float8), (0.75::float8, 20::float8), (0.75::float8, 60::float8)) AS o(p, v) GROUP BY o.p ORDER BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0.5",
+            "15"
+          ],
+          [
+            "NULL",
+            "NULL"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "grouping-sets-null-direct",
+      "native": {
+        "affected": 0,
+        "columns": 2,
+        "error": "",
+        "rows": [
+          [
+            "0.5",
+            "15"
+          ],
+          [
+            "NULL",
+            "NULL"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT coalesce(o.p::text, 'NULL'), coalesce((SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v))::text, 'NULL') FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY GROUPING SETS ((o.p), ()) ORDER BY o.p NULLS LAST"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "constant-direct-control",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "id": "local-aggregate-control",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "15"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p"
+    },
+    {
+      "contract": "parity",
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "outer-level aggregate cannot contain a lower-level variable in its direct arguments",
+        "rows": null,
+        "state": "42803"
+      },
+      "id": "lower-grouped-direct-rejected",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: outer-level aggregate cannot contain a lower-level variable in its direct arguments (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT array(SELECT percentile_disc(a) WITHIN GROUP (ORDER BY x) FROM (VALUES (0.3),(0.7)) v(a) GROUP BY a) FROM generate_series(1,5) g(x)"
+    },
+    {
+      "contract": "reject",
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "aggregate direct argument reads an ungrouped slot",
+        "rows": null,
+        "state": "XX000"
+      },
+      "id": "ungrouped-direct-rejected",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "ERROR: subquery uses ungrouped column \"o.p\" from outer query (SQLSTATE 42803)",
+        "rows": null,
+        "state": "42803"
+      },
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v)"
+    }
+  ],
+  "status": "Both frozen IR assertions pass. The candidate remains rejected: three direct-subquery cases fail physical dependency validation; later gates did not run. All original source bytes restored.",
+  "analysis": "Read-only source trace: optimizer relationScalars omits aggregate Direct roots, while physical validation explicitly visits them. A phase-qualified grouped-capture availability boundary may follow after enrolling Direct; this is not yet proven by native execution. No optimizer or physical verifier edit is applied."
+}
