@@ -13,7 +13,7 @@
   "proof_sha256": {
     "cases.json": "0763cc091407e136d77d6195bffaa54ee18763c6d37236a44bcf5833deabf9a2",
     "observe_test.go.txt": "7bd169a8ab59719cffc33a26851ac47a3a023665d22be98ba145363f848e3c59",
-    "physical_test.go.txt": "2e3c27792f5acdf4382c7c08cb6a65d1110bde4e3f4b1b95df1a0272d3cc4604",
+    "physical_test.go.txt": "c991e20135afb0c8abca7217f6bac3ba95f0a01e86757dbc466be43c5448b5b1",
     "source-index.json": "6acd0986b35524bddcb4c095a1453a5cf64909c5e945176d0fa3868a14db7cfd",
     "prove.py": "d9ab99dc073fe53faa85874335105c1c28c647b76377ff85ccc6cf91dd74dbea"
   },

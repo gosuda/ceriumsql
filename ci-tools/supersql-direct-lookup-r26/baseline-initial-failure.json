@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "producer": "3621686c21cb2431e3eb1049897401a900caac5e",
+  "run": 45939885539,
+  "job": 140311512543,
+  "conclusion": "failure",
+  "artifact": 15171899177,
+  "zip_sha256": "a5c663c4cac962eaf6e654ef1fec306025df05e1047f9fe16c617d11a1f44364",
+  "actual_results": [
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0018720439999988514,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "version"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+      "name": "go-version",
+      "raw_exit": 0,
+      "seconds": 0.0012070909999977175,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_wide_direct_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/physical/direct_lookup_review_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-observer",
+      "raw_exit": 0,
+      "seconds": 0.0014047829999981332,
+      "timed_out": false
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-run",
+        "^$",
+        ".",
+        "./internal/query/physical"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "d4f4bd2a8f52cb52b91e177dad685d048bd49b36fb03c2f8a3fd99a6a2989d2c",
+      "name": "compile-frozen-observer",
+      "raw_exit": 0,
+      "seconds": 24.779436779,
+      "timed_out": false
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^(TestAggregateDirect(SubqueryValidationUsesEachPhase|CaptureInputs)|TestDirectLookupPreservesConstructionGuards|TestLimitsBoundConstructionAndCancellation)$",
+        "./internal/query/physical"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "f682467ab28d664464c3d75cca243384cbc3829ee67eba1230c68c51b2809128",
+      "name": "preserved-phase-and-resource-controls",
+      "raw_exit": 1,
+      "seconds": 0.15434131500000348,
+      "timed_out": false
+    }
+  ],
+  "source_restored": true,
+  "native_reached": false,
+  "physical_red_reached": false,
+  "reason": "The test-only groupless aggregate omitted the required explicit empty GroupingSets entry. Existing phase/capture tests and general construction limits passed; the new fixture failed IR Build before the intended budget assertions.",
+  "correction": {
+    "before": "Outputs: outputs,\\n        Aggregates: calls,",
+    "after": "Outputs: outputs,\\n        GroupingSets: [][]uint32{{}},\\n        Aggregates: calls,",
+    "production_changed": false,
+    "sql_and_expected_results_changed": false
+  }
+}

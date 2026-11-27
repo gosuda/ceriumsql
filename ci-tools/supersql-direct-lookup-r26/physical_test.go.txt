@@ -47,6 +47,7 @@ func directLookupAggregateSpec(t *testing.T, count int, repeated bool) Spec {
         Rel: ir.Rel{Kind: ir.Aggregate, Scope: f.scope},
         Inputs: []ir.RelID{input.Logical.Rel},
         Outputs: outputs,
+        GroupingSets: [][]uint32{{}},
         Aggregates: calls,
     })
     aggregate := NodeSpec{
