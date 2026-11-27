@@ -1,0 +1,61 @@
+package supersql
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPR15EchoMapObservation(t *testing.T) {
+	type entry struct {
+		Key string `json:"key"`
+		Index int `json:"index"`
+		Line int `json:"line"`
+		SQL string `json:"sql"`
+	}
+	type file struct {
+		SourceSHA string `json:"source_sha256"`
+		StatementCount int `json:"statement_count"`
+		ParseError string `json:"parse_error,omitempty"`
+		Expected []entry `json:"expected"`
+	}
+	result := make(map[string]file)
+	paths, err := filepath.Glob("testdata/postgres184/baseline/*.txt")
+	if err != nil { t.Fatal(err) }
+	if len(paths) != 231 { t.Fatalf("baseline inventory=%d want231", len(paths)) }
+	for _, path := range paths {
+		name := strings.TrimSuffix(filepath.Base(path), ".txt")
+		data, err := os.ReadFile(filepath.Join("testdata/postgres184/sql", name+".sql"))
+		if err != nil { t.Fatal(err) }
+		digest := sha256.Sum256(data)
+		current := file{SourceSHA: hex.EncodeToString(digest[:])}
+		statements, err := splitRegressionSQL(string(data))
+		if err != nil {
+			current.ParseError = err.Error()
+			result[name] = current
+			continue
+		}
+		current.StatementCount = len(statements)
+		matches := expectedErrorSet(t, "testdata/postgres184", name, statements)
+		ordinals := make(map[int]int)
+		for i, statement := range statements {
+			ordinals[statement.line]++
+			if matches[i] {
+				current.Expected = append(current.Expected, entry{
+					Key: fmt.Sprintf("%d#%d", statement.line, ordinals[statement.line]),
+					Index: i, Line: statement.line, SQL: statement.text,
+				})
+			}
+		}
+		result[name] = current
+	}
+	data, err := json.MarshalIndent(result, "", "  ")
+	if err != nil { t.Fatal(err) }
+	if err := os.WriteFile(os.Getenv("PR15_ECHO_MAP_OUTPUT"), append(data, '\n'), 0600); err != nil { t.Fatal(err) }
+	t.Logf("observed expected-error maps for %d immutable corpus sources", len(result))
+}
