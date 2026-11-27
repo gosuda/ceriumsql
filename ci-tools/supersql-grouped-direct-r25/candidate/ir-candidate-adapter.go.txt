@@ -1,0 +1,15 @@
+package ir
+
+import (
+	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
+)
+
+// The frozen witness assertions are unchanged; this adapter supplies both
+// argument-phase root sets to the new promotion API.
+func groupedDirectWitnessPromote(t *testing.T, b *Builder, mark *ScopeMark, target ScopeID, replacements map[model.SlotID]model.SlotID, direct, row []ScalarID) ([]ScopeID, error) {
+	t.Helper()
+	t.Logf("IR_GROUPED_DIRECT_ADAPTER phased direct=%v row=%v", direct, row)
+	return b.PromoteScope(t.Context(), mark, target, replacements, direct, row)
+}

@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "privacy": "private source proposal; no maintained source writes",
+  "source": {
+    "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081",
+    "tracked_blobs": 3432
+  },
+  "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "integration_base": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+  "files": [
+    {
+      "path": "internal/query/bind/aggregate_order.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/bind/aggregate_order.go.txt",
+      "sha256": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be",
+      "bytes": 7599,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/bind/aggregate_scope.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/bind/aggregate_scope.go.txt",
+      "sha256": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690",
+      "bytes": 5448,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/bind/function.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/bind/function.go.txt",
+      "sha256": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde",
+      "bytes": 33909,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/bind/aggregate_invocation.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/bind/aggregate_invocation.go.txt",
+      "sha256": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4",
+      "bytes": 12421,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/ir/scope_promotion.go.txt",
+      "sha256": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c",
+      "bytes": 7975,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_phase.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/ir/scope_promotion_phase.go.txt",
+      "sha256": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072",
+      "bytes": 3208,
+      "kind": "production"
+    },
+    {
+      "path": "internal/query/ir/scope_promotion_test.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/ir/scope_promotion_test.go.txt",
+      "sha256": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea",
+      "bytes": 7325,
+      "kind": "regression"
+    },
+    {
+      "path": "internal/query/ir/grouped_direct_promotion_test.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/internal/query/ir/grouped_direct_promotion_test.go.txt",
+      "sha256": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898",
+      "bytes": 13521,
+      "kind": "regression"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/testdata/postgres184/review/aggregate-scope.json.txt",
+      "sha256": "ca0e358b801668cd5466530914cd2b0f815b1c62176f8cc6115b456eb27545d9",
+      "bytes": 13182,
+      "kind": "regression"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "proof_path": "ci-tools/supersql-grouped-direct-r25/candidate/aggregate_scope_test.go.txt",
+      "sha256": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f",
+      "bytes": 1958,
+      "kind": "regression"
+    }
+  ],
+  "adapter": {
+    "path": "ci-tools/supersql-grouped-direct-r25/candidate/ir-candidate-adapter.go.txt",
+    "sha256": "1c57e3323dd30a00bbcdcd9a35d15e7be267a784ba11b4ada72c0699ca55b975"
+  },
+  "native_red": {
+    "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
+    "run": 45926329423,
+    "job": 140268364169,
+    "artifact": 15166503031,
+    "zip_sha256": "947f06ebe0b542ceaf29b48bc0057250a06e1cdf3b14b4259cb51d1e454fe18c",
+    "compile_exit": 0,
+    "baseline_exit": 1,
+    "native_failures": 0,
+    "mismatches": 10,
+    "cases": 14
+  },
+  "ir_red": {
+    "producer": "bf1d6cc45c799df346c98ccaeba2224150347d97",
+    "run": 45927421057,
+    "job": 140271930115,
+    "artifact": 15167665096,
+    "zip_sha256": "3552baa469cc60196c89f42f0e593e899a28dfae18c93587089b1f0d7dbc89af",
+    "compile_exit": 0,
+    "baseline_exit": 1,
+    "assertion_sha256": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598"
+  },
+  "scope": "Early ordered-set availability admits resolved ancestor group outputs only. Promotion keeps direct roots and their descendants grouped while rewriting row roots and their descendants to original inputs. Affected cross-phase node/capture sharing is rejected before mutation; unaffected sharing stays valid. Generic availability, graph verification, limits and prior source bytes outside these paths are unchanged.",
+  "status": "Unapplied proposal; native candidate gates pending."
+}
