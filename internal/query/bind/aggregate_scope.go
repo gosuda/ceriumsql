@@ -142,17 +142,26 @@ func (b *binder) aggregateReads(id ir.ScalarID, reads map[model.SlotID]struct{},
 	return nil
 }
 
-func (b *binder) promoteAggregate(mark *ir.ScopeMark, source, owner *scope, position int) error {
+func (b *binder) promoteAggregate(mark *ir.ScopeMark, source, owner *scope, call ir.AggregateSpec, position int) error {
 	if source.id == owner.id {
 		return nil
 	}
-	// Outer references were resolved against grouped output columns. Once an
-	// aggregate belongs to that query, it reads the original per-row columns.
+	// Promotion changes both argument phases' owner. Only per-row arguments,
+	// FILTER and ORDER BY read the original inputs; direct arguments keep the
+	// grouped outputs and their grouping-set nullability.
 	replacements := make(map[model.SlotID]model.SlotID, len(owner.groupSlots))
 	for input, grouped := range owner.groupSlots {
 		replacements[grouped.Slot] = input
 	}
-	scopes, err := b.builder.PromoteScope(b.ctx, mark, owner.id, replacements)
+	rowRoots := make([]ir.ScalarID, 0, len(call.Args)+len(call.Order)+1)
+	rowRoots = append(rowRoots, call.Args...)
+	if call.Filter != 0 {
+		rowRoots = append(rowRoots, call.Filter)
+	}
+	for _, key := range call.Order {
+		rowRoots = append(rowRoots, key.Expr)
+	}
+	scopes, err := b.builder.PromoteScope(b.ctx, mark, owner.id, replacements, call.Direct, rowRoots)
 	if errors.Is(err, ir.ErrScopeDependency) {
 		return bindError("0A000", "outer-level aggregate cannot use a nested CTE", position)
 	}

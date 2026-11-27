@@ -781,7 +781,7 @@ No resolved catalog objects.
 | internal/query/bind/aggregate_invocation.go:210 | `ordered-set aggregates cannot be used as window functions` |
 | internal/query/bind/aggregate_invocation.go:213 | `DISTINCT is not implemented for window functions` |
 | internal/query/bind/aggregate_invocation.go:216 | `aggregate ORDER BY is not implemented for window functions` |
-| internal/query/bind/aggregate_scope.go:157 | `outer-level aggregate cannot use a nested CTE` |
+| internal/query/bind/aggregate_scope.go:166 | `outer-level aggregate cannot use a nested CTE` |
 | internal/query/bind/catalog_relation.go:17 | `cross-database reference is not supported` |
 | internal/query/bind/declaration.go:1013 | `cross-database reference is not supported` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |

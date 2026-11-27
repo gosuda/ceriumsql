@@ -895,7 +895,7 @@ func (b *binder) aggregateFunction(n *zpgparse.FuncCall, s *scope, sig builtin.S
 	if err != nil {
 		return expression{}, err
 	}
-	if err := b.promoteAggregate(mark, s, owner, pos); err != nil {
+	if err := b.promoteAggregate(mark, s, owner, call, pos); err != nil {
 		return expression{}, err
 	}
 	nullable := functionNullable(sig)

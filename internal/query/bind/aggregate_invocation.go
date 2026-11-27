@@ -182,7 +182,7 @@ func (b *binder) userAggregate(schema, name string, n *zpgparse.FuncCall, call c
 	if err != nil {
 		return expression{}, false, err
 	}
-	if err := b.promoteAggregate(mark, s, owner, pos); err != nil {
+	if err := b.promoteAggregate(mark, s, owner, aggregate, pos); err != nil {
 		return expression{}, false, err
 	}
 	slot, err := b.slot(owner, result, true, 0, 0)
