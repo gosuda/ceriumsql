@@ -13,6 +13,11 @@ import (
 // Direct, Args and Order roots mirrors the optimizer's physical root inventory.
 func directLookupAggregateSpec(t *testing.T, count int, repeated bool) Spec {
     t.Helper()
+    return directLookupAggregateStrideSpec(t, count, repeated, 1)
+}
+
+func directLookupAggregateStrideSpec(t *testing.T, count int, repeated bool, stride int) Spec {
+    t.Helper()
     f := newFixture(t)
     input := f.scan(10)
     row := f.scalar(ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Slot, Scope: f.scope, Layout: f.layout, Slot: input.Output[0].ID}})
@@ -31,6 +36,9 @@ func directLookupAggregateSpec(t *testing.T, count int, repeated bool) Spec {
         if i == 0 || !repeated {
             direct = f.scalar(ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Const, Scope: f.scope, Layout: f.layout}, Value: model.Int64Val(int64(i))})
             if i == 0 { first = direct }
+            for padding := 1; padding < stride; padding++ {
+                f.scalar(ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Const, Scope: f.scope, Layout: f.layout}, Value: model.Int64Val(-int64(padding))})
+            }
         }
         result, err := f.b.AddSlot(t.Context(), ir.SlotInfo{Scope: f.scope, Layout: f.layout})
         if err != nil { t.Fatal(err) }
@@ -142,12 +150,51 @@ func TestDirectLookupReleasesScratchBudget(t *testing.T) {
         want error
     }{
         {"available", 64, 512, nil},
+        {"exact capacity", retained + 8, 512, nil},
+        {"one byte short", retained + 7, 512, ErrLimit},
         {"no scratch bytes", retained, 512, ErrLimit},
         {"work exhausted after allocation", 64, 4, ErrLimit},
     } {
         t.Run(test.name, func(t *testing.T) {
             limits := testLimits()
             limits.MaxBytes = test.bytes
+            limits.MaxOperands = test.operands
+            budget := copier{ctx: t.Context(), limits: limits, used: retained}
+            err := plan.validateScalarSubplans(t.Context(), root, &budget)
+            if !errors.Is(err, test.want) {
+                t.Fatalf("error=%v, want %v", err, test.want)
+            }
+            if budget.used != retained {
+                t.Fatalf("retained bytes=%d, want %d", budget.used, retained)
+            }
+        })
+    }
+}
+
+func TestDirectLookupBoundsDistinctCollisions(t *testing.T) {
+    spec := directLookupAggregateStrideSpec(t, 4, false, 8)
+    root := spec.Nodes[len(spec.Nodes)-1]
+    for i := 0; i < 4; i++ {
+        if id := root.Expressions[3*i].Scalar; id != ir.ScalarID(2+8*i) {
+            t.Fatalf("Direct root %d: scalar=%d, want %d", i, id, 2+8*i)
+        }
+    }
+    // Four distinct IDs with identical low bits collide in the eight-bucket
+    // table. The replay also looks up the row root, which is absent.
+    plan, err := NewPlan(t.Context(), spec, testLimits())
+    if err != nil { t.Fatal(err) }
+    const retained = uint64(7)
+    for _, test := range []struct {
+        name string
+        operands uint32
+        want error
+    }{
+        {"hit and miss", 512, nil},
+        {"collision work exhausted", 22, ErrLimit},
+    } {
+        t.Run(test.name, func(t *testing.T) {
+            limits := testLimits()
+            limits.MaxBytes = 64
             limits.MaxOperands = test.operands
             budget := copier{ctx: t.Context(), limits: limits, used: retained}
             err := plan.validateScalarSubplans(t.Context(), root, &budget)

@@ -10,11 +10,11 @@
   "source_paths": [
     {
       "path": "internal/query/physical/scalar_subplan.go",
-      "sha256": "56b9e4633a0934223e839342c9a0caf11d7ed00fa2ba2667e947bafcffe6a7c2"
+      "sha256": "97b5058b27c684ca99b2875a9a4d29b3a92e45f4b675991e005297a56f823f88"
     },
     {
       "path": "internal/query/physical/aggregate_direct_lookup_test.go",
-      "sha256": "b5bfd2658cc5c20e215862486eff167b2a890246cdf9a8274199b89414b4444b"
+      "sha256": "20f841029498d9822e02deac06b08cae23d20e6ffb2b376ad6b9aa88ba1fb976"
     },
     {
       "path": "aggregate_scope_test.go",
@@ -34,5 +34,11 @@
     "frozen": "Existing distinct/duplicate 16-call IR regression and native 128-call SQL witnesses are unchanged. Five native cases are appended to the 45-case permanent fixture.",
     "additional": "Graph-local constant IDs control is frozen here and will run on unchanged source before applying production. Scratch release checks success, byte rejection, and work exhaustion after allocation; existing phase/capture/depth/cancellation controls stay unchanged."
   },
-  "source_accounting": "The physical scratch capacity is charged through copier.charge before make and released on every exit via a defer registered immediately after charge. Collision and lookup probes spend remaining, with cancellation checks. No graph-sized allocation or limit increase."
+  "source_accounting": "The physical scratch capacity is charged through copier.charge before make and released on every exit via a defer registered immediately after charge. Collision and lookup probes spend remaining, with cancellation checks. No graph-sized allocation or limit increase.",
+  "review_corrections": {
+    "initial_proposal": "3a6d8f2179e87cab64543b52c5f76431947dce7f",
+    "sizing": "Check capacity against MaxInt / sizeof(ScalarID), covering 32-bit allocation byte overflow.",
+    "scratch": "One Direct root accepts exactly retained+8 bytes, rejects retained+7; both leave scratch accounting unchanged. Four distinct colliding IDs exercise hits/misses and exhausted collision work with exact release.",
+    "fixture_extraction": "The original three-argument fixture delegates to a shared constructor with stride1; its primary 16-entry test assertions are unchanged. Only the new collision control requests stride8."
+  }
 }

@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "source": {
+    "head": "827a2b1dba61a2e66ec1cd33a9353f626f5a3f30",
+    "tree": "09a2f8e4060ef97232af444b110c79dedf2f8a32",
+    "tracked_blobs": 3439
+  },
+  "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "privacy": "Private proof only",
+  "thread": "PRRT_kwDOUjIs1c68pC28",
+  "comment": 4715578113,
+  "scope": "Exact bounded Direct-root lookup candidate. Unchanged-source graph/phase controls precede application; native five-case parity, scratch/collision/phase controls, graph-qualification mutation and complete prescribed repository gates follow. No limit increases.",
+  "proof_sha256": {
+    "cases.json": "0763cc091407e136d77d6195bffaa54ee18763c6d37236a44bcf5833deabf9a2",
+    "observe_test.go.txt": "7bd169a8ab59719cffc33a26851ac47a3a023665d22be98ba145363f848e3c59",
+    "physical_test.go.txt": "c991e20135afb0c8abca7217f6bac3ba95f0a01e86757dbc466be43c5448b5b1",
+    "foreign_control.go.txt": "c4d22da37929a88bda041cf98e2df7a5b2063421ef5593858acffe0aa1da5ceb",
+    "source-index.json": "6acd0986b35524bddcb4c095a1453a5cf64909c5e945176d0fa3868a14db7cfd",
+    "authored.json": "4cc14a8d357c90452877cf5c8bd67cbfa3c607a8dc43426ac8aa6b55c4ebd6d9",
+    "prove.py": "3c4f70a5e832e454d00bbdf4bf55b13c3323b9e1bf05a1da74f81b2a356628b0",
+    "baseline-receipt.json": "d6d3cc7341a13f213a31cea76da63242a2e5548bbf55944424ff95a86f5dc843"
+  },
+  "workflow_sha256": "da170bf898acd3c30187df49a658eb219409d4c0643177467e42bd8d4ee7922c",
+  "source_guards": {
+    "internal/query/physical/scalar_subplan.go": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8",
+    "internal/query/physical/aggregate_direct_capture_test.go": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998",
+    "session_scope.go": "fba1a6d5f96459b1f86123489439f0fe6c1b099f1b1c586afed7d46c5145711b"
+  },
+  "proposal": "3a6d8f2179e87cab64543b52c5f76431947dce7f with reviewed byte-size bound and exact-byte/collision controls",
+  "source_changes": [
+    {
+      "path": "internal/query/physical/scalar_subplan.go",
+      "sha256": "97b5058b27c684ca99b2875a9a4d29b3a92e45f4b675991e005297a56f823f88"
+    },
+    {
+      "path": "internal/query/physical/aggregate_direct_lookup_test.go",
+      "sha256": "20f841029498d9822e02deac06b08cae23d20e6ffb2b376ad6b9aa88ba1fb976"
+    },
+    {
+      "path": "aggregate_scope_test.go",
+      "sha256": "730e122714cc52e923992c3844ecfe9c0a1be7e0034cc12c8d4f853b5e6e1034"
+    },
+    {
+      "path": "testdata/postgres184/review/aggregate-scope.json",
+      "sha256": "f768c2c453a1a6eafa3fd200a23a85593149a26b6301cf2bb4035fd989501670"
+    }
+  ],
+  "required_gates": [
+    "original graph-local scalar-ID and phase/resource controls",
+    "fresh candidate compile",
+    "distinct/duplicate/collision/byte/depth/cancellation/phase controls",
+    "PostgreSQL18.4 native five-case parity",
+    "graph-qualification mutation then exact source restoration",
+    "CGO_ENABLED=0 go build ./...",
+    "go mod download and go vet ./... with only generated scan.rl unreachable-code baseline",
+    "license check",
+    "full short suite",
+    "required repository race packages plus physical race",
+    "go generate and docgen/check with exact source identity"
+  ],
+  "preservation": "All45 original aggregate fixtures, existing phase/capture fixture, resource limits, scanner, maintenance/REFRESH and CI source bytes remain unchanged. The original 16-entry fixture uses the same stride1 graph through an extracted constructor; SQL and assertions are unchanged."
+}

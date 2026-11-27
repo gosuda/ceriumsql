@@ -57,11 +57,12 @@ func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier
 				}
 				capacity *= 2
 			}
-			if capacity > remaining || capacity > uint64(^uint(0)>>1) {
+			const scalarIDBytes = uint64(unsafe.Sizeof(ir.ScalarID(0)))
+			if capacity > remaining || capacity > uint64(^uint(0)>>1)/scalarIDBytes {
 				return ErrLimit
 			}
-			bytes := capacity * uint64(unsafe.Sizeof(ir.ScalarID(0)))
-			if err := b.charge(capacity, uint64(unsafe.Sizeof(ir.ScalarID(0)))); err != nil {
+			bytes := capacity * scalarIDBytes
+			if err := b.charge(capacity, scalarIDBytes); err != nil {
 				return err
 			}
 			defer func() { b.used -= bytes }()

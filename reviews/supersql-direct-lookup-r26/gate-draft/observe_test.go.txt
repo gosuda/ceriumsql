@@ -1,0 +1,87 @@
+package supersql
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+)
+
+type wideDirectCase struct {
+	ID string `json:"id"`
+	SQL string `json:"sql"`
+	Rows [][]string `json:"rows"`
+	State string `json:"state"`
+	Contract string `json:"contract"`
+}
+
+func wideDirectConnections(t *testing.T) (*sql.Conn, *sql.Conn) {
+	t.Helper()
+	nativeDB, err := sql.Open("pgx", os.Getenv("SUPERSQL_PG184_DSN"))
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { if err := nativeDB.Close(); err != nil { t.Error(err) } })
+	native, err := nativeDB.Conn(t.Context())
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { if err := native.Close(); err != nil { t.Error(err) } })
+	var version string
+	if err := native.QueryRowContext(t.Context(), "SHOW server_version_num").Scan(&version); err != nil { t.Fatal(err) }
+	if version != "180004" { t.Fatalf("native version=%s, want180004", version) }
+	t.Logf("WIDE_DIRECT_NATIVE_VERSION %s", version)
+	embeddedDB := sql.OpenDB(mustConnector(t, t.Context()))
+	t.Cleanup(func() { if err := embeddedDB.Close(); err != nil { t.Error(err) } })
+	embedded, err := embeddedDB.Conn(t.Context())
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { if err := embedded.Close(); err != nil { t.Error(err) } })
+	return native, embedded
+}
+
+func TestWideDirectNativeWitnesses(t *testing.T) {
+	data, err := os.ReadFile(os.Getenv("WIDE_DIRECT_CASES"))
+	if err != nil { t.Fatal(err) }
+	var fixture struct {
+		Version int `json:"postgres_version"`
+		Cases []wideDirectCase `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil { t.Fatal(err) }
+	if fixture.Version != 180004 || len(fixture.Cases) != 5 { t.Fatalf("fixture identity: version=%d cases=%d", fixture.Version, len(fixture.Cases)) }
+	native, embedded := wideDirectConnections(t)
+	value := func(result diffOutcome) map[string]any {
+		return map[string]any{"state": result.state, "rows": result.rows, "columns": result.columns, "affected": result.affected, "error": result.errText}
+	}
+	nativeFailures, mismatches := 0, 0
+	for _, test := range fixture.Cases {
+		t.Run(test.ID, func(t *testing.T) {
+			read := func(conn *sql.Conn) diffOutcome {
+				ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+				defer cancel()
+				return runDiffStep(ctx, conn, diffStep{sql: test.SQL, query: true, ordered: true})
+			}
+			reference, actual := read(native), read(embedded)
+			record, err := json.Marshal(map[string]any{"id": test.ID, "sql": test.SQL, "contract": test.Contract, "native": value(reference), "embedded": value(actual)})
+			if err != nil { t.Fatal(err) }
+			t.Logf("WIDE_DIRECT_RECORD %s", record)
+			if reference.state != test.State || test.State == "" && !reflect.DeepEqual(reference.rows, test.Rows) {
+				nativeFailures++
+				t.Errorf("native contract: %s; want rows%v state%q", reference.summary(), test.Rows, test.State)
+			}
+			switch test.Contract {
+			case "parity":
+				if reason := compareDiffOutcome(reference, actual, true); reason != "" {
+					mismatches++
+					t.Errorf("wide direct mismatch: %s; native=%s embedded=%s", reason, reference.summary(), actual.summary())
+				}
+			case "reject":
+				if actual.state == "" && actual.errText == "" {
+					mismatches++
+					t.Errorf("ungrouped direct argument was accepted: %s", actual.summary())
+				}
+			default:
+				t.Fatalf("unknown contract %q", test.Contract)
+			}
+		})
+	}
+	t.Logf("WIDE_DIRECT_CONTRACTS native_failures=%d mismatches=%d cases=%d", nativeFailures, mismatches, len(fixture.Cases))
+}
