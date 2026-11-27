@@ -32,6 +32,8 @@ import (
 // its 233 files are byte-identical to the reference, so it runs only when
 // SUPERSQL_REGRESS_CORPORA names it (comma-separated: postgres184,postgres).
 // SUPERSQL_REGRESS_FILES narrows a run to the named schedule files.
+// SUPERSQL_REGRESS_PREAMBLE names schedule files (such as test_setup) that are
+// always included in schedule order without duplication when narrowing a run.
 func TestPostgres18OfficialRegression(t *testing.T) {
 	if os.Getenv("NEOSEPIA_POSTGRES_REGRESS") != "1" {
 		t.Skip("set NEOSEPIA_POSTGRES_REGRESS=1 to run the vendored PostgreSQL regression schedule")
@@ -578,14 +580,19 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 	}
 	// Matching runs in collapsed space so an echo whose line wrapping differs
 	// from the .sql source still locates; positions stay consistent because
-	// every index is taken against the same collapsed text.
-	out := collapseWhitespace(string(data))
+	// every index is taken against the same collapsed text. Trailing same-line
+	// SQL comments after ';' (e.g. "; -- should fail") are stripped from each
+	// line first so they do not sit between ';' and the following ERROR: line.
+	out := collapseWhitespace(stripTrailingLineComments(string(data)))
 	pos := 0
 	for i, statement := range statements {
 		if statement.kind != regSQL {
 			continue
 		}
-		needle := collapseWhitespace(statement.text)
+		needle := collapseWhitespace(stripLeadingComments(statement.text))
+		if needle == "" {
+			continue
+		}
 		idx := strings.Index(out[pos:], needle)
 		if idx < 0 {
 			continue
@@ -596,6 +603,76 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 		pos = idx + len(needle)
 	}
 	return expected
+}
+
+// stripTrailingLineComments removes same-line "-- ..." comments that follow a
+// semicolon outside single-quoted literals, preserving the semicolon and line
+// breaks so expectedErrorSet sees "ERROR:" immediately after the echoed query.
+func stripTrailingLineComments(text string) string {
+	lines := strings.Split(text, "\n")
+	for idx, line := range lines {
+		semi := strings.IndexByte(line, ';')
+		if semi < 0 || !strings.Contains(line[semi:], "--") {
+			continue
+		}
+		inQuote := false
+		for i := 0; i < len(line); i++ {
+			switch line[i] {
+			case '\'':
+				if inQuote && i+1 < len(line) && line[i+1] == '\'' {
+					i++
+					continue
+				}
+				inQuote = !inQuote
+			case ';':
+				if inQuote {
+					continue
+				}
+				j := i + 1
+				for j < len(line) && (line[j] == ' ' || line[j] == '\t' || line[j] == '\r') {
+					j++
+				}
+				if j+1 < len(line) && line[j] == '-' && line[j+1] == '-' {
+					lines[idx] = line[:i+1]
+					i = len(line)
+				}
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// stripLeadingComments drops leading whitespace and SQL comments from a
+// statement so a preceding comment does not prevent matching the echoed SQL.
+func stripLeadingComments(s string) string {
+	for {
+		s = strings.TrimLeft(s, " \t\r\n")
+		if strings.HasPrefix(s, "--") {
+			if i := strings.IndexByte(s, '\n'); i >= 0 {
+				s = s[i+1:]
+				continue
+			}
+			return ""
+		}
+		if strings.HasPrefix(s, "/*") {
+			depth := 1
+			i := 2
+			for i < len(s) && depth > 0 {
+				if strings.HasPrefix(s[i:], "/*") {
+					depth++
+					i += 2
+				} else if strings.HasPrefix(s[i:], "*/") {
+					depth--
+					i += 2
+				} else {
+					i++
+				}
+			}
+			s = s[i:]
+			continue
+		}
+		return s
+	}
 }
 
 func collapseWhitespace(s string) string {
@@ -829,6 +906,18 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 						data.WriteString(row)
 					}
 					stmt.data = data.String()
+				} else {
+					j := i
+					for j < len(source) && (source[j] == ' ' || source[j] == '\t' || source[j] == '\r') {
+						j++
+					}
+					if j+1 < len(source) && source[j] == '-' && source[j+1] == '-' {
+						if end := strings.IndexByte(source[j:], '\n'); end >= 0 {
+							i = j + end
+						} else {
+							i = len(source)
+						}
+					}
 				}
 				statements = append(statements, stmt)
 			}
@@ -889,17 +978,33 @@ func isDollarTagByte(c byte) bool {
 
 // selectRegressionFiles narrows the schedule to the comma-separated file names
 // in SUPERSQL_REGRESS_FILES, keeping schedule order. Unset runs every file.
+// When SUPERSQL_REGRESS_PREAMBLE is set (for example, "test_setup"), those
+// schedule files are always included in schedule order without duplication so
+// sharded runs preserve shared setup fixtures.
 func selectRegressionFiles(t *testing.T, files []string) []string {
 	t.Helper()
+	preamble := parseRegressionFileList(os.Getenv("SUPERSQL_REGRESS_PREAMBLE"))
 	raw := os.Getenv("SUPERSQL_REGRESS_FILES")
 	if raw == "" {
+		if len(preamble) > 0 {
+			known := make(map[string]bool, len(files))
+			for _, name := range files {
+				known[name] = true
+			}
+			for _, name := range preamble {
+				if !known[name] {
+					t.Fatalf("SUPERSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
+				}
+			}
+		}
 		return files
 	}
 	wanted := make(map[string]bool)
-	for _, name := range strings.Split(raw, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			wanted[name] = true
-		}
+	for _, name := range preamble {
+		wanted[name] = true
+	}
+	for _, name := range parseRegressionFileList(raw) {
+		wanted[name] = true
 	}
 	var selected []string
 	for _, name := range files {
@@ -909,7 +1014,60 @@ func selectRegressionFiles(t *testing.T, files []string) []string {
 		}
 	}
 	for name := range wanted {
-		t.Fatalf("SUPERSQL_REGRESS_FILES names %q, which the schedule does not list", name)
+		t.Fatalf("SUPERSQL_REGRESS_FILES/SUPERSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
 	}
 	return selected
+}
+
+func parseRegressionFileList(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	var names []string
+	for _, name := range strings.Split(raw, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func TestSelectRegressionFilesPreamble(t *testing.T) {
+	schedule := []string{"test_setup", "boolean", "int4", "select", "join"}
+
+	t.Run("full_schedule_when_files_unset", func(t *testing.T) {
+		t.Setenv("SUPERSQL_REGRESS_FILES", "")
+		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		got := selectRegressionFiles(t, schedule)
+		if strings.Join(got, ",") != "test_setup,boolean,int4,select,join" {
+			t.Fatalf("got %v, want full schedule", got)
+		}
+	})
+
+	t.Run("prepends_preamble_in_schedule_order", func(t *testing.T) {
+		t.Setenv("SUPERSQL_REGRESS_FILES", "join,int4")
+		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		got := selectRegressionFiles(t, schedule)
+		if strings.Join(got, ",") != "test_setup,int4,join" {
+			t.Fatalf("got %v, want [test_setup int4 join]", got)
+		}
+	})
+
+	t.Run("deduplicates_when_preamble_already_in_shard", func(t *testing.T) {
+		t.Setenv("SUPERSQL_REGRESS_FILES", "test_setup,boolean")
+		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		got := selectRegressionFiles(t, schedule)
+		if strings.Join(got, ",") != "test_setup,boolean" {
+			t.Fatalf("got %v, want [test_setup boolean]", got)
+		}
+	})
+
+	t.Run("no_preamble_selects_only_requested_files", func(t *testing.T) {
+		t.Setenv("SUPERSQL_REGRESS_FILES", "select,boolean")
+		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "")
+		got := selectRegressionFiles(t, schedule)
+		if strings.Join(got, ",") != "boolean,select" {
+			t.Fatalf("got %v, want [boolean select]", got)
+		}
+	})
 }

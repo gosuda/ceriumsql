@@ -79,6 +79,12 @@ func (database *Catalog) sessionConfig(settings *session.Settings, sequences *se
 // newSession builds one isolated session for a driver connection. Close
 // releases every session-scoped object.
 func (database *Catalog) newSession(ctx context.Context) (_ *sessionScope, err error) {
+	if database == nil {
+		return nil, ErrDatabaseClosed
+	}
+	if err := database.checkOpen(); err != nil {
+		return nil, err
+	}
 	settings, err := session.NewSettings(ctx, database.settingsOptions())
 	if err != nil {
 		return nil, err
@@ -246,6 +252,13 @@ func (a *statisticsProviderAdapter) Lookup(ctx context.Context, target storage.O
 	return snapshot.Lookup(ctx, target)
 }
 
+func (scope *sessionScope) searchPath(ctx context.Context) []string {
+	if scope.txns != nil {
+		return scope.txns.SearchPathIn(ctx)
+	}
+	return scope.settings.SearchPath()
+}
+
 // prepareOptions supplies the immutable planning collaborators for one
 // statement: the catalog access planner is bound to the snapshot and reader the
 // caller already pinned, and committed ANALYZE statistics are wired into the
@@ -253,13 +266,15 @@ func (a *statisticsProviderAdapter) Lookup(ctx context.Context, target storage.O
 func (scope *sessionScope) prepareOptions(ctx context.Context, snapshot *catalog.CatalogSnapshot, reader storage.SnapshotReader, builtins builtin.ResolveOptions) (session.PrepareOptions, error) {
 	database := scope.database
 	limits := database.irLimits()
+	searchPath := scope.searchPath(ctx)
 	textSearch := database.customTextSearchRuntime()
 	if snapshot != nil {
-		if runtimeTS, tsErr := session.NewTextSearchRuntimeWithCustom(snapshot, scope.settings.SearchPath(), 4096, nil, nil, database.textSearchRegistry); tsErr == nil {
+		if runtimeTS, tsErr := session.NewTextSearchRuntimeWithCustom(snapshot, searchPath, 4096, nil, nil, database.textSearchRegistry); tsErr == nil {
 			textSearch = runtimeTS
 		}
 	}
 	bindOpts := scope.bindOptions(builtins)
+	bindOpts.SearchPath = searchPath
 	bindOpts.TextSearch = textSearch
 	options := session.PrepareOptions{
 		Bind:      bindOpts,
