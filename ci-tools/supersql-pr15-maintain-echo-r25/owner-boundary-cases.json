@@ -1,0 +1,410 @@
+{
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "name": "materialized-error-owner",
+      "steps": [
+        {
+          "id": "owner",
+          "sql": "CREATE ROLE maint_error_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegate",
+          "sql": "CREATE ROLE maint_error_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "schema",
+          "sql": "CREATE SCHEMA maint_error_schema AUTHORIZATION maint_error_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-owner",
+          "sql": "SET ROLE maint_error_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "base",
+          "sql": "CREATE TABLE maint_error_schema.base(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows",
+          "sql": "INSERT INTO maint_error_schema.base VALUES(1)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "invoker-function",
+          "sql": "CREATE FUNCTION maint_error_schema.who() RETURNS text LANGUAGE SQL AS $$ SELECT current_user::text $$",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "view",
+          "sql": "CREATE MATERIALIZED VIEW maint_error_schema.mv AS SELECT 10/n AS quotient, maint_error_schema.who() AS who FROM maint_error_schema.base",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "schema-usage",
+          "sql": "GRANT USAGE ON SCHEMA maint_error_schema TO maint_error_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant",
+          "sql": "GRANT MAINTAIN ON maint_error_schema.mv TO maint_error_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "zero",
+          "sql": "UPDATE maint_error_schema.base SET n = 0",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-delegate",
+          "sql": "SET ROLE maint_error_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "failed-refresh",
+          "sql": "REFRESH MATERIALIZED VIEW maint_error_schema.mv",
+          "state": "22012",
+          "query": false
+        },
+        {
+          "id": "caller-after-failure",
+          "sql": "SELECT current_user::text",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "maint_error_delegate"
+            ]
+          ]
+        },
+        {
+          "id": "base-still-denied",
+          "sql": "SELECT n FROM maint_error_schema.base",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-after-failure",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-after-failure",
+          "sql": "SELECT quotient, who FROM maint_error_schema.mv",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "10",
+              "maint_error_owner"
+            ]
+          ]
+        },
+        {
+          "id": "repair-base",
+          "sql": "UPDATE maint_error_schema.base SET n = 2",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume-delegate",
+          "sql": "SET ROLE maint_error_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "successful-refresh",
+          "sql": "REFRESH MATERIALIZED VIEW maint_error_schema.mv",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-after-success",
+          "sql": "SELECT current_user::text",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "maint_error_delegate"
+            ]
+          ]
+        },
+        {
+          "id": "base-still-denied-after-success",
+          "sql": "SELECT n FROM maint_error_schema.base",
+          "state": "42501",
+          "query": false
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "rows-after-success",
+          "sql": "SELECT quotient, who FROM maint_error_schema.mv",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "5",
+              "maint_error_owner"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "materialized-search-path",
+      "steps": [
+        {
+          "id": "owner",
+          "sql": "CREATE ROLE maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegate",
+          "sql": "CREATE ROLE maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-schema",
+          "sql": "CREATE SCHEMA maint_path_stored AUTHORIZATION maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-schema",
+          "sql": "CREATE SCHEMA maint_path_caller AUTHORIZATION maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-owner",
+          "sql": "SET ROLE maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-path",
+          "sql": "SET search_path = maint_path_stored, pg_catalog",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-base",
+          "sql": "CREATE TABLE base(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-rows",
+          "sql": "INSERT INTO base VALUES(1)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-function",
+          "sql": "CREATE FUNCTION marker() RETURNS text LANGUAGE SQL AS $$ SELECT 'stored:' || current_user::text || ':' || current_setting('search_path') $$",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "view",
+          "sql": "CREATE MATERIALIZED VIEW mv AS SELECT n, marker() AS marker, current_user::text AS who, current_setting('search_path') AS path FROM base",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant-schema",
+          "sql": "GRANT USAGE ON SCHEMA maint_path_stored TO maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant-maintain",
+          "sql": "GRANT MAINTAIN ON mv TO maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-delegate",
+          "sql": "SET ROLE maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-path",
+          "sql": "SET search_path = maint_path_caller, maint_path_stored",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-base",
+          "sql": "CREATE TABLE maint_path_caller.base(n int)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-rows",
+          "sql": "INSERT INTO maint_path_caller.base VALUES(99)",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "caller-function",
+          "sql": "CREATE FUNCTION maint_path_caller.marker() RETURNS text LANGUAGE SQL AS $$ SELECT 'caller:' || current_user::text || ':' || current_setting('search_path') $$",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant-caller-schema",
+          "sql": "GRANT USAGE ON SCHEMA maint_path_caller TO maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "grant-caller-base",
+          "sql": "GRANT SELECT ON maint_path_caller.base TO maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reset-owner-refresh",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "assume-owner-caller-path",
+          "sql": "SET ROLE maint_path_owner",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-refresh-caller-path",
+          "sql": "REFRESH MATERIALIZED VIEW maint_path_stored.mv",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "owner-path-restored",
+          "sql": "SELECT current_setting('search_path')",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "maint_path_caller, maint_path_stored"
+            ]
+          ]
+        },
+        {
+          "id": "owner-refresh-result",
+          "sql": "SELECT n, marker, who, path FROM maint_path_stored.mv",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1",
+              "stored:maint_path_owner:pg_catalog, pg_temp",
+              "maint_path_owner",
+              "pg_catalog, pg_temp"
+            ]
+          ]
+        },
+        {
+          "id": "reset-delegated-refresh",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "reassume-delegate",
+          "sql": "SET ROLE maint_path_delegate",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-refresh-caller-path",
+          "sql": "REFRESH MATERIALIZED VIEW maint_path_stored.mv",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegate-path-restored",
+          "sql": "SELECT current_setting('search_path')",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "maint_path_caller, maint_path_stored"
+            ]
+          ]
+        },
+        {
+          "id": "delegate-role-restored",
+          "sql": "SELECT current_user::text",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "maint_path_delegate"
+            ]
+          ]
+        },
+        {
+          "id": "reset-final",
+          "sql": "RESET ROLE",
+          "state": "",
+          "query": false
+        },
+        {
+          "id": "delegated-refresh-result",
+          "sql": "SELECT n, marker, who, path FROM maint_path_stored.mv",
+          "state": "",
+          "query": true,
+          "rows": [
+            [
+              "1",
+              "stored:maint_path_owner:pg_catalog, pg_temp",
+              "maint_path_owner",
+              "pg_catalog, pg_temp"
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
