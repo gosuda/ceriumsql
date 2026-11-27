@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "privacy": "Private source and evidence stay within gosuda/supersql-alpha.",
-  "status": "Exact candidate passed complete native gates; maintained publication pending.",
+  "status": "Published additively; exact-head ordinary CI passed all seven jobs; mergeable clean; all review threads resolved.",
   "source": {
     "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
     "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
@@ -976,5 +976,83 @@
     "Only the prescribed generated scan.rl vet diagnostics were accepted at raw exit1.",
     "No product/performance repair is claimed by this current-base CI integration."
   ],
-  "prepared_at": "2026-11-27T02:35:21.747Z"
+  "prepared_at": "2026-11-27T02:35:21.747Z",
+  "published": {
+    "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+    "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+    "parents": [
+      "383083aa576949343562207bc2c1f04f62b979e8",
+      "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+    ],
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "published_at": "2026-11-27T02:35:45.031Z",
+    "force": false
+  },
+  "ordinary": {
+    "run": 45929261625,
+    "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 140277813026,
+        "name": "test (full)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140277813315,
+        "name": "race detector",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140277813347,
+        "name": "govulncheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140277813415,
+        "name": "build + vet",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140277813436,
+        "name": "fuzz smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140277813469,
+        "name": "postgres 18.4 differential",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140279952762,
+        "name": "postgres 18.4 differential + regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "observed_at": "2026-11-27T02:46:27.584Z"
+  },
+  "pr": {
+    "number": 8,
+    "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+    "mergeable": true,
+    "mergeable_state": "clean",
+    "threads": 2,
+    "unresolved": 0,
+    "body_verified": true
+  },
+  "proof_retirement": {
+    "head": "2749ed84dc3cf96ca64c16075cb17a70342596b8",
+    "tree": "569b3f7be91cb57e92e7f7e24d7ce1ebb1d9f860",
+    "workflow_absent": true,
+    "runs_on_retirement": 0
+  },
+  "updated_at": "2026-11-27T02:46:27.584Z"
 }
