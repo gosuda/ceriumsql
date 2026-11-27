@@ -1,0 +1,341 @@
+{
+  "all_231_baselines_unchanged": true,
+  "base": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+  "changed_outcomes": [
+    {
+      "after": {
+        "bucket": "expected_error",
+        "error": "syntax error at end of input",
+        "expected_error": true,
+        "index": 75,
+        "key": "285#1",
+        "kind": 0,
+        "line": 285,
+        "sql": "CREATE TABLE",
+        "sqlstate": "42601"
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "syntax error at end of input",
+        "expected_error": false,
+        "index": 75,
+        "key": "285#1",
+        "kind": 0,
+        "line": 285,
+        "sql": "CREATE TABLE",
+        "sqlstate": "42601"
+      },
+      "changed_fields": [
+        "bucket",
+        "expected_error"
+      ],
+      "file": "errors",
+      "key": "285#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1285,
+        "key": "2066#1",
+        "kind": 0,
+        "line": 2066,
+        "sql": "ANALYZE maintain_test",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1285,
+        "key": "2066#1",
+        "kind": 0,
+        "line": 2066,
+        "sql": "ANALYZE maintain_test",
+        "sqlstate": "42501"
+      },
+      "changed_fields": [
+        "bucket",
+        "sqlstate"
+      ],
+      "file": "privileges",
+      "key": "2066#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1289,
+        "key": "2070#1",
+        "kind": 0,
+        "line": 2070,
+        "sql": "REINDEX TABLE maintain_test",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1289,
+        "key": "2070#1",
+        "kind": 0,
+        "line": 2070,
+        "sql": "REINDEX TABLE maintain_test",
+        "sqlstate": "42501"
+      },
+      "changed_fields": [
+        "bucket",
+        "sqlstate"
+      ],
+      "file": "privileges",
+      "key": "2070#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1290,
+        "key": "2071#1",
+        "kind": 0,
+        "line": 2071,
+        "sql": "REINDEX INDEX maintain_test_a_idx",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1290,
+        "key": "2071#1",
+        "kind": 0,
+        "line": 2071,
+        "sql": "REINDEX INDEX maintain_test_a_idx",
+        "sqlstate": "42501"
+      },
+      "changed_fields": [
+        "bucket",
+        "sqlstate"
+      ],
+      "file": "privileges",
+      "key": "2071#1",
+      "saved": "failed"
+    }
+  ],
+  "changed_rows": [
+    {
+      "after": {
+        "bucket": "expected_error",
+        "error": "syntax error at end of input",
+        "expected_error": true,
+        "index": 75,
+        "key": "285#1",
+        "kind": 0,
+        "line": 285,
+        "sql": "CREATE TABLE",
+        "sqlstate": "42601"
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "syntax error at end of input",
+        "expected_error": false,
+        "index": 75,
+        "key": "285#1",
+        "kind": 0,
+        "line": 285,
+        "sql": "CREATE TABLE",
+        "sqlstate": "42601"
+      },
+      "file": "errors",
+      "key": "285#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1285,
+        "key": "2066#1",
+        "kind": 0,
+        "line": 2066,
+        "sql": "ANALYZE maintain_test",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1285,
+        "key": "2066#1",
+        "kind": 0,
+        "line": 2066,
+        "sql": "ANALYZE maintain_test",
+        "sqlstate": "42501"
+      },
+      "file": "privileges",
+      "key": "2066#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1289,
+        "key": "2070#1",
+        "kind": 0,
+        "line": 2070,
+        "sql": "REINDEX TABLE maintain_test",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1289,
+        "key": "2070#1",
+        "kind": 0,
+        "line": 2070,
+        "sql": "REINDEX TABLE maintain_test",
+        "sqlstate": "42501"
+      },
+      "file": "privileges",
+      "key": "2070#1",
+      "saved": "failed"
+    },
+    {
+      "after": {
+        "bucket": "pass",
+        "error": "",
+        "expected_error": false,
+        "index": 1290,
+        "key": "2071#1",
+        "kind": 0,
+        "line": 2071,
+        "sql": "REINDEX INDEX maintain_test_a_idx",
+        "sqlstate": ""
+      },
+      "before": {
+        "bucket": "failed",
+        "error": "must be owner of table maintain_test",
+        "expected_error": false,
+        "index": 1290,
+        "key": "2071#1",
+        "kind": 0,
+        "line": 2071,
+        "sql": "REINDEX INDEX maintain_test_a_idx",
+        "sqlstate": "42501"
+      },
+      "file": "privileges",
+      "key": "2071#1",
+      "saved": "failed"
+    }
+  ],
+  "common_context_row_count": 7,
+  "failures": [],
+  "head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+  "overall_pr_ready": false,
+  "results": [
+    {
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "go-cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0018478530000010096,
+      "source_head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "bash",
+        "-euo",
+        "pipefail",
+        "-c",
+        "set -euo pipefail\n# Pin the validated 29-file PR slice; new manual baselines cannot\n# silently expand the ten-minute pull-request budget.\nprintf '%s  %s\\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \\\n  testdata/postgres184/pr_baselines.txt | sha256sum --check --status\nselected=\"\"\nwhile IFS= read -r name; do\n  test -f \"testdata/postgres184/baseline/$name.txt\"\n  selected=\"${selected:+$selected,}$name\"\ndone < testdata/postgres184/pr_baselines.txt\nprintf 'PR corpus selection: %s\\n' \"$selected\"\nexport SUPERSQL_REGRESS_FILES=\"$selected\"\ngo test -count=1 -timeout 10m -run '^TestPostgres18OfficialRegression$' -v .\ngit diff --exit-code -- testdata/postgres184/baseline\n"
+      ],
+      "log_sha256": "4f6f4e7cc850e771f610f87263a54c9c9ee1d2812469380e519f08d587e84754",
+      "name": "actual-selected-29",
+      "raw_exit": 0,
+      "seconds": 91.197672958,
+      "source_head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "gofmt",
+        "-w",
+        "regression_test.go"
+      ],
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "original-format-observer",
+      "raw_exit": 0,
+      "seconds": 0.0034852639999911617,
+      "source_head": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=15m",
+        "-run",
+        "^TestPostgres18OfficialRegression$",
+        "-v",
+        "."
+      ],
+      "log_sha256": "df25581375fde57fccfe0556a30dbc43a4c1b6b31f14050ae3fa2b6ecc46f8b5",
+      "name": "original-affected-corpora",
+      "raw_exit": 1,
+      "seconds": 210.248741693,
+      "source_head": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "gofmt",
+        "-w",
+        "regression_test.go"
+      ],
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "candidate-format-observer",
+      "raw_exit": 0,
+      "seconds": 0.0035823560000380894,
+      "source_head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+      "timed_out": false
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=15m",
+        "-run",
+        "^TestPostgres18OfficialRegression$",
+        "-v",
+        "."
+      ],
+      "log_sha256": "bd7c47463bec125ae3a89da5462aef79169f5db71ed22bc2ca84698909c9c3ec",
+      "name": "candidate-affected-corpora",
+      "raw_exit": 1,
+      "seconds": 199.016568001,
+      "source_head": "a2d7904f975b79b7cef54c11db79f964169ae300",
+      "timed_out": false
+    }
+  ],
+  "scope": "Actual unchanged 29-file PR shell plus paired integrated-original and candidate observations of errors, privileges and aggregates with the identical test_setup preamble. All baseline assertions stay active; observation failures are recorded as actual exits, not converted into strict corpus success. No baseline mutation.",
+  "selected_command_raw_exit": 0,
+  "selected_count": 29,
+  "source_restored": true,
+  "tree": "7f7c31c1ed36fba7086472e3809dc8971f8c2d14"
+}

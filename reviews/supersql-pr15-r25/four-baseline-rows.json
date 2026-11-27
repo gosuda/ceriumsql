@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "privacy": "PRIVATE only",
+  "source": "a2d7904f975b79b7cef54c11db79f964169ae300",
+  "source_tree": "7f7c31c1ed36fba7086472e3809dc8971f8c2d14",
+  "combined_proof": {
+    "producer": "a5a789b19cfcad247be2856cb1a056fb400cf19c",
+    "run": 45933328603,
+    "job": 140290728968,
+    "artifact": 15170805150,
+    "artifact_sha256": "642a6cfd7832e8b2a0937e1d0215a7f52f46e7d40a58a65c4c919ba48744f9e9",
+    "decoded_log_sha256": "b7938176da0a62140cb0a1c8510503c45e9f22ecabcf7dceaa8454941abe6ad9"
+  },
+  "changes": [
+    {
+      "path": "testdata/postgres184/baseline/errors.txt",
+      "old_sha256": "e5dbb6da2477113dc2d5e95f7a9aa6b6fe1c89a47d64741497ea815e1a0de504",
+      "new_sha256": "595f61fa5bb82d7cc177f081b09aa0f21a311ab979f71669cd3e7bdaf784d5de",
+      "rows": 88,
+      "changes": [
+        {
+          "file": "errors",
+          "key": "285#1",
+          "line_index": 75,
+          "old": "285 failed",
+          "new": "285 expected_error",
+          "sql": "CREATE TABLE",
+          "native_state": "42601"
+        }
+      ]
+    },
+    {
+      "path": "testdata/postgres184/baseline/privileges.txt",
+      "old_sha256": "4b4717815b389bf03231fa5a8e26f05ee64d6aadbf419d452215b4306a1dc137",
+      "new_sha256": "e838e3329943ddef8e28578920f51f3c3857f888c7fc31257d0ef730867e6006",
+      "rows": 1325,
+      "changes": [
+        {
+          "file": "privileges",
+          "key": "2066#1",
+          "line_index": 1285,
+          "old": "2066 failed",
+          "new": "2066 pass",
+          "sql": "ANALYZE maintain_test",
+          "native_state": ""
+        },
+        {
+          "file": "privileges",
+          "key": "2070#1",
+          "line_index": 1289,
+          "old": "2070 failed",
+          "new": "2070 pass",
+          "sql": "REINDEX TABLE maintain_test",
+          "native_state": ""
+        },
+        {
+          "file": "privileges",
+          "key": "2071#1",
+          "line_index": 1290,
+          "old": "2071 failed",
+          "new": "2071 pass",
+          "sql": "REINDEX INDEX maintain_test_a_idx",
+          "native_state": ""
+        }
+      ]
+    }
+  ],
+  "total_changed_rows": 4,
+  "changed_paths": 2,
+  "preserved_rows_in_changed_files": 1409,
+  "other_unchanged_baseline_files": 229,
+  "common_context_rows_preserved": 7,
+  "native_provenance": {
+    "send": {
+      "producer": "b2df3f3a0a95dc364ab0b6e9c83f45d1f16e1db7",
+      "run": 45927778068,
+      "job": 140273088335,
+      "artifact": 15167581116,
+      "artifact_sha256": "d92a7600c8fc21a07cbbe404e8c47c44f444cd15a96aac63906306ff278a29f7"
+    },
+    "maintenance": {
+      "producer": "bb89c01035242e315d50d75e1ac92eb68e902f5e",
+      "run": 45926829065,
+      "job": 140269986498,
+      "artifact": 15166309161,
+      "artifact_sha256": "a7c730c71009edef6ce3809749da1986e9315a1218fbd09cb1180bcb6f0bd1e7"
+    },
+    "maintenance_cases": [
+      "direct/grant",
+      "direct/assume",
+      "direct/delegated-analyze",
+      "direct/delegated-reindex-table",
+      "direct/delegated-reindex-index"
+    ],
+    "send_case": "syntax-send: CREATE TABLE newline physical-line g, native42601"
+  },
+  "limitation": "The original and candidate paired affected-manual commands both exited1. Seven common-context differences remain unchanged. This is a four-row source-dependent correction, not a full manual corpus pass."
+}

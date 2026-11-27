@@ -1,4 +1,4 @@
-name: Private PR15 combined current-main gates
+name: Private PR15 final baseline proof
 on:
   push:
     branches: [ci/supersql-pr15-maintain-echo-20261127-r25]
@@ -9,30 +9,16 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: supersql-pr15-combined-r25-${{ github.run_id }}
+  group: supersql-pr15-final-r25-${{ github.run_id }}
   cancel-in-progress: false
 defaults:
   run:
     shell: bash
     working-directory: source
 jobs:
-  required:
+  final:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 95
-    services:
-      postgres:
-        image: postgres:18.4
-        env:
-          POSTGRES_PASSWORD: pw
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-    env:
-      PGPASSWORD: pw
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: a2d7904f975b79b7cef54c11db79f964169ae300
+          ref: 827a2b1dba61a2e66ec1cd33a9353f626f5a3f30
           fetch-depth: 0
           path: source
           persist-credentials: false
@@ -57,42 +43,21 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Verify exact combined source and preserved baselines
-        id: prepare
-        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r25/prepare.py
-      - name: Actual selected29 and paired affected corpus observation
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r25/corpus.py
-      - name: Install required workflow validator
-        id: validator
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        run: |
-          command -v shellcheck
-          mkdir -p "$RUNNER_TEMP/required-gate-bin"
-          export GOENV=off GOCACHEPROG=''
-          cache_program=$(go env GOCACHEPROG)
-          test -z "$cache_program"
-          GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
-      - name: Full prescribed source and ordinary CI gates
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.validator.outcome == 'success' }}
+      - name: Authenticate four-row attribution and run final data and generation gates
         env:
-          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
-        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r25/required.py "$PWD" "$RUNNER_TEMP/supersql-pr15-combined-gates-r25-required"
-      - name: Confirm source and every baseline unchanged
-        if: ${{ always() && steps.prepare.outcome == 'success' }}
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r25/final.py
+      - name: Confirm exact final source and unchanged checkout
+        if: always()
         run: |
-          test "$(git rev-parse HEAD)" = a2d7904f975b79b7cef54c11db79f964169ae300
-          test "$(git rev-parse HEAD^{tree})" = 7f7c31c1ed36fba7086472e3809dc8971f8c2d14
+          test "$(git rev-parse HEAD)" = 827a2b1dba61a2e66ec1cd33a9353f626f5a3f30
+          test "$(git rev-parse HEAD^{tree})" = 09a2f8e4060ef97232af444b110c79dedf2f8a32
           git diff --exit-code
           test -z "$(git ls-files --others --exclude-standard)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-pr15-combined-current-main-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/supersql-pr15-combined-gates-r25-identity
-            ${{ runner.temp }}/supersql-pr15-combined-gates-r25-corpus
-            ${{ runner.temp }}/supersql-pr15-combined-gates-r25-required
+          name: private-pr15-final-baseline-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-pr15-final-baseline-r25
           if-no-files-found: error
           retention-days: 14
