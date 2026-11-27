@@ -52,7 +52,7 @@ func TestScopePromotionPreservesEarlierCapturesAndChildQueries(t *testing.T) {
 		t.Fatal("argument subquery was not reparented")
 	}
 	output := f.slot(f.integer, true, 0, 0)
-	root := f.rel(RelSpec{Rel: Rel{Kind: Project, Scope: f.scope}, Inputs: []RelID{scan}, Outputs: []model.SlotID{output}, Bindings: []Binding{{Slot: output, Expr: argument}}})
+	root := f.rel(RelSpec{Rel: Rel{Kind: Project, Scope: f.scope, Effects: Effects{MayError: true}}, Inputs: []RelID{scan}, Outputs: []model.SlotID{output}, Bindings: []Binding{{Slot: output, Expr: argument}}})
 	f.freeze(root)
 }
 
@@ -85,7 +85,7 @@ func TestScopePromotionRestoresGroupedInputsAndNullability(t *testing.T) {
 		t.Fatal("transparent scalar nullability no longer matches the input")
 	}
 	output := f.slot(f.integer, true, 0, 0)
-	root := f.rel(RelSpec{Rel: Rel{Kind: Project, Scope: f.scope}, Inputs: []RelID{scan}, Outputs: []model.SlotID{output}, Bindings: []Binding{{Slot: output, Expr: argument}}})
+	root := f.rel(RelSpec{Rel: Rel{Kind: Project, Scope: f.scope, Effects: Effects{MayError: true}}, Inputs: []RelID{scan}, Outputs: []model.SlotID{output}, Bindings: []Binding{{Slot: output, Expr: argument}}})
 	f.freeze(root)
 }
 

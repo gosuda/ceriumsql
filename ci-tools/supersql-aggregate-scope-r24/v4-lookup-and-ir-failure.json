@@ -1,0 +1,488 @@
+{
+  "producer": "4e91c22243bb8252c621ef781aa22732fb3ea5e9",
+  "tree": "232e40d763b8fd71baf7e13c0a8d7f2f493d45c9",
+  "branch": "ci/supersql-aggregate-scope-20261127-r24",
+  "source": {
+    "head": "b650c298047033a8255960045e64c7245946db6b",
+    "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+  },
+  "status": "completed",
+  "previous_failures": [
+    {
+      "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+      "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "status": "completed",
+      "created_at": "2026-11-27T00:08:10.177Z",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "run": 45914951819,
+      "conclusion": "failure",
+      "job": 140231822765,
+      "artifact": 15162270219,
+      "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+      "stage": "baseline; no candidate applied",
+      "source_restored": true
+    },
+    {
+      "producer": "050ebbcae30af127257efe98fe310bc3d307e67f",
+      "tree": "adefff922563f49740e18a786e89a47b47d63928",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "status": "completed",
+      "previous_failure": {
+        "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+        "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+        "branch": "ci/supersql-aggregate-scope-20261127-r24",
+        "status": "completed",
+        "created_at": "2026-11-27T00:08:10.177Z",
+        "source": {
+          "head": "b650c298047033a8255960045e64c7245946db6b",
+          "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+        },
+        "run": 45914951819,
+        "conclusion": "failure",
+        "job": 140231822765,
+        "artifact": 15162270219,
+        "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+        "stage": "baseline; no candidate applied",
+        "source_restored": true
+      },
+      "run": 45915259402,
+      "conclusion": "failure",
+      "job": 140232806238,
+      "artifact": 15162530426,
+      "artifact_zip_sha256": "8ecf55ce87ea7b1d886516aed38bb311883d9734490b680169cb075674f04ffd",
+      "stage": "baseline; no candidate applied",
+      "native_contract_failures": 1,
+      "native_cases": 32,
+      "embedded_mismatches": 22,
+      "source_restored": true
+    },
+    {
+      "producer": "b624021a7692858b6f6216af02740a2e97fdc094",
+      "tree": "6b6a536c727d6992a69965cf64950594a4ffe36f",
+      "branch": "ci/supersql-aggregate-scope-20261127-r24",
+      "source": {
+        "head": "b650c298047033a8255960045e64c7245946db6b",
+        "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+      },
+      "status": "completed",
+      "previous_failures": [
+        {
+          "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+          "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+          "branch": "ci/supersql-aggregate-scope-20261127-r24",
+          "status": "completed",
+          "created_at": "2026-11-27T00:08:10.177Z",
+          "source": {
+            "head": "b650c298047033a8255960045e64c7245946db6b",
+            "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+          },
+          "run": 45914951819,
+          "conclusion": "failure",
+          "job": 140231822765,
+          "artifact": 15162270219,
+          "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+          "stage": "baseline; no candidate applied",
+          "source_restored": true
+        },
+        {
+          "producer": "050ebbcae30af127257efe98fe310bc3d307e67f",
+          "tree": "adefff922563f49740e18a786e89a47b47d63928",
+          "branch": "ci/supersql-aggregate-scope-20261127-r24",
+          "source": {
+            "head": "b650c298047033a8255960045e64c7245946db6b",
+            "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+          },
+          "status": "completed",
+          "previous_failure": {
+            "producer": "d2b59ae136e7f699f64d06a44a61b1d064b48f89",
+            "tree": "175f21d0bb5d881fa9616f33162e10d07cb0b5fe",
+            "branch": "ci/supersql-aggregate-scope-20261127-r24",
+            "status": "completed",
+            "created_at": "2026-11-27T00:08:10.177Z",
+            "source": {
+              "head": "b650c298047033a8255960045e64c7245946db6b",
+              "tree": "90c9e773957f034370bc1d278190f6482d8a8f6a"
+            },
+            "run": 45914951819,
+            "conclusion": "failure",
+            "job": 140231822765,
+            "artifact": 15162270219,
+            "artifact_zip_sha256": "0630224504b6c49734add342106969522a734923d803e1180338f28ee2bb3716",
+            "stage": "baseline; no candidate applied",
+            "source_restored": true
+          },
+          "run": 45915259402,
+          "conclusion": "failure",
+          "job": 140232806238,
+          "artifact": 15162530426,
+          "artifact_zip_sha256": "8ecf55ce87ea7b1d886516aed38bb311883d9734490b680169cb075674f04ffd",
+          "stage": "baseline; no candidate applied",
+          "native_contract_failures": 1,
+          "native_cases": 32,
+          "embedded_mismatches": 22,
+          "source_restored": true
+        }
+      ],
+      "run": 45915869768,
+      "conclusion": "failure",
+      "job": 140234817617,
+      "artifact": 15162326436,
+      "artifact_zip_sha256": "ecd60a6503b2759b3936fdd87317617d17938ec98d7be7ddfca3b506e3ecd6df",
+      "candidate_tree": "e2eb06e8754d143bf8b00d5ea5b21f1751febd82",
+      "native_contract_failures": 0,
+      "native_cases": 32,
+      "baseline_mismatches": 23,
+      "candidate_mismatches": 1,
+      "remaining": "declared-aggregate returns42883 on both old and candidate",
+      "source_restored": true
+    }
+  ],
+  "run": 45916429639,
+  "conclusion": "failure",
+  "job": 140236657121,
+  "artifact": 15161974567,
+  "artifact_zip_sha256": "4160607b608182b52fb5ddf23d785645abebb3efa56ca3af04a0af8c84ba051d",
+  "candidate_tree": "e2eb06e8754d143bf8b00d5ea5b21f1751febd82",
+  "native_lookup_controls": 4,
+  "lookup_results": "All native results correct; embedded42883 after visible catalog descriptor and successful argument match. Both initial hypotheses falsified.",
+  "binder_race_seconds": 4.755,
+  "ir_test_failures": [
+    "TestScopePromotionPreservesEarlierCapturesAndChildQueries: relation effects omit dependency effects",
+    "TestScopePromotionRestoresGroupedInputsAndNullability: relation effects omit dependency effects"
+  ],
+  "source_restored": true,
+  "decoded_job_log_sha256": "8d7c49c1ea37ffbb567de1bb608b380fb37a9dc0a84b608932d6f45873174e68",
+  "records": [
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "lookup-setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE tenk1(unique1 integer, unique2 integer)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "lookup-setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO tenk1 VALUES (0, 7), (1, 9999), (2, 42)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "lookup-setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE TABLE review_keys(y integer NOT NULL)"
+    },
+    {
+      "embedded": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "lookup-setup",
+      "native": {
+        "affected": 3,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "INSERT INTO review_keys SELECT unique1 FROM tenk1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "id": "lookup-setup",
+      "native": {
+        "affected": 0,
+        "columns": 0,
+        "error": "",
+        "rows": null,
+        "state": ""
+      },
+      "sql": "CREATE AGGREGATE public.review_sum(integer) (SFUNC = int4pl, STYPE = integer, INITCOND = '0')"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "lookup-literal",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT public.review_sum(1::integer)"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "lookup-local",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT public.review_sum(unique2) FROM tenk1"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "lookup-correlated",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT public.review_sum(o.unique2)) FROM tenk1 o"
+    },
+    {
+      "embedded": {
+        "affected": 0,
+        "columns": 0,
+        "error": "function does not exist",
+        "rows": null,
+        "state": "42883"
+      },
+      "id": "lookup-correlated-cast",
+      "native": {
+        "affected": 0,
+        "columns": 1,
+        "error": "",
+        "rows": [
+          [
+            "10048"
+          ]
+        ],
+        "state": ""
+      },
+      "sql": "SELECT (SELECT public.review_sum(o.unique2::integer)) FROM tenk1 o"
+    }
+  ],
+  "lookup_trace": [
+    "DECLARED_LOOKUP_ENTRY schema=\"public\" catalog=true direct=0 args=[]bind.expression{bind.expression{id:0x1, sourceSlot:0x0, typ:model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}, nullable:false, effects:ir.Effects{Volatility:0x0, MayError:false}, position:26, parameter:0x0, value:model.Value{Type:0x1, IsNull:false, IntVal:1, FloatVal:0, StrVal:\"\", BytesVal:[]uint8(nil), VectorVal:[]float32(nil), ArrayVal:[]model.Value(nil), Dimensions:[]model.ArrayDimension(nil), IntervalVal:model.Interval{Months:0, Days:0, Microseconds:0}}, literal:(*pg_query.Node)(0x1d2042aba180), reads:[]model.SlotID(nil), inferred:0x0, collation:bind.collationState{id:0x0, strength:0x0, position:0}, record:0x0, rowArgs:[]bind.expression(nil), recordFields:[]bind.column(nil), routineOutputs:[]model.RoutineParameter(nil), rowSyntax:false}}",
+    "DECLARED_LOOKUP_DESCRIPTOR name=model.NamespaceName{Parent:0x152, Kind:0x7, Name:\"review_sum\", Signature:\"23:-1\"} aggregate=&{Owner:10 OwnerName: Kind:1 Arguments:[{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]}] ArgumentNames:[] Variadic:0 DirectArguments:0 Result:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} Transition:177 Final:0 Combine:0 Serial:0 Deserial:0 MovingTransition:0 MovingInverse:0 MovingFinal:0 FinalExtra:false MovingFinalExtra:false FinalModify:1 MovingFinalModify:0 SortOperator:0 TransitionLayout:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} MovingTransitionLayout:{Type:{ID:0 Modifier:0 Collation:0 Storage:0} Children:[] FieldNames:[]} TransitionSpace:0 MovingTransitionSpace:0 InitialValue:0 HasInitialValue:true MovingInitialValue: HasMovingInitialValue:false Parallel:unsafe Volatility:immutable}",
+    "DECLARED_LOOKUP_MATCH matched=true arguments=[]model.TypeLayout{model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}}",
+    "DECLARED_LOOKUP_ENTRY schema=\"public\" catalog=true direct=0 args=[]bind.expression{bind.expression{id:0x9, sourceSlot:0x2, typ:model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}, nullable:true, effects:ir.Effects{Volatility:0x0, MayError:false}, position:26, parameter:0x0, value:model.Value{Type:0x0, IsNull:false, IntVal:0, FloatVal:0, StrVal:\"\", BytesVal:[]uint8(nil), VectorVal:[]float32(nil), ArrayVal:[]model.Value(nil), Dimensions:[]model.ArrayDimension(nil), IntervalVal:model.Interval{Months:0, Days:0, Microseconds:0}}, literal:(*pg_query.Node)(nil), reads:[]model.SlotID{0x2}, inferred:0x0, collation:bind.collationState{id:0x0, strength:0x0, position:0}, record:0x0, rowArgs:[]bind.expression(nil), recordFields:[]bind.column(nil), routineOutputs:[]model.RoutineParameter(nil), rowSyntax:false}}",
+    "DECLARED_LOOKUP_DESCRIPTOR name=model.NamespaceName{Parent:0x152, Kind:0x7, Name:\"review_sum\", Signature:\"23:-1\"} aggregate=&{Owner:10 OwnerName: Kind:1 Arguments:[{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]}] ArgumentNames:[] Variadic:0 DirectArguments:0 Result:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} Transition:177 Final:0 Combine:0 Serial:0 Deserial:0 MovingTransition:0 MovingInverse:0 MovingFinal:0 FinalExtra:false MovingFinalExtra:false FinalModify:1 MovingFinalModify:0 SortOperator:0 TransitionLayout:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} MovingTransitionLayout:{Type:{ID:0 Modifier:0 Collation:0 Storage:0} Children:[] FieldNames:[]} TransitionSpace:0 MovingTransitionSpace:0 InitialValue:0 HasInitialValue:true MovingInitialValue: HasMovingInitialValue:false Parallel:unsafe Volatility:immutable}",
+    "DECLARED_LOOKUP_MATCH matched=true arguments=[]model.TypeLayout{model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}}",
+    "DECLARED_LOOKUP_ENTRY schema=\"public\" catalog=true direct=0 args=[]bind.expression{bind.expression{id:0x9, sourceSlot:0x2, typ:model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}, nullable:true, effects:ir.Effects{Volatility:0x0, MayError:false}, position:34, parameter:0x0, value:model.Value{Type:0x0, IsNull:false, IntVal:0, FloatVal:0, StrVal:\"\", BytesVal:[]uint8(nil), VectorVal:[]float32(nil), ArrayVal:[]model.Value(nil), Dimensions:[]model.ArrayDimension(nil), IntervalVal:model.Interval{Months:0, Days:0, Microseconds:0}}, literal:(*pg_query.Node)(nil), reads:[]model.SlotID{0x2}, inferred:0x0, collation:bind.collationState{id:0x0, strength:0x0, position:0}, record:0x0, rowArgs:[]bind.expression(nil), recordFields:[]bind.column(nil), routineOutputs:[]model.RoutineParameter(nil), rowSyntax:false}}",
+    "DECLARED_LOOKUP_DESCRIPTOR name=model.NamespaceName{Parent:0x152, Kind:0x7, Name:\"review_sum\", Signature:\"23:-1\"} aggregate=&{Owner:10 OwnerName: Kind:1 Arguments:[{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]}] ArgumentNames:[] Variadic:0 DirectArguments:0 Result:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} Transition:177 Final:0 Combine:0 Serial:0 Deserial:0 MovingTransition:0 MovingInverse:0 MovingFinal:0 FinalExtra:false MovingFinalExtra:false FinalModify:1 MovingFinalModify:0 SortOperator:0 TransitionLayout:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} MovingTransitionLayout:{Type:{ID:0 Modifier:0 Collation:0 Storage:0} Children:[] FieldNames:[]} TransitionSpace:0 MovingTransitionSpace:0 InitialValue:0 HasInitialValue:true MovingInitialValue: HasMovingInitialValue:false Parallel:unsafe Volatility:immutable}",
+    "DECLARED_LOOKUP_MATCH matched=true arguments=[]model.TypeLayout{model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}}",
+    "DECLARED_LOOKUP_ENTRY schema=\"public\" catalog=true direct=0 args=[]bind.expression{bind.expression{id:0x9, sourceSlot:0x2, typ:model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}, nullable:true, effects:ir.Effects{Volatility:0x0, MayError:false}, position:34, parameter:0x0, value:model.Value{Type:0x0, IsNull:false, IntVal:0, FloatVal:0, StrVal:\"\", BytesVal:[]uint8(nil), VectorVal:[]float32(nil), ArrayVal:[]model.Value(nil), Dimensions:[]model.ArrayDimension(nil), IntervalVal:model.Interval{Months:0, Days:0, Microseconds:0}}, literal:(*pg_query.Node)(nil), reads:[]model.SlotID{0x2}, inferred:0x0, collation:bind.collationState{id:0x0, strength:0x0, position:0}, record:0x0, rowArgs:[]bind.expression(nil), recordFields:[]bind.column(nil), routineOutputs:[]model.RoutineParameter(nil), rowSyntax:false}}",
+    "DECLARED_LOOKUP_DESCRIPTOR name=model.NamespaceName{Parent:0x152, Kind:0x7, Name:\"review_sum\", Signature:\"23:-1\"} aggregate=&{Owner:10 OwnerName: Kind:1 Arguments:[{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]}] ArgumentNames:[] Variadic:0 DirectArguments:0 Result:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} Transition:177 Final:0 Combine:0 Serial:0 Deserial:0 MovingTransition:0 MovingInverse:0 MovingFinal:0 FinalExtra:false MovingFinalExtra:false FinalModify:1 MovingFinalModify:0 SortOperator:0 TransitionLayout:{Type:{ID:23 Modifier:-1 Collation:0 Storage:1} Children:[] FieldNames:[]} MovingTransitionLayout:{Type:{ID:0 Modifier:0 Collation:0 Storage:0} Children:[] FieldNames:[]} TransitionSpace:0 MovingTransitionSpace:0 InitialValue:0 HasInitialValue:true MovingInitialValue: HasMovingInitialValue:false Parallel:unsafe Volatility:immutable}",
+    "DECLARED_LOOKUP_MATCH matched=true arguments=[]model.TypeLayout{model.TypeLayout{Type:model.Type{ID:0x17, Modifier:-1, Collation:0x0, Storage:0x1}, Children:[]model.TypeLayout(nil), FieldNames:[]string(nil)}}"
+  ],
+  "command_results": [
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0023502270000008707
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "version"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+      "name": "go-version",
+      "raw_exit": 0,
+      "seconds": 0.0019039650000003405
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/pr15_aggregate_scope_review_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-frozen-tests",
+      "raw_exit": 0,
+      "seconds": 0.0017607250000004626
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/scope_promotion.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/ir/scope_promotion_test.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/aggregate_scope.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/function.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/aggregate_invocation.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/sqljson.go",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/aggregate_scope_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-candidate",
+      "raw_exit": 0,
+      "seconds": 0.004316062000000898
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/bind/aggregate_invocation.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "lookup-format",
+      "raw_exit": 0,
+      "seconds": 0.0022543360000000234
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "f72e2e47fad663aa19f341e16d2aa2ca0b16b5912b557ad987c1033003376311",
+        "createdb",
+        "-U",
+        "postgres",
+        "pr15_lookup"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "lookup-database",
+      "raw_exit": 0,
+      "seconds": 0.06670964799999979
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestPR15DeclaredAggregateLookup$",
+        "-timeout",
+        "4m",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "c9686fe1b8c5967b5952df04e867d560b63c83d18b74caab03a647144d032bc0",
+      "name": "declared-lookup",
+      "raw_exit": 0,
+      "seconds": 30.428212971
+    },
+    {
+      "accepted": false,
+      "command": [
+        "go",
+        "test",
+        "-race",
+        "-short",
+        "-count=1",
+        "./internal/query/bind",
+        "./internal/query/ir"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "0818d509a7f46043050a9df114bf88ae0e0204b9a5b127b498d6b259ff157057",
+      "name": "binder-and-ir-race",
+      "raw_exit": 1,
+      "seconds": 46.209692450999995
+    }
+  ],
+  "fixture_corrections": {
+    "ir": "Project fixtures now carry the actual MayError effect of their scalar subqueries. Full IR validation remains unchanged.",
+    "declared": "Use the existing repository's SQL-language transition function pattern instead of the pre-existing failing int4pl support path. All32 queries/results/errors are unchanged.",
+    "cases_sha256": "f8deecd6c1b1e1e76d7726b34e55956b8981c332e1c0b8a39de98343c1d010e7"
+  }
+}
