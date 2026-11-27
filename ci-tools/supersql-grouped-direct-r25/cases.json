@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "postgres_version": 180004,
+  "cases": [
+    {
+      "id": "grouped-percentile",
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p;",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-direct-expression",
+      "sql": "SELECT (SELECT percentile_cont(o.p + 0::float8) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-direct-subquery",
+      "sql": "SELECT (SELECT percentile_cont((SELECT o.p)) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-direct-nested-subquery",
+      "sql": "SELECT (SELECT percentile_cont((SELECT (SELECT o.p))) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-direct-local-subquery",
+      "sql": "SELECT (SELECT percentile_cont((SELECT o.p + z.delta FROM (VALUES (0::float8)) z(delta))) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-order-subquery",
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY (SELECT o.v))) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-same-column",
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.p)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "0.5"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-filter",
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v) FILTER (WHERE o.v > 10)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8), (0.5::float8, 30::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "25"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouped-two-groups",
+      "sql": "SELECT o.p, (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.25::float8, 10::float8), (0.25::float8, 30::float8), (0.75::float8, 20::float8), (0.75::float8, 60::float8)) AS o(p, v) GROUP BY o.p ORDER BY o.p",
+      "rows": [
+        [
+          "0.25",
+          "15"
+        ],
+        [
+          "0.75",
+          "50"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "grouping-sets-null-direct",
+      "sql": "SELECT coalesce(o.p::text, 'NULL'), coalesce((SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v))::text, 'NULL') FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY GROUPING SETS ((o.p), ()) ORDER BY o.p NULLS LAST",
+      "rows": [
+        [
+          "0.5",
+          "15"
+        ],
+        [
+          "NULL",
+          "NULL"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "constant-direct-control",
+      "sql": "SELECT (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "local-aggregate-control",
+      "sql": "SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v) GROUP BY o.p",
+      "rows": [
+        [
+          "15"
+        ]
+      ],
+      "state": "",
+      "contract": "parity"
+    },
+    {
+      "id": "lower-grouped-direct-rejected",
+      "sql": "SELECT array(SELECT percentile_disc(a) WITHIN GROUP (ORDER BY x) FROM (VALUES (0.3),(0.7)) v(a) GROUP BY a) FROM generate_series(1,5) g(x)",
+      "rows": null,
+      "state": "42803",
+      "contract": "parity"
+    },
+    {
+      "id": "ungrouped-direct-rejected",
+      "sql": "SELECT (SELECT percentile_cont(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8), (0.5::float8, 20::float8)) AS o(p, v)",
+      "rows": null,
+      "state": "42803",
+      "contract": "reject"
+    }
+  ]
+}

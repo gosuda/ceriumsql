@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "privacy": "private gosuda/supersql-alpha proof; no public host or artifact",
+  "source": {
+    "head": "43ddc7f6d60db6f2f53aee6d11d5b03e1eba280d",
+    "tree": "b9b679831b7e80747bb9258e60fbba525b60a081",
+    "tracked_blobs": 3432
+  },
+  "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+  "integration_source": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
+  "postgres_version": 180004,
+  "go_version": "1.27.3",
+  "source_changes": "None; one temporary observer added and removed on the isolated native checkout.",
+  "proof_sha256": {
+    "cases.json": "d94de7f4e441d34da48dcd3250d0992469d461640f5822fe971dfc3bcf767afb",
+    "observe_test.go.txt": "fa2ca853158852170c42dc1ff1bc1558366af9acbb15310fd35dec03a94d9f52",
+    "prove.py": "576542c53d44ee42aeeda32ce764bf28109188d9c7f08b8f71704b7f85d1e470",
+    "source-index.json": "144a548f3db567e939bf7f92f63d6fa7bc22199050356b1557f752f3ce7ce4a8"
+  },
+  "workflow_sha256": "78e05650458f4d3577a333bf9918575b95c0fa879cf56f77dc7379011c5638ca",
+  "gates": "Compile frozen observer first, verify all14 native contracts, actual baseline exit1 with a failing exact primary witness and three passing neighboring parity controls, preserve ungrouped rejection, restore every3432 source blob and clean checkout.",
+  "native_rejection_contract": "The ungrouped control freezes native42803 and requires embedded rejection. It records the embedded state without asserting SQLSTATE equivalence not yet established.",
+  "previous_evidence": {
+    "scope_run": 45916828069,
+    "scan_run": 45910954206,
+    "baseline_receipt": "573453b691cd718ce86007bc48a6ca4a15d41313"
+  },
+  "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits."
+}
