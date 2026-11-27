@@ -278,18 +278,71 @@
   "review": {
     "thread": "PRRT_kwDOUjIs1c68qUeK",
     "comment": 4716130522,
-    "status": "pending addressed-source reply",
-    "is_resolved": false
+    "reply": 4716310816,
+    "status": "addressed and resolved; fresh snapshot has zero unresolved review threads",
+    "is_resolved": true,
+    "total_review_threads": 25,
+    "unresolved_review_threads": 0
   },
   "ordinary_ci": {
     "run": 45951312758,
     "head": "51647c93f567a2c0887c99ed8325a4aded87fee6",
-    "status": "in_progress",
-    "conclusion": null
+    "status": "completed",
+    "conclusion": "success",
+    "updated_at": "2026-11-27T06:28:57Z",
+    "merge_commit": "05c44bf754d31c382d89d05a759400bfabe9ab23",
+    "merge_tree": "71dda354a9cfbe869b066f9d027d2f9b9e53fe33",
+    "tree_matches_native": true,
+    "jobs": [
+      {
+        "id": 140347580611,
+        "name": "govulncheck",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140347580820,
+        "name": "build + vet",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140347580843,
+        "name": "race detector",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140347580862,
+        "name": "postgres 18.4 differential",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140347580888,
+        "name": "test (full)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140347580895,
+        "name": "fuzz smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 140350135064,
+        "name": "postgres 18.4 differential + regression",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
   },
   "owned_proof": {
     "branch": "ci/supersql-wide-interpolation-20261127-r28",
     "workflow": ".github/workflows/supersql-wide-interpolation-r28.yml",
-    "retirement": "Delete additively in this evidence commit after terminal successful proof; no maintained workflow changed."
-  }
+    "retirement": "Workflow remains deleted; this terminal record update launches no job and changes no maintained source.",
+    "retirement_commit": "23a16970f34b65e2cd2428ce48ebc474acd9bd9d"
+  },
+  "status": "Published, mergeable, all seven ordinary jobs passed, review resolved, and owned temporary proof retired."
 }
