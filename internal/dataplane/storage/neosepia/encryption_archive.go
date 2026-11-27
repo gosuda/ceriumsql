@@ -1320,8 +1320,10 @@ func (a *walArchiver) archiveCommit(ctx context.Context, commitsRoot *os.Root, p
 
 // healMissingArchivedWAL preserves the original sidecar throughout repair.
 // Its byte checksum is the identity proof: only an exact reconstruction may
-// be published. A legacy re-encrypted segment cannot be recreated from its
-// sidecar alone and fails closed instead of replacing the original identity.
+// be published. A segment encrypted under an archive key distinct from the
+// live database encryption state uses a fresh random per-file salt and cannot
+// be recreated from the sidecar's ciphertext checksum alone; it fails closed
+// instead of replacing the original identity.
 func (a *walArchiver) healMissingArchivedWAL(ctx context.Context, commitsRoot, archiveRoot *os.Root, position uint64, walFile, metaFile string, commitTS model.Timestamp) (err error) {
 	if err := ctx.Err(); err != nil {
 		return err
