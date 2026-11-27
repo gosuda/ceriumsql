@@ -10,7 +10,7 @@
   "integration_source": "8ae3f651829f4d591f02bdf071d384eacf31dec9",
   "postgres_version": 180004,
   "go_version": "1.27.3",
-  "source_changes": "None; one temporary observer added and removed on the isolated native checkout.",
+  "source_changes": "Apply exactly the ten reviewed proposal files on an isolated source checkout, format Go files, freeze all 3434 source blobs, execute gates, and restore every original byte in finally. No maintained source write.",
   "proof_sha256": {
     "cases.json": "d94de7f4e441d34da48dcd3250d0992469d461640f5822fe971dfc3bcf767afb",
     "observe_test.go.txt": "fa2ca853158852170c42dc1ff1bc1558366af9acbb15310fd35dec03a94d9f52",
@@ -18,10 +18,24 @@
     "source-index.json": "144a548f3db567e939bf7f92f63d6fa7bc22199050356b1557f752f3ce7ce4a8",
     "ir-witness.go.txt": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598",
     "ir-legacy-adapter.go.txt": "ebe84dac5205615d8b3ebf4fcd62583c3d49ed31315d50365af18db49b4ce648",
-    "ir-prove.py": "806cf76e36dec253e3dd783c4d23e17196afa8b8b642b025b0489efdfae3fa4b"
+    "ir-prove.py": "806cf76e36dec253e3dd783c4d23e17196afa8b8b642b025b0489efdfae3fa4b",
+    "green-prove.py": "723e9364459a8d83921e2dbe5a6ce9875f9323ae408a5155acdc4b84a56a581a",
+    "scope-observe.go.txt": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798",
+    "candidate/manifest.json": "21d72f0fa0bca6c096fd864edac99c6ae05dbba841616f3f0d845f56ee4e307c",
+    "candidate/ir-candidate-adapter.go.txt": "1c57e3323dd30a00bbcdcd9a35d15e7be267a784ba11b4ada72c0699ca55b975",
+    "candidate/internal/query/bind/aggregate_order.go.txt": "ea5e00944e741713e57afee2cdac66cb0196522e48b950e9e88d1d06eeb173be",
+    "candidate/internal/query/bind/aggregate_scope.go.txt": "e8fac45191cbafc0310bf0eaa3cf84e2fac55080b34ad45e92de94b9a3549690",
+    "candidate/internal/query/bind/function.go.txt": "f4c74963df2499d66527f95a26cdbc153dd61d0c3a9dbcf5e362075848024fde",
+    "candidate/internal/query/bind/aggregate_invocation.go.txt": "75191be4213240d67cbe34e1ebe4a4887227e9b92887f5c3b307c772c04622e4",
+    "candidate/internal/query/ir/scope_promotion.go.txt": "e544ef1d011d067a08bd66c47b172229bf7f698d8f0c757162b58090f316d42c",
+    "candidate/internal/query/ir/scope_promotion_phase.go.txt": "5dd8122e9c87e1da7e510fe76421af3a0b3aa8a398246d335a5f3a3e1ee77072",
+    "candidate/internal/query/ir/scope_promotion_test.go.txt": "6b26a0c3ca7df832c07b1659f6da4b0cecc86f5aeab828eada2efeab20ac47ea",
+    "candidate/internal/query/ir/grouped_direct_promotion_test.go.txt": "fa81752dfc224e25339d6286f8787c9777e92881da622ead6289847c89f79898",
+    "candidate/testdata/postgres184/review/aggregate-scope.json.txt": "59f322e92fe0f9fb52384900f2d8e189e7b254dfb94e7c46967767489c56e0b7",
+    "candidate/aggregate_scope_test.go.txt": "89be4a512eeba0ceac482c737f116cae03f7a1f63bfe801624fb9d09bc73886f"
   },
-  "workflow_sha256": "935c0965d26e67744e9ff12a041f670e5f87429b4cd6ffe8dbd65cde81f21788",
-  "gates": "Compile unchanged-production IR witnesses, require actual exit1 and both expected assertion failures; preserve exact frozen assertions and document the old API's absent phase input via a separate call adapter. Restore every3432 source blob and both temporary test files.",
+  "workflow_sha256": "6e7ed85961cb751661ab06b42570789fc094283652891e1ffbfbb4df08ea46f7",
+  "gates": "Unchanged frozen IR witnesses; all14 native contracts; restored original source mutation requiring the same10 mismatches; restored candidateGREEN; original32+13 strict-native scope contracts;45scope+10scan permanent race controls; full binder/IR short race;CGO0fullbuild;focusedvet;bind/builtin generation;docgen andcheck;gofmt/whitespace;all3434candidateblobsstable;original3432restored. Full combined repository checks remain integration-owner responsibility.",
   "native_rejection_contract": "The ungrouped control freezes native42803 and requires embedded rejection. It records the embedded state without asserting SQLSTATE equivalence not yet established.",
   "previous_evidence": {
     "scope_run": 45916828069,
@@ -29,7 +43,7 @@
     "baseline_receipt": "573453b691cd718ce86007bc48a6ca4a15d41313"
   },
   "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits.",
-  "active_stage": "IR-only unchanged-production baseline",
+  "active_stage": "Native phased candidate GREEN with restored-original mutation",
   "native_baseline": {
     "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
     "run": 45926329423,
@@ -41,5 +55,26 @@
     "embedded_mismatches": 10,
     "source_restored": true
   },
-  "adapter_contract": "Baseline calls the existing four-argument PromoteScope; its API has no phase-root input. The test passes distinct direct/row roots to a named adapter; only this adapter changes to call the new API, while assertion bytes remain frozen."
+  "adapter_contract": "Baseline calls the existing four-argument PromoteScope; its API has no phase-root input. The test passes distinct direct/row roots to a named adapter; only this adapter changes to call the new API, while assertion bytes remain frozen.",
+  "proposal": {
+    "commit": "f6490fd5395aa57bbf569f77b1967cd2a4d2f2ce",
+    "tree": "94042ff6fa610987d417ea5017004d501559335d",
+    "manifest_sha256": "21d72f0fa0bca6c096fd864edac99c6ae05dbba841616f3f0d845f56ee4e307c"
+  },
+  "ir_red": {
+    "producer": "bf1d6cc45c799df346c98ccaeba2224150347d97",
+    "run": 45927421057,
+    "job": 140271930115,
+    "artifact": 15167665096,
+    "artifact_zip_sha256": "3552baa469cc60196c89f42f0e593e899a28dfae18c93587089b1f0d7dbc89af",
+    "compile_exit": 0,
+    "witness_exit": 1,
+    "frozen_assertion_sha256": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598",
+    "source_restored": true
+  },
+  "scope_observer_source": {
+    "commit": "753a46ae9ba0807d87c09253ed5212453f3abd59",
+    "path": "ci-tools/supersql-aggregate-scope-r24/observe_test.go.txt",
+    "sha256": "1f5a10d8243da757448bdb63a9a490862baeb53c209726ef309a0f0816502798"
+  }
 }
