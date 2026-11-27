@@ -1,0 +1,230 @@
+{
+  "producer": "e0afceebaee5d6776d325732893fdb8a25ad6aff",
+  "run": 45919258540,
+  "job": 140245805989,
+  "artifact": 15163731140,
+  "artifact_sha256": "b599a7ce42534d639750a199f3cfe2fbef4483aa97bf9a65bde70053e15553cc",
+  "source": "abfd6342456393861d0c0d52c7cbf3c8de876360",
+  "prepared_tree": "ff5efca8de696eb144029562ee613be700967a94",
+  "results": [
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "baseline-go-cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0018928950000010047
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "env",
+        "GOCACHEPROG"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "name": "candidate-go-cache-program",
+      "raw_exit": 0,
+      "seconds": 0.0020361959999988244
+    },
+    {
+      "accepted": true,
+      "command": [
+        "gofmt",
+        "-w",
+        "regression_test.go",
+        "regression_psql_boundary_test.go"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "format-narrow-splitter",
+      "raw_exit": 0,
+      "seconds": 0.002828659999998706
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "generate",
+        "./internal/query/bind",
+        "./internal/query/builtin"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "37c96e562b7564890e27edfd4bb4803f405b88a62066b8777a72b4e9677670dd",
+      "name": "generate-catalogs",
+      "raw_exit": 0,
+      "seconds": 11.131513170999998
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "run",
+        "./internal/tools/docgen"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a",
+      "name": "generate-docs",
+      "raw_exit": 0,
+      "seconds": 5.004253966
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "run",
+        "./internal/tools/docgen",
+        "-check"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "name": "generated-doc-check",
+      "raw_exit": 0,
+      "seconds": 0.9027367719999972
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "67583c975c9af6d0312ed5bd8c4be5f9e88b87888d760b29565b44d6ed46c76c",
+        "psql",
+        "-X",
+        "-A",
+        "-t",
+        "-U",
+        "postgres",
+        "-c",
+        "SHOW server_version_num"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "2f600e867f43340ee1cb7966275d84b61b155f07965b7a8d55347ee89fc57ce1",
+      "name": "native-version",
+      "raw_exit": 0,
+      "seconds": 0.0384040220000017
+    },
+    {
+      "accepted": true,
+      "command": [
+        "docker",
+        "exec",
+        "-i",
+        "67583c975c9af6d0312ed5bd8c4be5f9e88b87888d760b29565b44d6ed46c76c",
+        "sh",
+        "-c",
+        "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"
+      ],
+      "expected_exit": 0,
+      "log_sha256": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d",
+      "name": "native-print-buffer",
+      "raw_exit": 0,
+      "seconds": 0.03951375500000154
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^TestPR15PsqlPrintBufferObservation$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "b9d69b3efdd912bed6c74c552cbf82c2fea9f6ce7e5346cecb72b4cd2e3f513a",
+      "name": "baseline-print-buffer",
+      "raw_exit": 0,
+      "seconds": 20.358865691
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^TestPR15PsqlPrintBufferObservation$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "3e17d0725bf06da008ea0f45d2ce27b4d60094e64662c477f1c90cba0bdc301f",
+      "name": "candidate-print-buffer",
+      "raw_exit": 0,
+      "seconds": 9.087932993000003
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^TestRegressionPsqlCommandKeepsFollowingTransaction$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 1,
+      "log_sha256": "78836918836170336e199826e73d701845f6fe23c76a65859524dc9ad96c2837",
+      "name": "old-gset-red",
+      "raw_exit": 1,
+      "seconds": 2.2722677640000057
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^TestRegressionPsql(PrintBufferStaysClient|CommandIgnoresSQLLexicalContents)$",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "88be12b32cab361ee044e9a6505d3dc88f984bd33d329b26f796557845fb7b0e",
+      "name": "old-non-gset-controls",
+      "raw_exit": 0,
+      "seconds": 0.5881976849999973
+    },
+    {
+      "accepted": true,
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-timeout=12m",
+        "-run",
+        "^Test(Aggregate|Regression|JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|DropRoleRetainsObjectGrants|CursorEvaluatesRowErrors)",
+        "-v",
+        "."
+      ],
+      "expected_exit": 0,
+      "log_sha256": "ad0b073387d52c5a36eae82ddf6bd40202cd89c92f675b7c812c6fcc74b71ece",
+      "name": "candidate-focused-regressions",
+      "raw_exit": 0,
+      "seconds": 3.762634680000005
+    }
+  ],
+  "subsequent_ci_correction": {
+    "head": "d844330876390b0278bf334a53a1f49b7529ca6a",
+    "tree": "572458ca29e57949935a47228b878ad6d8b9075a",
+    "sha256": "b6c993a2fbf0fdaec22bbf60fb156d2bb8104b9675588131005ed82642b3beac",
+    "independent_yaml_review": "accepted by coordinator; authenticated runtime DSN; seven required ordinary jobs preserved"
+  },
+  "limitations": [
+    "No final corpus baseline changes have been accepted.",
+    "This source job does not establish full corpus equality."
+  ]
+}

@@ -1,0 +1,100 @@
+name: Private PR15 combined source gates
+on:
+  push:
+    branches: [ci/supersql-pr15-combined-gates-20261127-r24]
+    paths:
+      - .github/workflows/supersql-pr15-combined-gates-r24.yml
+      - ci-tools/supersql-pr15-combined-gates-r24/**
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: supersql-pr15-combined-${{ github.run_id }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+    working-directory: source
+jobs:
+  required:
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 95
+    services:
+      postgres:
+        image: postgres:18.4
+        env:
+          POSTGRES_PASSWORD: pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGPASSWORD: pw
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: proof
+          sparse-checkout: |
+            ci-tools/supersql-pr15-combined-gates-r24
+            .github/workflows
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d844330876390b0278bf334a53a1f49b7529ca6a
+          fetch-depth: 0
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: source/go.mod
+          cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          version: 0.13.9
+          python-version: "3.15"
+          enable-cache: false
+      - name: Verify exact source and every preserved baseline
+        id: prepare
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r24/prepare.py
+      - name: Retained cursor and COPY causal controls
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: uv run --no-project --python 3.15 ../proof/ci-tools/supersql-pr15-combined-gates-r24/prior_controls.py proof
+      - name: Install required workflow validator
+        id: validator
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          command -v shellcheck
+          mkdir -p "$RUNNER_TEMP/required-gate-bin"
+          export GOENV=off GOCACHEPROG=''
+          cache_program=$(go env GOCACHEPROG)
+          test -z "$cache_program"
+          GOBIN="$RUNNER_TEMP/required-gate-bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$RUNNER_TEMP/required-gate-bin" >> "$GITHUB_PATH"
+      - name: Run required source gates independently of pending corpus attribution
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.validator.outcome == 'success' }}
+        env:
+          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: uv run --no-project --python 3.15 --with PyYAML==6.0.3 ../proof/ci-tools/supersql-pr15-combined-gates-r24/required.py "$PWD" "$RUNNER_TEMP/supersql-pr15-combined-gates-r24-required"
+      - name: Confirm unchanged exact source after all controls
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        run: |
+          test "$(git rev-parse HEAD)" = d844330876390b0278bf334a53a1f49b7529ca6a
+          test "$(git rev-parse HEAD^{tree})" = 572458ca29e57949935a47228b878ad6d8b9075a
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: private-pr15-combined-source-gates-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/supersql-pr15-combined-gates-r24-identity
+            ${{ runner.temp }}/supersql-pr15-combined-gates-r24-retained-controls
+            ${{ runner.temp }}/supersql-pr15-combined-gates-r24-required
+          if-no-files-found: error
+          retention-days: 14
