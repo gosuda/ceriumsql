@@ -1,0 +1,980 @@
+{
+  "schema": 1,
+  "privacy": "Private source and evidence stay within gosuda/supersql-alpha.",
+  "status": "Exact candidate passed complete native gates; maintained publication pending.",
+  "source": {
+    "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+    "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+    "parents": [
+      "383083aa576949343562207bc2c1f04f62b979e8",
+      "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+    ],
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "head_branch": "review/ci-regression-fixtures",
+    "candidate_branch": "ci/supersql-pr8-current-main-candidate-20261127-r27"
+  },
+  "native": {
+    "producer": "a76d42a59085a7256b08680782c03d7d6846adb2",
+    "producer_tree": "e67c10d7d70b70d40ad0d9a10c437358366abf97",
+    "run": 45927312179,
+    "job": 140271562947,
+    "conclusion": "success",
+    "artifact": 15166629859,
+    "zip_sha256": "b637ad597d7bfdb082839f130e27297c628d8eacbf84c9b59673177323f3a64e",
+    "artifact_bytes": 9053655,
+    "artifact_verification": "GitHub artifact metadata and native upload digest agree. ZIP was not independently downloaded by the coordinator.",
+    "log_sha256": "385e890edee09a53c8506249408ab7bc821c3f83c7162701647b3fe468193cfd",
+    "log_path": "ci-tools/supersql-pr8-current-main-r27/native-job.log",
+    "identity": {
+      "feature_only_paths": [
+        ".github/workflows/postgres-regression.yml"
+      ],
+      "main_different_paths": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/postgres-regression.yml"
+      ],
+      "main_only_paths": [
+        "regression_test.go"
+      ],
+      "manifest": {
+        "base": "0a73924fee87b744c9a25da84b1ee170d16ee18a",
+        "baseline_policy": "No product or corpus baseline changes. Vet accepts only the prescribed generated scan.rl unreachable-code baseline; every raw exit is recorded.",
+        "current_proof": "Fresh full gates on the exact new integration; six current-main jobs and both old feature workflow bytes preserved.",
+        "expected_feature_only": 1,
+        "expected_main_only": 1,
+        "expected_required_decisions": 41,
+        "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+        "historical_complete_runs": [
+          45875820484,
+          45877987137
+        ],
+        "main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+        "main_different_paths": [
+          ".github/workflows/ci.yml",
+          ".github/workflows/postgres-regression.yml"
+        ],
+        "manual_corpus_limit": "The unchanged complete ordered corpus remains manual-only, unfiltered, with its existing360-minute bound. Its prior six-hour cancellation remains a failure. This proof neither reruns it nor claims engine throughput or corpus completion.",
+        "overlap": [
+          ".github/workflows/ci.yml"
+        ],
+        "parents": [
+          "383083aa576949343562207bc2c1f04f62b979e8",
+          "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+        ],
+        "pr": 8,
+        "pr_head": "383083aa576949343562207bc2c1f04f62b979e8",
+        "privacy": "Private source, metadata, logs and artifacts stay in gosuda/supersql-alpha only.",
+        "proof_branch": "ci/supersql-pr8-current-main-proof-20261127-r27",
+        "proof_files": [
+          {
+            "path": ".github/workflows/supersql-pr8-current-main-r27.yml",
+            "sha256": "8b812846ab25d68cf4a3efa7b0c3e9aad38adc7a7cd891164fabfcf665465655"
+          },
+          {
+            "path": "ci-tools/supersql-pr8-current-main-r27/identity.py",
+            "sha256": "40550c69b2e9634506a5ea37c2147881d5ef4a3c7e763715ff6764c181ac4e31"
+          },
+          {
+            "path": "ci-tools/supersql-pr8-current-main-r27/required.py",
+            "sha256": "d92a20eeee7308135a7a59333a59e53527db87b842beed7b2b03126e5560f84b"
+          }
+        ],
+        "repository": "gosuda/supersql-alpha",
+        "runner": "depot-ubuntu-24.04-4",
+        "source_branch": "ci/supersql-pr8-current-main-candidate-20261127-r27",
+        "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+        "workflow_sha256": {
+          ".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723",
+          ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+        }
+      },
+      "native_conflicts": [
+        ".github/workflows/ci.yml"
+      ],
+      "native_merge_exit": 1,
+      "native_merge_tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+      "overlap_paths": [
+        ".github/workflows/ci.yml"
+      ],
+      "parents": [
+        "383083aa576949343562207bc2c1f04f62b979e8",
+        "27c6eab8c96c50564f15f76574bad1914f8d83c3"
+      ],
+      "source_clean": true
+    },
+    "report": {
+      "aggregate_controls": 13,
+      "commands": [
+        {
+          "command": [
+            "go",
+            "env",
+            "GOCACHEPROG"
+          ],
+          "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+          "name": "cache-program",
+          "raw_exit": 0,
+          "seconds": 0.001744535000000269,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "version"
+          ],
+          "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+          "name": "go-version",
+          "raw_exit": 0,
+          "seconds": 0.0013264440000000377,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "build",
+            "./..."
+          ],
+          "log_sha256": "773c3c50fc61081e07d7e408f311b1399f160c2aa49d5c140f95b6e4dac358d7",
+          "name": "build-cgo-disabled",
+          "raw_exit": 0,
+          "seconds": 20.536922728999997,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "mod",
+            "download"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "mod-download",
+          "raw_exit": 0,
+          "seconds": 0.674251421000001,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "vet",
+            "./..."
+          ],
+          "log_sha256": "d595f65124e91adbe0f1e00e4b1b317657fa6aa0f638357fd5fd18ee61602e9e",
+          "name": "vet-raw",
+          "raw_exit": 1,
+          "seconds": 17.740558323000002,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "run",
+            "./internal/tools/licensecheck"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "licensecheck",
+          "raw_exit": 0,
+          "seconds": 0.12840067000000488,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-short",
+            "-count=1",
+            "./..."
+          ],
+          "log_sha256": "8768d467ae8e5f8ed2959366672b14344f2dd35e41914c418338b86b8f440abb",
+          "name": "short-tests",
+          "raw_exit": 0,
+          "seconds": 69.97561782900002,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-race",
+            "-count=1",
+            "./internal/dataplane/...",
+            "./internal/controlplane/...",
+            "./clock/...",
+            "./pgwire/...",
+            "./pgx/...",
+            "./internal/query/session/...",
+            "."
+          ],
+          "log_sha256": "b9b4ff89f1d0f78cf3c7c43401794242ccb6c3c7e30635a049ce57a63b9b6884",
+          "name": "race-tests",
+          "raw_exit": 0,
+          "seconds": 422.171037959,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-count=1",
+            "./..."
+          ],
+          "log_sha256": "63abb7e9ca0e2caa58c692260a2e48fd0af14351b4b8d120375c637b03e18326",
+          "name": "full-tests",
+          "raw_exit": 0,
+          "seconds": 67.91070016399999,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "run",
+            "./internal/tools/docgen",
+            "-check"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "docgen-check",
+          "raw_exit": 0,
+          "seconds": 1.103965789999961,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "run",
+            "./internal/tools/docgen"
+          ],
+          "log_sha256": "c4240aa4f47832e757619ada247fffbeb3be8276d1af36fdaf199b05996c57a0",
+          "name": "regenerate-docs",
+          "raw_exit": 0,
+          "seconds": 0.8623147420000805,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "generate",
+            "./internal/query/bind",
+            "./internal/query/builtin"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "generated-files",
+          "raw_exit": 0,
+          "seconds": 0.8228200280000237,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "git",
+            "diff",
+            "--exit-code"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "source-unchanged",
+          "raw_exit": 0,
+          "seconds": 0.015602349999994658,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "git",
+            "diff",
+            "--check",
+            "383083aa576949343562207bc2c1f04f62b979e8"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "whitespace",
+          "raw_exit": 0,
+          "seconds": 0.006543340999996872,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-count=1",
+            "-run",
+            "^TestSelectRegressionFilesPreamble$",
+            "-v",
+            "."
+          ],
+          "log_sha256": "b84af0b443b910cb41243afa13d1227050d6702155950f7a030b9e87d71eaff1",
+          "name": "preamble-controls",
+          "raw_exit": 0,
+          "seconds": 0.9762595329999613,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "fuzz-control-all-success",
+          "raw_exit": 0,
+          "seconds": 0.05292467900005704,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "fuzz-control-FuzzEncodedBatchFraming",
+          "raw_exit": 7,
+          "seconds": 0.04960351400006857,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "fuzz-control-FuzzDecodeMutation",
+          "raw_exit": 7,
+          "seconds": 0.04741835599998012,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "fuzz-control-FuzzReverseMVCCVisibility",
+          "raw_exit": 7,
+          "seconds": 0.0470627440000726,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "status=0\ngo test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?\ngo test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\ngo test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?\nexit \"$status\"\n"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "fuzz-control-FuzzPAXColumnDecoding",
+          "raw_exit": 7,
+          "seconds": 0.04571753400000489,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "f0a5be581eed7cf717aa9ecd4c638dd544b3ecb2c96465cc8f02f7fb93e707f6",
+          "name": "aggregate-all-success",
+          "raw_exit": 0,
+          "seconds": 0.0011226579999856767,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"failure\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "6ed5037e004be39343435c085ac01ea55264da8353a17f56ca6185bd85eb22fa",
+          "name": "aggregate-build-vet-failure",
+          "raw_exit": 1,
+          "seconds": 0.0008534559999588964,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"cancelled\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "ba04a060cb95a85c6b08d8455d3a6a47ae5ced0d72bd168f9084fdf8cbb6cfc8",
+          "name": "aggregate-build-vet-cancelled",
+          "raw_exit": 1,
+          "seconds": 0.000813724999943588,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"skipped\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "cf3de7b9d8138244da45aa6687ce9cafd3597c422f06d1411c656f90464c3f4f",
+          "name": "aggregate-build-vet-skipped",
+          "raw_exit": 1,
+          "seconds": 0.0007964060000631434,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"failure\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "c0cfa74fb2b8f14a66a836a2032c00b2b6ed8c13135752a7bc8446b9ec0db49c",
+          "name": "aggregate-race-failure",
+          "raw_exit": 1,
+          "seconds": 0.0007725059999756922,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"cancelled\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "607f30c5260b49755a5cf103438ef8b22ff83f637319183e5de73e40c12096af",
+          "name": "aggregate-race-cancelled",
+          "raw_exit": 1,
+          "seconds": 0.0007461550000016359,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"skipped\"\ntests=\"success\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "a406102a48b878bbe6db7f95b2ee7241ca740c4744f3028e9a330cfbcc2964bd",
+          "name": "aggregate-race-skipped",
+          "raw_exit": 1,
+          "seconds": 0.000726836000012554,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"failure\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "161b7567091e7bc6a531d0acb57b396ebd7bb02794a3816043b61d93340cc1b9",
+          "name": "aggregate-test-full-failure",
+          "raw_exit": 1,
+          "seconds": 0.0007653160000700154,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"cancelled\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "57410c6fe02488ce62a5aba3d2d1edf0575c37ddf551891d000795c367348a16",
+          "name": "aggregate-test-full-cancelled",
+          "raw_exit": 1,
+          "seconds": 0.0007283259999439906,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"skipped\"\ndifferential=\"success\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "d6d7d77222254bea7b0f927f37f4e27967a01ab45b741fb4fa42651ec002e345",
+          "name": "aggregate-test-full-skipped",
+          "raw_exit": 1,
+          "seconds": 0.0007206750000250395,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"failure\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "e1cdb2dcbb4209c982c3878e038f04faa516a5ddee18fde926b0536714ad217a",
+          "name": "aggregate-pg184-differential-failure",
+          "raw_exit": 1,
+          "seconds": 0.0007242259999884482,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"cancelled\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "83fb33c370001b9b3ade178a09bbfdfca456a903edc8b757a148922d6b562e8b",
+          "name": "aggregate-pg184-differential-cancelled",
+          "raw_exit": 1,
+          "seconds": 0.0007110259999763002,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "bash",
+            "-euo",
+            "pipefail",
+            "-c",
+            "build_vet=\"success\"\nrace=\"success\"\ntests=\"success\"\ndifferential=\"skipped\"\nprintf 'build-vet=%s race=%s full-tests=%s differential=%s\\n' \"$build_vet\" \"$race\" \"$tests\" \"$differential\"\nif [ \"$build_vet\" != success ] || [ \"$race\" != success ] || [ \"$tests\" != success ] || [ \"$differential\" != success ]; then\n  echo 'Required gates or pg184 checks did not succeed.'\n  exit 1\nfi\necho 'Required repository gates, driver regressions, and the pg184 differential passed.'\n"
+          ],
+          "log_sha256": "3960783878a491a99891aaf6becf4e258443dea9aa6a15fe3561282a3a8a8257",
+          "name": "aggregate-pg184-differential-skipped",
+          "raw_exit": 1,
+          "seconds": 0.0007165959999611005,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "actionlint",
+            "-color",
+            "-config-file",
+            "/home/runner/work/_temp/supersql-pr8-current-main-required-r27/actionlint.yml",
+            ".github/workflows/ci.yml",
+            ".github/workflows/postgres-regression.yml"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "actionlint",
+          "raw_exit": 0,
+          "seconds": 0.019740951999892786,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-count=1",
+            "-timeout=0",
+            "-run",
+            "^TestPG184Differential$",
+            "-v",
+            "."
+          ],
+          "log_sha256": "dad885d7aa90a3f343e993bc4048ba8e3e5cfda0770f4acc6cea3b962b230143",
+          "name": "pg184-differential",
+          "raw_exit": 0,
+          "seconds": 1.7423562930000571,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "install",
+            "golang.org/x/vuln/cmd/govulncheck@v1.7.0"
+          ],
+          "log_sha256": "afb3f5db0689dadb83ee3a60de18b046c9ee759c37a9c991185aee2a2326f1f2",
+          "name": "install-govulncheck",
+          "raw_exit": 0,
+          "seconds": 3.7769435550000026,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "/home/runner/work/_temp/supersql-pr8-current-main-required-r27/bin/govulncheck",
+            "./..."
+          ],
+          "log_sha256": "b5ae54ddcfa4cb39e85f84ad2d9e43556bd817c480eaab2a71bab63bfc29353b",
+          "name": "govulncheck",
+          "raw_exit": 0,
+          "seconds": 2.55831114800003,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-run",
+            "^$",
+            "-fuzz",
+            "^FuzzEncodedBatchFraming$",
+            "-fuzztime",
+            "30s",
+            "./internal/dataplane/storage"
+          ],
+          "log_sha256": "b65dbcd15c90249c2fcd51e3f93627d26779609bd9550052138ef9f291357d2f",
+          "name": "fuzz-FuzzEncodedBatchFraming",
+          "raw_exit": 0,
+          "seconds": 35.19977329999995,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-run",
+            "^$",
+            "-fuzz",
+            "^FuzzDecodeMutation$",
+            "-fuzztime",
+            "30s",
+            "./internal/dataplane/storage"
+          ],
+          "log_sha256": "afb64a425de08c4e302d22128acaca6364fc19d6e193cf5ac36e51c204317794",
+          "name": "fuzz-FuzzDecodeMutation",
+          "raw_exit": 0,
+          "seconds": 30.186182550000012,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-run",
+            "^$",
+            "-fuzz",
+            "^FuzzReverseMVCCVisibility$",
+            "-fuzztime",
+            "30s",
+            "./internal/dataplane/storage/neosepia"
+          ],
+          "log_sha256": "384a1ad89ef14258b20468b7cc12f884576e065311608d96038324778dc67db0",
+          "name": "fuzz-FuzzReverseMVCCVisibility",
+          "raw_exit": 0,
+          "seconds": 60.50417535300005,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "go",
+            "test",
+            "-run",
+            "^$",
+            "-fuzz",
+            "^FuzzPAXColumnDecoding$",
+            "-fuzztime",
+            "30s",
+            "./internal/dataplane/storage/neosepia"
+          ],
+          "log_sha256": "9f474a02fe87425742a7a78c20db14aa3a021655efffe6b1486b621dd314a0c3",
+          "name": "fuzz-FuzzPAXColumnDecoding",
+          "raw_exit": 0,
+          "seconds": 31.251690714999995,
+          "timed_out": false
+        },
+        {
+          "command": [
+            "git",
+            "diff",
+            "--exit-code"
+          ],
+          "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "name": "final-source-unchanged",
+          "raw_exit": 0,
+          "seconds": 0.006235857999968175,
+          "timed_out": false
+        }
+      ],
+      "fuzz_controls": 5,
+      "identity": {
+        "head": "0abd491bef92d385fc570f22fcb3af667991d8e8",
+        "tree": "f57b865c01abaf0bb1a176d27e5551510370ef1b",
+        "workflows": {
+          ".github/workflows/ci.yml": "9354776039b5e0b4253d7d0cc5e2ace33a6410be89a1525f7651e115e86ac723",
+          ".github/workflows/postgres-regression.yml": "22edbaaf722464afe5c38877b1943b21fafe53d9955b244eb0d46f5ed8864fa4"
+        }
+      },
+      "manual_corpus_only": true,
+      "normal_job_count": 7,
+      "preserved_main_jobs": [
+        "build-vet",
+        "race",
+        "govulncheck",
+        "test-full",
+        "fuzz-smoke",
+        "pg184-differential"
+      ],
+      "results": [
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "go-version",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "build-cgo-disabled",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "mod-download",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "only generated scan.rl unreachable-code diagnostics accepted",
+          "name": "vet",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "licensecheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "short-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "race-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "full-tests",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "docgen-check",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "regenerate-docs",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "generated-files",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "source-unchanged",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "whitespace",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "preamble-controls",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "actual workflow shell executes all four targets and preserves a failing final exit",
+          "name": "fuzz-control-all-success",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "actual workflow shell executes all four targets and preserves a failing final exit",
+          "name": "fuzz-control-FuzzEncodedBatchFraming",
+          "raw_exit": 7
+        },
+        {
+          "accepted": true,
+          "detail": "actual workflow shell executes all four targets and preserves a failing final exit",
+          "name": "fuzz-control-FuzzDecodeMutation",
+          "raw_exit": 7
+        },
+        {
+          "accepted": true,
+          "detail": "actual workflow shell executes all four targets and preserves a failing final exit",
+          "name": "fuzz-control-FuzzReverseMVCCVisibility",
+          "raw_exit": 7
+        },
+        {
+          "accepted": true,
+          "detail": "actual workflow shell executes all four targets and preserves a failing final exit",
+          "name": "fuzz-control-FuzzPAXColumnDecoding",
+          "raw_exit": 7
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-all-success",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-build-vet-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-race-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-test-full-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-failure",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-cancelled",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "actual aggregate shell with substituted GitHub result enums",
+          "name": "aggregate-pg184-differential-skipped",
+          "raw_exit": 1
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "actionlint",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "pg184-differential",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "install-govulncheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "govulncheck",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzEncodedBatchFraming",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzDecodeMutation",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzReverseMVCCVisibility",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "fuzz-FuzzPAXColumnDecoding",
+          "raw_exit": 0
+        },
+        {
+          "accepted": true,
+          "detail": "exact command",
+          "name": "final-source-unchanged",
+          "raw_exit": 0
+        }
+      ]
+    }
+  },
+  "review": {
+    "ci_blob_unchanged": "673dbc6c3a127f0cda6f8fd86add80c0b443b3cb",
+    "manual_blob_unchanged": "d2d107ad3c997c2121ffe52b694d7a1e2d51292c",
+    "source_relative_to_parent": "Only regression_test.go, 76 additions and5 deletions imported verbatim from current main.",
+    "source_relative_to_main": "Only the two feature workflows; all product, dependencies, documentation and baseline bytes match current main.",
+    "check_contexts": "All seven ordinary job names retained; aggregate continues requiring build/vet, race, full tests and PostgreSQL differential.",
+    "native_controls": "Actual aggregate shell13 outcomes and actual fuzz shell5 outcomes; four real fuzz targets also pass."
+  },
+  "limits": [
+    "Manual complete ordered corpus remains unfiltered with its existing360-minute limit; prior cancellation is still a failure.",
+    "Only the prescribed generated scan.rl vet diagnostics were accepted at raw exit1.",
+    "No product/performance repair is claimed by this current-base CI integration."
+  ],
+  "prepared_at": "2026-11-27T02:35:21.747Z"
+}
