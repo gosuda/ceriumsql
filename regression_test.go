@@ -699,7 +699,9 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 		// Match the complete echoed statement and its outer terminator. SQL
 		// wrapping may differ, but literal and comment bytes stay exact,
 		// including the vendored non-UTF8 encoding fixtures.
-		end, found := findRegressionEcho(out, pos, regressionEchoParts(source), resultRows)
+		standaloneSend := i+1 < len(statements) && statements[i+1].kind == regClientCommand &&
+			strings.TrimSpace(statements[i+1].text) == "\\g"
+		end, found := findRegressionEcho(out, pos, regressionEchoParts(source), resultRows, standaloneSend)
 		if !found {
 			continue
 		}
@@ -844,7 +846,7 @@ func regressionAlignedResults(output string) []regressionResultRange {
 	return result
 }
 
-func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRange) (int, bool) {
+func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRange, standaloneSend bool) (int, bool) {
 	if len(parts) == 0 || parts[0] == "" {
 		return 0, false
 	}
@@ -894,11 +896,24 @@ func findRegressionEcho(output string, from int, parts []string, resultRows []re
 		if !matched {
 			continue
 		}
+		terminator := end
 		for end < len(output) && regressionEchoSpace(output[end]) {
 			end++
 		}
 		if end < len(output) && output[end] == ';' {
 			return end + 1, true
+		}
+		// A standalone psql send executes the preceding SQL buffer without
+		// adding a semicolon. Only accept the physical command line that the
+		// source splitter already identified, not a prefix such as \gset.
+		if standaloneSend && strings.Contains(output[terminator:end], "\n") {
+			lineEnd := strings.IndexByte(output[end:], '\n')
+			if lineEnd >= 0 {
+				lineEnd += end
+				if strings.Trim(output[end:lineEnd], " \t\r") == "\\g" {
+					return lineEnd + 1, true
+				}
+			}
 		}
 	}
 	return 0, false
