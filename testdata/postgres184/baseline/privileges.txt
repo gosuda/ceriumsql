@@ -1283,12 +1283,12 @@
 2062 pass
 2064 pass
 2065 unsupported
-2066 failed
+2066 pass
 2067 unsupported
 2068 unsupported
 2069 dependent
-2070 failed
-2071 failed
+2070 pass
+2071 pass
 2072 unsupported
 2073 pass
 2075 failed

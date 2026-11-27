@@ -73,7 +73,7 @@
 279 expected_error
 281 expected_error
 283 expected_error
-285 failed
+285 expected_error
 286 client
 288 expected_error
 290 expected_error
