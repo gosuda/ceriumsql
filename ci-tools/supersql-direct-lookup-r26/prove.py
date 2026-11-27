@@ -55,7 +55,7 @@ index = [mapping(item) for item in sequence(json.loads((proof / "source-index.js
 assert len(index) == 3439
 base_paths = {string(entry["path"]) for entry in index}
 authored = [mapping(item) for item in sequence(json.loads((proof / "authored.json").read_text(encoding="utf-8")))]
-assert len(authored) == 4 and len({string(item["path"]) for item in authored}) == 4
+assert len(authored) == 6 and len({string(item["path"]) for item in authored}) == 6
 for item in authored:
     assert sha(string(item["content"]).encode()) == item["sha256"]
 environment: dict[str, str] = dict(os.environ)
@@ -74,8 +74,9 @@ results: list[dict[str, object]] = []
 records: list[dict[str, object]] = []
 observer = source / "pr15_wide_direct_review_test.go"
 physical_observer = source / "internal/query/physical/direct_lookup_review_test.go"
-assert not observer.exists() and not physical_observer.exists()
-temporary = (observer, physical_observer)
+admission_observer = source / "internal/query/exec/aggregate/percentile_admission_review_test.go"
+assert not observer.exists() and not physical_observer.exists() and not admission_observer.exists()
+temporary = (observer, physical_observer, admission_observer)
 candidate_files: list[dict[str, object]] = []
 candidate_hashes: dict[str, str] = {}
 candidate_tree = ""
@@ -178,12 +179,18 @@ try:
     assert run("go-version", ["go", "version"]).strip() == "go version go1.27.3 linux/amd64"
     # The new graph-local work control is checked before any production edit.
     physical_observer.write_text((proof / "physical_test.go.txt").read_text(encoding="utf-8") + (proof / "foreign_control.go.txt").read_text(encoding="utf-8"), encoding="utf-8")
-    run("format-baseline-observer", ["gofmt", "-w", str(physical_observer)])
+    admission_observer.write_bytes((proof / "admission_test.go.txt").read_bytes())
+    run("format-baseline-observer", ["gofmt", "-w", str(physical_observer), str(admission_observer)])
+    frozen_admission_bytes = admission_observer.read_bytes()
+    (output / "frozen-admission-test.go.txt").write_bytes(frozen_admission_bytes)
     baseline_physical_sha = sha(physical_observer.read_bytes())
-    run("compile-baseline-control", ["go", "test", "-count=1", "-run", "^$", "./internal/query/physical"])
+    run("compile-baseline-control", ["go", "test", "-count=1", "-run", "^$", "./internal/query/physical", "./internal/query/exec/aggregate"])
     run("original-graph-and-phase-controls", ["go", "test", "-count=1", "-v", "-run", "^(TestDirectLookupKeepsGraphLocalScalarIDs|TestDirectLookupPreservesConstructionGuards|TestAggregateDirect(SubqueryValidationUsesEachPhase|CaptureInputs))$", "./internal/query/physical"], required=("--- PASS: TestDirectLookupKeepsGraphLocalScalarIDs", "PASS"))
-    identity("graph-control-baseline")
+    run("original-admission-and-resource-controls", ["go", "test", "-count=1", "-v", "-run", "^(TestPercentileAdmissionRetainsOtherCallAllowances|TestPercentileAdmissionPreservesResourceFailures|TestOutputBudgetFailureClosesInput|TestOrderedSpillCloseAndCancellationReleaseResources|TestOrderedSpillFailureReleasesResources|TestSpillFailuresReleaseAllResources|TestCancellationReleasesOrderedState)$", "./internal/query/exec/aggregate"], required=("--- PASS: TestPercentileAdmissionRetainsOtherCallAllowances", "--- PASS: TestPercentileAdmissionPreservesResourceFailures", "PASS"))
+    run("original-wide-admission-red", ["go", "test", "-count=1", "-v", "-run", "^TestWideFloatPercentileAdmission$", "./internal/query/exec/aggregate"], expected=1, required=("aggregate group exceeds group workspace", "--- FAIL: TestWideFloatPercentileAdmission/distinct", "--- FAIL: TestWideFloatPercentileAdmission/duplicate"))
+    identity("graph-and-admission-baseline")
     physical_observer.unlink()
+    admission_observer.unlink()
     # Candidate builds use an independent, initially empty Go cache.
     environment["GOCACHE"] = str(Path(os.environ["RUNNER_TEMP"]) / "supersql-direct-lookup-candidate-cache-r26")
     for item in authored:
@@ -192,6 +199,7 @@ try:
         path.write_text(string(item["content"]), encoding="utf-8")
     go_paths = [str(source / string(item["path"])) for item in authored if string(item["path"]).endswith(".go")]
     run("format-candidate", ["gofmt", "-w", *go_paths])
+    assert (source / "internal/query/exec/aggregate/percentile_admission_test.go").read_bytes() == frozen_admission_bytes
     candidate_hashes = dict(original_hashes)
     for item in authored:
         path = string(item["path"])
@@ -215,8 +223,9 @@ try:
     observer.write_bytes((proof / "observe_test.go.txt").read_bytes())
     run("format-native-observer", ["gofmt", "-w", str(observer)])
     assert sha(observer.read_bytes()) == "6c93f84bad09217e22ff422a0fe83944002b3d58d9d37b4d488aaf34d80123b4"
-    run("compile-candidate", ["go", "test", "-count=1", "-run", "^$", ".", "./internal/query/physical"])
+    run("compile-candidate", ["go", "test", "-count=1", "-run", "^$", ".", "./internal/query/physical", "./internal/query/exec/aggregate"])
     run("candidate-physical-controls", ["go", "test", "-count=1", "-v", "-run", "^(TestDirectLookup|TestAggregateDirect|TestLimitsBoundConstructionAndCancellation)", "./internal/query/physical"], required=("--- PASS: TestDirectLookupWorkIsBounded", "--- PASS: TestDirectLookupReleasesScratchBudget", "PASS"))
+    run("candidate-admission-and-resource-controls", ["go", "test", "-count=1", "-v", "-run", "^(TestWideFloatPercentileAdmission|TestPercentileAdmissionRetainsOtherCallAllowances|TestPercentileAdmissionPreservesResourceFailures|TestOutputBudgetFailureClosesInput|TestOrderedSpillCloseAndCancellationReleaseResources|TestOrderedSpillFailureReleasesResources|TestSpillFailuresReleaseAllResources|TestCancellationReleasesOrderedState)$", "./internal/query/exec/aggregate"], required=("--- PASS: TestWideFloatPercentileAdmission/distinct", "--- PASS: TestWideFloatPercentileAdmission/duplicate", "--- PASS: TestPercentileAdmissionRetainsOtherCallAllowances", "PASS"))
     text = run("native-five-parity", ["go", "test", "-count=1", "-v", "-run", "^TestWideDirectNativeWitnesses$", "-timeout", "6m", "."], required=("WIDE_DIRECT_NATIVE_VERSION 180004", "WIDE_DIRECT_CONTRACTS native_failures=0 mismatches=0 cases=5", "PASS"), extra_environment={"SUPERSQL_PG184_DSN": native_dsn})
     records = native_records(text)
     observer.unlink()
@@ -250,14 +259,14 @@ try:
     run("licenses", ["go", "run", "./internal/tools/licensecheck"])
     run("full-short-suite", ["go", "test", "-short", "-count=1", "-timeout", "20m", "./..."])
     run("required-race-suite", ["go", "test", "-race", "-count=1", "-timeout", "30m", "./internal/dataplane/...", "./internal/controlplane/...", "./clock/...", "./pgwire/...", "./pgx/...", "./internal/query/session/...", "."], extra_environment={"CGO_ENABLED": "1"})
-    run("physical-race", ["go", "test", "-race", "-count=1", "./internal/query/physical"], extra_environment={"CGO_ENABLED": "1"})
+    run("changed-packages-race", ["go", "test", "-race", "-count=1", "./internal/query/physical", "./internal/query/exec/aggregate"], extra_environment={"CGO_ENABLED": "1"})
     run("generate", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"])
     identity("candidate-after-generation", candidate_hashes)
     run("docgen", ["go", "run", "./internal/tools/docgen"])
     run("docgen-check", ["go", "run", "./internal/tools/docgen", "-check"])
     identity("candidate-final", candidate_hashes)
     run("final-whitespace", ["git", "diff", "--cached", "--check"], extra_environment={"GIT_INDEX_FILE": str(output / "candidate.git-index")})
-    status = "Candidate passed native five-case parity, preserved phase/resource and graph controls, graph-qualification and collision-accounting mutations, required CGO0 build/vet/license/full short/race/generation gates; all exact candidate blobs verified."
+    status = "Candidate passed original-runtime admission RED, candidate admission GREEN, native five-case parity, preserved phase/resource and graph controls, graph-qualification and collision-accounting mutations, required CGO0 build/vet/license/full short/race/generation gates; all exact candidate blobs verified."
 finally:
     for path in temporary:
         path.unlink(missing_ok=True)

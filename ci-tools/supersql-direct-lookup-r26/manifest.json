@@ -9,24 +9,28 @@
   "privacy": "Private proof only",
   "thread": "PRRT_kwDOUjIs1c68pC28",
   "comment": 4715578113,
-  "scope": "Exact bounded Direct-root lookup candidate. Unchanged-source graph/phase controls precede application; native five-case parity, scratch/collision/phase controls, graph-qualification mutation and complete prescribed repository gates follow. No limit increases.",
+  "scope": "One sequential proof: untouched source passes original graph/phase and retained admission/resource controls and fails the two direct aggregate128-call runtime regressions. Apply six-file bounded planner and scalar-float percentile admission candidate, preserving frozen native5 and all limits. Then require focused GREEN, both planner mutation controls, full repository gates and exact source restoration.",
   "proof_sha256": {
     "cases.json": "0763cc091407e136d77d6195bffaa54ee18763c6d37236a44bcf5833deabf9a2",
     "observe_test.go.txt": "7bd169a8ab59719cffc33a26851ac47a3a023665d22be98ba145363f848e3c59",
     "physical_test.go.txt": "c991e20135afb0c8abca7217f6bac3ba95f0a01e86757dbc466be43c5448b5b1",
     "foreign_control.go.txt": "c4d22da37929a88bda041cf98e2df7a5b2063421ef5593858acffe0aa1da5ceb",
     "source-index.json": "6acd0986b35524bddcb4c095a1453a5cf64909c5e945176d0fa3868a14db7cfd",
-    "authored.json": "242245037a48e92912f5091c91d1b02d2f2eb02d7cc08a198156f880e18ea2ec",
-    "prove.py": "dbd42d023e40c73f35db903042b291fce15e016c1c3134e82602b9b9ffc2ad7c",
-    "baseline-receipt.json": "d6d3cc7341a13f213a31cea76da63242a2e5548bbf55944424ff95a86f5dc843"
+    "authored.json": "e24b6477e75eda30e016adfba5eb539468c74678c8e1eaf765cc578412648012",
+    "prove.py": "0d8bc649b22892b7c8dc64a6045fbd68e556edaee0a8b114d3049320056875ba",
+    "baseline-receipt.json": "d6d3cc7341a13f213a31cea76da63242a2e5548bbf55944424ff95a86f5dc843",
+    "admission_test.go.txt": "85c915e7170619b741f2b55ebecb3379d14b537655212cc1212cf4c758af3a6d",
+    "candidate-first-failure.json": "3e05a771635a29ba3a10865fc3143d9040b7d83cc84967d0000aba6667035497"
   },
-  "workflow_sha256": "da170bf898acd3c30187df49a658eb219409d4c0643177467e42bd8d4ee7922c",
+  "workflow_sha256": "f603eae11b8e6b0204353085a3deccfae42a8b6941e8f146c01a7fd147926747",
   "source_guards": {
     "internal/query/physical/scalar_subplan.go": "426b9abd2e73d2a02a7224b94a56c0c277631b793ba09f53cf592a1ee11e76b8",
     "internal/query/physical/aggregate_direct_capture_test.go": "7fc756e89af18a175f596c4c6d62ae348008289f83df7b6e3cffa22d772f8998",
-    "session_scope.go": "fba1a6d5f96459b1f86123489439f0fe6c1b099f1b1c586afed7d46c5145711b"
+    "session_scope.go": "fba1a6d5f96459b1f86123489439f0fe6c1b099f1b1c586afed7d46c5145711b",
+    "internal/query/exec/aggregate/options.go": "170d47d4e586e6c753f7482c72f046a3c96932dbadc0b04d0bc0d6716dcaaf9b",
+    "execution.go": "3405778bd0aa6792ec3d25b35205603b29f1f3a661aaadba32b9f26f0902e938"
   },
-  "proposal": "3a6d8f2179e87cab64543b52c5f76431947dce7f with reviewed byte-size bound and exact-byte/collision controls",
+  "proposal": "bb18c74725d8a84214ed7e569a96fe7572deafc3, with fixture-only expected work diagnostic corrected from schema to earlier ordering guard",
   "source_changes": [
     {
       "path": "internal/query/physical/scalar_subplan.go",
@@ -34,7 +38,7 @@
     },
     {
       "path": "internal/query/physical/aggregate_direct_lookup_test.go",
-      "sha256": "d53bccc9edc6be4c2a3cbd16e33d6f706b7fca53b602bea129f2b0ef7032c62f"
+      "sha256": "a8304186be54d139a0619304359591adf248925814a8dee2e329403d78841d24"
     },
     {
       "path": "aggregate_scope_test.go",
@@ -43,20 +47,28 @@
     {
       "path": "testdata/postgres184/review/aggregate-scope.json",
       "sha256": "f768c2c453a1a6eafa3fd200a23a85593149a26b6301cf2bb4035fd989501670"
+    },
+    {
+      "path": "internal/query/exec/aggregate/options.go",
+      "sha256": "7d65eea40e969dae8d807a6d46c7ecdfc68db46c0fdacec0286bf13c1494ea1a"
+    },
+    {
+      "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+      "sha256": "85c915e7170619b741f2b55ebecb3379d14b537655212cc1212cf4c758af3a6d"
     }
   ],
   "required_gates": [
-    "original graph-local scalar-ID and phase/resource controls",
-    "fresh candidate compile",
-    "distinct/duplicate/collision/byte/depth/cancellation/phase controls",
-    "PostgreSQL18.4 native five-case parity",
-    "graph-qualification and per-probe collision-accounting mutations, then exact source restoration",
-    "CGO_ENABLED=0 go build ./...",
-    "go mod download and go vet ./... with only generated scan.rl unreachable-code baseline",
-    "license check",
-    "full short suite",
-    "required repository race packages plus physical race",
-    "go generate and docgen/check with exact source identity"
+    "original graph/phase/resource controls",
+    "original runtime retained allowances and resource controls",
+    "original direct aggregate128-call RED with successful compile",
+    "candidate physical and exact byte/collision/phase controls",
+    "candidate direct aggregate128-call GREEN and retained admission/resource controls",
+    "frozen native PostgreSQL18.4 five-case parity",
+    "graph-qualification and collision-probe accounting mutations then exact restoration",
+    "CGO0 build, modules/vet (only generated scan.rl unreachable baseline), license",
+    "full short suite and required repository race packages",
+    "changed physical/aggregate race packages",
+    "generation/docgen/check and all source blobs unchanged"
   ],
-  "preservation": "All45 original aggregate fixtures, existing phase/capture fixture, resource limits, scanner, maintenance/REFRESH and CI source bytes remain unchanged. The original 16-entry fixture uses the same stride1 graph through an extracted constructor; SQL and assertions are unchanged."
+  "preservation": "Original45 fixture prefix, all5 native SQL/expected vectors, exact physical candidate from39c1, runtime/planner limits, output/base/transition headers, shared scratch/spool calculations and all non-float-scalar-continuous allowances are unchanged. Maintenance/REFRESH and maintained CI are untouched."
 }

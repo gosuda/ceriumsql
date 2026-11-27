@@ -1,4 +1,4 @@
-name: Private bounded Direct-argument source proof
+name: Private bounded planner and percentile source proof
 on:
   push:
     branches: [ci/supersql-direct-lookup-20261127-r26]
@@ -49,7 +49,7 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Verify bounded Direct lookup and complete required source gates
+      - name: Verify planner and percentile admission with all required source gates
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
         run: uv run --no-project --python 3.15 proof/ci-tools/supersql-direct-lookup-r26/prove.py
