@@ -105,19 +105,31 @@ func TestCursorEvaluatesRowErrors(t *testing.T) {
 	} else if want := `portal "dead" cannot be run`; !strings.Contains(err.Error(), want) {
 		t.Fatalf("dead-cursor refetch message = %q, want substring %q", err.Error(), want)
 	}
+	if _, err := db.execIn(ctx, scope, `SELECT 1;`, 10000); regressionSQLState(err) != "25P02" {
+		t.Fatalf("transaction after first dead-cursor refetch: state=%q (%v), want 25P02", regressionSQLState(err), err)
+	}
 	// The 55000 aborts the transaction like any other ERROR, so recover
 	// inside the savepoint and refetch once more: the portal itself is
 	// dead, so the rejection repeats instead of clearing.
 	if _, err := db.execIn(ctx, scope, `ROLLBACK TO SAVEPOINT s2;`, 10000); err != nil {
 		t.Fatalf("recover s2 after first refetch: %v", err)
 	}
+	if _, err := db.execIn(ctx, scope, `SELECT 1;`, 10000); err != nil {
+		t.Fatalf("transaction after first refetch rollback: %v", err)
+	}
 	if _, err := db.execIn(ctx, scope, `FETCH 10 FROM dead;`, 10000); err == nil {
 		t.Fatalf("expected failed cursor to stay unusable on second refetch, got nil")
 	} else if got := regressionSQLState(err); got != "55000" {
 		t.Fatalf("dead-cursor second refetch state = %q, want 55000 (%v)", got, err)
 	}
+	if _, err := db.execIn(ctx, scope, `SELECT 1;`, 10000); regressionSQLState(err) != "25P02" {
+		t.Fatalf("transaction after second dead-cursor refetch: state=%q (%v), want 25P02", regressionSQLState(err), err)
+	}
 	if _, err := db.execIn(ctx, scope, `ROLLBACK TO SAVEPOINT s2;`, 10000); err != nil {
 		t.Fatalf("recover s2 after second refetch: %v", err)
+	}
+	if _, err := db.execIn(ctx, scope, `SELECT 1;`, 10000); err != nil {
+		t.Fatalf("transaction after second refetch rollback: %v", err)
 	}
 	for _, stmt := range []string{
 		`ROLLBACK TO SAVEPOINT s2;`,

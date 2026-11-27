@@ -125,13 +125,13 @@
 276 expected_error
 278 expected_error
 280 pass
-282 dependent
+282 expected_error
 285 pass
 287 dependent
 292 expected_error
 294 unexpected_success
 296 dependent
-298 dependent
+298 expected_error
 307 pass
 310 pass
 311 pass

@@ -31,7 +31,7 @@
 49 expected_error
 50 expected_error
 51 expected_error
-52 failed
+52 expected_error
 53 expected_error
 54 unexpected_success
 55 expected_error

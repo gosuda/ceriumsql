@@ -194,6 +194,7 @@
 420 pass
 425 unsupported
 428 client
+429 client
 434 pass
 436 pass
 437 pass

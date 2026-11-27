@@ -43,6 +43,7 @@
 87 dependent
 89 unsupported
 91 client
+93 client
 95 unsupported
 96 client
 98 unsupported

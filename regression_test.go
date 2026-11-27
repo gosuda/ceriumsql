@@ -683,68 +683,223 @@ func expectedErrorSet(t *testing.T, corpus, name string, statements []regStateme
 	if err != nil {
 		return expected
 	}
-	// Matching runs in collapsed space so an echo whose line wrapping differs
-	// from the .sql source still locates; positions stay consistent because
-	// every index is taken against the same collapsed text. Trailing same-line
-	// SQL comments after ';' (e.g. "; -- should fail") are stripped from each
-	// line first so they do not sit between ';' and the following ERROR: line.
-	out := collapseWhitespace(stripTrailingLineComments(string(data)))
+	out := string(data)
+	resultRows := regressionAlignedResults(out)
 	pos := 0
 	for i, statement := range statements {
 		if statement.kind != regSQL {
 			continue
 		}
-		needle := collapseWhitespace(stripLeadingComments(statement.text))
-		if needle == "" {
+		source := strings.TrimSpace(stripLeadingComments(statement.text))
+		if source == "" {
 			continue
 		}
-		idx := strings.Index(out[pos:], needle)
-		if idx < 0 {
+		// Match the complete echoed statement and its outer terminator. SQL
+		// wrapping may differ, but literal and comment bytes stay exact,
+		// including the vendored non-UTF8 encoding fixtures.
+		end, found := findRegressionEcho(out, pos, regressionEchoParts(source), resultRows)
+		if !found {
 			continue
 		}
-		idx += pos
-		rest := strings.TrimLeft(out[idx+len(needle):], " ;")
-		expected[i] = strings.HasPrefix(rest, "ERROR:")
-		pos = idx + len(needle)
+		pos = end
+		// A trailing SQL comment may precede the diagnostic; comments inside
+		// the matched statement were never removed.
+		expected[i] = strings.HasPrefix(stripLeadingComments(out[pos:]), "ERROR:")
 	}
 	return expected
 }
 
-// stripTrailingLineComments removes same-line "-- ..." comments that follow a
-// semicolon outside single-quoted literals, preserving the semicolon and line
-// breaks so expectedErrorSet sees "ERROR:" immediately after the echoed query.
-func stripTrailingLineComments(text string) string {
-	lines := strings.Split(text, "\n")
-	for idx, line := range lines {
-		semi := strings.IndexByte(line, ';')
-		if semi < 0 || !strings.Contains(line[semi:], "--") {
-			continue
-		}
-		inQuote := false
-		for i := 0; i < len(line); i++ {
-			switch line[i] {
-			case '\'':
-				if inQuote && i+1 < len(line) && line[i+1] == '\'' {
+func regressionEchoSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\v' || c == '\f'
+}
+
+// Empty parts denote whitespace outside SQL literals and comments. All other
+// parts borrow the exact source bytes; a regexp cannot distinguish invalid
+// UTF8 bytes in the encoding corpora.
+func regressionEchoParts(source string) []string {
+	var parts []string
+	start := 0
+	for i := 0; i < len(source); {
+		switch {
+		case regressionEchoSpace(source[i]):
+			if i > start {
+				parts = append(parts, source[start:i])
+			}
+			parts = append(parts, "")
+			for i < len(source) && regressionEchoSpace(source[i]) {
+				i++
+			}
+			start = i
+		case strings.HasPrefix(source[i:], "--"):
+			if end := strings.IndexByte(source[i:], '\n'); end >= 0 {
+				i += end + 1
+			} else {
+				i = len(source)
+			}
+		case strings.HasPrefix(source[i:], "/*"):
+			i += 2
+			for depth := 1; i < len(source) && depth > 0; {
+				switch {
+				case strings.HasPrefix(source[i:], "/*"):
+					depth++
+					i += 2
+				case strings.HasPrefix(source[i:], "*/"):
+					depth--
+					i += 2
+				default:
 					i++
-					continue
-				}
-				inQuote = !inQuote
-			case ';':
-				if inQuote {
-					continue
-				}
-				j := i + 1
-				for j < len(line) && (line[j] == ' ' || line[j] == '\t' || line[j] == '\r') {
-					j++
-				}
-				if j+1 < len(line) && line[j] == '-' && line[j+1] == '-' {
-					lines[idx] = line[:i+1]
-					i = len(line)
 				}
 			}
+		case source[i] == '\'' || source[i] == '"':
+			quote := source[i]
+			i++
+			for i < len(source) {
+				if source[i] == quote {
+					i++
+					if i < len(source) && source[i] == quote {
+						i++
+						continue
+					}
+					break
+				}
+				if quote == '\'' && source[i] == '\\' && i+1 < len(source) {
+					i += 2
+				} else {
+					i++
+				}
+			}
+		case source[i] == '$':
+			tagStart, tagEnd := i, i+1
+			for tagEnd < len(source) && isDollarTagByte(source[tagEnd]) {
+				tagEnd++
+			}
+			i++
+			if tagEnd < len(source) && source[tagEnd] == '$' {
+				tag := source[tagStart : tagEnd+1]
+				if end := strings.Index(source[tagEnd+1:], tag); end >= 0 {
+					i = tagEnd + 1 + end + len(tag)
+				}
+			}
+		default:
+			i++
 		}
 	}
-	return strings.Join(lines, "\n")
+	if start < len(source) {
+		parts = append(parts, source[start:])
+	}
+	return parts
+}
+
+type regressionResultRange struct {
+	start int
+	end   int
+}
+
+// Recognize only complete single-line aligned results: a padded header, a
+// column divider, padded rows and the matching row-count footer. Multiline
+// and other psql output formats are left to ordinary echo matching.
+func regressionAlignedResults(output string) []regressionResultRange {
+	var result []regressionResultRange
+	start, rows, previousStart := -1, 0, 0
+	previous := ""
+	for pos := 0; pos < len(output); {
+		end := strings.IndexByte(output[pos:], '\n')
+		next := len(output)
+		if end < 0 {
+			end = len(output)
+		} else {
+			end += pos
+			next = end + 1
+		}
+		line := strings.TrimSuffix(output[pos:end], "\r")
+		divider := len(line) >= 3
+		for _, column := range strings.Split(line, "+") {
+			if len(column) < 3 || strings.Trim(column, "-") != "" {
+				divider = false
+				break
+			}
+		}
+		switch {
+		case divider && strings.HasPrefix(previous, " "):
+			start, rows = previousStart, 0
+		case start >= 0 && strings.HasPrefix(line, "("):
+			footer := fmt.Sprintf("(%d rows)", rows)
+			if rows == 1 {
+				footer = "(1 row)"
+			}
+			if line == footer {
+				result = append(result, regressionResultRange{start: start, end: pos})
+			}
+			start = -1
+		case start >= 0 && strings.HasPrefix(line, " "):
+			rows++
+		default:
+			start = -1
+		}
+		previous, previousStart = line, pos
+		pos = next
+	}
+	return result
+}
+
+func findRegressionEcho(output string, from int, parts []string, resultRows []regressionResultRange) (int, bool) {
+	if len(parts) == 0 || parts[0] == "" {
+		return 0, false
+	}
+	for search := from; search < len(output); {
+		found := strings.Index(output[search:], parts[0])
+		if found < 0 {
+			break
+		}
+		start := search + found
+		search = start + 1
+		row := sort.Search(len(resultRows), func(i int) bool { return resultRows[i].end > start })
+		if row < len(resultRows) && start >= resultRows[row].start {
+			search = resultRows[row].end
+			continue
+		}
+		// psql repeats a failing query after "LINE n:". That diagnostic is
+		// not another execution, even when the next statement is identical.
+		line := strings.LastIndexByte(output[:start], '\n') + 1
+		prefix := strings.TrimSpace(output[line:start])
+		if strings.HasPrefix(prefix, "LINE ") {
+			i := len("LINE ")
+			for i < len(prefix) && prefix[i] >= '0' && prefix[i] <= '9' {
+				i++
+			}
+			if i > len("LINE ") && i < len(prefix) && prefix[i] == ':' {
+				continue
+			}
+		}
+		end, matched := start+len(parts[0]), true
+		for _, part := range parts[1:] {
+			if part == "" {
+				before := end
+				for end < len(output) && regressionEchoSpace(output[end]) {
+					end++
+				}
+				if before == end {
+					matched = false
+					break
+				}
+			} else if strings.HasPrefix(output[end:], part) {
+				end += len(part)
+			} else {
+				matched = false
+				break
+			}
+		}
+		if !matched {
+			continue
+		}
+		for end < len(output) && regressionEchoSpace(output[end]) {
+			end++
+		}
+		if end < len(output) && output[end] == ';' {
+			return end + 1, true
+		}
+	}
+	return 0, false
 }
 
 // stripLeadingComments drops leading whitespace and SQL comments from a
@@ -837,6 +992,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	var buf strings.Builder
 	var bufQuoted bool
 	var bufClient bool
+	var bufGset bool
 	parenDepth := 0
 	stdStrings := true
 	// noteStringsSetting tracks SET/RESET standard_conforming_strings so a
@@ -868,6 +1024,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 		bufQuoted = false
 		client := bufClient
 		bufClient = false
+		bufGset = false
 		parenDepth = 0
 		if trimmed := strings.TrimSpace(text); trimmed != "" && !commentOnly(trimmed) {
 			noteStringsSetting(trimmed)
@@ -883,9 +1040,17 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	for i < len(source) {
 		c := source[i]
 		if c == '\n' {
+			// An inline \gset executes and clears the query buffer. Other
+			// psql commands can keep that buffer open across physical lines.
+			if bufGset {
+				emitSQL(buf.String(), stmtLine)
+				buf.Reset()
+				stmtLine = 0
+			} else {
+				buf.WriteByte(c)
+			}
 			line++
 			atLineStart = true
-			buf.WriteByte(c)
 			i++
 			continue
 		}
@@ -1043,6 +1208,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			bufQuoted = false
 			client := bufClient
 			bufClient = false
+			bufGset = false
 			parenDepth = 0
 			text := strings.TrimSpace(buf.String())
 			buf.Reset()
@@ -1100,7 +1266,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 			// ALSO (stmt; stmt)). Comments and literals never reach
 			// here: their cases consume them whole. Parentheses inside
 			// client input (mid-line psql commands) do not count: the
-			// client blob always ends at its semicolon.
+			// client blob ends at a \gset newline or its SQL semicolon.
 			mark()
 			atLineStart = false
 			if !bufClient {
@@ -1122,6 +1288,13 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 				next := source[i+1]
 				if next >= 'a' && next <= 'z' || next >= 'A' && next <= 'Z' {
 					bufClient = true
+					const command = "\\gset"
+					if strings.HasPrefix(source[i:], command) {
+						end := i + len(command)
+						if end == len(source) || source[end] == ' ' || source[end] == '\t' || source[end] == '\r' || source[end] == '\n' {
+							bufGset = true
+						}
+					}
 				}
 			}
 			buf.WriteByte(c)

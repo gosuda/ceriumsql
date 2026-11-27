@@ -169,7 +169,7 @@
 359 dependent
 361 pass
 368 pass
-370 dependent
+370 expected_error
 374 dependent
 378 dependent
 382 dependent
