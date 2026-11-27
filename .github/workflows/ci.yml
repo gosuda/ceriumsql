@@ -165,30 +165,7 @@ jobs:
       - name: Differential gate
         run: |
           export SUPERSQL_PG184_DSN="host=localhost port=5432 user=postgres dbname=postgres password=${PGPASSWORD} sslmode=disable"
-          go test -count=1 -timeout 0 -run '^TestPG184Differential
-  pg184-verdict:
-    # Preserve the existing aggregate context. It requires the repository
-    # gates, the bounded PR corpus, and the live differential check.
-    # The exhaustive ordered corpus is an explicit manual workflow.
-    name: postgres 18.4 differential + regression
-    runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 10
-    needs: [build-vet, race, test-full, pg184-differential]
-    if: always()
-    steps:
-      - name: Aggregate required gates and pg184 verdict
-        run: |
-          build_vet="${{ needs['build-vet'].result }}"
-          race="${{ needs.race.result }}"
-          tests="${{ needs['test-full'].result }}"
-          differential="${{ needs['pg184-differential'].result }}"
-          printf 'build-vet=%s race=%s full-tests=%s differential=%s\n' "$build_vet" "$race" "$tests" "$differential"
-          if [ "$build_vet" != success ] || [ "$race" != success ] || [ "$tests" != success ] || [ "$differential" != success ]; then
-            echo 'Required gates or pg184 checks did not succeed.'
-            exit 1
-          fi
-          echo 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'
- -v .
+          go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
 
   pg184-verdict:
     # Preserve the existing aggregate context. It requires the repository
