@@ -1,0 +1,604 @@
+{
+  "schema": 1,
+  "privacy": "private",
+  "repository": "gosuda/supersql-alpha",
+  "producer": "3c8a151b6330204e5351d17c3b76171cfa8cb914",
+  "run": 45949747880,
+  "job": 140342602861,
+  "conclusion": "success",
+  "artifact": {
+    "id": 15175914489,
+    "node_id": "MDg6QXJ0aWZhY3QxNTE3NTkxNDQ4OQ==",
+    "name": "private-wide-percentile-interpolation-3c8a151b6330204e5351d17c3b76171cfa8cb914",
+    "size_in_bytes": 1522617,
+    "url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15175914489",
+    "archive_download_url": "https://api.github.com/repos/gosuda/supersql-alpha/actions/artifacts/15175914489/zip",
+    "expired": false,
+    "digest": "sha256:d004eba243216109141aa241f3c5becefc13b6521b3c7f347f53b5808c4f08eb",
+    "created_at": "2026-11-27T06:17:42Z",
+    "updated_at": "2026-11-27T06:17:42Z",
+    "expires_at": "2026-12-11T06:17:41Z",
+    "workflow_run": {
+      "id": 45949747880,
+      "repository_id": 1379019989,
+      "head_repository_id": 1379019989,
+      "head_branch": "ci/supersql-wide-interpolation-20261127-r28",
+      "head_sha": "3c8a151b6330204e5351d17c3b76171cfa8cb914"
+    }
+  },
+  "raw_log_sha256": "bab30086984f3d652d7874522afa9da5a9fc6c77a9237e57e225aafd7de80bcf",
+  "normalized_log_sha256": "d3fe7492c0c8da3f8bdfac887323196a4858defd536a8449b0cb4319b5c8a4e7",
+  "native_report": {
+    "candidate_files": [
+      {
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "sha256": "8ed3e962e4bd6db3cab1f3b6962b9ac5f195a0e6bc88c8f210b8fee76f88dc91"
+      }
+    ],
+    "candidate_index_sha256": "003da018a5fb69c84e068cb3403859d5f812b8a52d5bf54c4bac1d56be167706",
+    "candidate_tree": "71dda354a9cfbe869b066f9d027d2f9b9e53fe33",
+    "candidate_verified_blobs": 3441,
+    "manifest": {
+      "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+      "assertions": [
+        "All four original lanes retain their exact vectors, direct-evaluation count, real spill/no-spill and complete cleanup requirements.",
+        "Two new descending 1025-point dyadic spill lanes add 1/2048 to the fraction, producing half-integer ranks and exact output offsets of 1/16.",
+        "Every result column is checked; all 128 Direct evaluators run once.",
+        "All four spill lanes must show positive Spill.Peak, PeakFiles and PeakReaders; the two memory lanes must show zero.",
+        "Mutation is confined to the one return statement, source-identified before and after, and fully restored.",
+        "No production bytes, configured quotas, retained exclusion/resource tests, or permanent workflows change."
+      ],
+      "comment": 4716130522,
+      "mutation": {
+        "expectations": "Only the two original exact-rank spill cases are GREEN controls under the mutation. Both new interpolating spill cases must fail on exact output values. Original memory cases are excluded from this mutant control because they already interpolate.",
+        "mutated_sha256": "2533a4f0db67826bb7c08429a6a584b25aa6e88942ae682a6e28d46e28dbfc19",
+        "original_sha256": "b55e9a3ead4659336d433f936a9612fdd4e2dd0a9caa303a0fd0f133732dd5ff",
+        "path": "internal/query/exec/aggregate/ordered_set.go",
+        "replacement": {
+          "after": "return lower, upper, 0",
+          "before": "return lower, upper, position - float64(lower)"
+        },
+        "restoration": "Restore exact production bytes in finally before all full source gates."
+      },
+      "previous_spill_evidence": {
+        "artifact": 15175174021,
+        "job": 140333606286,
+        "ordinary_conclusion": "success",
+        "ordinary_run": 45948164251,
+        "run": 45946915397,
+        "source": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+        "terminal_checkpoint": "https://github.com/gosuda/supersql-alpha/blob/95caa7a96715388f003ac1995c448bb0c4019095/reviews/supersql-wide-spill-r27/checkpoint.json",
+        "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+        "zip_sha256": "8a179cc9352203a80dd8c1b035d67699dc1887e9680f0a7d8894ecc18cdf58ab"
+      },
+      "privacy": "private",
+      "proof_sha256": {
+        "authored.json": "5e4958382c80b402e56d3cbec2e56fb651f8454dc92569d44421783f2ff491b1",
+        "source-index.json": "27930cab2048c25551888f6b1bd8ebda825c1f2b2bb3ff927e4a6e9d6b23a82f",
+        "verify.py": "617b8042a06b05e0c74dd6e97f9f3c13ca0ebc8e0f198bb3ebadd5a2898d09dc"
+      },
+      "required_gates": [
+        "fresh aggregate compilation",
+        "six-lane memory/spill/interpolation proof",
+        "no-interpolation mutation old-spill GREEN/new-spill RED and exact restoration",
+        "retained admission/cleanup controls",
+        "CGO0 build",
+        "modules and vet with only generated scan.rl baseline",
+        "license",
+        "full short suite",
+        "repository race suite",
+        "aggregate package race",
+        "generation and docs",
+        "source and whitespace identity",
+        "original source restoration"
+      ],
+      "schema": 1,
+      "scope": "Only the permanent percentile test changes. Preserve all four existing lanes, append two spilled half-rank interpolation lanes, and temporarily mutate interpolation solely for a discriminating test proof.",
+      "source": {
+        "blobs": 3441,
+        "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+        "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6"
+      },
+      "thread": "PRRT_kwDOUjIs1c68qUeK",
+      "workflow_sha256": "bfd203e0dab95b4b4e4b97003efcad6b179c082f360114b10ab4fc5269233817"
+    },
+    "measurements": [
+      {
+        "name": "distinct",
+        "peak_files": 0,
+        "peak_readers": 0,
+        "spill": false,
+        "spill_peak": 0,
+        "work_peak": 38838896
+      },
+      {
+        "name": "duplicate",
+        "peak_files": 0,
+        "peak_readers": 0,
+        "spill": false,
+        "spill_peak": 0,
+        "work_peak": 38838896
+      },
+      {
+        "name": "distinct spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      },
+      {
+        "name": "duplicate spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      },
+      {
+        "name": "distinct interpolation spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      },
+      {
+        "name": "duplicate interpolation spill",
+        "peak_files": 3,
+        "peak_readers": 2,
+        "spill": true,
+        "spill_peak": 45950152,
+        "work_peak": 35249936
+      }
+    ],
+    "results": [
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "env",
+          "GOCACHEPROG"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "name": "cache-program",
+        "raw_exit": 0,
+        "seconds": 0.0023405020000009102,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "version"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b",
+        "name": "go-version",
+        "raw_exit": 0,
+        "seconds": 0.0018907309999995903,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "gofmt",
+          "-w",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/query/exec/aggregate/percentile_admission_test.go"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "format-candidate",
+        "raw_exit": 0,
+        "seconds": 0.001614340999999797,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "git",
+          "diff",
+          "--cached",
+          "--check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "candidate-whitespace",
+        "raw_exit": 0,
+        "seconds": 0.0011198920000001777,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-run",
+          "^$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "a864f6f8c43e0751e39df1b50e418886f530c3629b96f2eee495070884969817",
+        "name": "compile-candidate",
+        "raw_exit": 0,
+        "seconds": 16.476114406,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestWideFloatPercentileAdmission$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "17f62fe2fed1fc34a192188d125950f04d251582b2da3bfa9389310c01d2320d",
+        "name": "wide-memory-and-spill",
+        "raw_exit": 0,
+        "seconds": 6.146076812999997,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestWideFloatPercentileAdmission$/(distinct_spill|duplicate_spill)$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "984232f6fe2327b5129982fb666583e98b935aacd5972f854eae773191bcfb12",
+        "name": "mutation-old-exact-rank-spill-controls",
+        "raw_exit": 0,
+        "seconds": 3.5070806989999994,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^TestWideFloatPercentileAdmission$/(distinct_interpolation_spill|duplicate_interpolation_spill)$",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 1,
+        "ignored_generated_vet": [],
+        "log_sha256": "430ffd99c611224c6717f1d3f5d07f0ce4d563cfa33ceb2ec630976ae1f25d6d",
+        "name": "mutation-new-interpolation-spill-red",
+        "raw_exit": 1,
+        "seconds": 3.183492414,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-count=1",
+          "-v",
+          "-run",
+          "^(TestPercentileAdmission|TestOrderedSpill|TestOutputBudgetFailureClosesInput|TestSpillFailuresReleaseAllResources|TestCancellationReleasesOrderedState)",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "6a04d12364e0416c6a19d202da96067661548f7d9bd8f399aaaac65f551df206",
+        "name": "retained-admission-and-cleanup-controls",
+        "raw_exit": 0,
+        "seconds": 0.23041382000000254,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "build",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06",
+        "name": "candidate-build-cgo-zero",
+        "raw_exit": 0,
+        "seconds": 8.873455825,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "mod",
+          "download"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "modules",
+        "raw_exit": 0,
+        "seconds": 0.4148086320000033,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "vet",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:308: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:377: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:284: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:434: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:324: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:436: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:435: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:358: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:155: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:72: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:99: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:182: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:220: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:171: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:210: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:159: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:215: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:203: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:196: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:189: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:92: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:106: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:378: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:257: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:232: unreachable code",
+          "/home/runner/work/supersql-alpha/supersql-alpha/source/internal/zpgparse/internal/neoparse/scan.rl:331: unreachable code"
+        ],
+        "log_sha256": "d595f65124e91adbe0f1e00e4b1b317657fa6aa0f638357fd5fd18ee61602e9e",
+        "name": "vet-generated-baseline-only",
+        "raw_exit": 1,
+        "seconds": 17.51815381,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/licensecheck"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "licenses",
+        "raw_exit": 0,
+        "seconds": 0.13796404600000756,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-short",
+          "-count=1",
+          "-timeout",
+          "20m",
+          "./..."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "9bfae509d73f589cbb5f9086003d8ec56055b763f1015729fc2cbc454ff094f4",
+        "name": "full-short-suite",
+        "raw_exit": 0,
+        "seconds": 75.056724265,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "-timeout",
+          "30m",
+          "./internal/dataplane/...",
+          "./internal/controlplane/...",
+          "./clock/...",
+          "./pgwire/...",
+          "./pgx/...",
+          "./internal/query/session/...",
+          "."
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "09dfe3a907a500feef69d77897ef6c5b7495cecaad25bab7c775da8799bd69d7",
+        "name": "required-race-suite",
+        "raw_exit": 0,
+        "seconds": 462.454664524,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "test",
+          "-race",
+          "-count=1",
+          "./internal/query/exec/aggregate"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "485eb678a30737d6f589f0b60fc4549e0a62d0af008f4aa79d8a9e3fe21acd31",
+        "name": "changed-package-race",
+        "raw_exit": 0,
+        "seconds": 59.27454878100002,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "generate",
+          "./internal/query/bind",
+          "./internal/query/builtin"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "generate",
+        "raw_exit": 0,
+        "seconds": 0.7875762810000424,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a",
+        "name": "docgen",
+        "raw_exit": 0,
+        "seconds": 1.0688630110000759,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "go",
+          "run",
+          "./internal/tools/docgen",
+          "-check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "docgen-check",
+        "raw_exit": 0,
+        "seconds": 0.8837839959999201,
+        "timed_out": false
+      },
+      {
+        "accepted": true,
+        "command": [
+          "git",
+          "diff",
+          "--cached",
+          "--check"
+        ],
+        "expected_exit": 0,
+        "ignored_generated_vet": [],
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "name": "final-whitespace",
+        "raw_exit": 0,
+        "seconds": 0.0016337470000280518,
+        "timed_out": false
+      }
+    ],
+    "schema": 1,
+    "source_restored": true,
+    "status": "Test-only candidate passed all six exact 128-call result/evaluation cases with measured real spill. The no-interpolation mutant passed both original exact-rank spill controls and failed both new fractional-rank spill cases, then exact production bytes were restored before required build/vet/license/full short/race/generation gates. All production blobs remain unchanged."
+  },
+  "source_identities": [
+    {
+      "label": "initial",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "candidate-before-tests",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "mutation-before-tests",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "mutation-after-tests",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "candidate-after-mutation-restoration",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "candidate-after-generation",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "candidate-final",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    },
+    {
+      "label": "final-original",
+      "head": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+      "base_tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+      "verified_blobs": 3441,
+      "temporary_observers": []
+    }
+  ],
+  "independent_git_tree": {
+    "sha": "71dda354a9cfbe869b066f9d027d2f9b9e53fe33",
+    "blob_count": 3441,
+    "unchanged_blobs": 3440,
+    "changed": [
+      {
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "before": "f1cc11be09a5f42e018d8b085a1eae69e087abe2",
+        "after": "b9f64e6ecbb04ff724b0609941ab8e1d87eee62b",
+        "sha256": "8ed3e962e4bd6db3cab1f3b6962b9ac5f195a0e6bc88c8f210b8fee76f88dc91"
+      }
+    ]
+  },
+  "publication": {
+    "commit": "51647c93f567a2c0887c99ed8325a4aded87fee6",
+    "parent": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "tree": "71dda354a9cfbe869b066f9d027d2f9b9e53fe33"
+  },
+  "interpretation": "The original exact-rank spill controls still pass when interpolation proportion is forced to zero. The two new half-rank spill cases fail on exact expected values under that mutation, and all six cases pass on the unchanged production source. Original two-row cases are not described as mutation GREEN controls because those already interpolate."
+}

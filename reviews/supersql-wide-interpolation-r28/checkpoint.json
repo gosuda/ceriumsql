@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "repository": "gosuda/supersql-alpha",
+  "privacy": "private",
+  "scope": "PR15 test-only spilled percentile interpolation coverage",
+  "source": {
+    "parent": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "actual_main": "27c6eab8c96c50564f15f76574bad1914f8d83c3",
+    "published_commit": "51647c93f567a2c0887c99ed8325a4aded87fee6",
+    "tree": "71dda354a9cfbe869b066f9d027d2f9b9e53fe33",
+    "index_sha256": "003da018a5fb69c84e068cb3403859d5f812b8a52d5bf54c4bac1d56be167706",
+    "blobs": 3441,
+    "changed_files": [
+      {
+        "path": "internal/query/exec/aggregate/percentile_admission_test.go",
+        "sha256": "8ed3e962e4bd6db3cab1f3b6962b9ac5f195a0e6bc88c8f210b8fee76f88dc91"
+      }
+    ],
+    "unchanged_other_blobs": 3440,
+    "production_changes": false
+  },
+  "proof": {
+    "producer": "3c8a151b6330204e5351d17c3b76171cfa8cb914",
+    "run": 45949747880,
+    "job": 140342602861,
+    "status": "completed",
+    "conclusion": "success",
+    "artifact_id": 15175914489,
+    "artifact_zip_sha256": "d004eba243216109141aa241f3c5becefc13b6521b3c7f347f53b5808c4f08eb",
+    "raw_log_sha256": "bab30086984f3d652d7874522afa9da5a9fc6c77a9237e57e225aafd7de80bcf",
+    "normalized_log_sha256": "d3fe7492c0c8da3f8bdfac887323196a4858defd536a8449b0cb4319b5c8a4e7",
+    "verification_path": "reviews/supersql-wide-interpolation-r28/final-verification.json",
+    "verification_sha256": "c41ec07a030ee1dc2bef82bfbabf8d90830691dbc10b1a88b5991fac62bfa581",
+    "source_restored": true
+  },
+  "measurements": [
+    {
+      "name": "distinct",
+      "peak_files": 0,
+      "peak_readers": 0,
+      "spill": false,
+      "spill_peak": 0,
+      "work_peak": 38838896
+    },
+    {
+      "name": "duplicate",
+      "peak_files": 0,
+      "peak_readers": 0,
+      "spill": false,
+      "spill_peak": 0,
+      "work_peak": 38838896
+    },
+    {
+      "name": "distinct spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    },
+    {
+      "name": "duplicate spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    },
+    {
+      "name": "distinct interpolation spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    },
+    {
+      "name": "duplicate interpolation spill",
+      "peak_files": 3,
+      "peak_readers": 2,
+      "spill": true,
+      "spill_peak": 45950152,
+      "work_peak": 35249936
+    }
+  ],
+  "mutation": {
+    "expectations": "Only the two original exact-rank spill cases are GREEN controls under the mutation. Both new interpolating spill cases must fail on exact output values. Original memory cases are excluded from this mutant control because they already interpolate.",
+    "mutated_sha256": "2533a4f0db67826bb7c08429a6a584b25aa6e88942ae682a6e28d46e28dbfc19",
+    "original_sha256": "b55e9a3ead4659336d433f936a9612fdd4e2dd0a9caa303a0fd0f133732dd5ff",
+    "path": "internal/query/exec/aggregate/ordered_set.go",
+    "replacement": {
+      "after": "return lower, upper, 0",
+      "before": "return lower, upper, position - float64(lower)"
+    },
+    "restoration": "Restore exact production bytes in finally before all full source gates."
+  },
+  "assertions": [
+    "All four original lanes retain their exact vectors, direct-evaluation count, real spill/no-spill and complete cleanup requirements.",
+    "Two new descending 1025-point dyadic spill lanes add 1/2048 to the fraction, producing half-integer ranks and exact output offsets of 1/16.",
+    "Every result column is checked; all 128 Direct evaluators run once.",
+    "All four spill lanes must show positive Spill.Peak, PeakFiles and PeakReaders; the two memory lanes must show zero.",
+    "Mutation is confined to the one return statement, source-identified before and after, and fully restored.",
+    "No production bytes, configured quotas, retained exclusion/resource tests, or permanent workflows change."
+  ],
+  "gate_outcomes": [
+    {
+      "name": "cache-program",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "name": "go-version",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b"
+    },
+    {
+      "name": "format-candidate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "candidate-whitespace",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "compile-candidate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "a864f6f8c43e0751e39df1b50e418886f530c3629b96f2eee495070884969817"
+    },
+    {
+      "name": "wide-memory-and-spill",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "17f62fe2fed1fc34a192188d125950f04d251582b2da3bfa9389310c01d2320d"
+    },
+    {
+      "name": "mutation-old-exact-rank-spill-controls",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "984232f6fe2327b5129982fb666583e98b935aacd5972f854eae773191bcfb12"
+    },
+    {
+      "name": "mutation-new-interpolation-spill-red",
+      "raw_exit": 1,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "430ffd99c611224c6717f1d3f5d07f0ce4d563cfa33ceb2ec630976ae1f25d6d"
+    },
+    {
+      "name": "retained-admission-and-cleanup-controls",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "6a04d12364e0416c6a19d202da96067661548f7d9bd8f399aaaac65f551df206"
+    },
+    {
+      "name": "candidate-build-cgo-zero",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "1e31f138a1c1ddc14a6fba26ded0369130febef0f06da0ac43f2feee86325d06"
+    },
+    {
+      "name": "modules",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "vet-generated-baseline-only",
+      "raw_exit": 1,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 27,
+      "log_sha256": "d595f65124e91adbe0f1e00e4b1b317657fa6aa0f638357fd5fd18ee61602e9e"
+    },
+    {
+      "name": "licenses",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "full-short-suite",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "9bfae509d73f589cbb5f9086003d8ec56055b763f1015729fc2cbc454ff094f4"
+    },
+    {
+      "name": "required-race-suite",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "09dfe3a907a500feef69d77897ef6c5b7495cecaad25bab7c775da8799bd69d7"
+    },
+    {
+      "name": "changed-package-race",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "485eb678a30737d6f589f0b60fc4549e0a62d0af008f4aa79d8a9e3fe21acd31"
+    },
+    {
+      "name": "generate",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "docgen",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "71d5805d51a964571cecf918e7e0cf1bd8b06829ff49ac825bb50da3b2a4835a"
+    },
+    {
+      "name": "docgen-check",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "final-whitespace",
+      "raw_exit": 0,
+      "accepted": true,
+      "timed_out": false,
+      "generated_vet_lines": 0,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "previous_spill_evidence": {
+    "artifact": 15175174021,
+    "job": 140333606286,
+    "ordinary_conclusion": "success",
+    "ordinary_run": 45948164251,
+    "run": 45946915397,
+    "source": "f2db6381ccbabcde4da313e74b16f40dd4ed36c1",
+    "terminal_checkpoint": "https://github.com/gosuda/supersql-alpha/blob/95caa7a96715388f003ac1995c448bb0c4019095/reviews/supersql-wide-spill-r27/checkpoint.json",
+    "tree": "28dba8f0c6f1fb590ca4b8b6b5c403b4b5220ef6",
+    "zip_sha256": "8a179cc9352203a80dd8c1b035d67699dc1887e9680f0a7d8894ecc18cdf58ab"
+  },
+  "review": {
+    "thread": "PRRT_kwDOUjIs1c68qUeK",
+    "comment": 4716130522,
+    "status": "pending addressed-source reply",
+    "is_resolved": false
+  },
+  "ordinary_ci": {
+    "run": 45951312758,
+    "head": "51647c93f567a2c0887c99ed8325a4aded87fee6",
+    "status": "in_progress",
+    "conclusion": null
+  },
+  "owned_proof": {
+    "branch": "ci/supersql-wide-interpolation-20261127-r28",
+    "workflow": ".github/workflows/supersql-wide-interpolation-r28.yml",
+    "retirement": "Delete additively in this evidence commit after terminal successful proof; no maintained workflow changed."
+  }
+}
