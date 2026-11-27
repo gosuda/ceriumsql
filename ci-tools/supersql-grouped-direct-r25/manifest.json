@@ -15,15 +15,31 @@
     "cases.json": "d94de7f4e441d34da48dcd3250d0992469d461640f5822fe971dfc3bcf767afb",
     "observe_test.go.txt": "fa2ca853158852170c42dc1ff1bc1558366af9acbb15310fd35dec03a94d9f52",
     "prove.py": "576542c53d44ee42aeeda32ce764bf28109188d9c7f08b8f71704b7f85d1e470",
-    "source-index.json": "144a548f3db567e939bf7f92f63d6fa7bc22199050356b1557f752f3ce7ce4a8"
+    "source-index.json": "144a548f3db567e939bf7f92f63d6fa7bc22199050356b1557f752f3ce7ce4a8",
+    "ir-witness.go.txt": "c9daceb569c46acf28db96cce1c53e10aa8cec8339fb5196022774708bb40598",
+    "ir-legacy-adapter.go.txt": "ebe84dac5205615d8b3ebf4fcd62583c3d49ed31315d50365af18db49b4ce648",
+    "ir-prove.py": "806cf76e36dec253e3dd783c4d23e17196afa8b8b642b025b0489efdfae3fa4b"
   },
-  "workflow_sha256": "78e05650458f4d3577a333bf9918575b95c0fa879cf56f77dc7379011c5638ca",
-  "gates": "Compile frozen observer first, verify all14 native contracts, actual baseline exit1 with a failing exact primary witness and three passing neighboring parity controls, preserve ungrouped rejection, restore every3432 source blob and clean checkout.",
+  "workflow_sha256": "935c0965d26e67744e9ff12a041f670e5f87429b4cd6ffe8dbd65cde81f21788",
+  "gates": "Compile unchanged-production IR witnesses, require actual exit1 and both expected assertion failures; preserve exact frozen assertions and document the old API's absent phase input via a separate call adapter. Restore every3432 source blob and both temporary test files.",
   "native_rejection_contract": "The ungrouped control freezes native42803 and requires embedded rejection. It records the embedded state without asserting SQLSTATE equivalence not yet established.",
   "previous_evidence": {
     "scope_run": 45916828069,
     "scan_run": 45910954206,
     "baseline_receipt": "573453b691cd718ce86007bc48a6ca4a15d41313"
   },
-  "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits."
+  "production_edits_authorized_after": "Authentic baseline and independent design review; this producer makes no production edits.",
+  "active_stage": "IR-only unchanged-production baseline",
+  "native_baseline": {
+    "producer": "1d55baf6ea6d51d71a29052785d02a8c4d8bca80",
+    "run": 45926329423,
+    "job": 140268364169,
+    "artifact": 15166503031,
+    "artifact_zip_sha256": "947f06ebe0b542ceaf29b48bc0057250a06e1cdf3b14b4259cb51d1e454fe18c",
+    "native_cases": 14,
+    "native_failures": 0,
+    "embedded_mismatches": 10,
+    "source_restored": true
+  },
+  "adapter_contract": "Baseline calls the existing four-argument PromoteScope; its API has no phase-root input. The test passes distinct direct/row roots to a named adapter; only this adapter changes to call the new API, while assertion bytes remain frozen."
 }

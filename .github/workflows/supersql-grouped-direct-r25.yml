@@ -14,18 +14,6 @@ jobs:
   prove:
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:18.4
-        env:
-          POSTGRES_PASSWORD: pw
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -49,10 +37,8 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Freeze native grouped-direct RED and neighboring controls
-        env:
-          PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
-        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-grouped-direct-r25/prove.py
+      - name: Freeze unchanged-production IR phase and capture RED
+        run: uv run --no-project --python 3.15 proof/ci-tools/supersql-grouped-direct-r25/ir-prove.py
       - name: Confirm original source identity and clean checkout
         if: always()
         shell: bash
@@ -65,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-grouped-direct-${{ github.sha }}
-          path: ${{ runner.temp }}/supersql-grouped-direct-r25
+          name: private-grouped-direct-ir-${{ github.sha }}
+          path: ${{ runner.temp }}/supersql-grouped-direct-ir-r25
           if-no-files-found: error
           retention-days: 14

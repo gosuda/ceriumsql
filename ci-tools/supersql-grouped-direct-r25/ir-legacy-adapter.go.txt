@@ -1,0 +1,15 @@
+package ir
+
+import (
+	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
+)
+
+// The old API has no argument-phase boundary. Only this call adapter changes
+// when the new API accepts roots; the witness assertions remain byte-identical.
+func groupedDirectWitnessPromote(t *testing.T, b *Builder, mark *ScopeMark, target ScopeID, replacements map[model.SlotID]model.SlotID, direct, row []ScalarID) ([]ScopeID, error) {
+	t.Helper()
+	t.Logf("IR_GROUPED_DIRECT_ADAPTER legacy direct=%v row=%v", direct, row)
+	return b.PromoteScope(t.Context(), mark, target, replacements)
+}
