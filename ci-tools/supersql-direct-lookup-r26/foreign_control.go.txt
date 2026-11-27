@@ -1,0 +1,19 @@
+
+func TestDirectLookupKeepsGraphLocalScalarIDs(t *testing.T) {
+    spec := directLookupAggregateSpec(t, 1, false)
+    other := directLookupAggregateSpec(t, 1, false)
+    spec.Graphs = append(spec.Graphs, other.Graphs[0])
+    root := &spec.Nodes[len(spec.Nodes)-1]
+    direct := root.Expressions[0].Scalar
+    root.Expressions = make([]ScalarRef, 128)
+    for i := range root.Expressions {
+        // These constants share a number with the logical Direct root but
+        // belong to another registered graph. No Direct lookup is needed.
+        root.Expressions[i] = ScalarRef{Graph: 2, Scalar: direct}
+    }
+    limits := testLimits()
+    limits.MaxOperands = 192
+    if plan, err := NewPlan(t.Context(), spec, limits); err != nil || plan == nil {
+        t.Fatalf("foreign constants: plan=%v error=%v", plan, err)
+    }
+}

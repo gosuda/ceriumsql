@@ -1,4 +1,4 @@
-name: Private wide Direct-argument budget proof
+name: Private bounded Direct-argument source proof
 on:
   push:
     branches: [ci/supersql-direct-lookup-20261127-r26]
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   prove:
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 25
+    timeout-minutes: 65
     services:
       postgres:
         image: postgres:18.4
@@ -49,7 +49,7 @@ jobs:
           version: 0.13.9
           python-version: "3.15"
           enable-cache: false
-      - name: Freeze native wide-query RED and existing phase/budget controls
+      - name: Verify bounded Direct lookup and complete required source gates
         env:
           PG_ORACLE_CONTAINER: ${{ job.services.postgres.id }}
         run: uv run --no-project --python 3.15 proof/ci-tools/supersql-direct-lookup-r26/prove.py
@@ -65,7 +65,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: private-wide-direct-baseline-${{ github.sha }}
+          name: private-wide-direct-candidate-${{ github.sha }}
           path: ${{ runner.temp }}/supersql-direct-lookup-r26
           if-no-files-found: error
           retention-days: 14
