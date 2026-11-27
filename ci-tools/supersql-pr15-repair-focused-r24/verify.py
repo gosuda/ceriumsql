@@ -104,22 +104,47 @@ baseline = workspace / "baseline"
 candidate = workspace / "candidate"
 overlaid: list[Path] = []
 try:
+    assert run("format-narrow-splitter", ["gofmt", "-w", "regression_test.go", "regression_psql_boundary_test.go"], candidate).returncode == 0
+    assert run("generate-catalogs", ["go", "generate", "./internal/query/bind", "./internal/query/builtin"], candidate, {"CGO_ENABLED": "0"}).returncode == 0
+    assert run("generate-docs", ["go", "run", "./internal/tools/docgen"], candidate, {"CGO_ENABLED": "0"}).returncode == 0
+    changed = git(candidate, "diff", "--name-only").splitlines()
+    assert set(changed) <= {"regression_test.go", "regression_psql_boundary_test.go", "docs/reference/sqlstates.md", "docs/reference/sql-compatibility.md"}, changed
+    if changed:
+        git(candidate, "add", "--", *changed)
+    tree = git(candidate, "write-tree")
+    source_paths = sorted(set(mapping(manifest["candidate_sha256"])) | set(changed))
+    elements = [{"path": path, "content": (candidate / path).read_text(), "sha256": sha((candidate / path).read_bytes())} for path in source_paths]
+    prepared = {"input_head": specs["candidate"]["head"], "input_tree": specs["candidate"]["tree"], "prepared_tree": tree, "elements": elements, "generated_or_formatted_paths": changed}
+    write_json(output / "prepared-source.json", prepared)
+    print("PREPARED_SOURCE " + json.dumps(prepared, sort_keys=True), flush=True)
+    run("generated-doc-check", ["go", "run", "./internal/tools/docgen", "-check"], candidate, {"CGO_ENABLED": "0"})
     container = os.environ["PG_ORACLE_CONTAINER"]
     version = run("native-version", ["docker", "exec", container, "psql", "-X", "-A", "-t", "-U", "postgres", "-c", "SHOW server_version_num"], workspace)
     assert version.stdout.strip() == "180004"
     native = run("native-print-buffer", ["docker", "exec", "-i", container, "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"], workspace,
                  stdin=(proof / "psql-print-buffer.sql").read_text(), required=("\nBUFFER_STATE 00000\n", "\nBUFFER_ROWS 3\n", "\nAFTER_STATE 00000\n"))
+    assert sha(native.stdout.encode()) == manifest["frozen_buffer_output_sha256"]
     updates = {"PR15_BUFFER_INPUT": str(proof / "psql-print-buffer.sql"), "PR15_BUFFER_OUTPUT": str(output / "native-print-buffer.log")}
-    for label, source, expected, marker in (
-        ("baseline", baseline, 0, "PSQL_BUFFER_OBSERVATION client_buffers=1 sql_units=1"),
-        ("candidate", candidate, 1, "PSQL_BUFFER_OBSERVATION client_buffers=0 sql_units=2"),
-    ):
+    for label, source in (("baseline", baseline), ("candidate", candidate)):
         target = source / "pr15_psql_buffer_observation_test.go"
         assert not target.exists()
         target.write_bytes((proof / "print_buffer_test.go.txt").read_bytes())
         overlaid.append(target)
-        test(source, label + "-print-buffer", "^TestPR15PsqlPrintBufferObservation$", expected=expected, updates=updates, required=(marker,))
-    observations["native_print_buffer"] = {"input": (proof / "psql-print-buffer.sql").read_text(), "input_sha256": sha((proof / "psql-print-buffer.sql").read_bytes()), "output": native.stdout, "output_sha256": sha(native.stdout.encode()), "version": version.stdout.strip()}
+        test(source, label + "-print-buffer", "^TestPR15PsqlPrintBufferObservation$", updates=updates, required=("PSQL_BUFFER_OBSERVATION client_buffers=1 sql_units=1",))
+    for relative in ("regression_psql_boundary_test.go", "testdata/postgres184/review/psql-print-buffer.sql"):
+        target = baseline / relative
+        assert not target.exists()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((candidate / relative).read_bytes())
+        overlaid.append(target)
+    test(baseline, "old-gset-red", "^TestRegressionPsqlCommandKeepsFollowingTransaction$", expected=1, required=("FAIL: TestRegressionPsqlCommandKeepsFollowingTransaction",))
+    test(baseline, "old-non-gset-controls", "^TestRegressionPsql(PrintBufferStaysClient|CommandIgnoresSQLLexicalContents)$")
+    test(candidate, "candidate-focused-regressions", "^Test(Aggregate|Regression|JSONPathTemporalOutputPostgres184|JSONPathTimestampTimezoneConversions|DropRoleRetainsObjectGrants|CursorEvaluatesRowErrors)")
+    for path in overlaid:
+        path.unlink(missing_ok=True)
+    assert git(candidate, "diff", "--name-only") == ""
+    assert git(candidate, "write-tree") == tree
+    print("PREPARED_SOURCE_UNCHANGED " + tree, flush=True)
 finally:
     for path in overlaid:
         path.unlink(missing_ok=True)
@@ -127,8 +152,8 @@ finally:
         source = workspace / label
         git(source, "restore", "--source=HEAD", "--staged", "--worktree", "--", ".")
         print("SOURCE_RESTORED " + json.dumps({"source": label, **identity(source, spec)}), flush=True)
-    report = {"manifest": manifest, "results": results, "failures": failures, "observations": observations,
-              "status": "native query-buffer observation before narrowing generic client newline flush; current candidate is expected RED"}
+    report = {"manifest": manifest, "results": results, "failures": failures, "prepared_tree": prepared.get("prepared_tree"),
+              "status": "combined source preparation and focused gset/native-buffer checks; full mandatory source gates and corpus attribution pending"}
     write_json(output / "results.json", report)
-    print("PSQL_BUFFER_PROOF_COMPLETE " + json.dumps(report, sort_keys=True), flush=True)
+    print("COMBINED_PREPARATION_COMPLETE " + json.dumps(report, sort_keys=True), flush=True)
 raise SystemExit(bool(failures))

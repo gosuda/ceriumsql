@@ -1,0 +1,912 @@
+﻿2026-11-27T00:38:18.0872047Z Current runner version: '2.338.0'
+2026-11-27T00:38:18.0962914Z Runner name: 'depot-b99xcfnm11'
+2026-11-27T00:38:18.0963811Z Runner group name: 'default'
+2026-11-27T00:38:18.0964575Z Machine name: 'depot-machine'
+2026-11-27T00:38:18.0966237Z ##[group]GITHUB_TOKEN Permissions
+2026-11-27T00:38:18.0967832Z Actions: read
+2026-11-27T00:38:18.0968341Z Contents: read
+2026-11-27T00:38:18.0968746Z Metadata: read
+2026-11-27T00:38:18.0969174Z ##[endgroup]
+2026-11-27T00:38:18.0969859Z Secret source: Actions
+2026-11-27T00:38:18.0971998Z Cache mode: write
+2026-11-27T00:38:18.0972608Z Prepare workflow directory
+2026-11-27T00:38:18.1226385Z Prepare all required actions
+2026-11-27T00:38:18.1259103Z Getting action download info
+2026-11-27T00:38:18.2952997Z Download action repository 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' (SHA:3d3c42e5aac5ba805825da76410c181273ba90b1)
+2026-11-27T00:38:18.4369633Z Download action repository 'actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5' (SHA:d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
+2026-11-27T00:38:18.5855290Z Download action repository 'astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d' (SHA:1db35dd8eee11c5894872e0b383ae6c406cf738d)
+2026-11-27T00:38:18.7532657Z Download action repository 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' (SHA:cf430e030ddbb5b0abf93d22962f4752f3646cd9)
+2026-11-27T00:38:18.8727420Z Complete job name: observe
+2026-11-27T00:38:18.9045483Z ##[group]Checking docker version
+2026-11-27T00:38:18.9055489Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-11-27T00:38:18.9301264Z '1.48'
+2026-11-27T00:38:18.9311820Z Docker daemon API version: '1.48'
+2026-11-27T00:38:18.9312943Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-11-27T00:38:18.9432824Z '1.48'
+2026-11-27T00:38:18.9444068Z Docker client API version: '1.48'
+2026-11-27T00:38:18.9448005Z ##[endgroup]
+2026-11-27T00:38:18.9449750Z ##[group]Clean up resources from previous jobs
+2026-11-27T00:38:18.9453348Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=33d544"
+2026-11-27T00:38:18.9555682Z ##[command]/usr/bin/docker network prune --force --filter "label=33d544"
+2026-11-27T00:38:18.9645887Z ##[endgroup]
+2026-11-27T00:38:18.9647086Z ##[group]Create local container network
+2026-11-27T00:38:18.9653189Z ##[command]/usr/bin/docker network create --label 33d544 github_network_79bd8d7ea6764061ac11b2df411f0020
+2026-11-27T00:38:18.9932281Z 54178e1a31aa3c308559b8d3a07e1e75672d007265779c2e916f3cf686882638
+2026-11-27T00:38:18.9944161Z ##[endgroup]
+2026-11-27T00:38:18.9971576Z ##[group]Starting postgres service container
+2026-11-27T00:38:18.9987066Z ##[command]/usr/bin/docker pull postgres:18.4
+2026-11-27T00:38:19.2678379Z 18.4: Pulling from library/postgres
+2026-11-27T00:38:19.5788019Z f90dd111f2e5: Pulling fs layer
+2026-11-27T00:38:19.5791337Z 130549402290: Pulling fs layer
+2026-11-27T00:38:19.5792077Z 4e6c52c74256: Pulling fs layer
+2026-11-27T00:38:19.5792703Z 8241f4a14319: Pulling fs layer
+2026-11-27T00:38:19.5793327Z 26c307b5e35a: Pulling fs layer
+2026-11-27T00:38:19.5793942Z f51baa0c6c0d: Pulling fs layer
+2026-11-27T00:38:19.5794569Z 5db2b7edf527: Pulling fs layer
+2026-11-27T00:38:19.5795082Z 88bb22edda9b: Pulling fs layer
+2026-11-27T00:38:19.5795694Z d1052e262c2e: Pulling fs layer
+2026-11-27T00:38:19.5796169Z f7d54729e84b: Pulling fs layer
+2026-11-27T00:38:19.5796895Z a4dcdc0137d7: Pulling fs layer
+2026-11-27T00:38:19.5797381Z 38639b9be6a6: Pulling fs layer
+2026-11-27T00:38:19.5797846Z 39762d0b4bb2: Pulling fs layer
+2026-11-27T00:38:19.7097665Z 88bb22edda9b: Download complete
+2026-11-27T00:38:19.7104368Z 38639b9be6a6: Download complete
+2026-11-27T00:38:19.7105660Z d1052e262c2e: Download complete
+2026-11-27T00:38:19.7106297Z 8241f4a14319: Download complete
+2026-11-27T00:38:19.7109939Z 5db2b7edf527: Download complete
+2026-11-27T00:38:19.7112577Z f7d54729e84b: Download complete
+2026-11-27T00:38:19.7113078Z 39762d0b4bb2: Download complete
+2026-11-27T00:38:19.7127393Z f90dd111f2e5: Download complete
+2026-11-27T00:38:19.7135180Z f51baa0c6c0d: Download complete
+2026-11-27T00:38:19.8098199Z 130549402290: Download complete
+2026-11-27T00:38:19.8101353Z a4dcdc0137d7: Download complete
+2026-11-27T00:38:20.0103728Z 26c307b5e35a: Download complete
+2026-11-27T00:38:20.3133510Z 5db2b7edf527: Pull complete
+2026-11-27T00:38:20.3174192Z 26c307b5e35a: Pull complete
+2026-11-27T00:38:20.4138356Z 8241f4a14319: Pull complete
+2026-11-27T00:38:20.4195838Z 130549402290: Pull complete
+2026-11-27T00:38:20.5123373Z 38639b9be6a6: Pull complete
+2026-11-27T00:38:20.5137634Z d1052e262c2e: Pull complete
+2026-11-27T00:38:20.5232361Z 39762d0b4bb2: Pull complete
+2026-11-27T00:38:20.5235182Z a4dcdc0137d7: Pull complete
+2026-11-27T00:38:22.3100341Z 4e6c52c74256: Download complete
+2026-11-27T00:38:23.3541549Z 88bb22edda9b: Pull complete
+2026-11-27T00:38:23.3554529Z f7d54729e84b: Pull complete
+2026-11-27T00:38:23.3568622Z f90dd111f2e5: Pull complete
+2026-11-27T00:38:23.3591289Z f51baa0c6c0d: Pull complete
+2026-11-27T00:38:23.3616121Z 4e6c52c74256: Pull complete
+2026-11-27T00:38:23.3617558Z Digest: sha256:a02db8cac496f15b094798a38254f14d6e00741f709360e5e00bb6668ea31636
+2026-11-27T00:38:23.3621711Z Status: Downloaded newer image for postgres:18.4
+2026-11-27T00:38:23.3622293Z docker.io/library/postgres:18.4
+2026-11-27T00:38:23.3658219Z ##[command]/usr/bin/docker create --name d6afc4e2a14d4dd8be01a41259706722_postgres184_405f82 --label 33d544 --network github_network_79bd8d7ea6764061ac11b2df411f0020 --network-alias postgres -p 5432:5432 --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20 -e "POSTGRES_PASSWORD=pw" -e GITHUB_ACTIONS=true -e CI=true postgres:18.4
+2026-11-27T00:38:23.5864354Z 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:23.5879801Z ##[command]/usr/bin/docker start 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:23.7014426Z 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:23.7034289Z ##[command]/usr/bin/docker ps --all --filter id=9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9 --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-11-27T00:38:23.7185805Z 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9 Up Less than a second (health: starting)
+2026-11-27T00:38:23.7208558Z ##[command]/usr/bin/docker port 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:23.7294580Z 5432/tcp -> 0.0.0.0:5432
+2026-11-27T00:38:23.7296262Z 5432/tcp -> [::]:5432
+2026-11-27T00:38:23.7329460Z ##[endgroup]
+2026-11-27T00:38:23.7336402Z ##[group]Waiting for all services to be ready
+2026-11-27T00:38:23.7345855Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:23.7443373Z starting
+2026-11-27T00:38:23.7454492Z postgres service is starting, waiting 2 seconds before checking again.
+2026-11-27T00:38:25.7447414Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:25.7530594Z starting
+2026-11-27T00:38:25.7541910Z postgres service is starting, waiting 3 seconds before checking again.
+2026-11-27T00:38:29.4396436Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:29.4474437Z healthy
+2026-11-27T00:38:29.4485343Z postgres service is healthy.
+2026-11-27T00:38:29.4486329Z ##[endgroup]
+2026-11-27T00:38:29.4642948Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-27T00:38:29.4643736Z with:
+2026-11-27T00:38:29.4643990Z   ref: edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:38:29.4644194Z   path: proof
+2026-11-27T00:38:29.4644356Z   persist-credentials: false
+2026-11-27T00:38:29.4644689Z   sparse-checkout: .github/workflows
+ci-tools/supersql-pr15-repair-focused-r24
+ci-tools/supersql-pr15-review-r23-extra
+
+2026-11-27T00:38:29.4645147Z   repository: gosuda/supersql-alpha
+2026-11-27T00:38:29.4646582Z   token: ***
+2026-11-27T00:38:29.4646736Z   ssh-strict: true
+2026-11-27T00:38:29.4646889Z   ssh-user: git
+2026-11-27T00:38:29.4647033Z   clean: true
+2026-11-27T00:38:29.4647200Z   sparse-checkout-cone-mode: true
+2026-11-27T00:38:29.4647375Z   fetch-depth: 1
+2026-11-27T00:38:29.4647532Z   fetch-tags: false
+2026-11-27T00:38:29.4647684Z   show-progress: true
+2026-11-27T00:38:29.4647845Z   lfs: false
+2026-11-27T00:38:29.4647984Z   submodules: false
+2026-11-27T00:38:29.4648155Z   set-safe-directory: true
+2026-11-27T00:38:29.4648328Z   allow-unsafe-pr-checkout: false
+2026-11-27T00:38:29.4648595Z ##[endgroup]
+2026-11-27T00:38:29.6214942Z Syncing repository: gosuda/supersql-alpha
+2026-11-27T00:38:29.6216587Z ##[group]Getting Git version info
+2026-11-27T00:38:29.6216950Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/proof'
+2026-11-27T00:38:29.6218170Z [command]/usr/bin/git version
+2026-11-27T00:38:29.6241118Z git version 2.56.1
+2026-11-27T00:38:29.6252162Z ##[endgroup]
+2026-11-27T00:38:29.6257007Z Temporarily overriding HOME='/home/runner/work/_temp/151d4a2a-3ed6-4a52-bf8f-a6be5cd53c4e' before making global git config changes
+2026-11-27T00:38:29.6257681Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:38:29.6260389Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-27T00:38:29.6280714Z ##[group]Determining repository object format
+2026-11-27T00:38:29.6281499Z ##[endgroup]
+2026-11-27T00:38:29.6281792Z ##[group]Initializing the repository
+2026-11-27T00:38:29.6283873Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-27T00:38:29.6327621Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-27T00:38:29.6328985Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-27T00:38:29.6329732Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-27T00:38:29.6331173Z hint: call:
+2026-11-27T00:38:29.6331445Z hint:
+2026-11-27T00:38:29.6331730Z hint: 	git config --global init.defaultBranch <name>
+2026-11-27T00:38:29.6331955Z hint:
+2026-11-27T00:38:29.6332171Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-27T00:38:29.6332505Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-27T00:38:29.6332736Z hint:
+2026-11-27T00:38:29.6332893Z hint: 	git branch -m <name>
+2026-11-27T00:38:29.6333061Z hint:
+2026-11-27T00:38:29.6333269Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-27T00:38:29.6333612Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/proof/.git/
+2026-11-27T00:38:29.6334319Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:29.6349860Z ##[endgroup]
+2026-11-27T00:38:29.6350288Z ##[group]Disabling automatic garbage collection
+2026-11-27T00:38:29.6352098Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-27T00:38:29.6368298Z ##[endgroup]
+2026-11-27T00:38:29.6368687Z ##[group]Setting up auth
+2026-11-27T00:38:29.6368900Z Removing SSH command configuration
+2026-11-27T00:38:29.6372433Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:29.6388628Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:29.6591083Z Removing HTTP extra header
+2026-11-27T00:38:29.6596462Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:29.6613750Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:29.6730882Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:29.6735610Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:29.6754661Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:29.6876319Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-27T00:38:29.6898886Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path /home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:29.6920307Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:29.6939208Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git.path /github/runner_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:29.6955301Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/proof/.git/worktrees/*.path /github/runner_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:29.6967941Z ##[endgroup]
+2026-11-27T00:38:29.6968262Z ##[group]Fetching the repository
+2026-11-27T00:38:29.6972428Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --filter=blob:none --depth=1 origin edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:38:29.8863757Z From https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:29.8868587Z  * branch            edd056dd8aed370b91a703113e930e9091eecd20 -> FETCH_HEAD
+2026-11-27T00:38:29.8870210Z [command]/usr/bin/git rev-parse --verify --quiet edd056dd8aed370b91a703113e930e9091eecd20^{object}
+2026-11-27T00:38:29.8886072Z edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:38:29.8887704Z ##[endgroup]
+2026-11-27T00:38:29.8887992Z ##[group]Determining the checkout info
+2026-11-27T00:38:29.8889533Z ##[endgroup]
+2026-11-27T00:38:29.8889769Z ##[group]Setting up sparse checkout
+2026-11-27T00:38:29.8893118Z [command]/usr/bin/git sparse-checkout set .github/workflows ci-tools/supersql-pr15-repair-focused-r24 ci-tools/supersql-pr15-review-r23-extra
+2026-11-27T00:38:29.8912435Z ##[endgroup]
+2026-11-27T00:38:29.8912718Z ##[group]Checking out the ref
+2026-11-27T00:38:29.8914997Z [command]/usr/bin/git checkout --progress --force edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:38:30.6169147Z Note: switching to 'edd056dd8aed370b91a703113e930e9091eecd20'.
+2026-11-27T00:38:30.6170486Z 
+2026-11-27T00:38:30.6170771Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-27T00:38:30.6171132Z changes and commit them, and you can discard any commits you make in this
+2026-11-27T00:38:30.6171497Z state without impacting any branches by switching back to a branch.
+2026-11-27T00:38:30.6171753Z 
+2026-11-27T00:38:30.6171942Z If you want to create a new branch to retain commits you create, you may
+2026-11-27T00:38:30.6172338Z do so (now or later) by using -c with the switch command. Example:
+2026-11-27T00:38:30.6172546Z 
+2026-11-27T00:38:30.6172705Z   git switch -c <new-branch-name>
+2026-11-27T00:38:30.6172875Z 
+2026-11-27T00:38:30.6173055Z Or undo this operation with:
+2026-11-27T00:38:30.6173220Z 
+2026-11-27T00:38:30.6173457Z   git switch -
+2026-11-27T00:38:30.6173593Z 
+2026-11-27T00:38:30.6173795Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-27T00:38:30.6174029Z 
+2026-11-27T00:38:30.6174267Z HEAD is now at edd056d test: freeze native psql print-buffer regression before narrowing gset handling
+2026-11-27T00:38:30.6175503Z ##[endgroup]
+2026-11-27T00:38:30.6195634Z [command]/usr/bin/git log -1 --format=%H
+2026-11-27T00:38:30.6206241Z edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:38:30.6210590Z ##[group]Removing auth
+2026-11-27T00:38:30.6211112Z Removing SSH command configuration
+2026-11-27T00:38:30.6217693Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:30.6231472Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:30.6342323Z Removing HTTP extra header
+2026-11-27T00:38:30.6344311Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:30.6359895Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:30.6462660Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:30.6465072Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:30.6478874Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-27T00:38:30.6479401Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-27T00:38:30.6479707Z includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-27T00:38:30.6479953Z includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-27T00:38:30.6503322Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path
+2026-11-27T00:38:30.6504039Z /home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:30.6504948Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-8c9241a8\-bfd1\-4132\-b2ae\-c9d0bd62cb83\.config
+2026-11-27T00:38:30.6519458Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path
+2026-11-27T00:38:30.6530906Z /home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:30.6539544Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/proof/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-8c9241a8\-bfd1\-4132\-b2ae\-c9d0bd62cb83\.config
+2026-11-27T00:38:30.6561349Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git.path
+2026-11-27T00:38:30.6572437Z /github/runner_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:30.6576364Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git.path \/github\/runner_temp\/git\-credentials\-8c9241a8\-bfd1\-4132\-b2ae\-c9d0bd62cb83\.config
+2026-11-27T00:38:30.6592835Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path
+2026-11-27T00:38:30.6603631Z /github/runner_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config
+2026-11-27T00:38:30.6608355Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/proof/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-8c9241a8\-bfd1\-4132\-b2ae\-c9d0bd62cb83\.config
+2026-11-27T00:38:30.6623376Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:30.6733879Z Removing credentials config '/home/runner/work/_temp/git-credentials-8c9241a8-bfd1-4132-b2ae-c9d0bd62cb83.config'
+2026-11-27T00:38:30.6739769Z ##[endgroup]
+2026-11-27T00:38:30.6904348Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-27T00:38:30.6904825Z with:
+2026-11-27T00:38:30.6905101Z   ref: 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
+2026-11-27T00:38:30.6905290Z   path: baseline
+2026-11-27T00:38:30.6905430Z   fetch-depth: 0
+2026-11-27T00:38:30.6905590Z   persist-credentials: false
+2026-11-27T00:38:30.6905762Z   repository: gosuda/supersql-alpha
+2026-11-27T00:38:30.6907124Z   token: ***
+2026-11-27T00:38:30.6907268Z   ssh-strict: true
+2026-11-27T00:38:30.6907408Z   ssh-user: git
+2026-11-27T00:38:30.6907555Z   clean: true
+2026-11-27T00:38:30.6907699Z   sparse-checkout-cone-mode: true
+2026-11-27T00:38:30.6907867Z   fetch-tags: false
+2026-11-27T00:38:30.6908009Z   show-progress: true
+2026-11-27T00:38:30.6908163Z   lfs: false
+2026-11-27T00:38:30.6908299Z   submodules: false
+2026-11-27T00:38:30.6908440Z   set-safe-directory: true
+2026-11-27T00:38:30.6908606Z   allow-unsafe-pr-checkout: false
+2026-11-27T00:38:30.6908783Z ##[endgroup]
+2026-11-27T00:38:30.7378262Z Syncing repository: gosuda/supersql-alpha
+2026-11-27T00:38:30.7379851Z ##[group]Getting Git version info
+2026-11-27T00:38:30.7380272Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/baseline'
+2026-11-27T00:38:30.7400491Z [command]/usr/bin/git version
+2026-11-27T00:38:30.7423582Z git version 2.56.1
+2026-11-27T00:38:30.7466331Z ##[endgroup]
+2026-11-27T00:38:30.7472095Z Temporarily overriding HOME='/home/runner/work/_temp/899d3a26-4534-4055-95df-e3760bc3443e' before making global git config changes
+2026-11-27T00:38:30.7472653Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:38:30.7475651Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/baseline
+2026-11-27T00:38:30.7493359Z ##[group]Determining repository object format
+2026-11-27T00:38:30.7494137Z ##[endgroup]
+2026-11-27T00:38:30.7494381Z ##[group]Initializing the repository
+2026-11-27T00:38:30.7496601Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/baseline
+2026-11-27T00:38:30.7516943Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-27T00:38:30.7517467Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-27T00:38:30.7517789Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-27T00:38:30.7518057Z hint: call:
+2026-11-27T00:38:30.7518187Z hint:
+2026-11-27T00:38:30.7518355Z hint: 	git config --global init.defaultBranch <name>
+2026-11-27T00:38:30.7518554Z hint:
+2026-11-27T00:38:30.7518741Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-27T00:38:30.7519029Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-27T00:38:30.7519347Z hint:
+2026-11-27T00:38:30.7519481Z hint: 	git branch -m <name>
+2026-11-27T00:38:30.7519634Z hint:
+2026-11-27T00:38:30.7519845Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-27T00:38:30.7520187Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/baseline/.git/
+2026-11-27T00:38:30.7522515Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:30.7538598Z ##[endgroup]
+2026-11-27T00:38:30.7538917Z ##[group]Disabling automatic garbage collection
+2026-11-27T00:38:30.7540951Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-27T00:38:30.7556300Z ##[endgroup]
+2026-11-27T00:38:30.7556740Z ##[group]Setting up auth
+2026-11-27T00:38:30.7556960Z Removing SSH command configuration
+2026-11-27T00:38:30.7559704Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:30.7575607Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:30.7688855Z Removing HTTP extra header
+2026-11-27T00:38:30.7692023Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:30.7708228Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:30.7823476Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:30.7827808Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:30.7846326Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:30.7963129Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-27T00:38:30.7984521Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git.path /home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:30.8001173Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:30.8016749Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/baseline/.git.path /github/runner_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:30.8032663Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/baseline/.git/worktrees/*.path /github/runner_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:30.8046564Z ##[endgroup]
+2026-11-27T00:38:30.8047029Z ##[group]Fetching the repository
+2026-11-27T00:38:30.8050842Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-11-27T00:38:31.8209609Z From https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:31.8210710Z  * [new branch]      ci/faster-cheaper-ci   -> origin/ci/faster-cheaper-ci
+2026-11-27T00:38:31.8211133Z  * [new branch]      ci/org-runner-inventory-20261126-r11 -> origin/ci/org-runner-inventory-20261126-r11
+2026-11-27T00:38:31.8211611Z  * [new branch]      ci/supersql-aggregate-scan-20261126-r24 -> origin/ci/supersql-aggregate-scan-20261126-r24
+2026-11-27T00:38:31.8212042Z  * [new branch]      ci/supersql-aggregate-scope-20261127-r24 -> origin/ci/supersql-aggregate-scope-20261127-r24
+2026-11-27T00:38:31.8212507Z  * [new branch]      ci/supersql-cursor-review-source-20261126-r12 -> origin/ci/supersql-cursor-review-source-20261126-r12
+2026-11-27T00:38:31.8212959Z  * [new branch]      ci/supersql-fixture-proof-20261126-r9 -> origin/ci/supersql-fixture-proof-20261126-r9
+2026-11-27T00:38:31.8213438Z  * [new branch]      ci/supersql-pr15-aggregate-repair-20261126-r24 -> origin/ci/supersql-pr15-aggregate-repair-20261126-r24
+2026-11-27T00:38:31.8213895Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r14 -> origin/ci/supersql-pr15-candidate-20261126-r14
+2026-11-27T00:38:31.8214320Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r15 -> origin/ci/supersql-pr15-candidate-20261126-r15
+2026-11-27T00:38:31.8214757Z  * [new branch]      ci/supersql-pr15-corpus-impact-20261127-r24 -> origin/ci/supersql-pr15-corpus-impact-20261127-r24
+2026-11-27T00:38:31.8215212Z  * [new branch]      ci/supersql-pr15-integration-20261126-r14 -> origin/ci/supersql-pr15-integration-20261126-r14
+2026-11-27T00:38:31.8215663Z  * [new branch]      ci/supersql-pr15-ratchet-triage-20261126-r14 -> origin/ci/supersql-pr15-ratchet-triage-20261126-r14
+2026-11-27T00:38:31.8216133Z  * [new branch]      ci/supersql-pr15-repair-candidate-20261126-r24 -> origin/ci/supersql-pr15-repair-candidate-20261126-r24
+2026-11-27T00:38:31.8216687Z  * [new branch]      ci/supersql-pr15-repair-focused-20261126-r24 -> origin/ci/supersql-pr15-repair-focused-20261126-r24
+2026-11-27T00:38:31.8217125Z  * [new branch]      ci/supersql-pr15-review-20261126-r23 -> origin/ci/supersql-pr15-review-20261126-r23
+2026-11-27T00:38:31.8217622Z  * [new branch]      ci/supersql-pr15-review-candidate-20261126-r23 -> origin/ci/supersql-pr15-review-candidate-20261126-r23
+2026-11-27T00:38:31.8218090Z  * [new branch]      ci/supersql-pr15-review-focused-20261126-r23 -> origin/ci/supersql-pr15-review-focused-20261126-r23
+2026-11-27T00:38:31.8218523Z  * [new branch]      ci/supersql-pr8-candidate-20261126-r16 -> origin/ci/supersql-pr8-candidate-20261126-r16
+2026-11-27T00:38:31.8218955Z  * [new branch]      ci/supersql-pr8-integration-20261126-r16 -> origin/ci/supersql-pr8-integration-20261126-r16
+2026-11-27T00:38:31.8219369Z  * [new branch]      ci/verify-archive-rename-5-20261126 -> origin/ci/verify-archive-rename-5-20261126
+2026-11-27T00:38:31.8219746Z  * [new branch]      ci/verify-orphan-wal-4-20261126 -> origin/ci/verify-orphan-wal-4-20261126
+2026-11-27T00:38:31.8220122Z  * [new branch]      ci/verify-required-gates-20261126-r7 -> origin/ci/verify-required-gates-20261126-r7
+2026-11-27T00:38:31.8220489Z  * [new branch]      fix/hash-catalog-joins-135 -> origin/fix/hash-catalog-joins-135
+2026-11-27T00:38:31.8220827Z  * [new branch]      fix/postgres184-regression-reds -> origin/fix/postgres184-regression-reds
+2026-11-27T00:38:31.8221146Z  * [new branch]      fix/stabilize-alpha    -> origin/fix/stabilize-alpha
+2026-11-27T00:38:31.8221459Z  * [new branch]      followup/hardlink-fallback-1 -> origin/followup/hardlink-fallback-1
+2026-11-27T00:38:31.8221780Z  * [new branch]      followup/pr1-wal-limit -> origin/followup/pr1-wal-limit
+2026-11-27T00:38:31.8222062Z  * [new branch]      followup/resolve-ssa-1 -> origin/followup/resolve-ssa-1
+2026-11-27T00:38:31.8222343Z  * [new branch]      followup/resolve-ssa-2 -> origin/followup/resolve-ssa-2
+2026-11-27T00:38:31.8222598Z  * [new branch]      main                   -> origin/main
+2026-11-27T00:38:31.8222889Z  * [new branch]      review/ci-regression-fixtures -> origin/review/ci-regression-fixtures
+2026-11-27T00:38:31.8223611Z [command]/usr/bin/git rev-parse --verify --quiet 1680ba4b8fc11b6853209b17a9f6a6b01b447dea^{object}
+2026-11-27T00:38:31.8235185Z 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
+2026-11-27T00:38:31.8241410Z ##[endgroup]
+2026-11-27T00:38:31.8242417Z ##[group]Determining the checkout info
+2026-11-27T00:38:31.8242767Z ##[endgroup]
+2026-11-27T00:38:31.8243680Z [command]/usr/bin/git sparse-checkout disable
+2026-11-27T00:38:31.8271525Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-27T00:38:31.8288445Z ##[group]Checking out the ref
+2026-11-27T00:38:31.8290929Z [command]/usr/bin/git checkout --progress --force 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
+2026-11-27T00:38:32.0399189Z Note: switching to '1680ba4b8fc11b6853209b17a9f6a6b01b447dea'.
+2026-11-27T00:38:32.0400224Z 
+2026-11-27T00:38:32.0400444Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-27T00:38:32.0400882Z changes and commit them, and you can discard any commits you make in this
+2026-11-27T00:38:32.0401187Z state without impacting any branches by switching back to a branch.
+2026-11-27T00:38:32.0401371Z 
+2026-11-27T00:38:32.0401510Z If you want to create a new branch to retain commits you create, you may
+2026-11-27T00:38:32.0401791Z do so (now or later) by using -c with the switch command. Example:
+2026-11-27T00:38:32.0401986Z 
+2026-11-27T00:38:32.0402087Z   git switch -c <new-branch-name>
+2026-11-27T00:38:32.0402217Z 
+2026-11-27T00:38:32.0402314Z Or undo this operation with:
+2026-11-27T00:38:32.0402450Z 
+2026-11-27T00:38:32.0402533Z   git switch -
+2026-11-27T00:38:32.0402634Z 
+2026-11-27T00:38:32.0402787Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-27T00:38:32.0402998Z 
+2026-11-27T00:38:32.0403148Z HEAD is now at 1680ba4 Pin dead-portal 55000 on cursor refetch after sub-rollback
+2026-11-27T00:38:32.0408689Z ##[endgroup]
+2026-11-27T00:38:32.0433629Z [command]/usr/bin/git log -1 --format=%H
+2026-11-27T00:38:32.0454402Z 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
+2026-11-27T00:38:32.0459604Z ##[group]Removing auth
+2026-11-27T00:38:32.0459853Z Removing SSH command configuration
+2026-11-27T00:38:32.0461741Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:32.0481202Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:32.0602236Z Removing HTTP extra header
+2026-11-27T00:38:32.0604930Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:32.0623671Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:32.0744781Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:32.0748227Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:32.0766448Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git.path
+2026-11-27T00:38:32.0767272Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git/worktrees/*.path
+2026-11-27T00:38:32.0767643Z includeif.gitdir:/github/workspace/baseline/.git.path
+2026-11-27T00:38:32.0767985Z includeif.gitdir:/github/workspace/baseline/.git/worktrees/*.path
+2026-11-27T00:38:32.0773166Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git.path
+2026-11-27T00:38:32.0786643Z /home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:32.0792344Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-026a62f7\-644e\-43d0\-b92b\-5368008ba0e0\.config
+2026-11-27T00:38:32.0813340Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git/worktrees/*.path
+2026-11-27T00:38:32.0829974Z /home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:32.0836455Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/baseline/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-026a62f7\-644e\-43d0\-b92b\-5368008ba0e0\.config
+2026-11-27T00:38:32.0855805Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/baseline/.git.path
+2026-11-27T00:38:32.0868845Z /github/runner_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:32.0878492Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/baseline/.git.path \/github\/runner_temp\/git\-credentials\-026a62f7\-644e\-43d0\-b92b\-5368008ba0e0\.config
+2026-11-27T00:38:32.0893674Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/baseline/.git/worktrees/*.path
+2026-11-27T00:38:32.0909091Z /github/runner_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config
+2026-11-27T00:38:32.0913610Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/baseline/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-026a62f7\-644e\-43d0\-b92b\-5368008ba0e0\.config
+2026-11-27T00:38:32.0933493Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:32.1054085Z Removing credentials config '/home/runner/work/_temp/git-credentials-026a62f7-644e-43d0-b92b-5368008ba0e0.config'
+2026-11-27T00:38:32.1060266Z ##[endgroup]
+2026-11-27T00:38:32.1166230Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-11-27T00:38:32.1166800Z with:
+2026-11-27T00:38:32.1166997Z   ref: 0108b40c950308c5eb087eefe8885abd6c40dd57
+2026-11-27T00:38:32.1167301Z   path: candidate
+2026-11-27T00:38:32.1167471Z   fetch-depth: 0
+2026-11-27T00:38:32.1167657Z   persist-credentials: false
+2026-11-27T00:38:32.1167841Z   repository: gosuda/supersql-alpha
+2026-11-27T00:38:32.1169252Z   token: ***
+2026-11-27T00:38:32.1169411Z   ssh-strict: true
+2026-11-27T00:38:32.1169564Z   ssh-user: git
+2026-11-27T00:38:32.1169708Z   clean: true
+2026-11-27T00:38:32.1169867Z   sparse-checkout-cone-mode: true
+2026-11-27T00:38:32.1170044Z   fetch-tags: false
+2026-11-27T00:38:32.1170206Z   show-progress: true
+2026-11-27T00:38:32.1170356Z   lfs: false
+2026-11-27T00:38:32.1170497Z   submodules: false
+2026-11-27T00:38:32.1170659Z   set-safe-directory: true
+2026-11-27T00:38:32.1170850Z   allow-unsafe-pr-checkout: false
+2026-11-27T00:38:32.1171029Z ##[endgroup]
+2026-11-27T00:38:32.1675211Z Syncing repository: gosuda/supersql-alpha
+2026-11-27T00:38:32.1676606Z ##[group]Getting Git version info
+2026-11-27T00:38:32.1677148Z Working directory is '/home/runner/work/supersql-alpha/supersql-alpha/candidate'
+2026-11-27T00:38:32.1700095Z [command]/usr/bin/git version
+2026-11-27T00:38:32.1726803Z git version 2.56.1
+2026-11-27T00:38:32.1738502Z ##[endgroup]
+2026-11-27T00:38:32.1743632Z Temporarily overriding HOME='/home/runner/work/_temp/601ba12d-2a1c-4034-9796-e5edff350a0d' before making global git config changes
+2026-11-27T00:38:32.1744156Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:38:32.1748159Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/candidate
+2026-11-27T00:38:32.1767165Z ##[group]Determining repository object format
+2026-11-27T00:38:32.1768181Z ##[endgroup]
+2026-11-27T00:38:32.1768508Z ##[group]Initializing the repository
+2026-11-27T00:38:32.1770696Z [command]/usr/bin/git init /home/runner/work/supersql-alpha/supersql-alpha/candidate
+2026-11-27T00:38:32.1793681Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-11-27T00:38:32.1794217Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-11-27T00:38:32.1794602Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-11-27T00:38:32.1794857Z hint: call:
+2026-11-27T00:38:32.1795027Z hint:
+2026-11-27T00:38:32.1795218Z hint: 	git config --global init.defaultBranch <name>
+2026-11-27T00:38:32.1795446Z hint:
+2026-11-27T00:38:32.1795650Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-11-27T00:38:32.1795966Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-11-27T00:38:32.1796215Z hint:
+2026-11-27T00:38:32.1796368Z hint: 	git branch -m <name>
+2026-11-27T00:38:32.1796547Z hint:
+2026-11-27T00:38:32.1796772Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-11-27T00:38:32.1797148Z Initialized empty Git repository in /home/runner/work/supersql-alpha/supersql-alpha/candidate/.git/
+2026-11-27T00:38:32.1805636Z [command]/usr/bin/git remote add origin https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:32.1819512Z ##[endgroup]
+2026-11-27T00:38:32.1819970Z ##[group]Disabling automatic garbage collection
+2026-11-27T00:38:32.1824048Z [command]/usr/bin/git config --local gc.auto 0
+2026-11-27T00:38:32.1840560Z ##[endgroup]
+2026-11-27T00:38:32.1841102Z ##[group]Setting up auth
+2026-11-27T00:38:32.1841347Z Removing SSH command configuration
+2026-11-27T00:38:32.1844825Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:32.1864238Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:32.1993986Z Removing HTTP extra header
+2026-11-27T00:38:32.1997607Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:32.2017133Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:32.2146147Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:32.2150247Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:32.2170426Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:32.2297866Z [command]/usr/bin/git config --file /home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-11-27T00:38:32.2322983Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git.path /home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:32.2340756Z [command]/usr/bin/git config --local includeIf.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git/worktrees/*.path /home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:32.2358018Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/candidate/.git.path /github/runner_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:32.2374836Z [command]/usr/bin/git config --local includeIf.gitdir:/github/workspace/candidate/.git/worktrees/*.path /github/runner_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:32.2390207Z ##[endgroup]
+2026-11-27T00:38:32.2391192Z ##[group]Fetching the repository
+2026-11-27T00:38:32.2395224Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules origin +refs/heads/*:refs/remotes/origin/* +refs/tags/*:refs/tags/*
+2026-11-27T00:38:33.2431055Z From https://github.com/gosuda/supersql-alpha
+2026-11-27T00:38:33.2432221Z  * [new branch]      ci/faster-cheaper-ci   -> origin/ci/faster-cheaper-ci
+2026-11-27T00:38:33.2432754Z  * [new branch]      ci/org-runner-inventory-20261126-r11 -> origin/ci/org-runner-inventory-20261126-r11
+2026-11-27T00:38:33.2433294Z  * [new branch]      ci/supersql-aggregate-scan-20261126-r24 -> origin/ci/supersql-aggregate-scan-20261126-r24
+2026-11-27T00:38:33.2433755Z  * [new branch]      ci/supersql-aggregate-scope-20261127-r24 -> origin/ci/supersql-aggregate-scope-20261127-r24
+2026-11-27T00:38:33.2445961Z  * [new branch]      ci/supersql-cursor-review-source-20261126-r12 -> origin/ci/supersql-cursor-review-source-20261126-r12
+2026-11-27T00:38:33.2446700Z  * [new branch]      ci/supersql-fixture-proof-20261126-r9 -> origin/ci/supersql-fixture-proof-20261126-r9
+2026-11-27T00:38:33.2447236Z  * [new branch]      ci/supersql-pr15-aggregate-repair-20261126-r24 -> origin/ci/supersql-pr15-aggregate-repair-20261126-r24
+2026-11-27T00:38:33.2447734Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r14 -> origin/ci/supersql-pr15-candidate-20261126-r14
+2026-11-27T00:38:33.2448188Z  * [new branch]      ci/supersql-pr15-candidate-20261126-r15 -> origin/ci/supersql-pr15-candidate-20261126-r15
+2026-11-27T00:38:33.2448703Z  * [new branch]      ci/supersql-pr15-corpus-impact-20261127-r24 -> origin/ci/supersql-pr15-corpus-impact-20261127-r24
+2026-11-27T00:38:33.2449184Z  * [new branch]      ci/supersql-pr15-integration-20261126-r14 -> origin/ci/supersql-pr15-integration-20261126-r14
+2026-11-27T00:38:33.2449669Z  * [new branch]      ci/supersql-pr15-ratchet-triage-20261126-r14 -> origin/ci/supersql-pr15-ratchet-triage-20261126-r14
+2026-11-27T00:38:33.2450171Z  * [new branch]      ci/supersql-pr15-repair-candidate-20261126-r24 -> origin/ci/supersql-pr15-repair-candidate-20261126-r24
+2026-11-27T00:38:33.2450952Z  * [new branch]      ci/supersql-pr15-repair-focused-20261126-r24 -> origin/ci/supersql-pr15-repair-focused-20261126-r24
+2026-11-27T00:38:33.2451412Z  * [new branch]      ci/supersql-pr15-review-20261126-r23 -> origin/ci/supersql-pr15-review-20261126-r23
+2026-11-27T00:38:33.2451961Z  * [new branch]      ci/supersql-pr15-review-candidate-20261126-r23 -> origin/ci/supersql-pr15-review-candidate-20261126-r23
+2026-11-27T00:38:33.2452462Z  * [new branch]      ci/supersql-pr15-review-focused-20261126-r23 -> origin/ci/supersql-pr15-review-focused-20261126-r23
+2026-11-27T00:38:33.2452941Z  * [new branch]      ci/supersql-pr8-candidate-20261126-r16 -> origin/ci/supersql-pr8-candidate-20261126-r16
+2026-11-27T00:38:33.2453391Z  * [new branch]      ci/supersql-pr8-integration-20261126-r16 -> origin/ci/supersql-pr8-integration-20261126-r16
+2026-11-27T00:38:33.2453838Z  * [new branch]      ci/verify-archive-rename-5-20261126 -> origin/ci/verify-archive-rename-5-20261126
+2026-11-27T00:38:33.2454247Z  * [new branch]      ci/verify-orphan-wal-4-20261126 -> origin/ci/verify-orphan-wal-4-20261126
+2026-11-27T00:38:33.2454659Z  * [new branch]      ci/verify-required-gates-20261126-r7 -> origin/ci/verify-required-gates-20261126-r7
+2026-11-27T00:38:33.2455044Z  * [new branch]      fix/hash-catalog-joins-135 -> origin/fix/hash-catalog-joins-135
+2026-11-27T00:38:33.2455417Z  * [new branch]      fix/postgres184-regression-reds -> origin/fix/postgres184-regression-reds
+2026-11-27T00:38:33.2455761Z  * [new branch]      fix/stabilize-alpha    -> origin/fix/stabilize-alpha
+2026-11-27T00:38:33.2456099Z  * [new branch]      followup/hardlink-fallback-1 -> origin/followup/hardlink-fallback-1
+2026-11-27T00:38:33.2456435Z  * [new branch]      followup/pr1-wal-limit -> origin/followup/pr1-wal-limit
+2026-11-27T00:38:33.2456737Z  * [new branch]      followup/resolve-ssa-1 -> origin/followup/resolve-ssa-1
+2026-11-27T00:38:33.2457037Z  * [new branch]      followup/resolve-ssa-2 -> origin/followup/resolve-ssa-2
+2026-11-27T00:38:33.2457323Z  * [new branch]      main                   -> origin/main
+2026-11-27T00:38:33.2457624Z  * [new branch]      review/ci-regression-fixtures -> origin/review/ci-regression-fixtures
+2026-11-27T00:38:33.2458270Z [command]/usr/bin/git rev-parse --verify --quiet 0108b40c950308c5eb087eefe8885abd6c40dd57^{object}
+2026-11-27T00:38:33.2458595Z 0108b40c950308c5eb087eefe8885abd6c40dd57
+2026-11-27T00:38:33.2459355Z ##[endgroup]
+2026-11-27T00:38:33.2459636Z ##[group]Determining the checkout info
+2026-11-27T00:38:33.2460493Z ##[endgroup]
+2026-11-27T00:38:33.2463251Z [command]/usr/bin/git sparse-checkout disable
+2026-11-27T00:38:33.2493055Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-11-27T00:38:33.2512267Z ##[group]Checking out the ref
+2026-11-27T00:38:33.2514939Z [command]/usr/bin/git checkout --progress --force 0108b40c950308c5eb087eefe8885abd6c40dd57
+2026-11-27T00:38:33.4546672Z Note: switching to '0108b40c950308c5eb087eefe8885abd6c40dd57'.
+2026-11-27T00:38:33.4547724Z 
+2026-11-27T00:38:33.4548003Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-11-27T00:38:33.4548317Z changes and commit them, and you can discard any commits you make in this
+2026-11-27T00:38:33.4548620Z state without impacting any branches by switching back to a branch.
+2026-11-27T00:38:33.4548822Z 
+2026-11-27T00:38:33.4548976Z If you want to create a new branch to retain commits you create, you may
+2026-11-27T00:38:33.4549264Z do so (now or later) by using -c with the switch command. Example:
+2026-11-27T00:38:33.4549440Z 
+2026-11-27T00:38:33.4549544Z   git switch -c <new-branch-name>
+2026-11-27T00:38:33.4549689Z 
+2026-11-27T00:38:33.4549783Z Or undo this operation with:
+2026-11-27T00:38:33.4549915Z 
+2026-11-27T00:38:33.4550000Z   git switch -
+2026-11-27T00:38:33.4550105Z 
+2026-11-27T00:38:33.4550274Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-11-27T00:38:33.4550604Z 
+2026-11-27T00:38:33.4550768Z HEAD is now at 0108b40 test: exclude verified aligned headers from psql echo matching
+2026-11-27T00:38:33.4556861Z ##[endgroup]
+2026-11-27T00:38:33.4586587Z [command]/usr/bin/git log -1 --format=%H
+2026-11-27T00:38:33.4602309Z 0108b40c950308c5eb087eefe8885abd6c40dd57
+2026-11-27T00:38:33.4608191Z ##[group]Removing auth
+2026-11-27T00:38:33.4608723Z Removing SSH command configuration
+2026-11-27T00:38:33.4610707Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:38:33.4628969Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:38:33.4757748Z Removing HTTP extra header
+2026-11-27T00:38:33.4761684Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:38:33.4781758Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:38:33.4910805Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:38:33.4913332Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:38:33.4927354Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git.path
+2026-11-27T00:38:33.4928278Z includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git/worktrees/*.path
+2026-11-27T00:38:33.4928776Z includeif.gitdir:/github/workspace/candidate/.git.path
+2026-11-27T00:38:33.4929163Z includeif.gitdir:/github/workspace/candidate/.git/worktrees/*.path
+2026-11-27T00:38:33.4934593Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git.path
+2026-11-27T00:38:33.4946688Z /home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:33.4952977Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git.path \/home\/runner\/work\/_temp\/git\-credentials\-48dbcf92\-713d\-4ad0\-bd3a\-ab34e827da4c\.config
+2026-11-27T00:38:33.4970797Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git/worktrees/*.path
+2026-11-27T00:38:33.4981744Z /home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:33.4986698Z [command]/usr/bin/git config --local --unset includeif.gitdir:/home/runner/work/supersql-alpha/supersql-alpha/candidate/.git/worktrees/*.path \/home\/runner\/work\/_temp\/git\-credentials\-48dbcf92\-713d\-4ad0\-bd3a\-ab34e827da4c\.config
+2026-11-27T00:38:33.5003910Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/candidate/.git.path
+2026-11-27T00:38:33.5016226Z /github/runner_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:33.5020865Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/candidate/.git.path \/github\/runner_temp\/git\-credentials\-48dbcf92\-713d\-4ad0\-bd3a\-ab34e827da4c\.config
+2026-11-27T00:38:33.5041105Z [command]/usr/bin/git config --local --get-all includeif.gitdir:/github/workspace/candidate/.git/worktrees/*.path
+2026-11-27T00:38:33.5054437Z /github/runner_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config
+2026-11-27T00:38:33.5057893Z [command]/usr/bin/git config --local --unset includeif.gitdir:/github/workspace/candidate/.git/worktrees/*.path \/github\/runner_temp\/git\-credentials\-48dbcf92\-713d\-4ad0\-bd3a\-ab34e827da4c\.config
+2026-11-27T00:38:33.5079688Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:38:33.5196385Z Removing credentials config '/home/runner/work/_temp/git-credentials-48dbcf92-713d-4ad0-bd3a-ab34e827da4c.config'
+2026-11-27T00:38:33.5203296Z ##[endgroup]
+2026-11-27T00:38:33.5303569Z ##[group]Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+2026-11-27T00:38:33.5304141Z with:
+2026-11-27T00:38:33.5304388Z   go-version-file: candidate/go.mod
+2026-11-27T00:38:33.5304592Z   cache: false
+2026-11-27T00:38:33.5304755Z   check-latest: false
+2026-11-27T00:38:33.5306426Z   token: ***
+2026-11-27T00:38:33.5306585Z ##[endgroup]
+2026-11-27T00:38:33.5978615Z ##[group]Installed version
+2026-11-27T00:38:33.5979681Z Setup go version spec 1.27.3
+2026-11-27T00:38:33.5982558Z Attempting to download 1.27.3...
+2026-11-27T00:38:34.0252742Z matching 1.27.3...
+2026-11-27T00:38:34.0267558Z Acquiring 1.27.3 from https://github.com/actions/go-versions/releases/download/1.27.3-39437817176/go-1.27.3-linux-x64.tar.gz
+2026-11-27T00:38:34.5830635Z Extracting Go...
+2026-11-27T00:38:34.5927562Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/1fcdbf58-1934-48c9-9392-02f162ad5bae -f /home/runner/work/_temp/866710be-7a34-4c62-a73f-f4e7ba449f75
+2026-11-27T00:38:35.6869442Z Successfully extracted go to /home/runner/work/_temp/1fcdbf58-1934-48c9-9392-02f162ad5bae
+2026-11-27T00:38:35.6870740Z Adding to the cache ...
+2026-11-27T00:38:37.5074969Z Successfully cached go to /opt/hostedtoolcache/go/1.27.3/x64
+2026-11-27T00:38:37.5075981Z Added go to the path
+2026-11-27T00:38:37.5076595Z Successfully set up Go version 1.27.3
+2026-11-27T00:38:37.5077226Z ##[endgroup]
+2026-11-27T00:38:38.0599435Z go version go1.27.3 linux/amd64
+2026-11-27T00:38:38.0600240Z 
+2026-11-27T00:38:38.0600523Z ##[group]go env
+2026-11-27T00:38:38.0800428Z AR='ar'
+2026-11-27T00:38:38.0801574Z CC='gcc'
+2026-11-27T00:38:38.0801765Z CGO_CFLAGS='-O2 -g'
+2026-11-27T00:38:38.0801947Z CGO_CPPFLAGS=''
+2026-11-27T00:38:38.0802173Z CGO_CXXFLAGS='-O2 -g'
+2026-11-27T00:38:38.0802352Z CGO_ENABLED='1'
+2026-11-27T00:38:38.0802503Z CGO_FFLAGS='-O2 -g'
+2026-11-27T00:38:38.0802654Z CGO_LDFLAGS='-O2 -g'
+2026-11-27T00:38:38.0802805Z CXX='g++'
+2026-11-27T00:38:38.0802950Z GCCGO='gccgo'
+2026-11-27T00:38:38.0803130Z GO111MODULE=''
+2026-11-27T00:38:38.0803277Z GOAMD64='v1'
+2026-11-27T00:38:38.0803417Z GOARCH='amd64'
+2026-11-27T00:38:38.0803558Z GOAUTH='netrc'
+2026-11-27T00:38:38.0803716Z GOBIN='/home/runner/go/bin'
+2026-11-27T00:38:38.0803910Z GOCACHE='/home/runner/.cache/go-build'
+2026-11-27T00:38:38.0804129Z GOCACHEPROG='/usr/local/bin/depot gocache'
+2026-11-27T00:38:38.0804319Z GODEBUG=''
+2026-11-27T00:38:38.0804485Z GOENV='/home/runner/.config/go/env'
+2026-11-27T00:38:38.0804661Z GOEXE=''
+2026-11-27T00:38:38.0804799Z GOEXPERIMENT=''
+2026-11-27T00:38:38.0804948Z GOFIPS140='off'
+2026-11-27T00:38:38.0805091Z GOFLAGS=''
+2026-11-27T00:38:38.0805509Z GOGCCFLAGS='-fPIC -m64 -pthread -Wl,--no-gc-sections -fmessage-length=0 -ffile-prefix-map=/tmp/go-build2981909376=/tmp/go-build -gno-record-gcc-switches'
+2026-11-27T00:38:38.0805918Z GOHOSTARCH='amd64'
+2026-11-27T00:38:38.0806070Z GOHOSTOS='linux'
+2026-11-27T00:38:38.0806215Z GOINSECURE=''
+2026-11-27T00:38:38.0806372Z GOMOD='/dev/null'
+2026-11-27T00:38:38.0806540Z GOMODCACHE='/home/runner/go/pkg/mod'
+2026-11-27T00:38:38.0806717Z GONOPROXY=''
+2026-11-27T00:38:38.0806860Z GONOSUMDB=''
+2026-11-27T00:38:38.0807008Z GOOS='linux'
+2026-11-27T00:38:38.0807147Z GOPACKAGESDRIVER=''
+2026-11-27T00:38:38.0807304Z GOPATH='/home/runner/go'
+2026-11-27T00:38:38.0807463Z GOPRIVATE=''
+2026-11-27T00:38:38.0807660Z GOPROXY='https://proxy.golang.org,direct'
+2026-11-27T00:38:38.0807888Z GOROOT='/opt/hostedtoolcache/go/1.27.3/x64'
+2026-11-27T00:38:38.0808083Z GOSUMDB='sum.golang.org'
+2026-11-27T00:38:38.0808244Z GOTELEMETRY='local'
+2026-11-27T00:38:38.0808428Z GOTELEMETRYDIR='/home/runner/.config/go/telemetry'
+2026-11-27T00:38:38.0808643Z GOTMPDIR=''
+2026-11-27T00:38:38.0808784Z GOTOOLCHAIN='local'
+2026-11-27T00:38:38.0808996Z GOTOOLDIR='/opt/hostedtoolcache/go/1.27.3/x64/pkg/tool/linux_amd64'
+2026-11-27T00:38:38.0809222Z GOVCS=''
+2026-11-27T00:38:38.0809358Z GOVERSION='go1.27.3'
+2026-11-27T00:38:38.0809517Z GOWORK=''
+2026-11-27T00:38:38.0809666Z PKG_CONFIG='pkg-config'
+2026-11-27T00:38:38.0809989Z 
+2026-11-27T00:38:38.0810275Z ##[endgroup]
+2026-11-27T00:38:38.0935372Z ##[group]Run astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+2026-11-27T00:38:38.0936032Z with:
+2026-11-27T00:38:38.0936200Z   version: 0.13.9
+2026-11-27T00:38:38.0936356Z   python-version: 3.15
+2026-11-27T00:38:38.0936614Z   enable-cache: false
+2026-11-27T00:38:38.0936777Z   activate-environment: false
+2026-11-27T00:38:38.0936951Z   no-project: false
+2026-11-27T00:38:38.0937159Z   working-directory: /home/runner/work/supersql-alpha/supersql-alpha
+2026-11-27T00:38:38.0937406Z   require-checksums: false
+2026-11-27T00:38:38.0938832Z   github-token: ***
+2026-11-27T00:38:38.0939177Z   cache-dependency-glob: **/*requirements*.txt
+**/*requirements*.in
+**/*constraints*.txt
+**/*constraints*.in
+**/pyproject.toml
+**/uv.lock
+**/*.py.lock
+
+2026-11-27T00:38:38.0939558Z   restore-cache: true
+2026-11-27T00:38:38.0939719Z   save-cache: auto
+2026-11-27T00:38:38.0939878Z   prune-cache: false
+2026-11-27T00:38:38.0940033Z   cache-python: false
+2026-11-27T00:38:38.0940223Z   ignore-nothing-to-cache: false
+2026-11-27T00:38:38.0940406Z   ignore-empty-workdir: false
+2026-11-27T00:38:38.0940596Z   download-from-astral-mirror: true
+2026-11-27T00:38:38.0940787Z   add-problem-matchers: true
+2026-11-27T00:38:38.0940953Z   quiet: false
+2026-11-27T00:38:38.0941115Z   resolution-strategy: highest
+2026-11-27T00:38:38.0941281Z env:
+2026-11-27T00:38:38.0941431Z   GOTOOLCHAIN: local
+2026-11-27T00:38:38.0941581Z ##[endgroup]
+2026-11-27T00:38:38.1968245Z Fetching manifest data from https://releases.astral.sh/github/versions/main/v1/uv.ndjson ...
+2026-11-27T00:38:38.2661031Z Downloading uv from "https://releases.astral.sh/github/uv/releases/download/0.13.9/uv-x86_64-unknown-linux-gnu.tar.gz" ...
+2026-11-27T00:38:38.3582075Z [command]/usr/bin/tar xz --warning=no-unknown-keyword --overwrite -C /home/runner/work/_temp/c1680c8a-8c47-48b1-ba25-ec050dff6f3a -f /home/runner/work/_temp/7c6cbe22-2f74-4a01-a621-57cf7b7811b1
+2026-11-27T00:38:38.5807737Z Added /home/runner/.local/bin to the path
+2026-11-27T00:38:38.5811325Z Added /opt/hostedtoolcache/uv/0.13.9/x86_64 to the path
+2026-11-27T00:38:38.5811674Z Set UV_PYTHON_INSTALL_DIR to /home/runner/.local/share/uv/python
+2026-11-27T00:38:38.5811976Z Added /home/runner/.local/share/uv/python to the path
+2026-11-27T00:38:38.5812232Z Set UV_PYTHON to 3.15
+2026-11-27T00:38:38.5818268Z Successfully installed uv version 0.13.9
+2026-11-27T00:38:38.6889216Z ##[group]Run uv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-repair-focused-r24/verify.py
+2026-11-27T00:38:38.6890271Z [36;1muv run --no-project --python 3.15 proof/ci-tools/supersql-pr15-repair-focused-r24/verify.py[0m
+2026-11-27T00:38:38.6904869Z shell: /usr/bin/bash -e {0}
+2026-11-27T00:38:38.6905203Z env:
+2026-11-27T00:38:38.6905460Z   GOTOOLCHAIN: local
+2026-11-27T00:38:38.6905758Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-27T00:38:38.6918389Z   UV_PYTHON: 3.15
+2026-11-27T00:38:38.6918866Z   PG_ORACLE_CONTAINER: 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:38:38.6919173Z ##[endgroup]
+2026-11-27T00:38:38.8237750Z Downloading cpython-3.15.2-linux-x86_64-gnu (download) (36.6MiB)
+2026-11-27T00:38:39.3521987Z  Downloaded cpython-3.15.2-linux-x86_64-gnu (download)
+2026-11-27T00:38:39.6227599Z SOURCE_IDENTITY {"source": "baseline", "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea", "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"}
+2026-11-27T00:38:39.6228949Z COMMAND baseline-go-cache-program ["go", "env", "GOCACHEPROG"]
+2026-11-27T00:38:39.6248870Z 
+2026-11-27T00:38:39.6250290Z FOCUSED_RESULT {"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "baseline-go-cache-program", "raw_exit": 0, "seconds": 0.0021779560000005915}
+2026-11-27T00:38:39.7655572Z SOURCE_IDENTITY {"source": "candidate", "head": "0108b40c950308c5eb087eefe8885abd6c40dd57", "tree": "56c638016288a030b1d4791b945397abccae784e"}
+2026-11-27T00:38:39.7656946Z COMMAND candidate-go-cache-program ["go", "env", "GOCACHEPROG"]
+2026-11-27T00:38:39.7679651Z 
+2026-11-27T00:38:39.7680488Z FOCUSED_RESULT {"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "candidate-go-cache-program", "raw_exit": 0, "seconds": 0.0023064159999997003}
+2026-11-27T00:38:39.7681582Z COMMAND native-version ["docker", "exec", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "psql", "-X", "-A", "-t", "-U", "postgres", "-c", "SHOW server_version_num"]
+2026-11-27T00:38:39.8116057Z 180004
+2026-11-27T00:38:39.8117791Z FOCUSED_RESULT {"accepted": true, "command": ["docker", "exec", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "psql", "-X", "-A", "-t", "-U", "postgres", "-c", "SHOW server_version_num"], "expected_exit": 0, "log_sha256": "2f600e867f43340ee1cb7966275d84b61b155f07965b7a8d55347ee89fc57ce1", "name": "native-version", "raw_exit": 0, "seconds": 0.0431888669999978}
+2026-11-27T00:38:39.8119124Z COMMAND native-print-buffer ["docker", "exec", "-i", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"]
+2026-11-27T00:38:39.8566889Z \set VERBOSITY terse
+2026-11-27T00:38:39.8567994Z SELECT 3 \p
+2026-11-27T00:38:39.8568193Z SELECT 3 
+2026-11-27T00:38:39.8568349Z UNION SELECT 4 \p
+2026-11-27T00:38:39.8568588Z SELECT 3 
+2026-11-27T00:38:39.8568731Z UNION SELECT 4 
+2026-11-27T00:38:39.8568880Z UNION SELECT 5
+2026-11-27T00:38:39.8569026Z ORDER BY 1;
+2026-11-27T00:38:39.8569196Z  ?column? 
+2026-11-27T00:38:39.8569352Z ----------
+2026-11-27T00:38:39.8569508Z         3
+2026-11-27T00:38:39.8569649Z         4
+2026-11-27T00:38:39.8569789Z         5
+2026-11-27T00:38:39.8569927Z (3 rows)
+2026-11-27T00:38:39.8570038Z 
+2026-11-27T00:38:39.8570148Z \echo BUFFER_STATE :SQLSTATE
+2026-11-27T00:38:39.8570329Z BUFFER_STATE 00000
+2026-11-27T00:38:39.8570493Z \echo BUFFER_ROWS :ROW_COUNT
+2026-11-27T00:38:39.8570663Z BUFFER_ROWS 3
+2026-11-27T00:38:39.8570833Z SELECT 9 AS after_buffer;
+2026-11-27T00:38:39.8571001Z  after_buffer 
+2026-11-27T00:38:39.8571143Z --------------
+2026-11-27T00:38:39.8571302Z             9
+2026-11-27T00:38:39.8571454Z (1 row)
+2026-11-27T00:38:39.8571557Z 
+2026-11-27T00:38:39.8571650Z \echo AFTER_STATE :SQLSTATE
+2026-11-27T00:38:39.8572002Z AFTER_STATE 00000
+2026-11-27T00:38:39.8572839Z FOCUSED_RESULT {"accepted": true, "command": ["docker", "exec", "-i", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"], "expected_exit": 0, "log_sha256": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d", "name": "native-print-buffer", "raw_exit": 0, "seconds": 0.04471655100000049}
+2026-11-27T00:38:39.8573867Z COMMAND baseline-print-buffer ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."]
+2026-11-27T00:39:10.4208605Z go: downloading google.golang.org/protobuf v1.36.12
+2026-11-27T00:39:10.4209665Z go: downloading github.com/jackc/pgx/v5 v5.11.0
+2026-11-27T00:39:10.4209956Z go: downloading github.com/zeebo/xxh3 v1.1.0
+2026-11-27T00:39:10.4210248Z go: downloading golang.org/x/text v0.43.0
+2026-11-27T00:39:10.4210495Z go: downloading github.com/jackc/pgpassfile v1.0.0
+2026-11-27T00:39:10.4210806Z go: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
+2026-11-27T00:39:10.4211104Z go: downloading github.com/jackc/puddle/v2 v2.2.2
+2026-11-27T00:39:10.4211351Z go: downloading github.com/klauspost/cpuid/v2 v2.4.0
+2026-11-27T00:39:10.4211593Z go: downloading golang.org/x/sync v0.24.0
+2026-11-27T00:39:10.4211817Z === RUN   TestPR15PsqlPrintBufferObservation
+2026-11-27T00:39:10.4212511Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":1,"sql":"\\set VERBOSITY terse"}
+2026-11-27T00:39:10.4213168Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":2,"sql":"SELECT 3 \\p\nUNION SELECT 4 \\p\nUNION SELECT 5\nORDER BY 1"}
+2026-11-27T00:39:10.4213787Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":6,"sql":"\\echo BUFFER_STATE :SQLSTATE"}
+2026-11-27T00:39:10.4214330Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":7,"sql":"\\echo BUFFER_ROWS :ROW_COUNT"}
+2026-11-27T00:39:10.4214976Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":0,"line":8,"sql":"SELECT 9 AS after_buffer"}
+2026-11-27T00:39:10.4215528Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":9,"sql":"\\echo AFTER_STATE :SQLSTATE"}
+2026-11-27T00:39:10.4216031Z     pr15_psql_buffer_observation_test.go:38: PSQL_BUFFER_OBSERVATION client_buffers=1 sql_units=1
+2026-11-27T00:39:10.4216367Z --- PASS: TestPR15PsqlPrintBufferObservation (0.00s)
+2026-11-27T00:39:10.4216608Z PASS
+2026-11-27T00:39:10.4216810Z ok  	github.com/gosuda/supersql-alpha	0.004s
+2026-11-27T00:39:10.4217582Z FOCUSED_RESULT {"accepted": true, "command": ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."], "expected_exit": 0, "log_sha256": "9520cfd449bfea7bfd7264f80640a3492f4ad89e652d170cbbacd2387ae0e5d9", "name": "baseline-print-buffer", "raw_exit": 0, "seconds": 30.563744371000002}
+2026-11-27T00:39:10.4218516Z COMMAND candidate-print-buffer ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."]
+2026-11-27T00:39:33.2360638Z === RUN   TestPR15PsqlPrintBufferObservation
+2026-11-27T00:39:33.2362160Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":1,"sql":"\\set VERBOSITY terse"}
+2026-11-27T00:39:33.2362784Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":2,"sql":"SELECT 3 \\p"}
+2026-11-27T00:39:33.2363391Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":3,"sql":"UNION SELECT 4 \\p"}
+2026-11-27T00:39:33.2363954Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":0,"line":4,"sql":"UNION SELECT 5\nORDER BY 1"}
+2026-11-27T00:39:33.2364557Z     pr15_psql_buffer_observation_test.go:31: client query-buffer fragment escaped as engine SQL: "UNION SELECT 5\nORDER BY 1"
+2026-11-27T00:39:33.2365360Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":6,"sql":"\\echo BUFFER_STATE :SQLSTATE"}
+2026-11-27T00:39:33.2365949Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":7,"sql":"\\echo BUFFER_ROWS :ROW_COUNT"}
+2026-11-27T00:39:33.2366507Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":0,"line":8,"sql":"SELECT 9 AS after_buffer"}
+2026-11-27T00:39:33.2367068Z     pr15_psql_buffer_observation_test.go:24: PSQL_BUFFER_STATEMENT {"kind":1,"line":9,"sql":"\\echo AFTER_STATE :SQLSTATE"}
+2026-11-27T00:39:33.2367618Z     pr15_psql_buffer_observation_test.go:36: print-buffer classification: client_buffers=0 sql_units=2, want1/1
+2026-11-27T00:39:33.2368134Z     pr15_psql_buffer_observation_test.go:38: PSQL_BUFFER_OBSERVATION client_buffers=0 sql_units=2
+2026-11-27T00:39:33.2368487Z --- FAIL: TestPR15PsqlPrintBufferObservation (0.00s)
+2026-11-27T00:39:33.2368723Z FAIL
+2026-11-27T00:39:33.2368921Z FAIL	github.com/gosuda/supersql-alpha	0.004s
+2026-11-27T00:39:33.2369140Z FAIL
+2026-11-27T00:39:33.2369896Z FOCUSED_RESULT {"accepted": true, "command": ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."], "expected_exit": 1, "log_sha256": "46871354933bc25734cc9cc58d9cf04b6a7ccd464a9701fb1fa8e2c1f3e6f5dd", "name": "candidate-print-buffer", "raw_exit": 1, "seconds": 22.814638109000008}
+2026-11-27T00:39:33.2565900Z SOURCE_RESTORED {"source": "baseline", "head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea", "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"}
+2026-11-27T00:39:33.2751020Z SOURCE_RESTORED {"source": "candidate", "head": "0108b40c950308c5eb087eefe8885abd6c40dd57", "tree": "56c638016288a030b1d4791b945397abccae784e"}
+2026-11-27T00:39:33.2819425Z PSQL_BUFFER_PROOF_COMPLETE {"failures": [], "manifest": {"actual_main": "0a73924fee87b744c9a25da84b1ee170d16ee18a", "baseline_sha256": {"testdata/postgres184/baseline/advisory_lock.txt": "1d0b045a137e7e94cb6c031d4918a9d0728ec8ef8e9de141bf0202be53ca4429", "testdata/postgres184/baseline/aggregates.txt": "49e73f7815e7c8a314c9eda58ae82c7cbb81e8e91867e48acbf437f3005fbd15", "testdata/postgres184/baseline/alter_generic.txt": "f51c3f2c80586a91a09832bcbe0124782b7831fbbcbec357386ff50c2bbaca97", "testdata/postgres184/baseline/alter_operator.txt": "29a4b5e047a9e2c68e0292ef04ca81d9a82333466c8facd72100fe636edff135", "testdata/postgres184/baseline/alter_table.txt": "f460da0a75aff714df95de5fb02f4613ecc7a5f53641ea7fa11791752d862973", "testdata/postgres184/baseline/amutils.txt": "4feeaee75e3e32ad682081e6009aa90fcebfc2aeef0eee9077131d5cd1436cd5", "testdata/postgres184/baseline/arrays.txt": "49a9ac4e0bfe2ab7d9cb4e27406d77dd8e1afc37d4b3788e04138e3ec22df5b1", "testdata/postgres184/baseline/async.txt": "a87fc726db69ccfbe375345ff840bf204c6148e4356168fd18f6272558838981", "testdata/postgres184/baseline/bit.txt": "4cd725bd77d68437f44515c8e3f63e39b0e32a2407fa3b4727cf1adaa78e0981", "testdata/postgres184/baseline/bitmapops.txt": "5c34e3ff0926e1c9b2513a93094b71117c796df9dbae25b9593ae52dbcb5156f", "testdata/postgres184/baseline/boolean.txt": "d45cbf7fa6a138d2d62e5b6a4b85d0c73ddfa2f4e0621636adfe20bbcbf7bff7", "testdata/postgres184/baseline/box.txt": "4678272c115a1a72177a6fe45d0da6e042ec85a427f7e3a12e0e4519af88958f", "testdata/postgres184/baseline/brin.txt": "7ac8aaa34b4130d25661e734a0a359bbe059421f4433882cfc4c402fcb4561fd", "testdata/postgres184/baseline/brin_bloom.txt": "27c6a3520aa4bd336d2f76594685f15b1125897965eb8da6f136f94633d9b5cf", "testdata/postgres184/baseline/brin_multi.txt": "64cd22eddd12ddd5a8b8ca8589b3a116a0f1a693654f4e14a8fcf8fed7fcd758", "testdata/postgres184/baseline/btree_index.txt": "5d385dc820f804b0c6cd47d2c1bb93580fb9e8bedfcf08f5af04cee2b704f661", "testdata/postgres184/baseline/case.txt": "307cb70367254c0d01bcf01ad2de08d21a38776c9674e5b0d732df7aecf6d718", "testdata/postgres184/baseline/char.txt": "7bfd19332028d6c49bf14c83993af00240943a3fb69f75f7d3cb4e51f7dd9479", "testdata/postgres184/baseline/circle.txt": "e61c0f212ba463d83a933b3e2cb13de6ad746181bbef7b66ea9d290a0f40870d", "testdata/postgres184/baseline/cluster.txt": "d2834f9292eddbf49efc495392cd4b10869f9e76514a92536e2c1e23707c933b", "testdata/postgres184/baseline/collate.icu.utf8.txt": "27311af808bbaa7728da11f061f2b17f9a7b22c435478f20130b269c8fa36ac2", "testdata/postgres184/baseline/collate.linux.utf8.txt": "741925f6c9c4634393437df452ebb2747aea80fc4f02da5f1ccd369a6ca6eb28", "testdata/postgres184/baseline/collate.txt": "e5ee60d98ee704385c051519e0829096f0bbd559f175c97baf37a5c699a41cbe", "testdata/postgres184/baseline/collate.utf8.txt": "5a987b728cfcec966acbcace6b6dd998aa624048349403037f5079cfce31a06d", "testdata/postgres184/baseline/collate.windows.win1252.txt": "5651b400384cf1331ff9073ae9e3129a698f95d5c8e9c136528736970358f0ad", "testdata/postgres184/baseline/combocid.txt": "39641826638ce71ebb4f47c8bf0e3b7ca61dea0b03a6de53a6ed3494d008e3d0", "testdata/postgres184/baseline/comments.txt": "5169766954d1c0785782b4d98e7c28aa2df7d08a4c25b662b67c846872840ebb", "testdata/postgres184/baseline/compression.txt": "b878f1472f44d7c5649fd2070b339febe29c232eed9eda5653904aa93c2a1ac6", "testdata/postgres184/baseline/compression_pglz.txt": "f8a3acbff1574b197d50d715acd908807d3d842375628326205b3d4e97b68b88", "testdata/postgres184/baseline/constraints.txt": "355062a68969c14b7172bb04a237834adc35e4d858358249186c6ce759a1b233", "testdata/postgres184/baseline/conversion.txt": "c2f37c6609bddb29721ac864a6072603a4444f5f5a3321d57f5dde72c6fdb760", "testdata/postgres184/baseline/copy.txt": "21f2de74d7255e4c81bab192f598a25506c8bbb94896ee3133241cb18da6fcf5", "testdata/postgres184/baseline/copy2.txt": "7daf61596c3b997f6da24841efe4cc6b69f846fa36325d3984071e3461379ee8", "testdata/postgres184/baseline/copydml.txt": "82724d7215c7672cf6b834accd902429662a3f987e76b86f8f795d6f39eb7949", "testdata/postgres184/baseline/copyencoding.txt": "93c99b9c1e6023b81b57d8baab3b691535cf5d51ca6233652c0310500ca21693", "testdata/postgres184/baseline/copyselect.txt": "d4d7860e5496f1a39d0ea20caa555dc5903ce3e3813bc05f896361fd43d33f44", "testdata/postgres184/baseline/create_aggregate.txt": "e24365c08da232ae4bcbbf908de3be9b6d20b99f438a8efab5a9d15e37a44909", "testdata/postgres184/baseline/create_am.txt": "6efc210e46c2c17074b0cccfcc0c1583e9e4eb8be945fabd445fd3b53415100f", "testdata/postgres184/baseline/create_cast.txt": "7b8c3dd6442b0ba3da8c5420a6fc8f43789bef306fb94186bda28d0d94d3ee08", "testdata/postgres184/baseline/create_function_c.txt": "991c3beedff9f08117e90f7f65bac3dbbf00d2519a60d3fe9210f9bf3b61cce4", "testdata/postgres184/baseline/create_function_sql.txt": "1811cbb364ff5fe955f772c65a3d2f0821b25b099f80bccaf5ab2a1aa5156d68", "testdata/postgres184/baseline/create_index.txt": "62a5338c13f54f1a8da35a1c60e8ba9ee795bf37f49557d08572bbfeca412e6b", "testdata/postgres184/baseline/create_index_spgist.txt": "1360955113dfe6fdf2132e562cdaf79d755ed80b38bdf84a092c6d3668a992c5", "testdata/postgres184/baseline/create_misc.txt": "cd563d036cb15682e59903a44c53a1b38dfd350d18058e47889275d7d5459ffa", "testdata/postgres184/baseline/create_operator.txt": "438f525ae9d8d7255b312e4d61fd561baecdc0d447bd11613934551730622fe4", "testdata/postgres184/baseline/create_procedure.txt": "491a05dc14e394f705f9b01f02c8494dce1d24603c61aaa588530aa6ea846dd6", "testdata/postgres184/baseline/create_role.txt": "6a08f635b656fcbccbc29c5b9bb86884b1e641ad6e9316c1d38712bfaca5e560", "testdata/postgres184/baseline/create_schema.txt": "1e8b0efb0a0bbd0a4b93d6a8a2f79f78244260c8b130b4e067dbe90fcbf4e1c3", "testdata/postgres184/baseline/create_table.txt": "532c6282e0c43c06cfd1afd50deb890064e7dca9b65d42b83bc336130ae03f92", "testdata/postgres184/baseline/create_table_like.txt": "58d0ea745092652b10663e9e55a865521c009a4f4e30c1d2ae12e00af1bce4d4", "testdata/postgres184/baseline/create_type.txt": "e68a1532f63a6349f509b773afdc70d99c77a4d1d8e7071d1a58b624aacdcddc", "testdata/postgres184/baseline/create_view.txt": "a4ea9854e4000c3fb44baa40ae6196c7754abc6b2416458e045f9f5e4a12dead", "testdata/postgres184/baseline/database.txt": "751d082edc8c70aaccb2a0f0a0ee42c9907a95273383e8521b91ba490c62360b", "testdata/postgres184/baseline/date.txt": "e16617bf8e1bf57ff92552698807da446df11af906e53e25eace86f1d148cb0f", "testdata/postgres184/baseline/dbsize.txt": "b87f5ca3fbddbaf2c9dea51a31af4501397907fdb84213e6753cbd28fbc0d42c", "testdata/postgres184/baseline/delete.txt": "a560fe514516a301d2270ce75d9dd66766f9298b157072cd56a0a81c70b3ab76", "testdata/postgres184/baseline/dependency.txt": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6", "testdata/postgres184/baseline/domain.txt": "743b558762d5f01b21fd57d3f0ebad66ef87d9b4160d041e70a5fa4a71138f16", "testdata/postgres184/baseline/drop_if_exists.txt": "4355162e2ca8daa2147571d529494ae565f01e8bc1aaeb3f81b6a9b4ccc4e193", "testdata/postgres184/baseline/drop_operator.txt": "413c656bd2c4607e9953b99740ffc3dfc9b327037ca77b6e95ddccf2b29c182e", "testdata/postgres184/baseline/encoding.txt": "7c37f539dbcf4d120876ec960e448c89ec95075983de4c7386a57668ec8d43f2", "testdata/postgres184/baseline/enum.txt": "feb250f4e4f71b30730c47864ec41f8d427f5a1d06ce012bf17b41d132aca763", "testdata/postgres184/baseline/equivclass.txt": "099baa7185ff99808a42e0882249ce5dcf5f06f2bc8fe32fe554c1c6aa183e2a", "testdata/postgres184/baseline/errors.txt": "e5dbb6da2477113dc2d5e95f7a9aa6b6fe1c89a47d64741497ea815e1a0de504", "testdata/postgres184/baseline/euc_kr.txt": "f14179e5526612450ab0e8d57d0179dfa6486a9e1aff5e0cc2b63a209619ae83", "testdata/postgres184/baseline/event_trigger.txt": "bc4b43c81e1a3d18b396ebe3783bb17e1250f2706cdbdb182401cf3cff6af544", "testdata/postgres184/baseline/event_trigger_login.txt": "be9229ad04d7aa642c8cdbc3d12ceeda6acd2070fd81362441a280d4ccf2d8d3", "testdata/postgres184/baseline/explain.txt": "72d9d501f3a98b1d1c7fa0d4f08bab4bba10ef964b298439d8533b24e61b5378", "testdata/postgres184/baseline/expressions.txt": "3e8a491b27fded866e45e24a9358ce6ee14e898087147030e9d51e85bd2971c0", "testdata/postgres184/baseline/fast_default.txt": "767ac087c57563fb256214798eed5f5c0d62624bdd67843fa96ccbac1f765b70", "testdata/postgres184/baseline/float4.txt": "e63702799d55183c9855d6f86ddf204902e7546fbb29dfb3c4fa7c3094211d71", "testdata/postgres184/baseline/float8.txt": "c90b7796ddc8753c77d651c5d57bfcde297384f3cff821721fb4f119050d6bc6", "testdata/postgres184/baseline/foreign_data.txt": "969a187c73cfaee2bb0f40ca79fd2968c203dde11dc341d7f2de591e2f098bad", "testdata/postgres184/baseline/foreign_key.txt": "bcbd31262c289ec683bd280bfd5a066ea538cbce22b66ba5d1266de4765f337c", "testdata/postgres184/baseline/functional_deps.txt": "a6ca79c4560e26771a1943879611f1f2997ddb93f8e816f6e8b80940b4e01995", "testdata/postgres184/baseline/generated_stored.txt": "48c93139f5bf1e4c5814b60219b404229c09c0050f4bac7449d12b6bb29af864", "testdata/postgres184/baseline/generated_virtual.txt": "cf81af7dfae3159e2c1816b2184eb5580dc68bb19d2cefa3461e988a8b19e62a", "testdata/postgres184/baseline/geometry.txt": "afe04ec8e8159345bcd9ff8d192f08bf44c8b24b01ba340e2488e649af194049", "testdata/postgres184/baseline/gin.txt": "cdfcd9dce8068dd24c611cf5016731b753e6e05c275b77f74fbf2ae8d519f2f7", "testdata/postgres184/baseline/gist.txt": "057cce7c2fc7dde1e09b6aabd4b7a657e9addda282b59282d3ac3f3c9f90abec", "testdata/postgres184/baseline/groupingsets.txt": "6121d6db9830a7da9da396179ba71ad15d67ecac6c65e97da0f61cef110c9b7d", "testdata/postgres184/baseline/guc.txt": "f2332eb82a13f90234923586f23f853d0481d2fcfcb0f512c0e34a00e2f1467f", "testdata/postgres184/baseline/hash_func.txt": "1afc7953b8385f7215274d7f7c8c1c0a27634113ddca4683e218dcc2f4b9d3d7", "testdata/postgres184/baseline/hash_index.txt": "6584e77611a4c448c29155a3c7edc4120017ce4a2957c1c6df6cfc4acbca6085", "testdata/postgres184/baseline/hash_part.txt": "caa5788e61cb634c0b4760bb1738c3e7f9fcfc388cdf2cc15d3ee7af939f4412", "testdata/postgres184/baseline/horology.txt": "e5265f092a0f68832eafbd79037a91d3b3ea364b67734d6657829f6bb236c5c2", "testdata/postgres184/baseline/identity.txt": "a0a4a685e05107eb619900ea28ecac7c4f5e1b94d89ca37222b0b561428b57c5", "testdata/postgres184/baseline/incremental_sort.txt": "4ce32c7a3afc1b4ecad2011609b512e12145b3f12c92f623ca9a7870da46b80a", "testdata/postgres184/baseline/index_including.txt": "7fdcfe09446a17227ba7bacc68fa2e50f5e57fdcb73a634f5dea2e9ac573f611", "testdata/postgres184/baseline/index_including_gist.txt": "8aa5b459602e3effe6b2c698ad52af84f6feb3cd46de42d6c78d59771f721c9d", "testdata/postgres184/baseline/indexing.txt": "caea263257205983bf51f2d3b2c2ddbd41036cadf2da74a065b9baeaa6407af5", "testdata/postgres184/baseline/indirect_toast.txt": "b5d5b1de557a2b31ad4a3be85ac209d5b25dd6d8b8ad8777ae9ef6ee4897db10", "testdata/postgres184/baseline/inet.txt": "55a403384ed7073dfdfc24c266cce1edc12912510f6d9978e132c4a3d7dfd417", "testdata/postgres184/baseline/infinite_recurse.txt": "cb7916750c9d2847bde29b760829564522d70b3789e4c636d4159ccd2ccdb134", "testdata/postgres184/baseline/inherit.txt": "385a4b51c7b9a24f0d96e016c757660978f6678076a76f5af4a9ce0fee0be505", "testdata/postgres184/baseline/init_privs.txt": "c6d650e326cf353da2a03c9a8e7464a11240316603de38f928223657ae9f4234", "testdata/postgres184/baseline/insert.txt": "8b1f140bb58cb19178638b71a4b7112166de2eceda8a42110224ec03b605f2ac", "testdata/postgres184/baseline/insert_conflict.txt": "ecc9c45e95fb378f564554c8112e9224a0ed8f4c4ff6e7a848071b7c79716eb2", "testdata/postgres184/baseline/int2.txt": "ac1ef9d2c4b848eed381221c3723ba05a61877edfd8e220fcb02d6db4fd37e78", "testdata/postgres184/baseline/int4.txt": "242a1be851fdd9040cda2bbb345391fa1f8098362801a0ffce023d31b79d64a1", "testdata/postgres184/baseline/int8.txt": "928a6161f77c5a4e82ae31f1e5921028e75fd31086f69ff73d9a03ef214415da", "testdata/postgres184/baseline/interval.txt": "bf9da55c19b4c684047e66d1cc264b095a71804a9bada0eb32804e44eb570c6e", "testdata/postgres184/baseline/join.txt": "c38897c5d8b4777a2bbc982d5620d14b82322aa23e392dfdc6a2cc1b375c64b6", "testdata/postgres184/baseline/join_hash.txt": "1e247fc789d821373a9777debd57d56c585b09368ace43f2b28acc3252cd8d1e", "testdata/postgres184/baseline/json.txt": "b2993791da5d054b11b97c11127c3f1ae0ab014b63c2d763ac66b5173294bdf8", "testdata/postgres184/baseline/json_encoding.txt": "46bb7e36d580ec7788814bc0a452b62c267cd5b9d5c49fe761cb61246cdc0a2b", "testdata/postgres184/baseline/jsonb.txt": "0640e681bd734c450b2713de5eec0d3c41b7a38a040cdd6a2039977b0d077a60", "testdata/postgres184/baseline/jsonb_jsonpath.txt": "42d8accecf56fa0b215d1b7e34a7382b808818234884c96a23b7f54615c49d44", "testdata/postgres184/baseline/jsonpath.txt": "7eb7af412595df8d7a8a052fd0198ac97b0f49e3e467012267404662584958f5", "testdata/postgres184/baseline/jsonpath_encoding.txt": "c970a062d17b6e4d7cd3b2fb03fd0899dde758c1ec3060766a691a80305dfcef", "testdata/postgres184/baseline/largeobject.txt": "5193a478a52a331eeaad1c0d67a103952c06f5847e4ce255daab9ee6ba79d7b4", "testdata/postgres184/baseline/limit.txt": "32735f4f91f7caa498b16bbf65c74ad1d980d955e0f7bb02b057db750141a398", "testdata/postgres184/baseline/line.txt": "1dbb8834aa31f53fcdcfe8a9092165af6988fc299c8e855623eabcd0e6e8cf7b", "testdata/postgres184/baseline/lock.txt": "0254d6bab63abb624624e02be253d11d04599210608d7a88d8ab78c4346a0c6b", "testdata/postgres184/baseline/lseg.txt": "d2d51fce74df1d796c03acd66c514b723a405e83940a5dccc055c404e4b27b9c", "testdata/postgres184/baseline/macaddr.txt": "025d85ac8e8784db46af4b9da6c0fd72947a4c5b15750de9fdb1c9187a05f5c6", "testdata/postgres184/baseline/macaddr8.txt": "c79c7e9d8d35cf79b7d80e796c77028a8f7aa8e4df7fae69a88f1d6f1da287df", "testdata/postgres184/baseline/maintain_every.txt": "65bed7fceccbd33f5fb4ff964a60412da6bc37891b64a5a02cbf2d3448471d2b", "testdata/postgres184/baseline/matview.txt": "f1943a98d090959077bbf09fc9855e0648873499064bb97888eed0ffda483a1b", "testdata/postgres184/baseline/md5.txt": "a335d2a08f4a049aaad7faf4b22236c190e74f6e39df46717cb549d124538a4a", "testdata/postgres184/baseline/memoize.txt": "773a3867412d083c094aa896aa24e8d3e3d6c27d43ceec003e1fafe11acc7f0b", "testdata/postgres184/baseline/merge.txt": "4729d6aa24e15403a0bccfbbd5fb7a0c781b9cd9a0e3e58942bcfb2e1d452df1", "testdata/postgres184/baseline/misc.txt": "649104a5ddf005dcdb49d47707fa928a27d90d25a89982e26673fcef4a597972", "testdata/postgres184/baseline/misc_functions.txt": "2d723d671ecc5df4b6cf188726f4bbc0b06a3d518291996e910c95236d7ec2f3", "testdata/postgres184/baseline/misc_sanity.txt": "009b9deeef40b7cbafd1e6c68c9249cdca2c98b99a5df829f9d9a0c2052e377c", "testdata/postgres184/baseline/money.txt": "ff7849c6f9d14409c69a1db9b6ab40485d9dbc8ed0ec894d6f2cbf3fb29963f4", "testdata/postgres184/baseline/multirangetypes.txt": "2fe61de7cafbbe95c973cda2487df7dea41ae69ea7e719dae580d08dc95afb6f", "testdata/postgres184/baseline/mvcc.txt": "524a6bc53930262339cdf61bcd09d9c2c1ad8e862fd46ee67331c185e2c74c16", "testdata/postgres184/baseline/name.txt": "1f8bfa5596ac481d1ff71d72966352cc238787bc9b7f008bd5e994236d8b67c7", "testdata/postgres184/baseline/namespace.txt": "81be87eebe1a3f549152cd34513f16a7e075af3005e35cd50aaa7439e57cc74a", "testdata/postgres184/baseline/numa.txt": "027de219488a5bd7aef3ee97d690ff1bab99958039f4cb704e539469e6484001", "testdata/postgres184/baseline/numeric.txt": "0881b707658b359d8ed926a6e66075661747e98a67b6c9416b6c45a0e8dab5e6", "testdata/postgres184/baseline/numerology.txt": "ceefcdad621e38de6845e5e9603693b784421b0326dda69981d156ecadc40ddf", "testdata/postgres184/baseline/object_address.txt": "c5746b92c50e97376f2d682e7467e3d743a108194a0b9e9a8fff7f7f2abc0427", "testdata/postgres184/baseline/oid.txt": "4ee077ecbbabf35a93b13af3da944d82da77a76adcd21aced6ebb3318f0c82cc", "testdata/postgres184/baseline/oidjoins.txt": "0814afbfc71857f11a86d0415efbeafb3cafc12e604b3a7aa6c055107c71ae1f", "testdata/postgres184/baseline/opr_sanity.txt": "570615e80731be09fee834556e3bc487e7542f7c3320f322baef056bef16f1ff", "testdata/postgres184/baseline/partition_aggregate.txt": "5f3437312469a9545dfb750ce6a3bb7497ce872cd46d4e9de3fe2a58b28fe0dc", "testdata/postgres184/baseline/partition_info.txt": "af3fac5c2f639135b9b74f97eb5eb102e8327bd35db15237d41c80b467fefc70", "testdata/postgres184/baseline/partition_join.txt": "1e5c932cf911b56c65c0d643af23f347ec66534eb50e2d3d5aa292284961954e", "testdata/postgres184/baseline/partition_prune.txt": "e79e5b5ec53859595b04e555e52badaff729374888161e104b40e7dace8d26bd", "testdata/postgres184/baseline/password.txt": "5d62279ccccf746f99f43a3042a3ea61987f1d44959f80c15ac39b2ddfbf9cde", "testdata/postgres184/baseline/path.txt": "cb3e84a154e6fe6c180633d8f4d955d71fbc5e7dfff71389a3c05274eb7fb76e", "testdata/postgres184/baseline/pg_lsn.txt": "7b24cedec982f548d7e13986b8cfb4db4aad04136868ba359a440d79192e60bb", "testdata/postgres184/baseline/plancache.txt": "96e25984b4732ae867c39c42814891271c7c9d3a1432a3c4e04419656bc7befd", "testdata/postgres184/baseline/plpgsql.txt": "d9b9995a1c5c6fda5507aa01e77c67b8dc8bab2c3997a21848466f5d75672419", "testdata/postgres184/baseline/point.txt": "543cde70944d7ea4953605b16817c346f525c7019d06d037e480e590e5147d83", "testdata/postgres184/baseline/polygon.txt": "ac01416f422909435417d247949ec02f3bbea4b0d8833ef33fc7c4495eb357a1", "testdata/postgres184/baseline/polymorphism.txt": "3d91178a12b982291ac65274e1af6315b9ab0accbf1012a9c83574f11cab35a5", "testdata/postgres184/baseline/portals.txt": "70c9d8c37d2433be742bd94135db076e820377f9c3db273797ab5e470a119216", "testdata/postgres184/baseline/portals_p2.txt": "889061b45523a6849c7d34706a1be861cf9628432af6aa91be7f3e0c1c21263b", "testdata/postgres184/baseline/predicate.txt": "1087cf391dd41f42ac385069b46300052cb482bca5d16d655028061c97bfb10e", "testdata/postgres184/baseline/prepare.txt": "4be599d010ba4bc743a7b68ed1cabd721bdea54acc42245872b88c44da72c7ac", "testdata/postgres184/baseline/prepared_xacts.txt": "d770fd5136959e0bad068f15ac89266f26d1a28aa2da48f564987ca57d3d3620", "testdata/postgres184/baseline/privileges.txt": "4b4717815b389bf03231fa5a8e26f05ee64d6aadbf419d452215b4306a1dc137", "testdata/postgres184/baseline/psql.txt": "5328bbed09cd240c21268f5b681baed22932db9a72569604b377aa80b2e69ed9", "testdata/postgres184/baseline/psql_crosstab.txt": "986cfeac34df456a6a5109a814d8b491c4a9ecd275721076b03cf36300368a88", "testdata/postgres184/baseline/psql_pipeline.txt": "18b7778d751126269f30361bf5d19d3b02913fef04c14ae11a3320071993c755", "testdata/postgres184/baseline/publication.txt": "c62b42bc64911337f1086faeff472d6589681f1d13bc79974ce3d74922912826", "testdata/postgres184/baseline/random.txt": "270da8d9ca805756d7ed8db059b6fab84982c17d282aeb464c2dcfe1f8b2115d", "testdata/postgres184/baseline/rangefuncs.txt": "adacbb968b834cbd75a8174f4e62602a4d3b0c79667bf66ba135e40910f83ff7", "testdata/postgres184/baseline/rangetypes.txt": "480c4b591e3d6330fd4fed6236c815a0812c9dea3e0b051833aca741cb8e2315", "testdata/postgres184/baseline/regex.txt": "3e2a518a90ffc0e3dddc7b198039fd606c3524facae20d7d5306e046c820dec3", "testdata/postgres184/baseline/regproc.txt": "83acb592d68facbb09c9045a8249975b84b295149acc4d6ca220f8b4c0eea9e9", "testdata/postgres184/baseline/reloptions.txt": "74295d176db6dfab46b8833fa5b712b2b695341d6e922cad029774bdeb5ff218", "testdata/postgres184/baseline/replica_identity.txt": "2a4e1bfe02406c8ff4b8fcaa683dc4b1289195cad609ab5aacf5fb812ef2bc58", "testdata/postgres184/baseline/returning.txt": "47f86a99ed82d5ff2a6c4c506ac997c57ee3686bd324556b661b1f0a0486b750", "testdata/postgres184/baseline/roleattributes.txt": "75d1fe7b6450758fc4ac2e09538c61e928e790e75f35cf9af1ef380d91698c97", "testdata/postgres184/baseline/rowsecurity.txt": "63702284b5c3c6e9d39c61f168d686de09eebde50cf97a6fd3c8dfed28cd66e4", "testdata/postgres184/baseline/rowtypes.txt": "359d1a95066c1bcfc64a34a483daf2b92476af7c97216772c6829858095317b7", "testdata/postgres184/baseline/rules.txt": "e0d77ce21e24de16cf160665f4cc39393f0d8123ed116849e534dc13897e5396", "testdata/postgres184/baseline/sanity_check.txt": "df87773d52902213c891c190802510b01cc7c41833666eb2f01aeb316bd0afad", "testdata/postgres184/baseline/security_label.txt": "a8e2ee66012eb23ebe1c6378938f60e0fc32f0ff091df480c89ad214fa37cae3", "testdata/postgres184/baseline/select.txt": "66c66a520bd79196dc9ce4e016e3fee9c7fa2e5f975c3ed53cb796a10d786264", "testdata/postgres184/baseline/select_distinct.txt": "beb58785a9344f8b5d48e43cb3636d5baa427baea1ed3636f5ea055d1ddfea90", "testdata/postgres184/baseline/select_distinct_on.txt": "f802a8057d7a48beacf9b5222cae63a97f0319e62dc79ca4124058fb1d3bf1fa", "testdata/postgres184/baseline/select_having.txt": "040b1f847b6966047b27daf1b15f65bf90ba901b4e0addf80d9742ef0462a0b4", "testdata/postgres184/baseline/select_implicit.txt": "fb371e1a3e980a22246e637ec41a53204bebd2106b2a5398962809fd556deb62", "testdata/postgres184/baseline/select_into.txt": "b117f46ae8c987b46708dcf279633f8852c2be0baf1950687636c9a17ac503b7", "testdata/postgres184/baseline/select_parallel.txt": "cf776810fa0af03b15bffc4dc7b0dbda1d96ebca161b9d9fd8df9c890855f150", "testdata/postgres184/baseline/select_views.txt": "f39025fa8aee68fef080895d45566a79ad077df8cb92176643447ed783c89f98", "testdata/postgres184/baseline/sequence.txt": "bcdfb9b49cf705922462a298c2a5abbfd30ac452b62ef28cb0c114142ef809ba", "testdata/postgres184/baseline/spgist.txt": "4bfbb3c37bf22daf134b5eaed5ac3b5b0e8f27e13d602226b74b774d10cd9920", "testdata/postgres184/baseline/sqljson.txt": "9aa7289359787f87a6832bc3988a07bcbbccd7c6f3400c5522dcb12abb976d0e", "testdata/postgres184/baseline/sqljson_jsontable.txt": "a7f8d39afc37ba6354d9d366ea31da5a15ebdccb16c7e488b54b06888afa4636", "testdata/postgres184/baseline/sqljson_queryfuncs.txt": "a6eb6a590dca15a7b53cef79d8a3f20c1d9582e754517d6606a792020e20a75e", "testdata/postgres184/baseline/stats.txt": "0372b7a457710b768077ed44e78b63430dced33ef59031ebd6ae77431b348c4f", "testdata/postgres184/baseline/stats_ext.txt": "28fb9df9bb0341e0aa361bafd63d1be3ff8248c4a3b10b7599c10814fbb56a0b", "testdata/postgres184/baseline/stats_import.txt": "6f8cb30fd3339a6bf9876207866ebef1c9025c572487c74dda6622514d343f98", "testdata/postgres184/baseline/strings.txt": "b8c2e53988be1c109e25a7d0d956b9c9645441978643651bf9eeaf2ba3569f04", "testdata/postgres184/baseline/subscription.txt": "103e70a41f147e7718f54ac6964f5495fabcbe7d38e01f7921c8bd22375362a8", "testdata/postgres184/baseline/subselect.txt": "f69d1178de220dc867606dd747952525e6f2c433287471f2a58092215993e25d", "testdata/postgres184/baseline/sysviews.txt": "fefcb56c7d4f9ac33e7c24d853fb240242722b0a3e47d5ceb66d919e2f9a656b", "testdata/postgres184/baseline/tablesample.txt": "51771facf0b73555ad815b490da4e631eaa23123f3f3751c0af8faf1424b2175", "testdata/postgres184/baseline/tablespace.txt": "4e80e0da31fe26b29e3a24e5d9025d9bdc8a0e79d492a378e740cd6480abeca6", "testdata/postgres184/baseline/temp.txt": "bd319a9097ce560685d6d0de95bc7dda46587c4eb035a229ff3667320fb87c39", "testdata/postgres184/baseline/test_setup.txt": "8c73ac3d4d7591340172a17574edbe101e6cce03d21f39ee37cb2d9654a85e4c", "testdata/postgres184/baseline/text.txt": "d86a6a4140b06cd68e0a3573593a6b6200ba6bb23fdc6ee0cb432c86028a2b96", "testdata/postgres184/baseline/tid.txt": "99d47c80f21fd708f4a48637ccd1c008bfffa76952427cdce34252bcfcf0fd99", "testdata/postgres184/baseline/tidrangescan.txt": "91f44f01c307bd45b0336d354d6513c65f0893f1b7ff640909969ba2dd0bc3ea", "testdata/postgres184/baseline/tidscan.txt": "99ccdb65ce06cce5c7bd4a18136500a241373af5a0a687639e9eb964e98a32f0", "testdata/postgres184/baseline/time.txt": "7ae206c8517adb37bc0ad6a17260b2e0e84de3a779735add52ec7602111346c4", "testdata/postgres184/baseline/timestamp.txt": "5687cc92cc1bea8ac2d498fc63f6674193fd12ab9628fc5d98f45fdd8a7143e2", "testdata/postgres184/baseline/timestamptz.txt": "69d8d0abbc8b246dc49c77648f044448927a6eea0da556b355a5e7d1ef21fcd7", "testdata/postgres184/baseline/timetz.txt": "d00e537ece186b56317222c946bd695f364acb516ad5512a2376659dc7fb131a", "testdata/postgres184/baseline/transactions.txt": "55a5ac2b13c38d2eb062a42cd90123e94c3b378f2316d697e28d6b9984c9c5ac", "testdata/postgres184/baseline/triggers.txt": "ab8958c98ca3394be3a0d76c4e6fd58c16cd98d2513541082c2fca5a47519c44", "testdata/postgres184/baseline/truncate.txt": "45907d26c310b43b24458b24304a22d26089a17ff0e0c42c1fb9dd1d03e67038", "testdata/postgres184/baseline/tsdicts.txt": "07a360f44ab2626fd0cbdefc568901e8f3dd98194f8f79a51ba2469159c3107c", "testdata/postgres184/baseline/tsearch.txt": "9df91b1b2431eb5f5dee1800f13f30f69b123cfa5439f19379c84da926fce8c9", "testdata/postgres184/baseline/tsrf.txt": "4dbd794dfd523d8da371ceceec0dda95a7f4582ef0a4fdc06247b60493decd04", "testdata/postgres184/baseline/tstypes.txt": "7a5fc8ade0819d9c887db57ab9f84baf64c7945e83cc7df4e6f7894abd685a98", "testdata/postgres184/baseline/tuplesort.txt": "fff42648cf05f497724d182b5662da27fcd7a92a6ecf9eca28b58f04c01b403c", "testdata/postgres184/baseline/txid.txt": "5274625a963ea0e0f73c2cad693c8f103e0a15d4ca28a339db88d03654a72036", "testdata/postgres184/baseline/type_sanity.txt": "ac2dd9844ce1a4c93770588d022d1b1d5059ed04c5142e9bc50838505f0e4eef", "testdata/postgres184/baseline/typed_table.txt": "f9bf266d29a281fd0e723b8f6fcfa73a265d16474a3ed1d86add9154689ee67b", "testdata/postgres184/baseline/unicode.txt": "a3fcfec72a239f46a159d95863907382dd4e6d05fb3edb45c1ae8c54ec060beb", "testdata/postgres184/baseline/union.txt": "acbe0afad8565a266fafeb55536af55f1d95b7c43c1ced29241a47459df42302", "testdata/postgres184/baseline/updatable_views.txt": "d9e79591722ad2158b67eb42d207af19164d01c62915641ac38155080f2c5a80", "testdata/postgres184/baseline/update.txt": "4343a1019bcbde7c5e4ad0641db98c99a64662922452af904104a9c11adb0120", "testdata/postgres184/baseline/uuid.txt": "721a94ba14fe4bbac709d76508af5631097a425e3b40cd8867b7b9d4745bbdee", "testdata/postgres184/baseline/vacuum.txt": "85128416b8590b6b0f342ef5a474f815b170f634f071567dfd82d88ecc2b7130", "testdata/postgres184/baseline/vacuum_parallel.txt": "b6c5dac5a4e07f9f23af03f6500dce106bcfc8c058d55f620703ce9cacd6515a", "testdata/postgres184/baseline/varchar.txt": "bdd90bd8f6192e3872cbc1cbe312a18932930e488a7bcf6d66114adb26d19e9e", "testdata/postgres184/baseline/window.txt": "435fc708d68f951ff8b38722a31bf8e6cb85a739aaf20477b33a5858ca599bd9", "testdata/postgres184/baseline/with.txt": "b582f9970b6cc8e43f5ad55665afbfb3a4efbe6d56bd5c6549e5b73fc58ba8d2", "testdata/postgres184/baseline/without_overlaps.txt": "9208aa885d531f75606db81a7271993e4ce07b0579a57b83120a6ed84e274553", "testdata/postgres184/baseline/write_parallel.txt": "7b89391adeae56b008776fd1db9a22b38cb95db2d1135ced2426c8412bc8b135", "testdata/postgres184/baseline/xid.txt": "f2692beccb00fb2f9585974d5cd0a609e99feb5364eb17772f17b51f0ff41a46", "testdata/postgres184/baseline/xml.txt": "500137f51b0817c5d347142e9d731f220948c33cce46c019d788a5fb6c36ddbc", "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141"}, "limitations": ["No production source change; old0/current1 establishes introduced query-buffer split.", "Both231baseline inventories and original source trees restored.", "Full required gates and baseline corrections remain pending."], "maintained_head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea", "privacy": "PRIVATE gosuda/supersql-alpha only", "proof_sha256": {".github/workflows/supersql-pr15-repair-focused-r24.yml": "a932543ba7f891355d9b97d703da12e10fa7c31fa45ac028ad6820293a8a5051", "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-candidate.json": "f3881901dd979240eeaf20c178b9f07cb6dce3cc00e8bb7a5c5ea5fc9ad0b7fa", "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-candidate.log": "f2edc7001a6dc476a2afa6176bef927f2978b30590190d87704223ffcee7fa35", "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-impact.json": "88a59b66f8df80dd13b723cb265edab831da122e5ae07c6125f1b73cb9735581", "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-maintained.json": "08ab5d2da2112e204e65361f0668270f84e756d999d6d8fa6a41d64def54e6be", "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-maintained.log": "ed9dc4a3e195897e4144771506cc59b95b84e2613c16f69b8718cac708472f3c", "ci-tools/supersql-pr15-repair-focused-r24/print_buffer_test.go.txt": "22dfca04e62b1907d88be15c3eb8d246055c71934697dca015374ef7e87d534c", "ci-tools/supersql-pr15-repair-focused-r24/psql-print-buffer.sql": "981c9d9cf8d82ddf8410cc591e1f9a64909052219994ef4849fd7d25d326d0ab", "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "47bf055d5310dd4eed2bda2db2368220d4821865ed613d20a45d98e63dfcb751"}, "schema": 1, "sources": [{"head": "1680ba4b8fc11b6853209b17a9f6a6b01b447dea", "name": "baseline", "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"}, {"head": "0108b40c950308c5eb087eefe8885abd6c40dd57", "name": "candidate", "tree": "56c638016288a030b1d4791b945397abccae784e"}]}, "observations": {"native_print_buffer": {"input": "\\set VERBOSITY terse\nSELECT 3 \\p\nUNION SELECT 4 \\p\nUNION SELECT 5\nORDER BY 1;\n\\echo BUFFER_STATE :SQLSTATE\n\\echo BUFFER_ROWS :ROW_COUNT\nSELECT 9 AS after_buffer;\n\\echo AFTER_STATE :SQLSTATE\n", "input_sha256": "981c9d9cf8d82ddf8410cc591e1f9a64909052219994ef4849fd7d25d326d0ab", "output": "\\set VERBOSITY terse\nSELECT 3 \\p\nSELECT 3 \nUNION SELECT 4 \\p\nSELECT 3 \nUNION SELECT 4 \nUNION SELECT 5\nORDER BY 1;\n ?column? \n----------\n        3\n        4\n        5\n(3 rows)\n\n\\echo BUFFER_STATE :SQLSTATE\nBUFFER_STATE 00000\n\\echo BUFFER_ROWS :ROW_COUNT\nBUFFER_ROWS 3\nSELECT 9 AS after_buffer;\n after_buffer \n--------------\n            9\n(1 row)\n\n\\echo AFTER_STATE :SQLSTATE\nAFTER_STATE 00000\n", "output_sha256": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d", "version": "180004"}}, "results": [{"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "baseline-go-cache-program", "raw_exit": 0, "seconds": 0.0021779560000005915}, {"accepted": true, "command": ["go", "env", "GOCACHEPROG"], "expected_exit": 0, "log_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b", "name": "candidate-go-cache-program", "raw_exit": 0, "seconds": 0.0023064159999997003}, {"accepted": true, "command": ["docker", "exec", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "psql", "-X", "-A", "-t", "-U", "postgres", "-c", "SHOW server_version_num"], "expected_exit": 0, "log_sha256": "2f600e867f43340ee1cb7966275d84b61b155f07965b7a8d55347ee89fc57ce1", "name": "native-version", "raw_exit": 0, "seconds": 0.0431888669999978}, {"accepted": true, "command": ["docker", "exec", "-i", "9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9", "sh", "-c", "exec stdbuf -o0 -e0 psql -X -q -a -P pager=off -U postgres 2>&1"], "expected_exit": 0, "log_sha256": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d", "name": "native-print-buffer", "raw_exit": 0, "seconds": 0.04471655100000049}, {"accepted": true, "command": ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."], "expected_exit": 0, "log_sha256": "9520cfd449bfea7bfd7264f80640a3492f4ad89e652d170cbbacd2387ae0e5d9", "name": "baseline-print-buffer", "raw_exit": 0, "seconds": 30.563744371000002}, {"accepted": true, "command": ["go", "test", "-count=1", "-timeout=12m", "-run", "^TestPR15PsqlPrintBufferObservation$", "-v", "."], "expected_exit": 1, "log_sha256": "46871354933bc25734cc9cc58d9cf04b6a7ccd464a9701fb1fa8e2c1f3e6f5dd", "name": "candidate-print-buffer", "raw_exit": 1, "seconds": 22.814638109000008}], "status": "native query-buffer observation before narrowing generic client newline flush; current candidate is expected RED"}
+2026-11-27T00:39:33.2911848Z ##[group]Run test "$(git -C baseline rev-parse HEAD)" = 1680ba4b8fc11b6853209b17a9f6a6b01b447dea
+2026-11-27T00:39:33.2912702Z [36;1mtest "$(git -C baseline rev-parse HEAD)" = 1680ba4b8fc11b6853209b17a9f6a6b01b447dea[0m
+2026-11-27T00:39:33.2913133Z [36;1mtest "$(git -C baseline rev-parse HEAD^{tree})" = 7f46e4576b3a818405d94de5a8f3dd637b10317a[0m
+2026-11-27T00:39:33.2913543Z [36;1mtest "$(git -C candidate rev-parse HEAD)" = 0108b40c950308c5eb087eefe8885abd6c40dd57[0m
+2026-11-27T00:39:33.2913973Z [36;1mtest "$(git -C candidate rev-parse HEAD^{tree})" = 56c638016288a030b1d4791b945397abccae784e[0m
+2026-11-27T00:39:33.2914295Z [36;1mgit -C baseline diff --exit-code[0m
+2026-11-27T00:39:33.2914515Z [36;1mgit -C candidate diff --exit-code[0m
+2026-11-27T00:39:33.2914748Z [36;1mtest -z "$(git -C baseline status --porcelain)"[0m
+2026-11-27T00:39:33.2915012Z [36;1mtest -z "$(git -C candidate status --porcelain)"[0m
+2026-11-27T00:39:33.2931141Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-11-27T00:39:33.2931619Z env:
+2026-11-27T00:39:33.2931789Z   GOTOOLCHAIN: local
+2026-11-27T00:39:33.2932005Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-27T00:39:33.2932273Z   UV_PYTHON: 3.15
+2026-11-27T00:39:33.2932441Z ##[endgroup]
+2026-11-27T00:39:33.3211936Z ##[group]Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+2026-11-27T00:39:33.3212817Z with:
+2026-11-27T00:39:33.3213100Z   name: private-pr15-focused-repair-edd056dd8aed370b91a703113e930e9091eecd20
+2026-11-27T00:39:33.3213495Z   path: /home/runner/work/_temp/supersql-pr15-repair-focused-r24
+2026-11-27T00:39:33.3213761Z   if-no-files-found: error
+2026-11-27T00:39:33.3213944Z   retention-days: 14
+2026-11-27T00:39:33.3214120Z   compression-level: 6
+2026-11-27T00:39:33.3214311Z   overwrite: false
+2026-11-27T00:39:33.3214489Z   include-hidden-files: false
+2026-11-27T00:39:33.3214677Z   archive: true
+2026-11-27T00:39:33.3214839Z env:
+2026-11-27T00:39:33.3215005Z   GOTOOLCHAIN: local
+2026-11-27T00:39:33.3215217Z   UV_PYTHON_INSTALL_DIR: /home/runner/.local/share/uv/python
+2026-11-27T00:39:33.3215452Z   UV_PYTHON: 3.15
+2026-11-27T00:39:33.3215616Z ##[endgroup]
+2026-11-27T00:39:33.4189747Z With the provided path, there will be 8 files uploaded
+2026-11-27T00:39:33.4194174Z Artifact name is valid!
+2026-11-27T00:39:33.4194501Z Root directory input is valid!
+2026-11-27T00:39:33.6136120Z Uploading artifact: private-pr15-focused-repair-edd056dd8aed370b91a703113e930e9091eecd20.zip
+2026-11-27T00:39:33.6161712Z Beginning upload of artifact content to blob storage
+2026-11-27T00:39:33.7051886Z Uploaded bytes 15511
+2026-11-27T00:39:33.7208838Z Finished uploading artifact content to blob storage!
+2026-11-27T00:39:33.7210206Z SHA256 digest of uploaded artifact is 32a54783c3d5ed2d4cf47314b948d9cfc567638ce9d36a81d0342c3491c7c073
+2026-11-27T00:39:33.7210605Z Finalizing artifact upload
+2026-11-27T00:39:34.0588854Z Artifact private-pr15-focused-repair-edd056dd8aed370b91a703113e930e9091eecd20 successfully finalized. Artifact ID 15163300196
+2026-11-27T00:39:34.0590854Z Artifact private-pr15-focused-repair-edd056dd8aed370b91a703113e930e9091eecd20 has been successfully uploaded! Final size is 15511 bytes. Artifact ID is 15163300196
+2026-11-27T00:39:34.0599673Z Artifact download URL: https://github.com/gosuda/supersql-alpha/actions/runs/45917871139/artifacts/15163300196
+2026-11-27T00:39:34.0718689Z Post job cleanup.
+2026-11-27T00:39:34.1459915Z UV_PYTHON_INSTALL_DIR is already set to /home/runner/.local/share/uv/python
+2026-11-27T00:39:34.1555079Z Post job cleanup.
+2026-11-27T00:39:34.2479494Z Post job cleanup.
+2026-11-27T00:39:34.3115193Z [command]/usr/bin/git version
+2026-11-27T00:39:34.3146284Z git version 2.56.1
+2026-11-27T00:39:34.3173891Z Temporarily overriding HOME='/home/runner/work/_temp/83b04c20-395b-4f7b-a600-a790be448e9c' before making global git config changes
+2026-11-27T00:39:34.3174594Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:39:34.3178690Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/candidate
+2026-11-27T00:39:34.3206470Z Removing SSH command configuration
+2026-11-27T00:39:34.3211321Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:39:34.3238293Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:39:34.3384233Z Removing HTTP extra header
+2026-11-27T00:39:34.3389026Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:39:34.3413833Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:39:34.3581676Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:39:34.3589601Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:39:34.3623971Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:39:34.3881311Z Post job cleanup.
+2026-11-27T00:39:34.4465084Z [command]/usr/bin/git version
+2026-11-27T00:39:34.4496546Z git version 2.56.1
+2026-11-27T00:39:34.4521544Z Temporarily overriding HOME='/home/runner/work/_temp/f4f92695-fcb3-4e46-8f19-72f003394039' before making global git config changes
+2026-11-27T00:39:34.4522745Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:39:34.4546761Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/baseline
+2026-11-27T00:39:34.4574091Z Removing SSH command configuration
+2026-11-27T00:39:34.4578344Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:39:34.4603495Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:39:34.4751982Z Removing HTTP extra header
+2026-11-27T00:39:34.4755607Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:39:34.4774904Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:39:34.4915049Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:39:34.4921785Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:39:34.4946298Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:39:34.5184616Z Post job cleanup.
+2026-11-27T00:39:34.5827598Z [command]/usr/bin/git version
+2026-11-27T00:39:34.5858832Z git version 2.56.1
+2026-11-27T00:39:34.5887690Z Temporarily overriding HOME='/home/runner/work/_temp/d9b435d0-e247-4840-a498-ae85381c36c3' before making global git config changes
+2026-11-27T00:39:34.5888773Z Adding repository directory to the temporary git global config as a safe directory
+2026-11-27T00:39:34.5889877Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/supersql-alpha/supersql-alpha/proof
+2026-11-27T00:39:34.5923226Z Removing SSH command configuration
+2026-11-27T00:39:34.5927783Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-11-27T00:39:34.5947976Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-11-27T00:39:34.6086715Z Removing HTTP extra header
+2026-11-27T00:39:34.6089663Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-11-27T00:39:34.6107354Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-11-27T00:39:34.6263715Z Removing includeIf entries pointing to credentials config files
+2026-11-27T00:39:34.6266237Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-11-27T00:39:34.6288965Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-11-27T00:39:34.6533083Z Print service container logs: d6afc4e2a14d4dd8be01a41259706722_postgres184_405f82
+2026-11-27T00:39:34.6538000Z ##[command]/usr/bin/docker logs --details 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:39:34.6637542Z  The files belonging to this database system will be owned by user "postgres".
+2026-11-27T00:39:34.6640032Z  initdb: warning: enabling "trust" authentication for local connections
+2026-11-27T00:39:34.6640681Z  initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+2026-11-27T00:39:34.6641656Z  2026-11-27 00:38:24.275 UTC [1] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-27T00:39:34.6642164Z  2026-11-27 00:38:24.275 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-11-27T00:39:34.6642560Z  2026-11-27 00:38:24.275 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-11-27T00:39:34.6642928Z  2026-11-27 00:38:24.275 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-27T00:39:34.6643340Z  2026-11-27 00:38:24.277 UTC [72] LOG:  database system was shut down at 2026-11-27 00:38:24 UTC
+2026-11-27T00:39:34.6643696Z  2026-11-27 00:38:24.278 UTC [1] LOG:  database system is ready to accept connections
+2026-11-27T00:39:34.6643995Z  This user must also own the server process.
+2026-11-27T00:39:34.6644942Z  
+2026-11-27T00:39:34.6645361Z  The database cluster will be initialized with locale "en_US.utf8".
+2026-11-27T00:39:34.6646425Z  The default database encoding has accordingly been set to "UTF8".
+2026-11-27T00:39:34.6647536Z  The default text search configuration will be set to "english".
+2026-11-27T00:39:34.6647834Z  
+2026-11-27T00:39:34.6648014Z  Data page checksums are enabled.
+2026-11-27T00:39:34.6648305Z  
+2026-11-27T00:39:34.6648553Z  fixing permissions on existing directory /var/lib/postgresql/18/docker ... ok
+2026-11-27T00:39:34.6648874Z  creating subdirectories ... ok
+2026-11-27T00:39:34.6649124Z  selecting dynamic shared memory implementation ... posix
+2026-11-27T00:39:34.6649388Z  selecting default "max_connections" ... 100
+2026-11-27T00:39:34.6649643Z  selecting default "shared_buffers" ... 128MB
+2026-11-27T00:39:34.6649871Z  selecting default time zone ... Etc/UTC
+2026-11-27T00:39:34.6650092Z  creating configuration files ... ok
+2026-11-27T00:39:34.6650308Z  running bootstrap script ... ok
+2026-11-27T00:39:34.6650558Z  performing post-bootstrap initialization ... ok
+2026-11-27T00:39:34.6650796Z  syncing data to disk ... ok
+2026-11-27T00:39:34.6651022Z  
+2026-11-27T00:39:34.6651172Z  
+2026-11-27T00:39:34.6651361Z  Success. You can now start the database server using:
+2026-11-27T00:39:34.6651609Z  
+2026-11-27T00:39:34.6651827Z      pg_ctl -D /var/lib/postgresql/18/docker -l logfile start
+2026-11-27T00:39:34.6652072Z  
+2026-11-27T00:39:34.6652518Z  waiting for server to start....2026-11-27 00:38:24.052 UTC [52] LOG:  starting PostgreSQL 18.4 (Debian 18.4-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-11-27T00:39:34.6653121Z  2026-11-27 00:38:24.052 UTC [52] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-11-27T00:39:34.6653517Z  2026-11-27 00:38:24.054 UTC [58] LOG:  database system was shut down at 2026-11-27 00:38:24 UTC
+2026-11-27T00:39:34.6653878Z  2026-11-27 00:38:24.056 UTC [52] LOG:  database system is ready to accept connections
+2026-11-27T00:39:34.6654152Z   done
+2026-11-27T00:39:34.6654325Z  server started
+2026-11-27T00:39:34.6654491Z  
+2026-11-27T00:39:34.6654731Z  /usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*
+2026-11-27T00:39:34.6655025Z  
+2026-11-27T00:39:34.6655290Z  waiting for server to shut down...2026-11-27 00:38:24.163 UTC [52] LOG:  received fast shutdown request
+2026-11-27T00:39:34.6655671Z  .2026-11-27 00:38:24.164 UTC [52] LOG:  aborting any active transactions
+2026-11-27T00:39:34.6656288Z  2026-11-27 00:38:24.165 UTC [52] LOG:  background worker "logical replication launcher" (PID 61) exited with exit code 1
+2026-11-27T00:39:34.6656670Z  2026-11-27 00:38:24.165 UTC [56] LOG:  shutting down
+2026-11-27T00:39:34.6656956Z  2026-11-27 00:38:24.165 UTC [56] LOG:  checkpoint starting: shutdown immediate
+2026-11-27T00:39:34.6657708Z  2026-11-27 00:38:24.166 UTC [56] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.002 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/175F8E0, redo lsn=0/175F8E0
+2026-11-27T00:39:34.6658502Z  2026-11-27 00:38:24.170 UTC [52] LOG:  database system is shut down
+2026-11-27T00:39:34.6658750Z   done
+2026-11-27T00:39:34.6658906Z  server stopped
+2026-11-27T00:39:34.6659089Z  
+2026-11-27T00:39:34.6659278Z  PostgreSQL init process complete; ready for start up.
+2026-11-27T00:39:34.6659505Z  
+2026-11-27T00:39:34.6665786Z Stop and remove container: d6afc4e2a14d4dd8be01a41259706722_postgres184_405f82
+2026-11-27T00:39:34.6670826Z ##[command]/usr/bin/docker rm --force 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:39:35.1466199Z 9841e05564a539830a5d55bdbe1d42f299be87700914d85f002d52c15743a0b9
+2026-11-27T00:39:35.1487953Z Remove container network: github_network_79bd8d7ea6764061ac11b2df411f0020
+2026-11-27T00:39:35.1492051Z ##[command]/usr/bin/docker network rm github_network_79bd8d7ea6764061ac11b2df411f0020
+2026-11-27T00:39:35.3648781Z github_network_79bd8d7ea6764061ac11b2df411f0020
+2026-11-27T00:39:35.3711901Z Cleaning up orphan processes

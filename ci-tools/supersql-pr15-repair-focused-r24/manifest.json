@@ -11,8 +11,8 @@
     },
     {
       "name": "candidate",
-      "head": "0108b40c950308c5eb087eefe8885abd6c40dd57",
-      "tree": "56c638016288a030b1d4791b945397abccae784e"
+      "head": "abfd6342456393861d0c0d52c7cbf3c8de876360",
+      "tree": "77c1541e5ea40f2b174c11f9ed7d0495c312c135"
     }
   ],
   "baseline_sha256": {
@@ -249,19 +249,67 @@
     "testdata/postgres184/baseline/dependency.txt": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6"
   },
   "proof_sha256": {
-    ".github/workflows/supersql-pr15-repair-focused-r24.yml": "a932543ba7f891355d9b97d703da12e10fa7c31fa45ac028ad6820293a8a5051",
-    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "47bf055d5310dd4eed2bda2db2368220d4821865ed613d20a45d98e63dfcb751",
+    ".github/workflows/supersql-pr15-repair-focused-r24.yml": "2adec2a8035533d6af349dcdec1f0242b49ed6ff12f674997de59a0ae99a347a",
+    "ci-tools/supersql-pr15-repair-focused-r24/verify.py": "d7d67f68163afb5d1f497a2813847088acc06b8ed51e3f80413b8aa7cc6e4aa8",
     "ci-tools/supersql-pr15-repair-focused-r24/print_buffer_test.go.txt": "22dfca04e62b1907d88be15c3eb8d246055c71934697dca015374ef7e87d534c",
     "ci-tools/supersql-pr15-repair-focused-r24/psql-print-buffer.sql": "981c9d9cf8d82ddf8410cc591e1f9a64909052219994ef4849fd7d25d326d0ab",
-    "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-impact.json": "88a59b66f8df80dd13b723cb265edab831da122e5ae07c6125f1b73cb9735581",
-    "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-maintained.json": "08ab5d2da2112e204e65361f0668270f84e756d999d6d8fa6a41d64def54e6be",
-    "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-candidate.json": "f3881901dd979240eeaf20c178b9f07cb6dce3cc00e8bb7a5c5ea5fc9ad0b7fa",
-    "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-maintained.log": "ed9dc4a3e195897e4144771506cc59b95b84e2613c16f69b8718cac708472f3c",
-    "ci-tools/supersql-pr15-repair-focused-r24/previous-corpus-candidate.log": "f2edc7001a6dc476a2afa6176bef927f2978b30590190d87704223ffcee7fa35"
+    "ci-tools/supersql-pr15-repair-focused-r24/previous-buffer-v7.json": "6c060d7e0758c84b7bdc8f36b72cf3964699e3a349492f17fb4956e5a200f890",
+    "ci-tools/supersql-pr15-repair-focused-r24/previous-buffer-v7.log": "6ba2273f74dc9476b17dba2d71a89b89278da205089dd3a4aad5638dc9c3a098"
   },
   "limitations": [
-    "No production source change; old0/current1 establishes introduced query-buffer split.",
-    "Both231baseline inventories and original source trees restored.",
-    "Full required gates and baseline corrections remain pending."
-  ]
+    "Combined exact source preparation, not final full-gate success.",
+    "All231baseline blobs still unchanged.",
+    "Generic client-line flushing was rejected; only authenticated gset boundary changes.",
+    "User-defined int4pl support-function and textual mixed-level builtin restriction remain separate older limitations."
+  ],
+  "candidate_sha256": {
+    ".github/workflows/ci.yml": "2e2e37b9542e233cd6356505fc0791fe99b308c65bc88cb9b0174b789f23c070",
+    "ci_regression_fix_test.go": "325d7d33d54f5d3cc1cc5fcd0303ca3b82165798871d3263914f829872d933ec",
+    "cursor_proof_test.go": "1e428827eb5e7e72cdde027f5e5ce486b7c26c83d36b9a9cb4ffe7fb0f165281",
+    "docs/reference/sql-compatibility.md": "9a220adadfa2f3bc1b26fc93712e735af7974fe95f23ee6197ed45a12924e09d",
+    "docs/reference/sqlstates.md": "9a628f0e487d9c5d6c046a19598d6349d475a8281640800ab15ff72b4fcf4a19",
+    "internal/model/descriptor.go": "b0122ee5713bd49e3dd6dd945396f61337bb4e511006cb40f78d73a61359b590",
+    "internal/query/bind/grant_ddl.go": "177291c75b40c0a3999eb501d3c9d627b1d057af8ab09f81251ba8641bffa4c4",
+    "internal/query/bind/rls_ddl.go": "83b84087ac6b8c9d9bd75ca5bd761405893c1068b017eb6c857265cd1c63b789",
+    "internal/query/bind/role_grant_dependencies.go": "7ac36382bad768ef63cbe7447481fad169fc4c33a3e79252416b7b1867519367",
+    "internal/query/builtin/json_datetime_output.go": "1dabba4021cf04a77f366316627f8643389b2ad1b5666e83ba9dcc1fa788fba0",
+    "internal/query/builtin/jsonb_build_typed.go": "013e2abb7e4c3a48debf6ba305289133330393f0288163481e7d512c9f2cf26a",
+    "internal/query/builtin/jsonpath_execute.go": "0f7a9f18fc23028164d34384feeff1569e28989aaffd1e9a100b84c1a49a4daa",
+    "internal/query/session/object_ddl.go": "31565894c908ed933142723344dc64c6246b64de14f4ad8748fc3b6ba7a43280",
+    "jsonpath_temporal_output_test.go": "835130ac99e24d6f4db8c924e08ac40f3b3cae36ce023b766464ffc2bdc2729c",
+    "jsonpath_timezone_test.go": "f4b0a66a9153e87fec0e81fbe712b7b567bbf8634a402e4c69d981250ad2d757",
+    "regression_echo_test.go": "c49c5b56bcb7a5559953639d4a2268ab3283284eff0e0fafa4a8c9e57eda05b8",
+    "regression_psql_boundary_test.go": "957cd33cdcec9e63ca811ee5b0ec7eb46feda924de3355bc84df917a201982f7",
+    "regression_test.go": "91114782dba231eaa62e8eb8c047110b8c708b6823111ee850f85141d4a1a029",
+    "role_grant_lifecycle_test.go": "4f20cac36d7d089168cbc2b18815bec813df301a61765f0c3679577334c68d4f",
+    "testdata/postgres184/pr_baselines.txt": "4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733",
+    "testdata/postgres184/review/echo-cases.json": "a15d842c51ae1227fb517e018ceaadf90292df8076951a42594117b67e77dd55",
+    "testdata/postgres184/review/expected/echo.out": "8d30a95df38ba5eafab20d1f88dfc883c24ed9ea06a3c2f4583ec3efed695aca",
+    "testdata/postgres184/review/expected/result-row-echo.out": "f8784d1f8e37c2318444dcc4a7f927435fef477738ef11077be0e8d555db8be8",
+    "testdata/postgres184/review/result-row-echo.sql": "6f63f514c61fae2cbc801e891faaeeeb9859e14dd52b08d0f030aff83a61aaed",
+    "testdata/postgres184/review/temporal.json": "60c5740f1f8cfb9a9b3ac01d6b396653549d18b2281a8888f6f809f1a6351d7a",
+    "testdata/postgres184/review/header-echo.sql": "4bfd91bd2a456ea6bcac94124adfb23b5acf026012a817cb50585f1814ea877a",
+    "testdata/postgres184/review/expected/header-echo.out": "46db66fa9b0eaa0cbb6bf562d895b0e6a948c80929bcc2b0dbee178dbf80e81d",
+    "testdata/postgres184/review/layout-controls.sql": "c6e82410153b4822a06d1f933e6da4152aadf21e1e9e8e786537b91bbb06a66e",
+    "testdata/postgres184/review/expected/layout-controls.out": "e974ffa7939b77fccd5fe097bd00087ef8dc2765ed684394fb1d8215070eeb34",
+    "testdata/postgres184/review/psql-print-buffer.sql": "981c9d9cf8d82ddf8410cc591e1f9a64909052219994ef4849fd7d25d326d0ab",
+    "testdata/postgres184/review/expected/psql-print-buffer.out": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d",
+    "internal/query/ir/scope_promotion.go": "3b41a6a59705a6b8917618a28cac91842ae7bc853612795a0b5705018e44c5e7",
+    "internal/query/ir/scope_promotion_test.go": "fab1d3c91b272b44f43477c884106e128c5541180adaccf2c48fd89ce340b246",
+    "internal/query/bind/aggregate_scope.go": "c1b6a5d3c507cb1e59e39da1d6044848a75be11d1a904ba5c7399bee84f32b44",
+    "internal/query/bind/function.go": "e3b7acc855b0947c2973717942f270ab2dc3d43c1128c25538fb3d999a8553fc",
+    "internal/query/bind/aggregate_invocation.go": "41d9a16473013674ac8b994ff791f84d134602b4642a092b6b58ffdf3c3eb530",
+    "internal/query/bind/sqljson.go": "0e6d66f8ea3ce1551ff2f3f47af2b0f75b02aadd1c0d848c04fe575322efc984",
+    "aggregate_scope_test.go": "cba4322f368b143c5aad7d56f7e0b37aeecb5013fdbf79f8e43592b7af3151fb",
+    "testdata/postgres184/review/aggregate-scope.json": "6ffa0b388be96d37ae42bc4edaa8fde90f194d672036c956cf15d937720f4548",
+    "internal/query/exec/scan_parallel.go": "066d3ba230cb210cfe927d409debf8647f918517d84a3d6887def12462e96b47",
+    "aggregate_scan_lifetime_test.go": "6f28c6c206223493d7c2bb40b9b57ee3d397d1969c43b53f6eea433d0e5cbf88"
+  },
+  "frozen_buffer_output_sha256": "877f4c455747db561a1be24aea52ceed07d0fece0f139ba7f99c8ae8d77e714d",
+  "aggregate_sources": {
+    "scope": "62c6518f374f956a6431d21aef28d53d3da0742b",
+    "scan": "b650c298047033a8255960045e64c7245946db6b",
+    "scope_proof": 45916828069,
+    "scan_proof": 45910954206
+  }
 }
