@@ -99,10 +99,31 @@ for path, expected in mapping(manifest["proof_sha256"]).items():
     assert sha((proof_root / path).read_bytes()) == string(expected), path
 print("SOURCE_IDENTITY " + json.dumps(identity(), sort_keys=True), flush=True)
 selected = [string(value) for value in sequence(manifest["selected_files"])]
-assert len(selected) == 27 and len(set(selected)) == 27
+assert len(selected) == 32 and len(set(selected)) == 32
 saved = {name: (source / ("testdata/postgres184/baseline/" + name + ".txt")).read_bytes() for name in selected}
 observed: dict[str, object] = {}
+original_harness = (source / "regression_test.go").read_bytes()
+trace_file = source / "pr15_attribution_trace_test.go"
+instrumentation: dict[str, object] = {}
 try:
+    assert not trace_file.exists()
+    trace_file.write_bytes((proof / "attribution_trace_test.go.txt").read_bytes())
+    before = b"\t\t\toutcome, state, err := runRegressionStatement(t, database, scope, statement, unsupported)\n"
+    after = b"\t\t\toutcome = mapCascadeToDependent(outcome, state, broken)\n"
+    assert original_harness.count(before) == 1 and original_harness.count(after) == 1
+    instrumented = original_harness.replace(before, b"\t\t\tpr15TraceRoleACL(t, database, name, statement, \"before\")\n" + before)
+    instrumented = instrumented.replace(after, after + b"\t\t\tpr15TraceAttribution(t, name, statement, outcome, state, err)\n\t\t\tpr15TraceRoleACL(t, database, name, statement, \"after\")\n")
+    (source / "regression_test.go").write_bytes(instrumented)
+    git("add", "--", "regression_test.go", trace_file.name)
+    instrumentation = {
+        "original_harness_sha256": sha(original_harness), "instrumented_harness_sha256": sha(instrumented),
+        "helper_sha256": sha(trace_file.read_bytes()), "instrumented_tree": git("write-tree"),
+        "scope": "three diagnostic callbacks in the regression test harness only; all production engine blobs unchanged",
+    }
+    write_json(output / "instrumentation.json", instrumentation)
+    (output / "instrumented-regression-test.go").write_bytes(instrumented)
+    (output / "attribution-trace-test.go").write_bytes(trace_file.read_bytes())
+    print("TEST_INSTRUMENTATION " + json.dumps(instrumentation, sort_keys=True), flush=True)
     assert run("go-cache-program", ["go", "env", "GOCACHEPROG"], timeout=30).stdout.strip() == b""
     updates = {
         "NEOSEPIA_POSTGRES_REGRESS": "1", "SUPERSQL_REGRESS_CORPORA": "postgres184",
@@ -131,8 +152,8 @@ try:
             diagnostics[path.name] = {"sha256": sha(data), "content": data.decode("utf-8", errors="replace")}
     report = {
         "manifest": manifest, "source": spec, "source_label": label, "results": results, "failures": failures,
-        "completed": completed, "files": observed, "diagnostics": diagnostics,
-        "scope": "same27file ordered schedule on two exact sources:26previously unobserved impacted files plus dependency for exact diagnostics; temporary updates only",
+        "completed": completed, "files": observed, "diagnostics": diagnostics, "instrumentation": instrumentation,
+        "scope": "same32file ordered schedule with combined aggregate and narrow-gset changes; diagnostics-only test callbacks; temporary baseline updates only",
     }
     write_json(output / "observation.json", report)
     print("CORPUS_IMPACT_OBSERVATION " + json.dumps(report, sort_keys=True), flush=True)
@@ -140,6 +161,7 @@ finally:
     for name, data in saved.items():
         (source / ("testdata/postgres184/baseline/" + name + ".txt")).write_bytes(data)
     git("restore", "--source=HEAD", "--staged", "--worktree", "--", ".")
+    trace_file.unlink(missing_ok=True)
     restored = identity()
     print("SOURCE_RESTORED " + json.dumps(restored, sort_keys=True), flush=True)
     write_json(output / "final-status.json", {"manifest": manifest, "source_restored": restored, "results": results, "failures": failures, "status": "affected-source observation; no baseline row accepted or production source changed"})

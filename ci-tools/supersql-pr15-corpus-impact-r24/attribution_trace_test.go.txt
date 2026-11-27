@@ -1,0 +1,111 @@
+package supersql
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/model"
+)
+
+func pr15TraceAttribution(t *testing.T, name string, statement regStatement, outcome regressionOutcome, state string, err error) {
+	if name != "stats" && name != "create_procedure" && name != "dependency" {
+		return
+	}
+	t.Helper()
+	message, feature := regressionErrorMessage(err)
+	data, marshalErr := json.Marshal(map[string]any{
+		"file": name, "line": statement.line, "kind": statement.kind, "sql": statement.text,
+		"outcome": regressionBucketName(outcome), "state": state, "message": message, "feature": feature,
+	})
+	if marshalErr != nil {
+		t.Fatal(marshalErr)
+	}
+	t.Logf("ATTRIBUTION_STATEMENT %s", data)
+}
+
+func pr15TraceRoleACL(t *testing.T, db *Catalog, name string, statement regStatement, phase string) {
+	role := ""
+	switch {
+	case name == "create_procedure" && statement.line == 289:
+		role = "regress_cp_user1"
+	case name == "dependency" && statement.line == 111:
+		role = "regress_dep_user1"
+	case name == "dependency" && statement.line == 115:
+		role = "regress_dep_user2"
+	default:
+		return
+	}
+	t.Helper()
+	ctx := t.Context()
+	view, err := db.manager.CurrentReadView(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := view.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	snapshot, err := db.catalog.Snapshot(view, view.Timestamp(), catalog.BorrowReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := snapshot.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	publishedRole, roleErr := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectRole, Name: role})
+	roleExists := roleErr == nil && publishedRole.Descriptor != nil
+	lookupError := ""
+	if roleErr != nil {
+		lookupError = roleErr.Error()
+	}
+	grants := make([]map[string]any, 0)
+	scanned := 0
+	record := func(published catalog.PublishedDescriptor) error {
+		d := published.Descriptor
+		if d == nil || d.State() != model.StatePublic {
+			return nil
+		}
+		scanned++
+		for _, grant := range d.ACL() {
+			if grant.Privileges == 0 || strings.ToLower(grant.Grantee) != role && strings.ToLower(grant.Grantor) != role {
+				continue
+			}
+			grants = append(grants, map[string]any{
+				"object_id": d.ID(), "object_kind": d.Kind(), "object_name": d.Name().Name,
+				"grantee": grant.Grantee, "grantor": grant.Grantor, "privilege_mask": fmt.Sprintf("%x", grant.Privileges),
+			})
+		}
+		return nil
+	}
+	err = snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema catalog.PublishedDescriptor) error {
+		if schema.Descriptor == nil || schema.Descriptor.State() != model.StatePublic {
+			return nil
+		}
+		if err := record(schema); err != nil {
+			return err
+		}
+		for _, kind := range []model.ObjectKind{model.ObjectTable, model.ObjectView, model.ObjectMaterializedView, model.ObjectSequence, model.ObjectRoutine} {
+			if err := snapshot.ScanNamespace(ctx, schema.Descriptor.ID(), kind, record); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(map[string]any{
+		"file": name, "line": statement.line, "phase": phase, "role": role,
+		"role_exists": roleExists, "lookup_error": lookupError, "grants": grants, "scanned_descriptors": scanned,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("ATTRIBUTION_ROLE_ACL %s", data)
+}

@@ -9,14 +9,16 @@
       "tree": "7f46e4576b3a818405d94de5a8f3dd637b10317a"
     },
     "candidate": {
-      "head": "0108b40c950308c5eb087eefe8885abd6c40dd57",
-      "tree": "56c638016288a030b1d4791b945397abccae784e"
+      "head": "d844330876390b0278bf334a53a1f49b7529ca6a",
+      "tree": "572458ca29e57949935a47228b878ad6d8b9075a"
     }
   },
   "selected_files": [
     "advisory_lock",
+    "aggregates",
     "collate.icu.utf8",
     "collate.linux.utf8",
+    "collate.windows.win1252",
     "create_index",
     "create_procedure",
     "create_table",
@@ -26,9 +28,11 @@
     "interval",
     "json",
     "jsonb",
+    "jsonb_jsonpath",
     "macaddr8",
     "mvcc",
     "numerology",
+    "plpgsql",
     "psql",
     "psql_crosstab",
     "psql_pipeline",
@@ -39,6 +43,7 @@
     "subscription",
     "tablespace",
     "tuplesort",
+    "txid",
     "vacuum",
     "xid"
   ],
@@ -275,21 +280,22 @@
     "testdata/postgres184/baseline/xmlmap.txt": "0a7422b890f2875ea6e28cc02dfe903a0acbab1d15301a17de8db6f4ae55e141",
     "testdata/postgres184/baseline/dependency.txt": "c9f046414f138407e3df40438b720d497c0ed09f626844fdd1dfcaebda2c77d6"
   },
-  "rationale": "26 files with direct frozen split or expected-error-map changes not covered by previous 5-file pair, plus dependency for exact remaining SQLSTATE diagnostics. Preserve schedule order and match old/new resources.",
+  "rationale": "Same ordered32-file schedule on maintained1680 and combined aggregate/narrow-gset candidate; retain source-specific baseline observations and test-harness-only ACL/statement diagnostics before any saved-row decision.",
   "limits": "18-minute Go timeout and 20-minute owned process-group bound; any timeout or incomplete file is a failed observation. No production timeout or required coverage is weakened.",
   "limitations": [
-    "Temporary -update records observations only; no saved baseline row is accepted by this job.",
-    "Source-derived same-schedule differences must be reviewed before changing any baseline.",
-    "Saved-versus-old differences stay separate and unchanged.",
-    "This is not a full manual-corpus or final required-gate success claim.",
-    "Fixed 29-file PR selection stays unchanged."
+    "This is an observation using temporary -update outputs, not acceptance of any changed baseline.",
+    "All production source blobs stay exact; three diagnostic callbacks and one helper are staged only during the observed command, separately identified and fully restored.",
+    "Historical context-only saved-vs-maintained differences must remain unchanged.",
+    "The fixed29-file PR gate and final strict affected corpus gates remain separately required."
   ],
   "proof_sha256": {
-    ".github/workflows/supersql-pr15-corpus-impact-r24.yml": "a1250c3bfa4b13fb86fc10f2ca99bf50dd99107ee56a09fa7352bdb2957bb692",
-    "ci-tools/supersql-pr15-corpus-impact-r24/verify.py": "71bf98de038218bf5abcaba6106666d6ee919ef5e0a2c002f8b023aa124dbe52",
+    ".github/workflows/supersql-pr15-corpus-impact-r24.yml": "0038283241fcfbee490facf0c0a2705a63192001c17b78f274a2e74038856c7c",
+    "ci-tools/supersql-pr15-corpus-impact-r24/verify.py": "4b330c11910f937f30d3d80fedc498ba724291c93ee0b3defb437a0499fbf086",
     "ci-tools/supersql-pr15-corpus-impact-r24/previous-focused-v6.json": "98b7b94decf20ee2e945dc37ba61db9b901f294254991003d71512879f2d45e7",
     "ci-tools/supersql-pr15-corpus-impact-r24/previous-focused-v6.log": "a953e11bce2d3dec5c9979615316b371f8754680e5e5b3b557d0d002d82f51ed",
     "ci-tools/supersql-pr15-corpus-impact-r24/frozen-map-impact.json": "f8d95921a2c5ce118ce755813104c7ab05476c5c5bf7ff8fae79891bc4b2104f",
-    "ci-tools/supersql-pr15-corpus-impact-r24/previous-five-file-attribution.json": "704a65a3ccba8d7593c58426b8cab7151fc65a1e34ded2037ba0f42e150209aa"
+    "ci-tools/supersql-pr15-corpus-impact-r24/previous-five-file-attribution.json": "704a65a3ccba8d7593c58426b8cab7151fc65a1e34ded2037ba0f42e150209aa",
+    "ci-tools/supersql-pr15-corpus-impact-r24/attribution_trace_test.go.txt": "bbbd9e661203e48356c309b36002c5fb7d06de6a92e203fa7191b3587fe0d560",
+    "ci-tools/supersql-pr15-corpus-impact-r24/combined-source-preparation.json": "1eb127fda6b847191e72bd5324dadce49c1cdb27af97344db1b6e854795dbb56"
   }
 }

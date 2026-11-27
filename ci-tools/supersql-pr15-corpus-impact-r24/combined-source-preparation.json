@@ -1,0 +1,21 @@
+{
+  "source": "d844330876390b0278bf334a53a1f49b7529ca6a",
+  "tree": "572458ca29e57949935a47228b878ad6d8b9075a",
+  "preparation": {
+    "producer": "e0afceebaee5d6776d325732893fdb8a25ad6aff",
+    "run": 45919258540,
+    "job": 140245805989,
+    "artifact": 15163731140,
+    "digest": "b599a7ce42534d639750a199f3cfe2fbef4483aa97bf9a65bde70053e15553cc",
+    "prepared_tree": "ff5efca8de696eb144029562ee613be700967a94",
+    "subsequent_delta": "ci.yml runtime DSN construction only"
+  },
+  "source_gate_producer": "cb2ed2f102c5a8ff7d70611f8b6ca999a0c8566c",
+  "source_gate_run": 45920480300,
+  "source_gate_status": "running; no success claimed",
+  "aggregate_source": "62c6518f374f956a6431d21aef28d53d3da0742b",
+  "aggregate_native_run": 45916828069,
+  "aggregate_native_artifact": 15162608253,
+  "aggregate_artifact_sha256": "aed767dbb3d5c7c353107f8adf05c77e9ac37149e4eec8c84fb070ac0f52ba90",
+  "all231_baselines_unchanged": true
+}
