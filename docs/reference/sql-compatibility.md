@@ -22,7 +22,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | --- | --- | --- | --- | --- | --- |
 | server_transport | unsupported | 0A000 | 1 | 0 | psql backslash commands are not embedded SQL; optional PostgreSQL v3.0 TCP wire transport is provided out-of-band via the public pgwire package. |
 | cluster_admin | unsupported | 0A000 | 16 | 10 | Database instances and filesystem placement are host-owned. |
-| authorization | unsupported | 0A000 | 7 | 2 | Native MVCC roles, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, SECURITY LABEL, and SET SESSION AUTHORIZATION remain excluded. |
+| authorization | unsupported | 0A000 | 6 | 1 | Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded. |
 | external_code | unsupported | 0A000 | 12 | 5 | External extensions and native or external language handlers are not loaded. |
 | foreign_data | unsupported | 0A000 | 13 | 0 | Only local database objects participate in execution. |
 | replication | unsupported | 0A000 | 7 | 61 | The embedded backend has no PostgreSQL replication or archive SQL interface. |
@@ -37,7 +37,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | advanced_exclusion | unsupported | 0A000 | 4 | 0 | Temporal constraints and non-equality or non-B-tree exclusion constraints are unavailable. |
 | rewrite_hooks | unsupported | 0A000 | 5 | 10 | User rewrite rules and DDL event triggers are unavailable. |
 | physical_maintenance | unsupported | 0A000 | 5 | 0 | PostgreSQL heap and cluster maintenance is not embedded backend maintenance. |
-| server_observability | unsupported | 0A000 | 2 | 797 | EXPLAIN (ANALYZE, BUFFERS), QueryObserver/OnSlowQuery hooks, and Catalog.Metrics are supported; PostgreSQL server-process views (pg_stat_activity), EXPLAIN (WAL, MEMORY), and server-only GUC settings remain excluded. |
+| server_observability | unsupported | 0A000 | 2 | 796 | EXPLAIN (ANALYZE, BUFFERS), QueryObserver/OnSlowQuery hooks, and Catalog.Metrics are supported; PostgreSQL server-process views (pg_stat_activity), EXPLAIN (WAL, MEMORY), and server-only GUC settings remain excluded. |
 | aggregate_or_replace | unsupported | 0A000 | 1 | 0 | Replacing an existing aggregate with CREATE OR REPLACE AGGREGATE is not implemented; only the CREATE AGGREGATE form is admitted. |
 | session_state | unsupported | 0A000 | 2 | 0 | Session-local sequence state cannot be discarded, so DISCARD SEQUENCES and the sequence reset of DISCARD ALL are unavailable. |
 | write_descriptor_expansion | unsupported | 0A000 | 1 | 0 | A write target whose descriptor requires constraint, index, trigger, or partition expansion the embedded writer does not implement. |
@@ -105,7 +105,7 @@ Resolved objects: 10.
 
 ### `authorization`
 
-Native MVCC roles, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, SECURITY LABEL, and SET SESSION AUTHORIZATION remain excluded.
+Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded.
 
 | Field | Value |
 | --- | --- |
@@ -120,18 +120,17 @@ AST match strings:
 - `DropOwnedStmt`
 - `ReassignOwnedStmt`
 - `SecLabelStmt`
-- `VariableSetStmt.name = session_authorization`
 - `object kind ROLE (unsupported operations), DEFACL, PARAMETER_ACL`
 
-Resolved objects: 2.
+Resolved objects: 1.
 
 | Kind | Count |
 | --- | --- |
-| setting | 2 |
+| setting | 1 |
 
 | Kind | Namespace | Count |
 | --- | --- | --- |
-| setting |  | 2 |
+| setting |  | 1 |
 
 ### `external_code`
 
@@ -522,20 +521,20 @@ AST match strings:
 - `EXPLAIN (WAL) / EXPLAIN (MEMORY)`
 - `resolved server-only pg_catalog views, functions, and GUCs`
 
-Resolved objects: 797.
+Resolved objects: 796.
 
 | Kind | Count |
 | --- | --- |
 | function | 313 |
 | relation | 100 |
-| setting | 382 |
+| setting | 381 |
 | type | 2 |
 
 | Kind | Namespace | Count |
 | --- | --- | --- |
 | function | pg_catalog | 313 |
 | relation | pg_catalog | 100 |
-| setting |  | 382 |
+| setting |  | 381 |
 | type | pg_catalog | 2 |
 
 ### `aggregate_or_replace`
@@ -665,14 +664,14 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-135 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+141 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
 | connector.go:1610 | `model.Error{Code: "0A000"}` |
 | connector.go:353 | `model.Error{Code: "0A000"}` |
 | execution.go:271 | `model.Error{Code: "0A000"}` |
-| internal/controlplane/catalog/type_service.go:1075 | `model.Error{Code: "0A000"}` |
+| internal/controlplane/catalog/type_service.go:1076 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:28 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/aggregate_invocation.go:210 | `ordered-set aggregates cannot be used as window functions` |
@@ -680,7 +679,13 @@ No resolved catalog objects.
 | internal/query/bind/aggregate_invocation.go:216 | `aggregate ORDER BY is not implemented for window functions` |
 | internal/query/bind/aggregate_scope.go:170 | `outer-level aggregate cannot use a nested CTE` |
 | internal/query/bind/catalog_relation.go:17 | `cross-database reference is not supported` |
-| internal/query/bind/declaration.go:1013 | `cross-database reference is not supported` |
+| internal/query/bind/copy.go:205 | `COPY query must have a RETURNING clause` |
+| internal/query/bind/copy.go:209 | `COPY query must have a RETURNING clause` |
+| internal/query/bind/copy.go:213 | `COPY query must have a RETURNING clause` |
+| internal/query/bind/copy.go:217 | `COPY query must have a RETURNING clause` |
+| internal/query/bind/copy.go:234 | `COPY TO not supported with row-level security` |
+| internal/query/bind/declaration.go:1038 | `cross-database reference is not supported` |
+| internal/query/bind/declaration.go:1169 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |
 | internal/query/bind/declaration_constraint.go:30 | `NOT NULL constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:34 | `constraint does not support NOT VALID` |
@@ -717,15 +722,15 @@ No resolved catalog objects.
 | internal/query/bind/index_expression.go:681 | `index expression column type dependency changed` |
 | internal/query/bind/index_expression_encoding.go:82 | `index expression uses a different timezone data revision` |
 | internal/query/bind/indirection.go:14 | `row expansion via * is not supported here` |
-| internal/query/bind/native_rows.go:247 | `could not determine row type for set-returning function` |
-| internal/query/bind/object_declaration.go:251 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/object_declaration.go:409 | `WITH CHECK OPTION is supported only on automatically updatable views` |
+| internal/query/bind/native_rows.go:290 | `could not determine row type for set-returning function` |
+| internal/query/bind/object_declaration.go:253 | `WITH CHECK OPTION is supported only on automatically updatable views` |
+| internal/query/bind/object_declaration.go:436 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:593 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:667 | `statistics target can only be set for an index expression` |
 | internal/query/bind/ordinary_reindex.go:227 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
 | internal/query/bind/partition_alter.go:174 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:185 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
-| internal/query/bind/partition_alter.go:680 | `CONCURRENTLY requires DETACH PARTITION` |
+| internal/query/bind/partition_alter.go:675 | `CONCURRENTLY requires DETACH PARTITION` |
 | internal/query/bind/partition_declaration.go:115 | `HASH partitioning does not support a default partition` |
 | internal/query/bind/partition_declaration.go:361 | `unique constraint on partitioned table must include all partitioning columns` |
 | internal/query/bind/partition_declaration.go:38 | `LIST partitioning requires exactly one key` |
@@ -749,9 +754,9 @@ No resolved catalog objects.
 | internal/query/bind/schema_constraint_ddl.go:16 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:19 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
-| internal/query/bind/schema_constraint_ddl.go:492 | `constraint type is not deferrable` |
-| internal/query/bind/schema_constraint_ddl.go:500 | `constraint enforceability cannot be altered` |
-| internal/query/bind/schema_ddl.go:1787 | `cannot drop a partitioned index concurrently` |
+| internal/query/bind/schema_constraint_ddl.go:689 | `constraint type is not deferrable` |
+| internal/query/bind/schema_constraint_ddl.go:698 | `constraint enforceability cannot be altered` |
+| internal/query/bind/schema_ddl.go:1907 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |
@@ -773,12 +778,12 @@ No resolved catalog objects.
 | internal/query/bind/text_search_declaration.go:714 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/text_search_declaration.go:834 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
 | internal/query/bind/trigger.go:458 | `trigger WHEN condition cannot contain a subquery` |
-| internal/query/bind/type_declaration.go:1351 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1388 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1400 | `unsupported ALTER TYPE attribute command` |
+| internal/query/bind/type_declaration.go:1354 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1391 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1403 | `unsupported ALTER TYPE attribute command` |
 | internal/query/bind/type_declaration.go:265 | `only shell CREATE TYPE declarations are supported` |
 | internal/query/bind/type_declaration.go:375 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:580 | `domain constraints cannot be DEFERRABLE` |
+| internal/query/bind/type_declaration.go:583 | `domain constraints cannot be DEFERRABLE` |
 | internal/query/bind/utility.go:388 | `cannot insert into a non-updatable view column` |
 | internal/query/bind/utility.go:710 | `cannot update a non-updatable view column` |
 | internal/query/bind/utility.go:93 | `cross-database reference is not supported` |
@@ -802,6 +807,6 @@ No resolved catalog objects.
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:113 | `model.Error{Code: "0A000"}` |
 | internal/query/session/sequence_runtime.go:194 | `model.Error{Code: "0A000"}` |
-| internal/query/session/settings_values.go:207 | `model.Error{Code: "0A000"}` |
+| internal/query/session/settings_values.go:209 | `model.Error{Code: "0A000"}` |
 | pgwire/conn.go:600 | `model.Error{Code: "0A000"}` |
 

@@ -314,6 +314,7 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 			columnNames[column.Name] = columnID
 		}
 	}
+	var partitionColumnOptions []*zpgparse.ColumnDef
 	for _, node := range statement.TableElts {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -339,7 +340,11 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 			return nil, bindError("42601", "invalid CREATE TABLE element", 0)
 		}
 		if statement.Partbound != nil {
-			return nil, bindError("42601", "PARTITION OF does not accept column definitions", int(c.Location)+1)
+			if c.TypeName != nil || c.CollClause != nil {
+				return nil, bindError("42601", "PARTITION OF does not accept column definitions", int(c.Location)+1)
+			}
+			partitionColumnOptions = append(partitionColumnOptions, c)
+			continue
 		}
 		if meta.TypedOf != 0 {
 			id, found := columnNames[c.Colname]
@@ -394,6 +399,26 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 	inheritance, err := b.prepareTableInheritance(ctx, statement, snapshot, options, meta, columnNames)
 	if err != nil {
 		return nil, err
+	}
+	if len(partitionColumnOptions) != 0 {
+		seenPartOpts := make(map[model.ColumnID]bool, len(partitionColumnOptions))
+		for _, c := range partitionColumnOptions {
+			id, found := columnNames[c.Colname]
+			if !found {
+				return nil, bindError("42703", "column does not exist in parent table", int(c.Location)+1)
+			}
+			if seenPartOpts[id] {
+				return nil, bindError("42701", "column specified more than once", int(c.Location)+1)
+			}
+			seenPartOpts[id] = true
+			if err := ordinaryColumn(c); err != nil {
+				return nil, err
+			}
+			constraints, err = appendColumnConstraints(constraints, c.Constraints, id, options.Descriptors.MaxItems)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	if inheritance != nil && meta.TypedOf != 0 {
 		return nil, bindError("42P16", "typed tables cannot participate in inheritance", 0)

@@ -1002,7 +1002,8 @@ func typeCascadeDropOrder(ctx context.Context, targets map[model.ObjectID]*model
 			return nil
 		}
 		if visiting[id] {
-			return &model.Error{Code: "2BP01", Message: "type dependency cycle prevents cascade"}
+			// Intra-target cycles are dropped atomically in the same transaction.
+			return nil
 		}
 		visiting[id] = true
 		for _, candidateID := range ids {

@@ -886,10 +886,11 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 		var stageErr error
 		if temporaryCommand {
 			transactions.named.temporaryOptions = &options
-			if err := transactions.named.applyTemporaryCommand(bound); err != nil {
+			droppedTemp, err := transactions.named.applyTemporaryCommand(ctx, bound, options.Binding.Descriptors)
+			if err != nil {
 				return err
 			}
-			stageErr = transactions.stageTemporaryObjectCommand(ctx, bound, options)
+			stageErr = transactions.stageTemporaryObjectCommand(ctx, bound, droppedTemp, options)
 		} else {
 			if !lockedForValidation {
 				if err := transactions.lockObjectCommandDescriptors(ctx, bound); err != nil {
@@ -1070,9 +1071,12 @@ func objectCommandTemporary(ctx context.Context, bound *bind.BoundObjectCommand,
 	}
 	return false
 }
-func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Context, bound *bind.BoundObjectCommand, options ObjectCommandOptions) error {
+func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Context, bound *bind.BoundObjectCommand, drops []*model.Descriptor, options ObjectCommandOptions) error {
 	if bound == nil {
 		return errPreparedInvocation
+	}
+	if drops == nil {
+		drops = bound.Drops()
 	}
 	store := transactions.sequences.config.Catalog
 	dependencies := slicesCloneReadDependencies(options.Dependencies)
@@ -1081,10 +1085,10 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 			dependencies = append(dependencies, store.DescriptorDependency(dependency.Object))
 		}
 	}
-	if err := transactions.stageTemporarySequenceDrops(ctx, bound.Drops()); err != nil {
+	if err := transactions.stageTemporarySequenceDrops(ctx, drops); err != nil {
 		return err
 	}
-	retired := append(objectUpdateRetirements(bound.Updates()), objectDescriptorRetirements(bound.Drops())...)
+	retired := append(objectUpdateRetirements(bound.Updates()), objectDescriptorRetirements(drops)...)
 	retirementID, err := transactions.prepareObjectRetirement(ctx, retired)
 	if err != nil {
 		return err
@@ -1206,6 +1210,11 @@ func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Contex
 	}
 	for _, descriptor := range plannedDrops {
 		dependencies = append(dependencies, store.DescriptorDependency(descriptor.ID()))
+		if table, ok := descriptor.Table(); ok {
+			for _, parentID := range table.Parents {
+				dependencies = append(dependencies, store.DescriptorDependency(parentID))
+			}
+		}
 	}
 	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {

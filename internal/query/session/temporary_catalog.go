@@ -243,27 +243,108 @@ func (named *sessionNamedObjects) finishTemporary(committed bool) {
 	named.temporaryMarks = named.temporaryMarks[:0]
 }
 
-func (named *sessionNamedObjects) applyTemporaryCommand(bound *bind.BoundObjectCommand) error {
+func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bound *bind.BoundObjectCommand, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
 	mark := len(named.temporaryChanges)
-	for _, descriptor := range bound.Drops() {
+	drops := bound.Drops()
+	if len(drops) != 0 {
+		expanded, err := named.planTemporaryDrops(ctx, drops, bound.Cascade(), limits)
+		if err != nil {
+			named.rollbackTemporary(mark)
+			return nil, err
+		}
+		drops = expanded
+	}
+	for _, descriptor := range drops {
 		if err := named.dropTemporary(descriptor); err != nil {
 			named.rollbackTemporary(mark)
-			return err
+			return nil, err
 		}
 	}
 	for _, update := range bound.Updates() {
 		if err := named.setTemporary(update.Next); err != nil {
 			named.rollbackTemporary(mark)
-			return err
+			return nil, err
 		}
 	}
 	for _, descriptor := range bound.Creates() {
 		if err := named.setTemporary(descriptor); err != nil {
 			named.rollbackTemporary(mark)
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return drops, nil
+}
+
+func (named *sessionNamedObjects) planTemporaryDrops(ctx context.Context, requested []*model.Descriptor, cascade bool, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
+	targets := make(map[model.ObjectID]*model.Descriptor, len(requested))
+	for _, d := range requested {
+		if d != nil {
+			targets[d.ID()] = d
+		}
+	}
+	dependents := make(map[model.ObjectID][]*model.Descriptor)
+	for _, d := range named.temporaryDescriptors() {
+		id := d.ID()
+		inTargets := targets[id] != nil
+		spec, err := d.SpecWithin(ctx, limits)
+		if err != nil {
+			return nil, err
+		}
+		checkDep := func(depID model.ObjectID) error {
+			if depID == 0 || depID == id {
+				return nil
+			}
+			if !inTargets && !cascade && targets[depID] != nil {
+				return &model.Error{Code: "2BP01", Message: "cannot drop object because other objects depend on it"}
+			}
+			dependents[depID] = append(dependents[depID], d)
+			return nil
+		}
+		if d.Name().Parent != 0 {
+			if err := checkDep(d.Name().Parent); err != nil {
+				return nil, err
+			}
+		}
+		if dt, ok := d.DeclaredType(); ok && dt.Relation != 0 {
+			if err := checkDep(dt.Relation); err != nil {
+				return nil, err
+			}
+		}
+		for _, dep := range spec.Dependencies {
+			if err := checkDep(dep.Object); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if cascade {
+		queue := make([]model.ObjectID, 0, len(targets))
+		for id := range targets {
+			queue = append(queue, id)
+		}
+		slices.Sort(queue)
+		for head := 0; head < len(queue); head++ {
+			for _, child := range dependents[queue[head]] {
+				if targets[child.ID()] == nil {
+					targets[child.ID()] = child
+					queue = append(queue, child.ID())
+				}
+			}
+		}
+	}
+	result := make([]*model.Descriptor, 0, len(targets))
+	for _, d := range targets {
+		result = append(result, d)
+	}
+	slices.SortFunc(result, func(a, b *model.Descriptor) int {
+		if a.ID() < b.ID() {
+			return -1
+		}
+		if a.ID() > b.ID() {
+			return 1
+		}
+		return 0
+	})
+	return result, nil
 }
 
 func (named *sessionNamedObjects) applyTemporaryDeclaration(bound *bind.BoundDeclaration) error {

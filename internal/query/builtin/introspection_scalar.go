@@ -833,7 +833,7 @@ func partitionRoot(ctx context.Context, oid model.OID, budget CallBudget) (model
 		var parentID model.ObjectID
 		found, err := runtime.VisitCatalogObject(ctx, current, func(summary model.CatalogObjectSummary) error {
 			table, ok := summary.Descriptor.Table()
-			if ok && table.Partition != nil && len(table.Parents) != 0 {
+			if ok && (table.Partition != nil || table.PartitionBound != nil) && len(table.Parents) != 0 {
 				parentID = table.Parents[0]
 			}
 			return nil

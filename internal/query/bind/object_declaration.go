@@ -9,6 +9,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
@@ -750,6 +751,9 @@ func declarationParent(ctx context.Context, b *binder, relation *zpgparse.RangeV
 		path = []string{relation.Schemaname}
 	}
 	for _, schemaName := range path {
+		if relation.Schemaname == "" && relation.Relpersistence != "t" && schemaName == "pg_temp" {
+			continue
+		}
 		published, err := b.catalog.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: schemaName})
 		if isMissingObject(err) {
 			continue
@@ -936,6 +940,18 @@ func ownedRelationObjects(ctx context.Context, snapshot CatalogSnapshot, descrip
 		if column.IdentitySequence != 0 {
 			ids = append(ids, column.IdentitySequence)
 		}
+	}
+	if err := snapshot.ScanNamespace(ctx, descriptor.Name().Parent, model.ObjectSequence, func(published catalog.PublishedDescriptor) error {
+		if published.Descriptor == nil || published.Descriptor.State() != model.StatePublic {
+			return nil
+		}
+		seqMeta, ok := published.Descriptor.Sequence()
+		if ok && seqMeta.OwnerTable == descriptor.ID() {
+			ids = append(ids, published.Descriptor.ID())
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	slices.Sort(ids)
 	ids = slices.Compact(ids)

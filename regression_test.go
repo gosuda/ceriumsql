@@ -1246,6 +1246,14 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 					}
 				}
 				if stmt.kind == regCopyIn {
+					// Advance past the remainder of the COPY ... FROM stdin; line
+					// (trailing spaces/comment + newline) so row 1 is not an empty line.
+					if nl := strings.IndexByte(source[i:], '\n'); nl >= 0 {
+						i += nl + 1
+						line++
+					} else {
+						i = len(source)
+					}
 					var data strings.Builder
 					for i < len(source) {
 						end := strings.IndexByte(source[i:], '\n')

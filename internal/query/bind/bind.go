@@ -29,6 +29,7 @@ type Options struct {
 	SearchPath       []string
 	CurrentRole      string
 	SessionUser      string
+	RowSecurityOff   bool
 	Collation        model.CollationID
 	DefaultCollation model.CollationID
 	// Builtin captures input-codec settings while SQL literals are bound.
