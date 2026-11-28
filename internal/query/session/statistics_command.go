@@ -484,9 +484,22 @@ func (transactions *Transactions) executeAnalyze(ctx context.Context, bound *bin
 			dependencies = append(dependencies, publication)
 		}
 	}
-	view, err := transactions.transaction.ReadView(ctx, dependencies)
-	if err != nil {
-		return nil, err
+	var view txn.ReadView
+	var err error
+	if bound.SkipLocked() {
+		var acquired bool
+		view, acquired, err = transactions.transaction.ReadViewSkipLocked(ctx, dependencies)
+		if err != nil {
+			return nil, err
+		}
+		if !acquired {
+			return []model.Error{{Code: "55P03", Message: "skipping analyze because lock is not available"}}, nil
+		}
+	} else {
+		view, err = transactions.transaction.ReadView(ctx, dependencies)
+		if err != nil {
+			return nil, err
+		}
 	}
 	snapshot, err := options.Catalog.TransactionSnapshot(view, catalog.BorrowReader)
 	if err != nil {

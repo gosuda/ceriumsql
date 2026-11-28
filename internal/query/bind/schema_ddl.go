@@ -222,7 +222,22 @@ func BindAlterTableTransactional(ctx context.Context, statement *zpgparse.AlterT
 		if bound.indexAddition != nil {
 			return promoteTransactionalConstraintIndex(ctx, bound, snapshot, options)
 		}
-		target, err := addPersistentSchemaDependencies(ctx, bound.metadataOnly, bound.dependencies, snapshot, options)
+		persistentDeps := bound.dependencies
+		if len(bound.auxiliaryUpdates) != 0 {
+			auxIDs := make(map[model.ObjectID]bool, len(bound.auxiliaryUpdates))
+			for _, u := range bound.auxiliaryUpdates {
+				if u.Base != nil {
+					auxIDs[u.Base.ID()] = true
+				}
+			}
+			persistentDeps = make([]model.Dependency, 0, len(bound.dependencies))
+			for _, dep := range bound.dependencies {
+				if !auxIDs[dep.Object] {
+					persistentDeps = append(persistentDeps, dep)
+				}
+			}
+		}
+		target, err := addPersistentSchemaDependencies(ctx, bound.metadataOnly, persistentDeps, snapshot, options)
 		if err != nil {
 			return nil, err
 		}
@@ -524,7 +539,7 @@ func attachTransactionalRelationTypes(ctx context.Context, bound *BoundSchemaDDL
 	for _, update := range updates {
 		bound.dependencies = appendSchemaDependency(bound.dependencies, update.Base, 0)
 	}
-	bound.auxiliaryUpdates = updates
+	bound.auxiliaryUpdates = append(bound.auxiliaryUpdates, updates...)
 	return nil
 }
 
@@ -1506,7 +1521,11 @@ func onlineTargetIndexes(ctx context.Context, snapshot CatalogSnapshot, options 
 				if column.ID == 0 {
 					return nil, bindError("2BP01", "cannot rewrite an index whose column was removed", 0)
 				}
-				key.Type, key.Children = column.Layout.Type, slices.Clone(column.Layout.Children)
+				colType := column.Layout.Type
+				if key.Collation != 0 {
+					colType.Collation = key.Collation
+				}
+				key.Type, key.Children = colType, slices.Clone(column.Layout.Children)
 				continue
 			}
 			definition, binding, err := redefineRowExpression(ctx, key.Expression, table, tableSpec.Table.Columns, snapshot, options.Bind, rowIndexKey, 0, nil, 0)

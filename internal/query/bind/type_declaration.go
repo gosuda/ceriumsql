@@ -426,6 +426,9 @@ func bindCreateDomain(ctx context.Context, statement *zpgparse.CreateDomainStmt,
 	if err != nil {
 		return nil, err
 	}
+	if err := rejectPseudoColumnType(baseLayout.Type.ID, int(statement.TypeName.Location)+1); err != nil {
+		return nil, err
+	}
 	if statement.CollClause != nil {
 		baseLayout, err = state.b.indexColumnCollation(baseLayout, statement.CollClause.Collname)
 		if err != nil {

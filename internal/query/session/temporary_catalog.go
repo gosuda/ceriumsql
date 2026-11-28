@@ -356,16 +356,16 @@ func temporaryObjectNode(node *zpgparse.Node) bool {
 		return false
 	}
 	if create := node.GetCreateStmt(); create != nil && create.Relation != nil {
-		return create.Relation.Relpersistence == "t"
+		return create.Relation.Relpersistence == "t" || create.Relation.Schemaname == temporarySchemaName
 	}
 	if create := node.GetCreateTableAsStmt(); create != nil && create.Into != nil && create.Into.Rel != nil {
-		return create.Into.Rel.Relpersistence == "t"
+		return create.Into.Rel.Relpersistence == "t" || create.Into.Rel.Schemaname == temporarySchemaName
 	}
 	if create := node.GetViewStmt(); create != nil && create.View != nil {
-		return create.View.Relpersistence == "t"
+		return create.View.Relpersistence == "t" || create.View.Schemaname == temporarySchemaName
 	}
 	if create := node.GetCreateSeqStmt(); create != nil && create.Sequence != nil {
-		return create.Sequence.Relpersistence == "t"
+		return create.Sequence.Relpersistence == "t" || create.Sequence.Schemaname == temporarySchemaName
 	}
 	return false
 }
@@ -375,6 +375,7 @@ func qualifyTemporaryObject(node *zpgparse.Node) error {
 		if create.Relation.Schemaname != "" && create.Relation.Schemaname != temporarySchemaName {
 			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
 		}
+		create.Relation.Relpersistence = "t"
 		create.Relation.Schemaname = temporarySchemaName
 		return nil
 	}
@@ -382,6 +383,7 @@ func qualifyTemporaryObject(node *zpgparse.Node) error {
 		if create.Into.Rel.Schemaname != "" && create.Into.Rel.Schemaname != temporarySchemaName {
 			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
 		}
+		create.Into.Rel.Relpersistence = "t"
 		create.Into.Rel.Schemaname = temporarySchemaName
 		return nil
 	}
@@ -389,6 +391,7 @@ func qualifyTemporaryObject(node *zpgparse.Node) error {
 		if create.View.Schemaname != "" && create.View.Schemaname != temporarySchemaName {
 			return &model.Error{Code: "42P16", Message: "temporary relation cannot be created in a permanent schema"}
 		}
+		create.View.Relpersistence = "t"
 		create.View.Schemaname = temporarySchemaName
 		return nil
 	}
@@ -396,6 +399,7 @@ func qualifyTemporaryObject(node *zpgparse.Node) error {
 		if create.Sequence.Schemaname != "" && create.Sequence.Schemaname != temporarySchemaName {
 			return &model.Error{Code: "42P16", Message: "temporary sequence cannot be created in a permanent schema"}
 		}
+		create.Sequence.Relpersistence = "t"
 		create.Sequence.Schemaname = temporarySchemaName
 		return nil
 	}

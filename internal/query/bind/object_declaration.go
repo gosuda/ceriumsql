@@ -3,6 +3,7 @@ package bind
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 
@@ -257,6 +258,7 @@ func bindCreateView(ctx context.Context, statement *zpgparse.ViewStmt, snapshot 
 		metadata.Persistence = "p"
 	}
 	metadata.Recursive = recursiveViewQuery(statement.Query)
+	promotedTemporary := false
 	for _, dependency := range query.Dependencies() {
 		published, resolveErr := snapshot.Descriptor(ctx, dependency.Object)
 		if resolveErr != nil {
@@ -268,10 +270,34 @@ func bindCreateView(ctx context.Context, statement *zpgparse.ViewStmt, snapshot 
 				return nil, err
 			}
 			if temporary {
-				return nil, bindError("42P16", "permanent view cannot reference a temporary relation", int(statement.View.Location)+1)
+				if statement.View.Schemaname != "" {
+					return nil, bindError("42P16", "permanent view cannot reference a temporary relation", int(statement.View.Location)+1)
+				}
+				tempParent, tempErr := b.catalog.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: "pg_temp"})
+				if tempErr != nil {
+					return nil, tempErr
+				}
+				parent = tempParent.Descriptor
+				metadata.Persistence = "t"
+				promotedTemporary = true
 			}
 		}
 		b.dependency(published.Descriptor, dependency.Column)
+	}
+	if promotedTemporary {
+		existing, err = relationNameConflict(ctx, snapshot, parent.ID(), name)
+		if err != nil {
+			return nil, err
+		}
+		if existing != nil && (!statement.Replace || existing.Kind() != model.ObjectView) {
+			return nil, bindError("42P07", "relation already exists", int(statement.View.Location)+1)
+		}
+		if existing == nil {
+			if err := implicitRelationTypeNamesAvailable(ctx, snapshot, parent.ID(), name); err != nil {
+				return nil, err
+			}
+		}
+		b.warnings = append(b.warnings, model.Error{Code: "00000", Message: fmt.Sprintf("view %q will be a temporary view", name)})
 	}
 	b.dependency(parent, 0)
 	command := &BoundObjectCommand{tag: "CREATE VIEW", query: query}
