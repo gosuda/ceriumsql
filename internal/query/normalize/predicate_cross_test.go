@@ -56,3 +56,27 @@ func TestExistsCaptureStaysInResidualFilter(t *testing.T) {
 		t.Fatal("EXISTS conjunct vanished: no predicate references a subquery")
 	}
 }
+
+// A volatile conjunct pins the whole filter in place: moving any other
+// conjunct into a join would evaluate the volatile expression fewer times
+// than the nested loop over all pairs.
+func TestVolatileConjunctKeepsFilterOverCrossJoin(t *testing.T) {
+	sql := `SELECT x FROM (VALUES (1)) a(x), (VALUES (1)) b(y) WHERE random() > 2 AND a.x = b.y`
+	graph := normalized(t, bound(t, sql))
+	foundFilter := false
+	for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
+		rel, ok := graph.Rel(id)
+		if !ok || rel.Predicate == 0 {
+			continue
+		}
+		if rel.Kind == ir.Join && rel.JoinKind == ir.InnerJoin {
+			t.Fatalf("volatile filter rewritten into inner join rel %d", id)
+		}
+		if rel.Kind == ir.Filter {
+			foundFilter = true
+		}
+	}
+	if !foundFilter {
+		t.Fatal("volatile filter vanished: no Filter rel left")
+	}
+}

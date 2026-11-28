@@ -83,6 +83,16 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 	} else {
 		parts = append(parts, pred)
 	}
+	// A volatile conjunct evaluates once per row the filter sees, and an
+	// erroring conjunct raises for the first failing row: moving any other
+	// conjunct into a join changes how many rows reach them, so the sequence
+	// advances fewer times or the error goes silent. Keep the original
+	// filter and cross joins intact when any conjunct can vary or fail.
+	for _, part := range parts {
+		if part.n.Effects.Volatility == ir.Volatile || part.n.Effects.MayError {
+			return relResult{}, false
+		}
+	}
 	// Slot sets use normalized operands, which is what the rebuilt joins
 	// evaluate. Slots outside every leaf (parameters, outer captures) never
 	// constrain placement.
