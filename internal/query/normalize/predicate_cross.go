@@ -123,8 +123,15 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		seen := make(map[ir.ScalarID]bool)
 		var walk func(ir.ScalarID, uint32) bool
 		walk = func(cur ir.ScalarID, d uint32) bool {
-			if cur == 0 || d >= n.o.Limits.MaxDepth || !n.step(1) {
-				return d < n.o.Limits.MaxDepth
+			if cur == 0 {
+				return true
+			}
+			if d >= n.o.Limits.MaxDepth {
+				n.err = resourceError()
+				return false
+			}
+			if !n.step(1) {
+				return false
 			}
 			if seen[cur] {
 				return true
@@ -163,8 +170,15 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		seen := make(map[ir.ScalarID]bool)
 		var walk func(ir.ScalarID, uint32) bool
 		walk = func(cur ir.ScalarID, d uint32) bool {
-			if found || cur == 0 || d >= n.o.Limits.MaxDepth || !n.step(1) {
-				return found && d < n.o.Limits.MaxDepth
+			if found || cur == 0 {
+				return true
+			}
+			if d >= n.o.Limits.MaxDepth {
+				n.err = resourceError()
+				return false
+			}
+			if !n.step(1) {
+				return false
 			}
 			if seen[cur] {
 				return true
@@ -201,13 +215,17 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		}
 		owned, ok := slotLeaves(part.id)
 		if !ok {
-			n.err = ErrInvalid
+			if n.err == nil {
+				n.err = ErrInvalid
+			}
 			return relResult{}, true
 		}
 		partOwners[j] = owned
 		sub, ok := hasSubquery(part.id)
 		if !ok {
-			n.err = ErrInvalid
+			if n.err == nil {
+				n.err = ErrInvalid
+			}
 			return relResult{}, true
 		}
 		partSkipped[j] = sub
