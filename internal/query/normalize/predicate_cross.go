@@ -191,6 +191,27 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		}
 		return found, true
 	}
+	// A part's leaves and subqueries never change across prefixes, so
+	// analyze each part once instead of recomputing it at every join.
+	partOwners := make([]map[int]bool, len(parts))
+	partSkipped := make([]bool, len(parts))
+	for j, part := range parts {
+		if part.n.Effects.Volatility != ir.Immutable {
+			continue
+		}
+		owned, ok := slotLeaves(part.id)
+		if !ok {
+			n.err = ErrInvalid
+			return relResult{}, true
+		}
+		partOwners[j] = owned
+		sub, ok := hasSubquery(part.id)
+		if !ok {
+			n.err = ErrInvalid
+			return relResult{}, true
+		}
+		partSkipped[j] = sub
+	}
 	attached := make([]bool, len(parts))
 	attachedTotal := 0
 	present := make([]bool, len(leaves))
@@ -204,24 +225,11 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		present[i] = true
 		var selected []scalarResult
 		for j, part := range parts {
-			if attached[j] || part.n.Effects.Volatility != ir.Immutable {
-				continue
-			}
-			owners, ok := slotLeaves(part.id)
-			if !ok {
-				n.err = ErrInvalid
-				return relResult{}, true
-			}
-			sub, ok := hasSubquery(part.id)
-			if !ok {
-				n.err = ErrInvalid
-				return relResult{}, true
-			}
-			if sub {
+			if attached[j] || partSkipped[j] || part.n.Effects.Volatility != ir.Immutable {
 				continue
 			}
 			ready := true
-			for leaf := range owners {
+			for leaf := range partOwners[j] {
 				if !present[leaf] {
 					ready = false
 					break
