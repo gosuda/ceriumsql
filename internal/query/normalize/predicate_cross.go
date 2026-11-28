@@ -143,6 +143,44 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 		}
 		return found, true
 	}
+	// hasSubquery reports whether the scalar tree contains a subquery. A
+	// subquery reads its outer captures, which are not ordinary scalar
+	// operands, so placement by operand leaves alone would attach it to a
+	// join that cannot supply those captures. Such conjuncts stay in the
+	// residual filter above the new joins.
+	hasSubquery := func(sid ir.ScalarID) (bool, bool) {
+		found := false
+		seen := make(map[ir.ScalarID]bool)
+		var walk func(ir.ScalarID, uint32) bool
+		walk = func(cur ir.ScalarID, d uint32) bool {
+			if found || cur == 0 || d >= n.o.Limits.MaxDepth || !n.step(1) {
+				return found && d < n.o.Limits.MaxDepth
+			}
+			if seen[cur] {
+				return true
+			}
+			seen[cur] = true
+			s, ok := n.b.Scalar(cur)
+			if !ok {
+				return false
+			}
+			if s.Kind == ir.Subquery {
+				found = true
+				return true
+			}
+			for j := range s.OperandCount() {
+				child, _ := n.b.Operand(cur, j)
+				if !walk(child, d+1) {
+					return false
+				}
+			}
+			return true
+		}
+		if !walk(sid, 0) {
+			return false, false
+		}
+		return found, true
+	}
 	attached := make([]bool, len(parts))
 	attachedTotal := 0
 	present := make([]bool, len(leaves))
@@ -163,6 +201,14 @@ func (n *normalizer) predicateCrossJoin(id ir.RelID, source ir.Rel, spec ir.RelS
 			if !ok {
 				n.err = ErrInvalid
 				return relResult{}, true
+			}
+			sub, ok := hasSubquery(part.id)
+			if !ok {
+				n.err = ErrInvalid
+				return relResult{}, true
+			}
+			if sub {
+				continue
 			}
 			ready := true
 			for leaf := range owners {
