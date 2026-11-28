@@ -497,6 +497,17 @@ func (o *optimizer) joinKeys(id ir.RelID, left, right []physical.Slot) []physica
 			}
 			return
 		}
+		// Only strict immutable non-erroring comparisons over a hash- or
+		// merge-joinable operator can prune pairs: any other conjunct shape
+		// (inequality, non-operator call, OR branch) must not become a key,
+		// or keyed plans would reject hash and merge joins or fail plan
+		// validation on the lookup path.
+		if s.Kind != ir.Call || s.OperandCount() != 2 || !s.Strict || s.Effects.Volatility != ir.Immutable || s.Effects.MayError {
+			return
+		}
+		if op, ok := builtin.LookupOperator(s.Operator); !ok || !op.HashJoinable && !op.MergeJoinable {
+			return
+		}
 		lhs, _ := o.graph.Operand(id, 0)
 		rhs, _ := o.graph.Operand(id, 1)
 		lo, _ := o.graph.Scalar(lhs)
