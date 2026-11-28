@@ -664,19 +664,19 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-141 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+149 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
 | connector.go:1610 | `model.Error{Code: "0A000"}` |
 | connector.go:353 | `model.Error{Code: "0A000"}` |
 | execution.go:271 | `model.Error{Code: "0A000"}` |
-| internal/controlplane/catalog/type_service.go:1076 | `model.Error{Code: "0A000"}` |
+| internal/controlplane/catalog/type_service.go:1078 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:28 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
-| internal/query/bind/aggregate_invocation.go:210 | `ordered-set aggregates cannot be used as window functions` |
-| internal/query/bind/aggregate_invocation.go:213 | `DISTINCT is not implemented for window functions` |
-| internal/query/bind/aggregate_invocation.go:216 | `aggregate ORDER BY is not implemented for window functions` |
+| internal/query/bind/aggregate_invocation.go:239 | `ordered-set aggregates cannot be used as window functions` |
+| internal/query/bind/aggregate_invocation.go:242 | `DISTINCT is not implemented for window functions` |
+| internal/query/bind/aggregate_invocation.go:245 | `aggregate ORDER BY is not implemented for window functions` |
 | internal/query/bind/aggregate_scope.go:170 | `outer-level aggregate cannot use a nested CTE` |
 | internal/query/bind/catalog_relation.go:17 | `cross-database reference is not supported` |
 | internal/query/bind/copy.go:205 | `COPY query must have a RETURNING clause` |
@@ -684,19 +684,19 @@ No resolved catalog objects.
 | internal/query/bind/copy.go:213 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:217 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:234 | `COPY TO not supported with row-level security` |
-| internal/query/bind/declaration.go:1038 | `cross-database reference is not supported` |
-| internal/query/bind/declaration.go:1169 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
+| internal/query/bind/declaration.go:1045 | `cross-database reference is not supported` |
+| internal/query/bind/declaration.go:1176 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |
 | internal/query/bind/declaration_constraint.go:30 | `NOT NULL constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:34 | `constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:370 | `only B-tree exclusion constraints are supported` |
 | internal/query/bind/declaration_constraint.go:394 | `only equality exclusion operators are supported` |
 | internal/query/bind/declaration_constraint.go:73 | `MATCH PARTIAL is not implemented` |
-| internal/query/bind/definition_declaration.go:321 | `support function arguments must be inferred from the declaration` |
+| internal/query/bind/definition_declaration.go:369 | `support function arguments must be inferred from the declaration` |
 | internal/query/bind/features.go:58 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:217 | `ordered-set aggregates cannot be used as window functions` |
-| internal/query/bind/function.go:546 | `routine dependency is no longer available` |
-| internal/query/bind/function.go:551 | `routine semantic definition encoding is unavailable` |
+| internal/query/bind/function.go:566 | `routine dependency is no longer available` |
+| internal/query/bind/function.go:571 | `routine semantic definition encoding is unavailable` |
 | internal/query/bind/function_arguments.go:268 | `function defaults cannot contain subqueries` |
 | internal/query/bind/function_window.go:123 | `DISTINCT is not implemented for window functions` |
 | internal/query/bind/function_window.go:126 | `aggregate ORDER BY is not implemented for window functions` |
@@ -725,8 +725,8 @@ No resolved catalog objects.
 | internal/query/bind/native_rows.go:290 | `could not determine row type for set-returning function` |
 | internal/query/bind/object_declaration.go:253 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/object_declaration.go:436 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/ordinary_alter.go:593 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/ordinary_alter.go:667 | `statistics target can only be set for an index expression` |
+| internal/query/bind/ordinary_alter.go:596 | `WITH CHECK OPTION is supported only on automatically updatable views` |
+| internal/query/bind/ordinary_alter.go:670 | `statistics target can only be set for an index expression` |
 | internal/query/bind/ordinary_reindex.go:227 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
 | internal/query/bind/partition_alter.go:174 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:185 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
@@ -740,8 +740,8 @@ No resolved catalog objects.
 | internal/query/bind/project_set.go:43 | `window function calls cannot contain set-returning function calls` |
 | internal/query/bind/project_set.go:46 | `` |
 | internal/query/bind/project_set.go:49 | `set-returning functions are not allowed in this context` |
-| internal/query/bind/relation.go:165 | `` |
-| internal/query/bind/relation.go:198 | `view dependency is no longer available` |
+| internal/query/bind/relation.go:179 | `` |
+| internal/query/bind/relation.go:212 | `view dependency is no longer available` |
 | internal/query/bind/routine.go:104 | `routine body dependency changed during binding` |
 | internal/query/bind/routine_default_reference.go:115 | `routine default requires its catalog snapshot` |
 | internal/query/bind/routine_default_reference.go:122 | `routine default dependency is not public` |
@@ -751,11 +751,15 @@ No resolved catalog objects.
 | internal/query/bind/row_lock.go:215 | `row locking cannot be applied to the nullable side of an outer join` |
 | internal/query/bind/row_order.go:22 | `cannot compare rows of zero length` |
 | internal/query/bind/row_order.go:54 | `row comparison operators must belong to compatible btree families` |
+| internal/query/bind/scalar.go:100 | `` |
+| internal/query/bind/scalar.go:127 | `` |
+| internal/query/bind/scalar.go:87 | `WHERE CURRENT OF requires a cursor name` |
+| internal/query/bind/scalar.go:90 | `WHERE CURRENT OF is only supported in UPDATE and DELETE` |
 | internal/query/bind/schema_constraint_ddl.go:16 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:19 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
-| internal/query/bind/schema_constraint_ddl.go:689 | `constraint type is not deferrable` |
-| internal/query/bind/schema_constraint_ddl.go:698 | `constraint enforceability cannot be altered` |
+| internal/query/bind/schema_constraint_ddl.go:693 | `constraint type is not deferrable` |
+| internal/query/bind/schema_constraint_ddl.go:702 | `constraint enforceability cannot be altered` |
 | internal/query/bind/schema_ddl.go:1907 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
@@ -763,11 +767,11 @@ No resolved catalog objects.
 | internal/query/bind/select_recursive.go:32 | `with a SEARCH or CYCLE clause, the left side of the UNION must be a SELECT` |
 | internal/query/bind/select_set.go:127 | `WITH clause containing a data-modifying statement must be at the top level` |
 | internal/query/bind/sequence_identity_owner.go:22 | `cannot change ownership of identity sequence` |
-| internal/query/bind/sqljson.go:500 | `JSON FORMAT ENCODING requires bytea input` |
-| internal/query/bind/statistics_declaration.go:258 | `unsupported statistics kind` |
-| internal/query/bind/statistics_declaration.go:559 | `DROP STATISTICS CONCURRENTLY is not supported` |
-| internal/query/bind/statistics_declaration.go:696 | `unsupported ANALYZE option` |
-| internal/query/bind/statistics_declaration.go:71 | `CREATE STATISTICS requires one ordinary table` |
+| internal/query/bind/sqljson.go:518 | `JSON FORMAT ENCODING requires bytea input` |
+| internal/query/bind/statistics_declaration.go:259 | `unsupported statistics kind` |
+| internal/query/bind/statistics_declaration.go:560 | `DROP STATISTICS CONCURRENTLY is not supported` |
+| internal/query/bind/statistics_declaration.go:711 | `unsupported ANALYZE option` |
+| internal/query/bind/statistics_declaration.go:72 | `CREATE STATISTICS requires one ordinary table` |
 | internal/query/bind/subquery_compare.go:45 | `cannot compare rows of zero length` |
 | internal/query/bind/subquery_compare.go:80 | `row comparison operators must belong to compatible btree families` |
 | internal/query/bind/temporal_literal.go:47 | `temporal literal has inconsistent coercions` |
@@ -778,17 +782,18 @@ No resolved catalog objects.
 | internal/query/bind/text_search_declaration.go:714 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/text_search_declaration.go:834 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
 | internal/query/bind/trigger.go:458 | `trigger WHEN condition cannot contain a subquery` |
-| internal/query/bind/type_declaration.go:1354 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1391 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1403 | `unsupported ALTER TYPE attribute command` |
-| internal/query/bind/type_declaration.go:265 | `only shell CREATE TYPE declarations are supported` |
-| internal/query/bind/type_declaration.go:375 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:583 | `domain constraints cannot be DEFERRABLE` |
-| internal/query/bind/utility.go:388 | `cannot insert into a non-updatable view column` |
-| internal/query/bind/utility.go:710 | `cannot update a non-updatable view column` |
+| internal/query/bind/type_declaration.go:1209 | `NOT VALID NOT NULL domain constraints are not supported` |
+| internal/query/bind/type_declaration.go:1381 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1418 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1430 | `unsupported ALTER TYPE attribute command` |
+| internal/query/bind/type_declaration.go:266 | `only shell CREATE TYPE declarations are supported` |
+| internal/query/bind/type_declaration.go:376 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:584 | `domain constraints cannot be DEFERRABLE` |
+| internal/query/bind/utility.go:413 | `cannot insert into a non-updatable view column` |
+| internal/query/bind/utility.go:766 | `cannot update a non-updatable view column` |
 | internal/query/bind/utility.go:93 | `cross-database reference is not supported` |
 | internal/query/bind/utility_arguments.go:115 | `EXECUTE arguments cannot contain subqueries` |
-| internal/query/bind/utility_merge.go:384 | `cannot insert into a non-updatable view column` |
+| internal/query/bind/utility_merge.go:412 | `cannot insert into a non-updatable view column` |
 | internal/query/bind/view_mutation.go:207 | `cannot mix INSTEAD OF triggers and automatic view updates` |
 | internal/query/builtin/context_only.go:21 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/date_fields.go:132 | `model.Error{Code: "0A000"}` |
@@ -802,6 +807,9 @@ No resolved catalog objects.
 | internal/query/builtin/native_scalar_basic.go:653 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/groupingset/partitioned.go:69 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/modify/options.go:173 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:854 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:861 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:909 | `model.Error{Code: "0A000"}` |
 | internal/query/session/execute_prepared.go:31 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:340 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |

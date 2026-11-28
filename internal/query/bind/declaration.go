@@ -625,6 +625,13 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 			if constraint.Kind == model.ConstraintPrimaryKey && !constraint.Deferrable {
 				meta.PrimaryKey = slices.Clone(index.Keys)
 			}
+			for i := range index.Keys {
+				if index.Keys[i].OperatorClass == 0 {
+					if col, ok := declarationColumn(meta.Columns, index.Keys[i].Column); ok {
+						index.Keys[i].OperatorClass = defaultBTreeOperatorClass(col.Layout)
+					}
+				}
+			}
 			descriptor, err := model.NewDescriptor(ctx, model.DescriptorSpec{ID: indexID, OID: indexOID, Name: model.NamespaceName{Parent: parent.ID(), Kind: model.ObjectIndex, Name: constraint.Name}, Version: 1, State: model.StatePublic, Physical: options.Physical, Dependencies: deps, Index: index}, options.Descriptors)
 			if err != nil {
 				return nil, err

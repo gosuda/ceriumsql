@@ -487,15 +487,18 @@ func (c *cursor) applyAssigned(ctx context.Context, frozen []model.Value, operat
 	if source != nil && o.Partitions.router != nil {
 		descriptor = c.descriptor
 	}
-	mappedColumns := columnIDs
+	mappedColumns, updateAssigned := columnIDs, assigned
 	if source != nil {
 		mappedColumns, err = o.Partitions.mapColumns(source, columnIDs)
 		if err != nil {
 			return err
 		}
+		mappedColumns, updateAssigned = filterNonGeneratedColumns(source.columns, mappedColumns, updateAssigned)
+	} else {
+		mappedColumns, updateAssigned = filterNonGeneratedMask(c.generatedColumns, mappedColumns, updateAssigned)
 	}
 	rowLimit := c.rowPayloadBytes()
-	candidate, err := o.Transaction.PrepareUpdate(ctx, txn.UpdatePreparation{Target: target, Previous: &previous, ColumnIDs: mappedColumns, Values: assigned, Allocator: o.Query.Allocator(runtime.WorkMemory), MaxBytes: rowLimit, Expressions: partitionExpressions(*o)})
+	candidate, err := o.Transaction.PrepareUpdate(ctx, txn.UpdatePreparation{Target: target, Previous: &previous, ColumnIDs: mappedColumns, Values: updateAssigned, Allocator: o.Query.Allocator(runtime.WorkMemory), MaxBytes: rowLimit, Expressions: partitionExpressions(*o)})
 	if err != nil {
 		return err
 	}

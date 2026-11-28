@@ -370,7 +370,11 @@ func bindOnlineConstraintWithNewIndex(ctx context.Context, b *binder, options Cr
 		if !found {
 			return nil, model.ErrInvalidDescriptor
 		}
-		keys[i] = model.KeyElement{Column: columnID, Type: column.Layout.Type, Children: slices.Clone(column.Layout.Children), Collation: column.Layout.Type.Collation}
+		opClass, opErr := state.b.defaultIndexOperatorClass("btree", column.Layout)
+		if opErr != nil {
+			return nil, opErr
+		}
+		keys[i] = model.KeyElement{Column: columnID, Type: column.Layout.Type, Children: slices.Clone(column.Layout.Children), Collation: column.Layout.Type.Collation, OperatorClass: opClass}
 		if kind == model.ConstraintPrimaryKey {
 			column.Nullable = false
 		}
@@ -847,6 +851,9 @@ func bindAddedColumnConstraints(ctx context.Context, b *binder, snapshot Catalog
 					key, keyErr := declarationKey(spec.Table.Columns, nulls, constrained, kind == model.ConstraintPrimaryKey)
 					if keyErr != nil {
 						return nil, nil, keyErr
+					}
+					if col, ok := declarationColumn(spec.Table.Columns, constrained); ok {
+						key.OperatorClass = defaultBTreeOperatorClass(col.Layout)
 					}
 					index.Keys = append(index.Keys, key)
 					if kind == model.ConstraintPrimaryKey {
