@@ -398,6 +398,8 @@ func (backend *Backend) Close() error {
 	backend.persistedHorizon = 0
 	backend.recoveredHorizon = 0
 	backend.stateDirty = false
+	backend.encoder = nil
+	backend.verifier = nil
 	backend.commitFault = nil
 	backend.stateFault = nil
 	backend.maintenanceFault = nil
