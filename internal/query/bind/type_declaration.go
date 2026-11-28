@@ -1613,7 +1613,7 @@ func cascadeCompositeAlterToDomains(ctx context.Context, b *binder, snapshot Cat
 				}
 				def, deps, checkErr := RedefineDomainCheck(ctx, c.Expression, provisional, c.ID, newBase, overlay, options.Bind)
 				if checkErr != nil {
-					return nil, checkErr
+					return nil, bindError("2BP01", "cannot alter type because a domain constraint depends on it", 0)
 				}
 				c.Expression = def
 				extraDeps = append(extraDeps, externalTypeDependencies(deps, domainDesc.ID())...)

@@ -192,7 +192,8 @@ func TestBatch3TypesParsingOperatorsTailIssueFixes(t *testing.T) {
 
 		mustExec(t, `CREATE ROLE nonowner40 LOGIN`)
 		mustExec(t, `SET SESSION AUTHORIZATION nonowner40`)
-		mustExec(t, `ANALYZE ts40`)
+		mustFailState(t, `ANALYZE ts40`, "42501")
+		mustExec(t, `ANALYZE`)
 		mustExec(t, `RESET SESSION AUTHORIZATION`)
 
 		mustExec(t, `BEGIN`)

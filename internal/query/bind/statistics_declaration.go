@@ -783,11 +783,6 @@ func BindAnalyze(ctx context.Context, statement *zpgparse.VacuumStmt, snapshot C
 				return nil, err
 			}
 			if err := b.requireTableMaintenance(table, int(rangeVar.Location)+1); err != nil {
-				var diagnostic *model.Error
-				if errors.As(err, &diagnostic) && diagnostic.Code == "42501" {
-					b.warnings = append(b.warnings, model.Error{Code: "01000", Message: "skipping \"" + table.Name().Name + "\" --- only table or database owner can analyze it"})
-					continue
-				}
 				return nil, err
 			}
 			columns := make([]model.ColumnID, 0, len(relation.VaCols))

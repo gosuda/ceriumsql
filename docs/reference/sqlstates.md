@@ -8,7 +8,7 @@
 | Code | Class | Class name | Occurrences | Sample location | Origin |
 | --- | --- | --- | --- | --- | --- |
 | 00000 | 00 | successful completion | 2 | internal/query/bind/object_declaration.go:301 | model.Error Code field |
-| 01000 | 01 | warning | 5 | internal/query/bind/definition_declaration.go:955 | model.Error Code field |
+| 01000 | 01 | warning | 4 | internal/query/bind/definition_declaration.go:955 | model.Error Code field |
 | 09000 | 09 | triggered action exception | 2 | internal/query/builtin/fulltext_trigger.go:31 | sqlError call |
 | 0A000 | 0A | feature not supported | 196 | connector.go:1610 | bindError call, model.Error Code field, sqlError call, unsupported call |
 | 0LP01 | 0L | invalid grantor | 5 | internal/query/bind/grant_ddl.go:116 | bindError call |
@@ -66,7 +66,7 @@
 | 25P01 | 25 | invalid transaction state | 4 | internal/query/session/deferred_trigger.go:222 | model.Error Code field |
 | 25P02 | 25 | invalid transaction state | 4 | internal/dataplane/txn/transaction.go:88 | model.Error Code field |
 | 26000 | 26 | invalid SQL statement name | 2 | internal/query/session/named_commands.go:270 | model.Error Code field |
-| 2BP01 | 2B | dependent privilege descriptors still exist | 29 | internal/controlplane/catalog/object_service.go:245 | bindError call, model.Error Code field |
+| 2BP01 | 2B | dependent privilege descriptors still exist | 30 | internal/controlplane/catalog/object_service.go:245 | bindError call, model.Error Code field |
 | 2D000 | 2D | invalid transaction termination | 1 | internal/query/procedural/compile.go:614 | sqlError call |
 | 2F005 | 2F | SQL routine exception | 1 | internal/query/procedural/execute.go:284 | sqlError call |
 | 34000 | 34 | invalid cursor name | 10 | internal/query/bind/scalar.go:93 | bindError call, model.Error Code field, sqlError call |
