@@ -2,6 +2,7 @@ package bind
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
@@ -78,6 +79,9 @@ func (b *binder) aggregateScope(s *scope, call ir.AggregateSpec, position int) (
 			}
 			if aggregateOutput(current, slot) {
 				return nil, bindError("42803", "aggregate calls cannot be nested", position)
+			}
+			if !slices.Contains(outputSlots(owner.groupColumns), slot) {
+				return nil, bindError("42803", "column must appear in GROUP BY or be used in an aggregate", position)
 			}
 		}
 		if current.id == owner.id {

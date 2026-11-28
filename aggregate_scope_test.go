@@ -76,3 +76,21 @@ func TestAggregateSemanticScope(t *testing.T) {
 		})
 	}
 }
+
+func TestAggregateUngroupedOuterDirectArgumentReturns42803(t *testing.T) {
+	ctx := t.Context()
+	db := sql.OpenDB(mustConnector(t, ctx))
+	t.Cleanup(func() { _ = db.Close() })
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	actual := runDiffStep(ctx, conn, diffStep{
+		sql:   `SELECT (SELECT percentile_disc(o.p) WITHIN GROUP (ORDER BY o.v)) FROM (VALUES (0.5::float8, 10::float8)) o(p, v)`,
+		query: true,
+	})
+	if actual.state != "42803" {
+		t.Fatalf("ungrouped outer direct arg state=%q, want 42803 (%s)", actual.state, actual.summary())
+	}
+}

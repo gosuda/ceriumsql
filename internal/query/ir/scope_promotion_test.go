@@ -154,3 +154,58 @@ func TestScopePromotionPreservesNestedCTEBarrier(t *testing.T) {
 		t.Fatal("rejected CTE promotion changed the consumer parent")
 	}
 }
+
+func TestScopePromotionPropagatesArrayCoerceNullability(t *testing.T) {
+	f := newFixture(t)
+	arrLayout, err := f.b.AddLayout(t.Context(), model.TypeLayout{
+		Type:     model.Type{ID: 1016, Storage: model.TypeArray},
+		Children: []model.TypeLayout{{Type: model.Type{ID: 20, Storage: model.TypeInt64}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := f.slot(arrLayout, false, 10, 1)
+	grouped := f.slot(arrLayout, true, 0, 0)
+	scan := f.scan(10, input)
+	source := promotionChild(t, f, nil)
+	mark, err := f.b.MarkScope(t.Context(), source.scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.b.AddScopeCapture(t.Context(), source.scope, grouped); err != nil {
+		t.Fatal(err)
+	}
+	value := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Slot, Scope: source.scope, Layout: arrLayout, Nullable: true, Slot: grouped}})
+	elem := source.scalar(ScalarSpec{Scalar: Scalar{Kind: ArrayElement, Scope: source.scope, Layout: f.integer, Nullable: true}})
+	coerced := source.scalar(ScalarSpec{Scalar: Scalar{Kind: ArrayCoerce, Scope: source.scope, Layout: arrLayout, Nullable: true, CastContext: ExplicitCast}, Operands: []ScalarID{value, elem}})
+	if _, err := f.b.PromoteScope(t.Context(), mark, f.scope, map[model.SlotID]model.SlotID{grouped: input}, nil, []ScalarID{coerced}); err != nil {
+		t.Fatal(err)
+	}
+	if f.b.graph.scalars[coerced-1].Nullable {
+		t.Fatal("ArrayCoerce nullability was not updated to match promoted input")
+	}
+	output := f.slot(arrLayout, false, 0, 0)
+	root := f.rel(RelSpec{Rel: Rel{Kind: Project, Scope: f.scope}, Inputs: []RelID{scan}, Outputs: []model.SlotID{output}, Bindings: []Binding{{Slot: output, Expr: coerced}}})
+	f.freeze(root)
+}
+
+func TestScopePromotionRejectsUnavailableChildCapture(t *testing.T) {
+	f := newFixture(t)
+	middle := promotionChild(t, f, nil)
+	middleSlot := middle.slot(f.integer, false, 0, 0)
+	source := promotionChild(t, middle, []model.SlotID{middleSlot})
+	mark, err := f.b.MarkScope(t.Context(), source.scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := promotionChild(t, source, []model.SlotID{middleSlot})
+	value := child.scalar(ScalarSpec{Scalar: Scalar{Kind: Slot, Scope: child.scope, Layout: f.integer, Slot: middleSlot}})
+	childOutput := child.slot(f.integer, false, 0, 0)
+	body := child.rel(RelSpec{Rel: Rel{Kind: Values, Scope: child.scope, Rows: 1}, Outputs: []model.SlotID{childOutput}, Expressions: []ScalarID{value}})
+	argument := source.scalar(ScalarSpec{Scalar: Scalar{Kind: Subquery, Scope: source.scope, Layout: f.integer, Nullable: true, Effects: Effects{MayError: true}, SubqueryKind: ScalarSubquery, Relation: body}})
+	_, err = f.b.PromoteScope(t.Context(), mark, f.scope, nil, nil, []ScalarID{argument})
+	requireInvalid(t, err)
+	if parent, ok := f.b.graph.ScopeParent(child.scope); !ok || parent != source.scope {
+		t.Fatal("rejected promotion mutated child scope parent")
+	}
+}

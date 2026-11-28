@@ -6,14 +6,6 @@ import (
 
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
-// featureStatisticsCatalogMutation names the embedded_pg18 profile exclusion
-// the pg_clear_*_stats kernels raise for want of a mutable statistics
-// catalog. The bind package owns the canonical FeatureID
-// (bind.StatisticsCatalogMutation) but cannot be imported here: bind
-// imports builtin. gates_test.go's manifest-driven exclusion table fails if
-// this id drifts from testdata/postgres/embedded_features.json.
-const featureStatisticsCatalogMutation = "statistics_catalog_mutation"
-
 func compileContextOnly(signature Signature) scalarKernel {
 	if signature.ID == 2298 || signature.ID == 2299 {
 		return func(context.Context, []model.Value, CallBudget) (model.Value, error) {

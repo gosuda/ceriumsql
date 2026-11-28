@@ -756,6 +756,7 @@ func regressionEchoParts(source string) []string {
 			}
 		case source[i] == '\'' || source[i] == '"':
 			quote := source[i]
+			escaped := quote == '\'' && i > 0 && (source[i-1] == 'e' || source[i-1] == 'E') && (i == 1 || !isIdentByte(source[i-2]))
 			i++
 			for i < len(source) {
 				if source[i] == quote {
@@ -766,7 +767,7 @@ func regressionEchoParts(source string) []string {
 					}
 					break
 				}
-				if quote == '\'' && source[i] == '\\' && i+1 < len(source) {
+				if escaped && source[i] == '\\' && i+1 < len(source) {
 					i += 2
 				} else {
 					i++
@@ -1016,6 +1017,7 @@ func splitRegressionSQL(source string) ([]regStatement, error) {
 	// later string literal honors backslash escapes exactly when the session
 	// would: off means backslash escapes, on (or reset) means literal.
 	noteStringsSetting := func(text string) {
+		text = stripLeadingComments(text)
 		if regStdStringsReset.MatchString(text) {
 			stdStrings = true
 			return

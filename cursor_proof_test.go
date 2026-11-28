@@ -146,3 +146,60 @@ func TestCursorEvaluatesRowErrors(t *testing.T) {
 		t.Fatalf("rollback: %v", err)
 	}
 }
+
+// TestCursorDirectionErrorMarksPortalFailedMatchesPG18 verifies PostgreSQL 18
+// PortalRunFetch semantics: MarkPortalActive runs before DoPortalRunFetch, so
+// an invalid FETCH BACKWARD on a NO SCROLL cursor transitions the portal to
+// PORTAL_FAILED both inside a savepoint and for a committed WITH HOLD cursor.
+func TestCursorDirectionErrorMarksPortalFailedMatchesPG18(t *testing.T) {
+	ctx := t.Context()
+	db, err := Open(ctx, OpenOptions{Directory: t.TempDir(), Clock: newTestClock()})
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer db.Close()
+	scope, err := db.newSession(ctx)
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+	defer scope.close()
+	for _, stmt := range []string{
+		`CREATE TABLE cur_dir_probe(n int);`,
+		`INSERT INTO cur_dir_probe VALUES (1), (2), (3);`,
+		`BEGIN;`,
+		`DECLARE c NO SCROLL CURSOR FOR SELECT n FROM cur_dir_probe ORDER BY n;`,
+		`SAVEPOINT s1;`,
+	} {
+		if _, err := db.execIn(ctx, scope, stmt, 10000); err != nil {
+			t.Fatalf("setup %q: %v", stmt, err)
+		}
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH BACKWARD 1 FROM c;`, 10000); regressionSQLState(err) != "55000" {
+		t.Fatalf("invalid backward fetch state = %q (%v), want 55000", regressionSQLState(err), err)
+	}
+	if _, err := db.execIn(ctx, scope, `ROLLBACK TO SAVEPOINT s1;`, 10000); err != nil {
+		t.Fatalf("rollback to savepoint: %v", err)
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH 1 FROM c;`, 10000); regressionSQLState(err) != "55000" || !strings.Contains(err.Error(), `portal "c" cannot be run`) {
+		t.Fatalf("refetch after direction error = %v, want 55000 portal cannot be run", err)
+	}
+	for _, stmt := range []string{
+		`ROLLBACK;`,
+		`BEGIN;`,
+		`DECLARE h NO SCROLL CURSOR WITH HOLD FOR SELECT n FROM cur_dir_probe ORDER BY n;`,
+		`COMMIT;`,
+	} {
+		if _, err := db.execIn(ctx, scope, stmt, 10000); err != nil {
+			t.Fatalf("setup holdable %q: %v", stmt, err)
+		}
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH BACKWARD 1 FROM h;`, 10000); regressionSQLState(err) != "55000" {
+		t.Fatalf("holdable invalid backward fetch state = %q (%v), want 55000", regressionSQLState(err), err)
+	}
+	if _, err := db.execIn(ctx, scope, `FETCH 1 FROM h;`, 10000); regressionSQLState(err) != "55000" || !strings.Contains(err.Error(), `portal "h" cannot be run`) {
+		t.Fatalf("holdable refetch after direction error = %v, want 55000 portal cannot be run", err)
+	}
+	if _, err := db.execIn(ctx, scope, `CLOSE h;`, 10000); err != nil {
+		t.Fatalf("close holdable: %v", err)
+	}
+}

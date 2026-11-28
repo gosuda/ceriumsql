@@ -99,25 +99,6 @@ jobs:
           cache: true
       - name: Test
         run: go test -count=1 ./...
-      - name: Check bounded PostgreSQL 18.4 PR baselines
-        env:
-          NEOSEPIA_POSTGRES_REGRESS: "1"
-          SUPERSQL_REGRESS_CORPORA: postgres184
-        run: |
-          set -euo pipefail
-          # Pin the validated 29-file PR slice; new manual baselines cannot
-          # silently expand the ten-minute pull-request budget.
-          printf '%s  %s\n' '4e35586800832b8473cfbe4971ffd009af483dec7ee831161c3e61573c003733' \
-            testdata/postgres184/pr_baselines.txt | sha256sum --check --status
-          selected=""
-          while IFS= read -r name; do
-            test -f "testdata/postgres184/baseline/$name.txt"
-            selected="${selected:+$selected,}$name"
-          done < testdata/postgres184/pr_baselines.txt
-          printf 'PR corpus selection: %s\n' "$selected"
-          export SUPERSQL_REGRESS_FILES="$selected"
-          go test -count=1 -timeout 10m -run '^TestPostgres18OfficialRegression$' -v .
-          git diff --exit-code -- testdata/postgres184/baseline
 
   fuzz-smoke:
     name: fuzz smoke
@@ -155,7 +136,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      PGPASSWORD: pw
+      SUPERSQL_PG184_DSN: postgres://postgres:pw@localhost:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -163,29 +144,76 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Differential gate
-        run: |
-          export SUPERSQL_PG184_DSN="host=localhost port=5432 user=postgres dbname=postgres password=${PGPASSWORD} sslmode=disable"
-          go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
+        run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
+
+  pg184-regression:
+    # The 18.4 reference corpus (231 schedule files, ~47,000 statements) cannot
+    # finish in one process inside the 180-minute job budget: one Catalog is
+    # reused for the whole run, so per-statement cost grows along the schedule
+    # (exceeding 360 minutes in a single process). Each shard runs a disjoint
+    # file subset (SUPERSQL_REGRESS_FILES keeps schedule order) in its own
+    # process with a fresh Catalog, prefixed with SUPERSQL_REGRESS_PREAMBLE
+    # (test_setup) so shared setup fixtures exist on every shard without
+    # duplicating test_setup on shard 1. This embedded-catalog test needs no
+    # PostgreSQL service container. Every schedule file appears in exactly one
+    # shard.
+    name: postgres 18.4 regression (shard ${{ matrix.shard }} of 8)
+    runs-on: depot-ubuntu-24.04-4
+    timeout-minutes: 180
+    needs: [pg184-differential]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            files: "test_setup,float4,float8,pg_lsn,numerology,line,polygon,interval,copy,create_index_spgist,constraints,union,matview,replica_identity,tablesample,collate.icu.utf8,rules,select_parallel,foreign_key,foreign_data,jsonb,plancache,conversion,with,partition_info,compression_pglz"
+          - shard: 2
+            files: "int8,oid,bit,regproc,date,time,misc_sanity,insert_conflict,inherit,create_am,hash_func,select_into,select_distinct_on,transactions,brin_bloom,alter_generic,dbsize,merge,tidrangescan,collate.windows.win1252,portals_p2,tsdicts,json,sqljson_jsontable,prepare,largeobject,partition_aggregate,compression"
+          - shard: 3
+            files: "boolean,char,name,strings,point,box,copyencoding,create_aggregate,updatable_views,infinite_recurse,select_having,prepared_xacts,brin,misc,async,misc_functions,tid,tidscan,collate.utf8,psql_pipeline,maintain_every,guc,functional_deps,jsonpath_encoding,copy2,sequence,partition_prune,memoize,event_trigger_login"
+          - shard: 4
+            files: "numeric,comments,xid,copyselect,copydml,create_operator,create_procedure,create_index,create_cast,triggers,roleattributes,sanity_check,delete,namespace,gin,spgist,privileges,join_hash,brin_multi,generated_virtual,stats_ext,subscription,combocid,indirect_toast,sqljson,domain,rowtypes,hash_part,predicate,tablespace"
+          - shard: 5
+            files: "int2,enum,money,md5,lseg,timetz,geometry,opr_sanity,create_table,vacuum,errors,select_implicit,case,update,init_privs,groupingsets,drop_operator,identity,create_role,psql,write_parallel,cluster,window,json_encoding,limit,truncate,xml,tuplesort,oidjoins"
+          - shard: 6
+            files: "text,uuid,path,timestamp,inet,macaddr,database,stats_import,index_including,index_including_gist,aggregates,random,portals,arrays,security_label,rowsecurity,object_address,password,sysviews,psql_crosstab,vacuum_parallel,dependency,xmlmap,jsonpath,plpgsql,alter_table,partition_join,explain,event_trigger"
+          - shard: 7
+            files: "varchar,circle,timestamptz,multirangetypes,type_sanity,expressions,mvcc,encoding,euc_kr,create_function_c,create_misc,create_schema,create_function_sql,select,typed_table,drop_if_exists,select_distinct,join,hash_index,collate,create_table_like,tsrf,collate.linux.utf8,select_views,tsearch,equivclass,sqljson_queryfuncs,rangefuncs,returning,indexing,numa"
+          - shard: 8
+            files: "int4,txid,rangetypes,macaddr8,horology,tstypes,regex,unicode,insert,create_type,create_view,subselect,btree_index,gist,lock,generated_stored,alter_operator,incremental_sort,without_overlaps,amutils,publication,bitmapops,advisory_lock,jsonb_jsonpath,temp,polymorphism,reloptions,stats,fast_default"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Regression corpus (shard ${{ matrix.shard }} of 8)
+        # The workflow has no schedule trigger, so the corpus is always the
+        # pinned 18.4 reference; the test default is the same value.
+        env:
+          SUPERSQL_REGRESS_CORPORA: postgres184
+          SUPERSQL_REGRESS_PREAMBLE: test_setup
+          SUPERSQL_REGRESS_FILES: ${{ matrix.files }}
+        run: NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v .
 
   pg184-verdict:
-    # Preserve the existing aggregate context. It requires the repository
-    # gates, the bounded PR corpus, and the live differential check.
-    # The exhaustive ordered corpus is an explicit manual workflow.
+    # Single blocking verdict under the original check name. Fails closed:
+    # any non-success in the differential gate or any regression shard keeps
+    # the gate red. Runs even when a needed job is skipped or cancelled.
     name: postgres 18.4 differential + regression
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 10
-    needs: [build-vet, race, test-full, pg184-differential]
+    needs: [pg184-differential, pg184-regression]
     if: always()
     steps:
-      - name: Aggregate required gates and pg184 verdict
+      - name: Aggregate pg184 gate verdict
         run: |
-          build_vet="${{ needs['build-vet'].result }}"
-          race="${{ needs.race.result }}"
-          tests="${{ needs['test-full'].result }}"
           differential="${{ needs['pg184-differential'].result }}"
-          printf 'build-vet=%s race=%s full-tests=%s differential=%s\n' "$build_vet" "$race" "$tests" "$differential"
-          if [ "$build_vet" != success ] || [ "$race" != success ] || [ "$tests" != success ] || [ "$differential" != success ]; then
-            echo 'Required gates or pg184 checks did not succeed.'
+          regression="${{ needs['pg184-regression'].result }}"
+          echo "differential=$differential regression=$regression"
+          if [ "$differential" != "success" ] || [ "$regression" != "success" ]; then
+            echo "pg184 gate red: differential=$differential regression=$regression"
             exit 1
           fi
-          echo 'Required repository gates, bounded PR baselines, and the pg184 differential passed.'
+          echo "pg184 gate green: differential passed and all 8 regression shards passed"
+

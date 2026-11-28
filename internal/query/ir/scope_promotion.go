@@ -138,16 +138,26 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 			return nil, b.fail(invalid("scope capture prefix was replaced"))
 		}
 	}
-	for index, phase := range scopePhases {
-		if phase != promotionDirect|promotionRow {
-			continue
-		}
-		for _, slot := range sliceAt(b.graph.slotRefs, b.graph.scopes[mark.scopes+index].captures) {
+	for index := mark.scopes; index < len(b.graph.scopes); index++ {
+		scope := b.graph.scopes[index]
+		phase := scopePhases[index-mark.scopes]
+		for _, slot := range sliceAt(b.graph.slotRefs, scope.captures) {
 			if err := b.check(ctx); err != nil {
 				return nil, err
 			}
-			if next, ok := replacements[slot]; ok && next != slot {
-				return nil, b.fail(invalid("scope promotion shares a grouped capture across argument phases"))
+			if phase == promotionDirect|promotionRow {
+				if next, ok := replacements[slot]; ok && next != slot {
+					return nil, b.fail(invalid("scope promotion shares a grouped capture across argument phases"))
+				}
+			}
+			if phase&promotionRow != 0 {
+				if next, ok := replacements[slot]; ok {
+					slot = next
+				}
+			}
+			slotScope := b.graph.slots[slot-1].Scope
+			if slotScope == mark.source || (!b.graph.ancestor(slotScope, target) && (int(slotScope) <= mark.scopes || !b.graph.ancestor(slotScope, scope.parent))) {
+				return nil, b.fail(invalid("promoted expression captures an unavailable slot"))
 			}
 		}
 	}
@@ -197,7 +207,7 @@ func (b *Builder) PromoteScope(ctx context.Context, mark *ScopeMark, target Scop
 				scalar.Nullable = b.graph.slots[next-1].Nullable
 			}
 		}
-		if scalar.Kind == Once || scalar.Kind == Collate || scalar.Kind == Relabel {
+		if scalar.Kind == Once || scalar.Kind == Collate || scalar.Kind == Relabel || scalar.Kind == ArrayCoerce {
 			input := b.graph.scalars[b.graph.scalarRefs[scalar.operands.start]-1]
 			scalar.Nullable = input.Nullable
 		}
