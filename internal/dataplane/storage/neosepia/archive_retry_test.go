@@ -244,3 +244,114 @@ func TestWALArchiveAcceptsPlaintextAfterKeyAdded(t *testing.T) {
 		t.Fatalf("plaintext archive lost its metadata: %v", err)
 	}
 }
+
+func TestWALArchiveHealsMissingSegmentFromLocalWAL(t *testing.T) {
+	fixture := openBackendFixture(t)
+	archiveDir := t.TempDir()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(archiveDir, commitName(1))); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); err != nil {
+		t.Fatalf("re-enable with orphaned sidecar error = %v, want nil", err)
+	}
+	if _, err := os.Stat(filepath.Join(archiveDir, commitName(1))); err != nil {
+		t.Fatalf("heal did not restore the archived WAL: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(archiveDir, walMetaName(1))); err != nil {
+		t.Fatalf("heal did not reconcile archive metadata: %v", err)
+	}
+	if err := fixture.backend.Collect(t.Context(), storage.GCRequest{Boundary: 20}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWALArchiveKeepsOrphanedSidecarNamingAnotherDecision(t *testing.T) {
+	fixture := openBackendFixture(t)
+	archiveDir := t.TempDir()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	metaPath := filepath.Join(archiveDir, walMetaName(1))
+	raw, err := os.ReadFile(metaPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta WALArchiveMetadata
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		t.Fatal(err)
+	}
+	meta.CommitTS++
+	raw, err = json.Marshal(meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(metaPath, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(archiveDir, commitName(1))); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); !errors.Is(err, storage.ErrCorruptStorage) {
+		t.Fatalf("re-enable with mismatched sidecar error = %v, want corrupt storage", err)
+	}
+	if _, err := os.Stat(metaPath); err != nil {
+		t.Fatalf("heal removed a sidecar naming another decision: %v", err)
+	}
+}
+
+func TestWALArchiveRepairFailsClosedOnPlaintextSidecarAfterKeyAdded(t *testing.T) {
+	fixture := openBackendFixture(t)
+	archiveDir := t.TempDir()
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.backend.ApplyMutations(t.Context(), fixture.batch(t, 1, 20, 100, 200)); err != nil {
+		t.Fatal(err)
+	}
+	segment := commitName(1)
+	sidecar := walMetaName(1)
+	originalSegment, err := os.ReadFile(filepath.Join(archiveDir, segment))
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMeta, err := os.ReadFile(filepath.Join(archiveDir, sidecar))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := bytes.Repeat([]byte{7}, encryptionKeySize)
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, key); err != nil {
+		t.Fatalf("EnableWALArchive with key over plaintext archive: %v", err)
+	}
+	// Orphan the plaintext sidecar: the repair cannot reproduce its
+	// checksum under the new key because every encrypted file uses a
+	// fresh random salt, so it must fail closed and keep the sidecar.
+	if err := os.Remove(filepath.Join(archiveDir, segment)); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, key); !errors.Is(err, storage.ErrCorruptStorage) {
+		t.Fatalf("repair under a new archive key = %v, want corrupt storage", err)
+	}
+	if _, err := os.Stat(filepath.Join(archiveDir, segment)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed repair published a replacement WAL: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(archiveDir, sidecar)); err != nil || !bytes.Equal(got, originalMeta) {
+		t.Fatalf("failed repair changed the original sidecar: %q, %v", got, err)
+	}
+	// Retrying with the original keyless archive cipher still repairs
+	// the segment from the retained local WAL.
+	if err := fixture.backend.EnableWALArchive(t.Context(), archiveDir, nil); err != nil {
+		t.Fatalf("repair with the original archive cipher: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(archiveDir, segment)); err != nil || !bytes.Equal(got, originalSegment) {
+		t.Fatalf("repaired WAL differs from the original archived bytes")
+	}
+}
