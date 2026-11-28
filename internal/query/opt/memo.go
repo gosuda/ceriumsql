@@ -523,14 +523,21 @@ func (o *optimizer) joinKeys(id ir.RelID, left, right []physical.Slot) []physica
 		if l.Kind != ir.Slot || rr.Kind != ir.Slot {
 			return
 		}
+		// The executor encodes both sides with the left slot layout, so a
+		// Relabel must leave the runtime representation untouched: text to
+		// bpchar blank padding and int to oid range reinterpretation hash
+		// differently than the resolved equality compares. Only identical
+		// slot and operand layouts may key.
+		if !o.graph.SameLayout(l.Layout, lo.Layout) || !o.graph.SameLayout(rr.Layout, ro.Layout) {
+			return
+		}
 		lk, rk := o.key(l.Slot), o.key(rr.Slot)
 		// The key types come from the predicate operands, not the slots: the
-		// binder coerced each side to the resolved operator's argument type,
-		// so a relabeled slot carries its coerced type here. Verification
-		// (ir/verify_scalar.go) guarantees a Relabel preserves its operand's
-		// runtime representation, therefore hashing the underlying slot bytes
-		// is consistent with the resolved equality, and the residual
-		// rechecks every candidate pair with the original predicate.
+		// binder coerced each side to the resolved operator's argument type.
+		// The layout check above keeps the coerced type identical to the
+		// slot type, so hashing the underlying slot bytes agrees with the
+		// resolved equality, and the residual rechecks every candidate
+		// pair with the original predicate.
 		lType, lOK := o.graph.Type(lo.Layout)
 		rType, rOK := o.graph.Type(ro.Layout)
 		if !lOK || !rOK {
