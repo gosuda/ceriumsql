@@ -375,8 +375,15 @@ func (transaction *Transaction) abortLocked(force bool) error {
 	if transaction.State() == Committed || transaction.State() == Aborted {
 		return transaction.terminalError
 	}
-	if transaction.State() == Indeterminate && !force {
-		return storage.ErrCommitIndeterminate
+	if transaction.State() == Indeterminate {
+		if !force {
+			return storage.ErrCommitIndeterminate
+		}
+		// Manager shutdown is forcibly tearing down an indeterminate owner;
+		// discard the commit ambiguity error so Manager.Close reports only
+		// actual resource cleanup failures regardless of AfterFunc vs shutdown
+		// scheduling order.
+		transaction.terminalError = nil
 	}
 	transaction.setState(Aborting)
 	err := transaction.cleanupLocked()

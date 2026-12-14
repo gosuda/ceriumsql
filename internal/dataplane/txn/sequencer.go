@@ -13,7 +13,9 @@ type sequencingClock interface {
 	WaitUntilAfter(context.Context, clock.Instant, clock.Epoch) error
 }
 
-// The gate stays held through durable submission and publication. Reservations
+// The gate serializes timestamp reservation, clock anchoring, and barrier
+// certification; commit durability I/O executes outside the gate so concurrent
+// commits can coalesce in the backend's group-commit queue. Reservations
 // survive failed waits, so a later attempt cannot reuse an abandoned timestamp.
 type commitSequencer struct {
 	provider      sequencingClock
@@ -119,6 +121,23 @@ func (sequencer *commitSequencer) checkFence(ctx context.Context, timestamp mode
 	}
 	if !sequencer.anchored && fresh.Earliest <= clock.Instant(timestamp) {
 		return clock.ErrClockUnavailable
+	}
+	return ctx.Err()
+}
+
+// checkEpoch re-validates that the clock remains certified in epoch without
+// reading mutable sequencer fields, so commit workers may invoke it after
+// releasing the sequencer gate (for example after hashing a spilled batch).
+func (sequencer *commitSequencer) checkEpoch(ctx context.Context, epoch clock.Epoch) error {
+	fresh, err := sequencer.provider.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if err := validateCertifiedReading(fresh, sequencer.history); err != nil {
+		return err
+	}
+	if fresh.Epoch != epoch {
+		return clock.ErrClockEpochChanged
 	}
 	return ctx.Err()
 }

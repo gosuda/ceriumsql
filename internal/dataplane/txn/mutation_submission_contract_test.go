@@ -158,19 +158,33 @@ var errMutationSubmissionInjected = errors.New("injected mutation submission fai
 
 type mutationSubmissionBackend struct {
 	storage.Backend
-	first       model.TxnID
-	failed      model.TxnID
-	postDurable bool
-	cancel      context.CancelFunc
-	entered     chan struct{}
-	release     chan struct{}
+	first         model.TxnID
+	failed        model.TxnID
+	postDurable   bool
+	cancel        context.CancelFunc
+	entered       chan struct{}
+	release       chan struct{}
+	firstDone     chan struct{}
+	enteredOnce   sync.Once
+	firstDoneOnce sync.Once
 }
 
 func (backend *mutationSubmissionBackend) ApplyMutations(ctx context.Context, batch storage.MutationBatch) (storage.ApplyResult, error) {
 	if batch.TxID == backend.first {
-		close(backend.entered)
+		defer backend.firstDoneOnce.Do(func() { close(backend.firstDone) })
+		backend.enteredOnce.Do(func() { close(backend.entered) })
 		select {
 		case <-backend.release:
+		case <-ctx.Done():
+			return storage.ApplyResult{}, ctx.Err()
+		}
+	} else {
+		// Because Manager releases sequencer.gate across ApplyMutations, the
+		// second commit enters ApplyMutations concurrently while the first is
+		// paused. Order backend execution behind the first so the scenario's
+		// first-then-second durable sequence remains deterministic.
+		select {
+		case <-backend.firstDone:
 		case <-ctx.Done():
 			return storage.ApplyResult{}, ctx.Err()
 		}
@@ -207,7 +221,7 @@ func mutationSubmissionCase(t *testing.T, scenario mutationSubmissionScenario) {
 	synctest.Test(t, func(t *testing.T) {
 		var injected *mutationSubmissionBackend
 		fixture := newCommitFixture(t, func(backend storage.Backend) storage.Backend {
-			injected = &mutationSubmissionBackend{Backend: backend, postDurable: scenario.postDurable, entered: make(chan struct{}), release: make(chan struct{})}
+			injected = &mutationSubmissionBackend{Backend: backend, postDurable: scenario.postDurable, entered: make(chan struct{}), release: make(chan struct{}), firstDone: make(chan struct{})}
 			return injected
 		})
 		policy, request := contractTable(t)
@@ -234,6 +248,7 @@ func mutationSubmissionCase(t *testing.T, scenario mutationSubmissionScenario) {
 		t.Cleanup(func() {
 			cancel()
 			release.Do(func() { close(injected.release) })
+			injected.firstDoneOnce.Do(func() { close(injected.firstDone) })
 			workers.Wait()
 		})
 		start := func(transaction *Transaction) {
@@ -257,7 +272,7 @@ func mutationSubmissionCase(t *testing.T, scenario mutationSubmissionScenario) {
 			t.Fatalf("first TxID %x completed before the backend barrier: %+v, %v", first.ID(), early.result, early.err)
 		}
 		start(second)
-		// Both owners are committing while the first holds the real sequencer gate.
+		// Both owners are concurrently inside backend submission while the first is paused.
 		synctest.Wait()
 		if first.State() != Committing || second.State() != Committing {
 			t.Fatalf("overlapping commit states = %v, %v", first.State(), second.State())
