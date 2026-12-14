@@ -30,6 +30,9 @@ func (b *binder) rangeVar(node *zpgparse.RangeVar, scope *scope) (relation, erro
 			if catalog, ok, err := b.catalogRange("pg_catalog", node.Relname, position); err != nil {
 				return relation{}, err
 			} else if ok {
+				if b.options.qualifyAST {
+					node.Schemaname = "pg_catalog"
+				}
 				return b.catalogRelation(catalog, node, scope, position)
 			}
 		}
@@ -37,6 +40,9 @@ func (b *binder) rangeVar(node *zpgparse.RangeVar, scope *scope) (relation, erro
 			if catalog, ok, err := b.catalogRange(schema, node.Relname, position); err != nil {
 				return relation{}, err
 			} else if ok {
+				if b.options.qualifyAST {
+					node.Schemaname = schema
+				}
 				return b.catalogRelation(catalog, node, scope, position)
 			}
 			descriptor, namespace, ok, err := b.resolveRangeInSchema(schema, node.Relname)
@@ -44,6 +50,9 @@ func (b *binder) rangeVar(node *zpgparse.RangeVar, scope *scope) (relation, erro
 				return relation{}, err
 			}
 			if ok {
+				if b.options.qualifyAST && namespace != nil {
+					node.Schemaname = namespace.Name().Name
+				}
 				return b.descriptorRelation(descriptor, namespace, node, scope, position)
 			}
 		}
@@ -186,13 +195,15 @@ func (b *binder) descriptorRelation(descriptor, namespace *model.Descriptor, nod
 	if err != nil {
 		return relation{}, err
 	}
-	scan, err := b.inheritanceRelation(descriptor, spec.Table, node.Inh, scope, position, occurrence)
+	scan, rlsApplied, err := b.inheritanceRelation(descriptor, namespace, spec.Table, node.Inh, scope, position, occurrence)
 	if err != nil {
 		return relation{}, err
 	}
-	scan, err = b.applyScanRLS(scan, descriptor, namespace, spec.Table, scope, position)
-	if err != nil {
-		return relation{}, err
+	if !rlsApplied {
+		scan, err = b.applyScanRLS(scan, descriptor, namespace, spec.Table, scope, position)
+		if err != nil {
+			return relation{}, err
+		}
 	}
 	columns, err := aliasColumns(scan.columns, node.Alias, node.Relname)
 	if err != nil {
@@ -253,7 +264,7 @@ func (b *binder) catalogRelation(descriptor catalogrel.Relation, node *zpgparse.
 		}
 	}
 	effects := ir.Effects{Volatility: ir.Stable}
-	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.CatalogScan, Scope: scope.id, Catalog: descriptor.ID, Span: sourceSpan(position), Effects: effects}, Outputs: outputSlots(columns)})
+	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.CatalogScan, Scope: scope.id, Catalog: descriptor.ID, Span: b.sourceSpan(position), Effects: effects}, Outputs: outputSlots(columns)})
 	if err != nil {
 		return relation{}, err
 	}

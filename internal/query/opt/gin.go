@@ -206,7 +206,7 @@ func (o *optimizer) isGINQueryRHS(scalarID ir.ScalarID, depth uint32) bool {
 	if !ok {
 		return false
 	}
-	if sc.Effects.Volatility == ir.Volatile {
+	if sc.Effects.Volatility == ir.Volatile || sc.Effects.MayError {
 		return false
 	}
 	if sc.Kind == ir.Slot || sc.Kind == ir.Subquery {

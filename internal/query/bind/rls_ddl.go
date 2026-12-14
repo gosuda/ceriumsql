@@ -254,6 +254,7 @@ func bindAlterRole(ctx context.Context, statement *zpgparse.AlterRoleStmt, snaps
 		return nil, model.ErrInvalidDescriptor
 	}
 	meta.MemberOf = slices.Clone(meta.MemberOf)
+	meta.Memberships = slices.Clone(meta.Memberships)
 	for _, optNode := range statement.Options {
 		def := optNode.GetDefElem()
 		if def == nil {
@@ -273,6 +274,10 @@ func bindAlterRole(ctx context.Context, statement *zpgparse.AlterRoleStmt, snaps
 			meta.CanLogin = val
 		case "nologin":
 			meta.CanLogin = false
+		case "inherit":
+			meta.NoInherit = !val
+		case "noinherit":
+			meta.NoInherit = true
 		}
 	}
 	next, err := base.WithRole(meta)
@@ -483,6 +488,30 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 		return m
 	}
 	cascade := statement.Behavior == zpgparse.DropBehavior_DROP_CASCADE
+	var sortedRoleNames []string
+	var rolesBefore map[string]model.RoleMetadata
+	if !statement.IsGrant {
+		sortedRoleNames = make([]string, 0, len(roles))
+		rolesBefore = make(map[string]model.RoleMetadata, len(roles))
+		for name, m := range roles {
+			sortedRoleNames = append(sortedRoleNames, name)
+			cloned := m
+			cloned.MemberOf = slices.Clone(m.MemberOf)
+			cloned.Memberships = slices.Clone(roleMemberships(m))
+			rolesBefore[name] = cloned
+		}
+		slices.Sort(sortedRoleNames)
+	}
+	matchesRoleGrantor := func(edgeGrantor string) bool {
+		if edgeGrantor == grantor {
+			return true
+		}
+		if isBuiltinSuperuserAlias(edgeGrantor) && isBuiltinSuperuserAlias(grantor) {
+			return true
+		}
+		return edgeGrantor == "" && statement.Grantor == nil && roleIsSuperuser(rolesBefore, options.Bind.CurrentRole)
+	}
+	anyRevoked := false
 	for _, gNode := range statement.GranteeRoles {
 		grantee, err := roleSpecName(gNode, options.Bind.CurrentRole, options.Bind.SessionUser)
 		if err != nil {
@@ -532,7 +561,7 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 						if meta.Memberships[i].Role != granted {
 							continue
 						}
-						if statement.Grantor != nil && meta.Memberships[i].Grantor != grantor {
+						if !matchesRoleGrantor(meta.Memberships[i].Grantor) {
 							continue
 						}
 						if adminOpt != nil && *adminOpt && meta.Memberships[i].AdminOption {
@@ -551,7 +580,7 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 				} else {
 					kept := make([]model.RoleMembership, 0, len(meta.Memberships))
 					for _, m := range meta.Memberships {
-						if m.Role == granted && (statement.Grantor == nil || m.Grantor == grantor || roleIsSuperuser(roles, options.Bind.CurrentRole)) {
+						if m.Role == granted && matchesRoleGrantor(m.Grantor) {
 							changed = true
 							continue
 						}
@@ -568,38 +597,92 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 				if changed {
 					roles[grantee] = meta
 					updatedMeta[grantee] = meta
-					// Check downstream memberships granted by grantee on granted role if grantee lost admin option.
-					if !roleHasAdminOption(roles, grantee, granted) {
-						for otherName := range roles {
-							if otherName == grantee {
-								continue
-							}
-							otherMeta := stageRole(otherName)
-							hasDep := slices.ContainsFunc(otherMeta.Memberships, func(m model.RoleMembership) bool {
-								return m.Role == granted && m.Grantor == grantee
-							})
-							if !hasDep {
-								continue
-							}
-							if !cascade {
-								return nil, bindError("2BP01", fmt.Sprintf("dependent privileges exist for role %q", grantee), 0)
-							}
-							otherMeta.Memberships = slices.DeleteFunc(otherMeta.Memberships, func(m model.RoleMembership) bool {
-								return m.Role == granted && m.Grantor == grantee
-							})
-							if !slices.ContainsFunc(otherMeta.Memberships, func(m model.RoleMembership) bool { return m.Role == granted }) {
-								otherMeta.MemberOf = slices.DeleteFunc(otherMeta.MemberOf, func(r string) bool { return r == granted })
-							}
-							roles[otherName] = otherMeta
-							updatedMeta[otherName] = otherMeta
-						}
-					}
+					anyRevoked = true
 				}
 			}
 		}
 	}
+	if !statement.IsGrant && anyRevoked {
+		targetSet := make(map[string]struct{}, len(grantedRoles))
+		for _, g := range grantedRoles {
+			targetSet[g] = struct{}{}
+		}
+		for _, name := range sortedRoleNames {
+			for _, m := range roleMemberships(rolesBefore[name]) {
+				targetSet[m.Role] = struct{}{}
+			}
+		}
+		trackedTargets := make([]string, 0, len(targetSet))
+		for target := range targetSet {
+			trackedTargets = append(trackedTargets, target)
+		}
+		slices.Sort(trackedTargets)
+		rootsByTarget := make(map[string]map[string]struct{}, len(trackedTargets))
+		groundedBeforeByTarget := make(map[string]map[string]struct{}, len(trackedTargets))
+		for _, target := range trackedTargets {
+			roots := revokeRoleRootGrantors(rolesBefore, target, sortedRoleNames)
+			rootsByTarget[target] = roots
+			groundedBeforeByTarget[target] = groundedRoleAdmins(rolesBefore, target, roots, sortedRoleNames)
+		}
+		for {
+			anyCascaded := false
+			for _, target := range trackedTargets {
+				roots := rootsByTarget[target]
+				groundedBefore := groundedBeforeByTarget[target]
+				groundedAfter := groundedRoleAdmins(roles, target, roots, sortedRoleNames)
+				for _, otherName := range sortedRoleNames {
+					edges := roleMemberships(roles[otherName])
+					hasUnrooted := false
+					for _, m := range edges {
+						if m.Role != target {
+							continue
+						}
+						g := normalizeRoleName(m.Grantor)
+						if !isGroundedRoleAdmin(g, groundedBefore, roots, rolesBefore) {
+							continue
+						}
+						if isGroundedRoleAdmin(g, groundedAfter, roots, roles) {
+							continue
+						}
+						if !cascade {
+							return nil, bindError("2BP01", fmt.Sprintf("dependent privileges exist for role %q", g), 0)
+						}
+						hasUnrooted = true
+						break
+					}
+					if !hasUnrooted {
+						continue
+					}
+					otherMeta := stageRole(otherName)
+					otherMeta.Memberships = slices.DeleteFunc(otherMeta.Memberships, func(m model.RoleMembership) bool {
+						if m.Role != target {
+							return false
+						}
+						g := normalizeRoleName(m.Grantor)
+						return isGroundedRoleAdmin(g, groundedBefore, roots, rolesBefore) &&
+							!isGroundedRoleAdmin(g, groundedAfter, roots, roles)
+					})
+					if !slices.ContainsFunc(otherMeta.Memberships, func(m model.RoleMembership) bool { return m.Role == target }) {
+						otherMeta.MemberOf = slices.DeleteFunc(otherMeta.MemberOf, func(r string) bool { return r == target })
+					}
+					roles[otherName] = otherMeta
+					updatedMeta[otherName] = otherMeta
+					anyCascaded = true
+				}
+			}
+			if !anyCascaded {
+				break
+			}
+		}
+	}
 	command := &BoundObjectCommand{tag: tag, dependencies: b.dependencies, warnings: b.warnings}
-	for name, meta := range updatedMeta {
+	updatedNames := make([]string, 0, len(updatedMeta))
+	for name := range updatedMeta {
+		updatedNames = append(updatedNames, name)
+	}
+	slices.Sort(updatedNames)
+	for _, name := range updatedNames {
+		meta := updatedMeta[name]
 		base := descByName[name]
 		next, err := base.WithRole(meta)
 		if err != nil {
@@ -611,6 +694,65 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 		command.noop = true
 	}
 	return command, ctx.Err()
+}
+
+func isGroundedRoleAdmin(role string, grounded, roots map[string]struct{}, roles map[string]model.RoleMetadata) bool {
+	r := normalizeRoleName(role)
+	if roleIsSuperuser(roles, r) {
+		return true
+	}
+	if _, ok := roots[r]; ok {
+		return true
+	}
+	_, ok := grounded[r]
+	return ok
+}
+
+func revokeRoleRootGrantors(roles map[string]model.RoleMetadata, target string, sortedNames []string) map[string]struct{} {
+	roots := make(map[string]struct{})
+	for _, name := range sortedNames {
+		for _, m := range roleMemberships(roles[name]) {
+			if m.Role != target {
+				continue
+			}
+			g := normalizeRoleName(m.Grantor)
+			if roleIsSuperuser(roles, g) || !roleHasAdminOption(roles, g, target) {
+				roots[g] = struct{}{}
+			}
+		}
+	}
+	return roots
+}
+
+func groundedRoleAdmins(roles map[string]model.RoleMetadata, target string, roots map[string]struct{}, sortedNames []string) map[string]struct{} {
+	grounded := make(map[string]struct{})
+	for {
+		changed := false
+		for _, name := range sortedNames {
+			if _, ok := grounded[name]; ok {
+				continue
+			}
+			for _, m := range roleMemberships(roles[name]) {
+				if m.Role == target && m.AdminOption && isGroundedRoleAdmin(m.Grantor, grounded, roots, roles) {
+					grounded[name] = struct{}{}
+					changed = true
+					break
+				}
+				if m.InheritOption {
+					parent := strings.ToLower(m.Role)
+					if _, ok := grounded[parent]; ok {
+						grounded[name] = struct{}{}
+						changed = true
+						break
+					}
+				}
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	return grounded
 }
 
 func upsertRoleMembership(edges []model.RoleMembership, edge model.RoleMembership) []model.RoleMembership {
@@ -929,7 +1071,10 @@ func bindPolicyExpressionDef(ctx context.Context, snapshot CatalogSnapshot, opti
 	// Validate the policy expression against the table's public column scope so
 	// unknown columns, type errors, aggregates, and window functions fail at
 	// CREATE/ALTER POLICY time rather than silently deferring to query time.
-	eb, err := newExpressionBinder(ctx, snapshot, options.Bind)
+	clonedExpr := proto.Clone(exprNode).(*zpgparse.Node)
+	bindOpts := options.Bind
+	bindOpts.qualifyAST = true
+	eb, err := newExpressionBinder(ctx, snapshot, bindOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -958,18 +1103,18 @@ func bindPolicyExpressionDef(ctx context.Context, snapshot CatalogSnapshot, opti
 		columns:       boundCols,
 		systemColumns: true,
 	}}
-	boundExpr, err := eb.scalar(exprNode, s)
+	boundExpr, err := eb.scalar(clonedExpr, s)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := eb.coerce(s, boundExpr, eb.primitive(16), ir.ImplicitCast); err != nil {
 		return nil, err
 	}
-	sqlText, err := zpgparse.DeparseExpression(exprNode)
+	sqlText, err := zpgparse.DeparseExpression(clonedExpr)
 	if err != nil {
 		return nil, err
 	}
-	encoding, err := proto.Marshal(exprNode)
+	encoding, err := (proto.MarshalOptions{Deterministic: true}).Marshal(clonedExpr)
 	if err != nil {
 		return nil, err
 	}

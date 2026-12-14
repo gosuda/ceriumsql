@@ -204,7 +204,7 @@ func (b *binder) importColumnExpression(bound *BoundColumnExpression, inputs map
 			return expression{}, model.ErrInvalidDescriptor
 		}
 		spec.Scope = scope.id
-		spec.Span = sourceSpan(position)
+		spec.Span = b.sourceSpan(position)
 		spec.Layout, err = layoutID(spec.Layout)
 		if err != nil {
 			return expression{}, err

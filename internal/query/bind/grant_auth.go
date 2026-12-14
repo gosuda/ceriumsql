@@ -252,7 +252,7 @@ func (b *binder) validateNewOwner(spec *zpgparse.RoleSpec, target *model.Descrip
 		if target != nil && !roleIsOwner(roles, b.options.CurrentRole, target.OwnerName()) {
 			return 0, "", bindError("42501", fmt.Sprintf("must be owner of %s %s", privilegeObjectKindLabel(target.Kind()), target.Name().Name), pos)
 		}
-		if !roleIsMemberOf(roles, b.options.CurrentRole, roleName) {
+		if !roleCanSetRole(roles, b.options.CurrentRole, roleName) {
 			return 0, "", bindError("42501", fmt.Sprintf("must be able to SET ROLE %q", roleName), pos)
 		}
 	}

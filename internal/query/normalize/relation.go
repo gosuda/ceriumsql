@@ -97,14 +97,21 @@ func (n *normalizer) prepareProjectScan(id ir.RelID, source ir.Rel, depth uint32
 	scanID, scan := input, child
 	projected := ir.RelID(0)
 	if child.Kind == ir.Project {
+		fieldRowSlots := n.directFieldRowSlots(id, source, input, depth+1)
 		for i := range source.BindingCount() {
 			binding, _ := n.g.Binding(id, i)
-			safe, _ := n.projectionScalar(binding.Expr, source.Scope, input, depth+1)
+			allowRowMayError := n.isDirectFieldOfProjectedRow(binding.Expr, input)
+			if allowRowMayError {
+				operand, _ := n.g.Operand(binding.Expr, 0)
+				parent, _ := n.g.Scalar(operand)
+				allowRowMayError = fieldRowSlots[parent.Slot]
+			}
+			safe, _ := n.projectionScalar(binding.Expr, source.Scope, input, depth+1, allowRowMayError)
 			if !safe {
 				return
 			}
 		}
-		if n.relUses[input] != 1 || !n.simpleProjectionInput(input, source.Scope, depth+1) {
+		if n.relUses[input] != 1 || !n.simpleProjectionInput(input, source.Scope, depth+1, fieldRowSlots) {
 			return
 		}
 		scanID, _ = n.g.Input(input, 0)
@@ -371,13 +378,15 @@ func (n *normalizer) relation(id ir.RelID, depth uint32) relResult {
 	spec.Aggregates = allocate[ir.AggregateSpec](n, uint64(source.AggregateCount()))
 	for i := range spec.Aggregates {
 		call, _ := n.g.Aggregate(id, uint32(i))
-		spec.Aggregates[i] = ir.AggregateSpec{
+		agg := ir.AggregateSpec{
 			AggregateCall: call.Metadata(),
 			Direct:        n.scalarList(call.DirectArgumentCount(), func(j uint32) ir.ScalarID { value, _ := n.g.AggregateDirectArgument(id, uint32(i), j); return value }, depth),
 			Args:          n.scalarList(call.ArgumentCount(), func(j uint32) ir.ScalarID { value, _ := n.g.AggregateArgument(id, uint32(i), j); return value }, depth),
 			Order:         n.orders(call.OrderCount(), func(j uint32) ir.OrderKey { value, _ := n.g.AggregateOrder(id, uint32(i), j); return value }, depth),
 		}
-		spec.Aggregates[i].Filter = n.scalar(call.Filter, depth+1).id
+		agg.Filter = n.scalar(call.Filter, depth+1).id
+		agg.Effects = n.widenAggregateEffects(agg)
+		spec.Aggregates[i] = agg
 	}
 	spec.Groupings = allocate[ir.GroupingSpec](n, uint64(source.GroupingCount()))
 	for i := range spec.Groupings {
@@ -390,8 +399,10 @@ func (n *normalizer) relation(id ir.RelID, depth uint32) relResult {
 	spec.Windows = allocate[ir.WindowSpec](n, uint64(source.WindowCount()))
 	for i := range spec.Windows {
 		call, _ := n.g.Window(id, uint32(i))
-		spec.Windows[i] = ir.WindowSpec{WindowCall: call.Metadata(), Args: n.scalarList(call.ArgumentCount(), func(j uint32) ir.ScalarID { value, _ := n.g.WindowArgument(id, uint32(i), j); return value }, depth)}
-		spec.Windows[i].Filter = n.scalar(call.Filter, depth+1).id
+		win := ir.WindowSpec{WindowCall: call.Metadata(), Args: n.scalarList(call.ArgumentCount(), func(j uint32) ir.ScalarID { value, _ := n.g.WindowArgument(id, uint32(i), j); return value }, depth)}
+		win.Filter = n.scalar(call.Filter, depth+1).id
+		win.Effects = n.widenWindowEffects(win)
+		spec.Windows[i] = win
 	}
 	spec.RecursionSpec.Recursion = source.Recursion.Metadata()
 	spec.RecursionSpec.CycleValue = n.scalar(source.Recursion.CycleValue, depth+1).id
@@ -499,6 +510,46 @@ func (n *normalizer) scalarList(count uint32, get func(uint32) ir.ScalarID, dept
 // base, which starts from the bound relation's metadata, so only the scalar
 // references need collecting here. If ir.relationEffects gains a new scalar
 // source, this must gain it too.
+func (n *normalizer) widenAggregateEffects(agg ir.AggregateSpec) ir.Effects {
+	effects := agg.Effects
+	union := func(id ir.ScalarID) {
+		if id == 0 {
+			return
+		}
+		if scalar, ok := n.b.Scalar(id); ok {
+			effects = effects.Union(scalar.Effects)
+		}
+	}
+	for _, id := range agg.Direct {
+		union(id)
+	}
+	for _, id := range agg.Args {
+		union(id)
+	}
+	for _, key := range agg.Order {
+		union(key.Expr)
+	}
+	union(agg.Filter)
+	return effects
+}
+
+func (n *normalizer) widenWindowEffects(win ir.WindowSpec) ir.Effects {
+	effects := win.Effects
+	union := func(id ir.ScalarID) {
+		if id == 0 {
+			return
+		}
+		if scalar, ok := n.b.Scalar(id); ok {
+			effects = effects.Union(scalar.Effects)
+		}
+	}
+	for _, id := range win.Args {
+		union(id)
+	}
+	union(win.Filter)
+	return effects
+}
+
 func (n *normalizer) relationScalarEffects(spec ir.RelSpec, base ir.Effects) ir.Effects {
 	effects := base
 	union := func(id ir.ScalarID) {
@@ -518,11 +569,20 @@ func (n *normalizer) relationScalarEffects(spec ir.RelSpec, base ir.Effects) ir.
 	for _, binding := range spec.Bindings {
 		union(binding.Expr)
 	}
+	for _, binding := range spec.Assignments {
+		union(binding.Expr)
+	}
 	for _, binding := range spec.ConflictAssignments {
 		union(binding.Expr)
 	}
 	for _, key := range spec.Order {
 		union(key.Expr)
+	}
+	for i := range spec.Aggregates {
+		effects = effects.Union(spec.Aggregates[i].Effects)
+	}
+	for i := range spec.Windows {
+		effects = effects.Union(spec.Windows[i].Effects)
 	}
 	union(spec.Predicate)
 	union(spec.ConflictPredicate)
@@ -531,11 +591,13 @@ func (n *normalizer) relationScalarEffects(spec ir.RelSpec, base ir.Effects) ir.
 	union(spec.RLSConflictCheck)
 	union(spec.Count)
 	union(spec.Offset)
+	union(spec.Frame.Start.Offset)
+	union(spec.Frame.End.Offset)
 	union(spec.RecursionSpec.CycleValue)
 	union(spec.RecursionSpec.CycleDefault)
 	union(spec.RecursionSpec.CycleContinue)
 	for _, id := range []ir.SignatureID{spec.Frame.Start.InRange, spec.Frame.End.InRange} {
-		if signature, ok := n.g.Signature(id); ok {
+		if signature, ok := n.b.Signature(id); ok {
 			effects = effects.Union(signature.Effects)
 		}
 	}

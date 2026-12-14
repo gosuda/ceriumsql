@@ -87,3 +87,24 @@ func TestExtendAndSpecCopiesRejectResourceFailures(t *testing.T) {
 		t.Fatalf("extension cancellation: %v", err)
 	}
 }
+
+func TestExtendSeedsParamLayoutsForFailFastValidation(t *testing.T) {
+	f := newFixture(t)
+	param1 := f.scalar(ScalarSpec{Scalar: Scalar{Kind: Param, Scope: f.scope, Layout: f.integer, Nullable: true, Parameter: 1}})
+	output := f.slot(f.integer, true, 0, 0)
+	root := f.rel(RelSpec{Rel: Rel{Kind: Values, Scope: f.scope, Rows: 1}, Outputs: []model.SlotID{output}, Expressions: []ScalarID{param1}})
+	source := f.freeze(root)
+
+	builder, err := Extend(t.Context(), source, limitsForTest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	textLayout, err := builder.AddLayout(t.Context(), model.TypeLayout{Type: model.Type{ID: 25, Modifier: -1, Storage: model.TypeString, Collation: 950}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = builder.AddScalar(t.Context(), ScalarSpec{Scalar: Scalar{Kind: Param, Scope: f.scope, Layout: textLayout, Nullable: true, Parameter: 1}})
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("AddScalar conflicting Param after Extend error = %v, want ErrInvalid", err)
+	}
+}

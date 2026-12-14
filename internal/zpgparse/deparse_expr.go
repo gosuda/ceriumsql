@@ -16,9 +16,10 @@ const (
 func (w *deparseWriter) expr(node *p.Node) { w.exprIn(node, deparseExpressionA) }
 
 func (w *deparseWriter) exprIn(node *p.Node, context deparseExpressionContext) {
-	if node == nil || w.err != nil {
+	if node == nil || !w.enter() {
 		return
 	}
+	defer w.leave()
 	switch n := node.Node.(type) {
 	case *p.Node_AConst:
 		w.constant(n.AConst)
@@ -121,7 +122,7 @@ func (w *deparseWriter) exprIn(node *p.Node, context deparseExpressionContext) {
 		w.exprs(n.MinMaxExpr.Args)
 		w.text(")")
 	case *p.Node_NullTest:
-		w.expr(n.NullTest.Arg)
+		w.parenthesized(n.NullTest.Arg, deparseNeedsNullTestParens(n.NullTest.Arg))
 		switch n.NullTest.Nulltesttype.String() {
 		case "IS_NULL":
 			w.text(" IS NULL")
@@ -234,9 +235,9 @@ func (w *deparseWriter) operatorExpr(n *p.A_Expr, context deparseExpressionConte
 		w.text(" IS DISTINCT FROM ")
 		w.parenthesizedIn(n.Rexpr, deparseNeedsBParens(n.Rexpr), context)
 	case "AEXPR_NOT_DISTINCT":
-		w.exprIn(n.Lexpr, context)
+		w.parenthesizedIn(n.Lexpr, deparseNeedsBParens(n.Lexpr), context)
 		w.text(" IS NOT DISTINCT FROM ")
-		w.exprIn(n.Rexpr, context)
+		w.parenthesizedIn(n.Rexpr, deparseNeedsBParens(n.Rexpr), context)
 	case "AEXPR_NULLIF":
 		w.text("NULLIF(")
 		w.exprIn(n.Lexpr, context)
@@ -518,7 +519,7 @@ func (w *deparseWriter) typeName(n *p.TypeName) {
 			}
 		default:
 			w.text("pg_catalog.")
-			w.text(name)
+			w.colLabel(name)
 		}
 	} else {
 		w.name(n.Names)

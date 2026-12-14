@@ -1,6 +1,7 @@
 package zpgparse
 
 import (
+	"fmt"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"sort"
 	"strconv"
@@ -14,6 +15,8 @@ type normalizeState struct {
 	next, external int
 	locations      []normalizeLocation
 	refs           *[]int
+	depth          int
+	err            error
 }
 
 func Normalize(input string) (string, error)        { return normalizeSQL(input, false) }
@@ -26,6 +29,9 @@ func normalizeSQL(input string, utility bool) (string, error) {
 	state := normalizeState{input: input, utility: utility, next: 1}
 	for _, stmt := range tree.Stmts {
 		state.walk(stmt.ProtoReflect())
+		if state.err != nil {
+			return "", state.err
+		}
 	}
 	scan, err := Scan(input)
 	if err != nil {
@@ -105,9 +111,15 @@ func normalizeStringArgument(arg *Node) bool {
 	return list != nil && len(list.Items) == 1 && list.Items[0].GetString_() != nil
 }
 func (s *normalizeState) walk(m protoreflect.Message) {
-	if !m.IsValid() {
+	if s.err != nil || !m.IsValid() {
 		return
 	}
+	if s.depth >= maxASTDepth {
+		s.err = fmt.Errorf("normalize: nesting depth exceeds limit %d", maxASTDepth)
+		return
+	}
+	s.depth++
+	defer func() { s.depth-- }()
 	m = utilityUnwrap(m)
 	name := string(m.Descriptor().Name())
 	fields := utilityWalkFields[name]

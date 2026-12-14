@@ -398,12 +398,52 @@ func (target mutationTarget) conflictTarget() mutationTarget {
 	return target
 }
 
+func viewLayerReadsBase(layer viewMutationLayer) bool {
+	if layer.view.CheckOption != "" {
+		return true
+	}
+	parsed := &zpgparse.RawStmt{}
+	if err := proto.Unmarshal(layer.view.Query.Encoding, parsed); err != nil || parsed.Stmt == nil {
+		return true
+	}
+	query := parsed.Stmt.GetSelectStmt()
+	if query == nil || query.WhereClause != nil || len(query.SortClause) != 0 || len(query.WindowClause) != 0 || len(query.LockingClause) != 0 {
+		return true
+	}
+	for _, node := range query.TargetList {
+		rt := node.GetResTarget()
+		if rt == nil || rt.Val == nil {
+			return true
+		}
+		if rt.Val.GetColumnRef() == nil && rt.Val.GetAStar() == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func targetViewReadsBase(target mutationTarget) bool {
+	if !target.automatic() {
+		return false
+	}
+	for _, layer := range target.viewLayers {
+		if viewLayerReadsBase(layer) {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *binder) checkViewMutationPrivileges(target mutationTarget, required model.PrivilegeMask, pos int) error {
 	if len(target.viewLayers) == 0 || required == 0 {
 		return nil
 	}
 	effectiveRole := b.options.CurrentRole
+	layerRequired := required
 	for _, layer := range target.viewLayers {
+		if viewLayerReadsBase(layer) {
+			layerRequired |= model.PrivilegeSelect
+		}
 		if !layer.view.SecurityInvoker {
 			effectiveRole = layer.view.OwnerName
 		}
@@ -414,7 +454,7 @@ func (b *binder) checkViewMutationPrivileges(target mutationTarget, required mod
 		if err != nil {
 			return err
 		}
-		if !hasObjectPrivilege(roles, effectiveRole, layer.base, required, false) {
+		if !hasObjectPrivilege(roles, effectiveRole, layer.base, layerRequired, false) {
 			return permissionDeniedError(layer.base, pos)
 		}
 	}
@@ -453,12 +493,22 @@ func (b *binder) bindViewMutationSteps(s *scope, target mutationTarget) ([]ir.Vi
 		layerRoles[i] = effectiveRole
 	}
 	savedRole := b.options.CurrentRole
-	defer func() { b.options.CurrentRole = savedRole }()
+	savedSearchPath := b.options.SearchPath
+	savedQualify := b.options.qualifyAST
+	b.options.qualifyAST = false
+	b.storedDefinition++
+	defer func() {
+		b.options.CurrentRole = savedRole
+		b.options.SearchPath = savedSearchPath
+		b.options.qualifyAST = savedQualify
+		b.storedDefinition--
+	}()
 	steps := make([]ir.ViewMutationStepSpec, 0, len(target.viewLayers))
 	var effects ir.Effects
 	for i := len(target.viewLayers) - 1; i >= 0; i-- {
 		layer := target.viewLayers[i]
 		b.options.CurrentRole = layerRoles[i]
+		b.options.SearchPath = definerSearchPath(savedSearchPath, layer.view.Persistence == "t")
 		parsed := &zpgparse.RawStmt{}
 		if err := proto.Unmarshal(layer.view.Query.Encoding, parsed); err != nil || parsed.Stmt == nil || parsed.Stmt.GetSelectStmt() == nil {
 			return nil, effects, model.ErrInvalidDescriptor
@@ -612,4 +662,3 @@ func (b *binder) viewMutationProjection(query *zpgparse.SelectStmt, s *scope) ([
 	}
 	return projections, effects, nil
 }
-

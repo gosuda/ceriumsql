@@ -69,7 +69,7 @@ type Options struct {
 	MemoBytes        int64
 	SearchTime       time.Duration
 	// Parameters are borrowed for one Optimize call and specialize scan bounds.
-	Parameters          []span.Parameter
+	Parameters           []span.Parameter
 	Access               AccessPlanner
 	Statistics           Statistics
 	ExtendedStatistics   ExtendedStatistics
@@ -108,22 +108,22 @@ type group struct {
 	active       bool
 }
 type optimizer struct {
-	ctx         context.Context
-	graph       *ir.Graph
-	options     Options
-	groups      []group
-	work, bytes uint64
-	memoBytes   uint64
-	expressions int
-	err         error
-	exhausted   bool
-	searchStart time.Time
-	access      []scanAccess
+	ctx               context.Context
+	graph             *ir.Graph
+	options           Options
+	groups            []group
+	work, bytes       uint64
+	memoBytes         uint64
+	expressions       int
+	err               error
+	exhausted         bool
+	searchStart       time.Time
+	access            []scanAccess
 	predicates        []ir.ScalarID
 	predicateSlots    [][]model.SlotID
 	ginPredicates     []ir.ScalarID
 	ginPredicateSlots [][]model.SlotID
-	producers   []*expression
+	producers         []*expression
 	lockedOccurrences []model.ScanOccurrence
 }
 
@@ -154,6 +154,10 @@ func optimize(ctx context.Context, graph *ir.Graph, options Options, reorder boo
 	}
 	var err error
 	original := graph
+	graph, err = normalizeJoinPredicates(ctx, graph, options)
+	if err != nil {
+		return Result{}, err
+	}
 	preparation := options
 	var preparationWork, preparationBytes uint64
 	if graph.CTECount() != 0 {
@@ -165,10 +169,6 @@ func optimize(ctx context.Context, graph *ir.Graph, options Options, reorder boo
 		preparation.MaxWork = preparationWork
 	}
 	graph, err = prepareGraph(ctx, graph, preparation)
-	if err != nil {
-		return Result{}, err
-	}
-	graph, err = normalizeJoinPredicates(ctx, graph, options)
 	if err != nil {
 		return Result{}, err
 	}

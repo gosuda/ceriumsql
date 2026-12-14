@@ -19,6 +19,10 @@ type resolvedOperator struct {
 }
 
 func (b *binder) resolveOperator(name string, args []expression, pos int) (resolvedOperator, error) {
+	return b.resolveOperatorInSchema("", name, args, pos)
+}
+
+func (b *binder) resolveOperatorInSchema(schema, name string, args []expression, pos int) (resolvedOperator, error) {
 	best := -1
 	bestPreferred := -1
 	ambiguous := false
@@ -30,58 +34,68 @@ func (b *binder) resolveOperator(name string, args []expression, pos int) (resol
 	userBest := -1
 	var userSelected userOperator
 	userAmbiguous := false
-	for _, candidate := range b.userOperatorsNamed(name) {
-		score := b.userOperatorScore(candidate, args, pos)
-		if score < 0 {
-			continue
+	if schema != "pg_catalog" {
+		var userCandidates []userOperator
+		if schema == "" {
+			userCandidates = b.userOperatorsNamed(name)
+		} else {
+			userCandidates = b.userOperatorsInSchema(schema, name)
 		}
-		if score > userBest {
-			userBest, userSelected, userAmbiguous = score, candidate, false
-		} else if score == userBest {
-			userAmbiguous = true
+		for _, candidate := range userCandidates {
+			score := b.userOperatorScore(candidate, args, pos)
+			if score < 0 {
+				continue
+			}
+			if score > userBest {
+				userBest, userSelected, userAmbiguous = score, candidate, false
+			} else if score == userBest {
+				userAmbiguous = true
+			}
 		}
 	}
 	assumed, hasAssumption := b.operatorAssumedArguments(args)
 	var assumedSelected resolvedOperator
 	assumedCount := 0
-	for op := range builtin.OperatorsNamed(name) {
-		unaryMismatch := len(args) == 1 && op.Left != 0
-		binaryMismatch := len(args) == 2 && op.Left == 0
-		if unaryMismatch || binaryMismatch {
-			continue
-		}
-		sig, ok := builtin.LookupSignature(op.Function)
-		if !ok {
-			return selected, missing("operator implementation signature metadata", pos)
-		}
-		score := b.overloadScore(sig, args)
-		if score < 0 {
-			continue
-		}
-		if len(args) == 2 {
-			left, right := b.argumentID(args[0]), b.argumentID(args[1])
-			if left == 0 && right != 0 && op.Left == right && op.Right == right {
-				score += 20
+	if schema == "" || schema == "pg_catalog" {
+		for op := range builtin.OperatorsNamed(name) {
+			unaryMismatch := len(args) == 1 && op.Left != 0
+			binaryMismatch := len(args) == 2 && op.Left == 0
+			if unaryMismatch || binaryMismatch {
+				continue
 			}
-			if right == 0 && left != 0 && op.Left == left && op.Right == left {
-				score += 20
+			sig, ok := builtin.LookupSignature(op.Function)
+			if !ok {
+				return selected, missing("operator implementation signature metadata", pos)
 			}
-		}
-		preferred := b.preferredConversions(sig, args)
-		better := score > best || (score == best && preferred > bestPreferred)
-		if better {
-			best = score
-			bestPreferred = preferred
-			selected = resolvedOperator{operator: op.ID, signature: sig}
-			ambiguous = false
-			assumedCount = 0
-		} else if score == best && preferred == bestPreferred {
-			ambiguous = true
-		}
-		matchesBest := score == best && preferred == bestPreferred
-		if hasAssumption && matchesBest && b.overloadScore(sig, assumed[:]) >= 0 {
-			assumedSelected = resolvedOperator{operator: op.ID, signature: sig}
-			assumedCount++
+			score := b.overloadScore(sig, args)
+			if score < 0 {
+				continue
+			}
+			if len(args) == 2 {
+				left, right := b.argumentID(args[0]), b.argumentID(args[1])
+				if left == 0 && right != 0 && op.Left == right && op.Right == right {
+					score += 20
+				}
+				if right == 0 && left != 0 && op.Left == left && op.Right == left {
+					score += 20
+				}
+			}
+			preferred := b.preferredConversions(sig, args)
+			better := score > best || (score == best && preferred > bestPreferred)
+			if better {
+				best = score
+				bestPreferred = preferred
+				selected = resolvedOperator{operator: op.ID, signature: sig}
+				ambiguous = false
+				assumedCount = 0
+			} else if score == best && preferred == bestPreferred {
+				ambiguous = true
+			}
+			matchesBest := score == best && preferred == bestPreferred
+			if hasAssumption && matchesBest && b.overloadScore(sig, assumed[:]) >= 0 {
+				assumedSelected = resolvedOperator{operator: op.ID, signature: sig}
+				assumedCount++
+			}
 		}
 	}
 	if b.castErr != nil {
@@ -152,14 +166,21 @@ func (b *binder) preferredConversions(sig builtin.Signature, args []expression) 
 	return preferred
 }
 func (b *binder) operator(s *scope, name string, args []expression, pos int) (expression, error) {
-	selected, err := b.resolveOperator(name, args, pos)
+	expr, _, err := b.operatorInSchema(s, "", name, args, pos)
+	return expr, err
+}
+
+func (b *binder) operatorInSchema(s *scope, schema, name string, args []expression, pos int) (expression, string, error) {
+	selected, err := b.resolveOperatorInSchema(schema, name, args, pos)
 	if err != nil {
-		return expression{}, err
+		return expression{}, "", err
 	}
 	if selected.userOP != nil {
-		return b.userOperator(s, selected.userOP.descriptor, selected.userOP.metadata, args, pos)
+		expr, err := b.userOperator(s, selected.userOP.descriptor, selected.userOP.metadata, args, pos)
+		return expr, selected.userOP.schema, err
 	}
-	return b.invoke(s, selected.signature, selected.operator, args, ir.Call, 0, pos)
+	expr, err := b.invoke(s, selected.signature, selected.operator, args, ir.Call, 0, pos)
+	return expr, "pg_catalog", err
 }
 func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, error) {
 	switch n.Kind {
@@ -175,12 +196,16 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 	if len(parts) == 0 || len(parts) > 2 {
 		return expression{}, bindError("42601", "invalid operator name", pos)
 	}
-	if len(parts) == 2 && parts[0] != "pg_catalog" {
-		return expression{}, bindError("42883", "operator does not exist", pos)
+	opSchema := ""
+	if len(parts) == 2 {
+		opSchema = parts[0]
+		if opSchema != "pg_catalog" && n.Kind != zpgparse.A_Expr_Kind_AEXPR_OP && n.Kind != zpgparse.A_Expr_Kind_AEXPR_OP_ANY && n.Kind != zpgparse.A_Expr_Kind_AEXPR_OP_ALL {
+			return expression{}, bindError("42883", "operator does not exist", pos)
+		}
 	}
 	name := parts[len(parts)-1]
 	if n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP_ANY || n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP_ALL {
-		return b.quantifiedArray(n, s, name, pos)
+		return b.quantifiedArray(n, s, opSchema, name, pos)
 	}
 	if n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && n.Lexpr != nil && n.Lexpr.GetRowExpr() != nil && n.Rexpr != nil {
 		if raw := n.Rexpr.GetSubLink(); raw != nil && raw.SubLinkType == zpgparse.SubLinkType_EXPR_SUBLINK {
@@ -189,7 +214,14 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 			subquery.Testexpr = n.Lexpr
 			subquery.OperName = n.Name
 			subquery.Location = n.Location
-			return b.subquery(subquery, s)
+			expr, err := b.subquery(subquery, s)
+			if err == nil && b.options.qualifyAST && len(n.Name) == 1 {
+				n.Name = []*zpgparse.Node{
+					{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+					n.Name[0],
+				}
+			}
+			return expr, err
 		}
 	}
 	if n.Kind == zpgparse.A_Expr_Kind_AEXPR_NULLIF {
@@ -263,5 +295,15 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 		}
 		args = append(args, arg)
 	}
-	return b.syntaxOperator(s, name, args, pos)
+	if len(args) == 2 && args[0].rowSyntax && args[1].rowSyntax {
+		return b.rowComparison(s, name, args[0].rowArgs, args[1].rowArgs, pos)
+	}
+	expr, resolvedSchema, err := b.operatorInSchema(s, opSchema, name, args, pos)
+	if err == nil && b.options.qualifyAST && n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && len(n.Name) == 1 && resolvedSchema != "" {
+		n.Name = []*zpgparse.Node{
+			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: resolvedSchema}}},
+			n.Name[0],
+		}
+	}
+	return expr, err
 }

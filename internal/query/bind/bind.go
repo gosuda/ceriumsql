@@ -25,17 +25,18 @@ type CatalogSnapshot interface {
 }
 
 type CurrentOfRow struct {
-	Columns []model.ColumnID
-	Values  []model.Value
-	Layouts []model.TypeLayout
+	ObjectID model.ObjectID
+	Columns  []model.ColumnID
+	Values   []model.Value
+	Layouts  []model.TypeLayout
 }
 
 type Options struct {
 	// SearchPath contains exact normalized namespace names, not SQL fragments.
-	SearchPath       []string
-	CurrentRole      string
-	SessionUser      string
-	RowSecurityOff   bool
+	SearchPath     []string
+	CurrentRole    string
+	SessionUser    string
+	RowSecurityOff bool
 	// CurrentOf resolves WHERE CURRENT OF <cursor> against open session cursors.
 	CurrentOf        func(cursorName string, target *model.Descriptor) (CurrentOfRow, error)
 	Collation        model.CollationID
@@ -63,6 +64,9 @@ type Options struct {
 	// identity only and must never reach execution, storage, key layouts, or the
 	// PAX/encoding paths.
 	allowPseudoTypes bool
+	// qualifyAST instructs creation-time view/policy binders to schema-qualify
+	// resolved unqualified AST references in place before persisting them.
+	qualifyAST bool
 }
 
 // AdmitPseudoTypes marks this as a declaration or routine-body bind, where a
@@ -90,6 +94,7 @@ type BoundStatement struct {
 	timestamp     model.Timestamp
 	warnings      []model.Error
 	procedureCall bool
+	usesCurrentOf bool
 }
 
 func (s *BoundStatement) Graph() *ir.Graph                 { return s.graph }
@@ -99,6 +104,7 @@ func (s *BoundStatement) Timestamp() model.Timestamp       { return s.timestamp 
 func (s *BoundStatement) Dependencies() []model.Dependency { return slices.Clone(s.dependencies) }
 func (s *BoundStatement) DependencyCount() int             { return len(s.dependencies) }
 func (s *BoundStatement) ProcedureCall() bool              { return s.procedureCall }
+func (s *BoundStatement) UsesCurrentOf() bool              { return s.usesCurrentOf }
 func (s *BoundStatement) ProvisionalBindingsUsable(owner *model.PublicationOwner) bool {
 	for _, binding := range s.provisional {
 		if !binding.Usable(owner) {
@@ -289,7 +295,7 @@ func Bind(ctx context.Context, parsed *zpgparse.RawStmt, snapshot CatalogSnapsho
 	if err != nil {
 		return nil, err
 	}
-	result := &BoundStatement{graph: graph, copy: b.copy, parameters: parameters, dependencies: b.dependencies, provisional: b.provisional, effects: relation.effects, warnings: b.warnings, procedureCall: b.procedureCall}
+	result := &BoundStatement{graph: graph, copy: b.copy, parameters: parameters, dependencies: b.dependencies, provisional: b.provisional, effects: relation.effects, warnings: b.warnings, procedureCall: b.procedureCall, usesCurrentOf: b.usesCurrentOf}
 	for _, c := range relation.columns {
 		result.columns = append(result.columns, c.ResultColumn)
 	}
@@ -344,21 +350,27 @@ type binder struct {
 	domainBases map[model.TypeID]domainBaseResult
 	// definitionFunctions caches routine descriptors resolved from a stored
 	// executable FunctionID during this binding pass.
-	definitionFunctions map[model.FunctionID]catalog.PublishedDescriptor
-	topWith             *zpgparse.WithClause
-	allowTargetSRF      bool
-	srfRestriction      string
-	allowWindowKeySRF   bool
-	procedureCall       bool
-	mutationProvenance  model.ObjectID
-	rlsStack            map[model.ObjectID]bool
-	rlsRoles            map[string]model.RoleMetadata
-	rlsRolesLoaded      bool
-	rlsTargetID         model.ObjectID
-	rlsTargetCommand    string
-	rlsMergeHasUpdate   bool
-	rlsMergeHasDelete   bool
-	dmlTargetID         model.ObjectID
+	definitionFunctions       map[model.FunctionID]catalog.PublishedDescriptor
+	topWith                   *zpgparse.WithClause
+	allowTargetSRF            bool
+	srfRestriction            string
+	allowWindowKeySRF         bool
+	procedureCall             bool
+	mutationProvenance        model.ObjectID
+	rlsStack                  map[model.ObjectID]bool
+	rlsRoles                  map[string]model.RoleMetadata
+	rlsRolesLoaded            bool
+	rlsTargetID               model.ObjectID
+	rlsTargetCommand          string
+	rlsMergeHasUpdate         bool
+	rlsMergeHasDelete         bool
+	dmlTargetID               model.ObjectID
+	usesCurrentOf             bool
+	storedDefinition          int
+	inheritanceScannedSchemas map[model.ObjectID]bool
+	inheritanceChildren       map[model.ObjectID][]*model.Descriptor
+	inheritanceFullScan       bool
+	inheritanceScannedCount   uint64
 }
 
 func bindError(code, message string, position int) error {
@@ -387,6 +399,12 @@ func (b *binder) dependency(d *model.Descriptor, column model.ColumnID) {
 	}
 }
 func isMissingObject(err error) bool { return errors.Is(err, catalog.ErrUnknownObject) }
+func (b *binder) sourceSpan(position int) ir.Span {
+	if b.storedDefinition > 0 {
+		return ir.Span{}
+	}
+	return sourceSpan(position)
+}
 func sourceSpan(position int) ir.Span {
 	if position <= 0 {
 		return ir.Span{}

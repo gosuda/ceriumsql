@@ -78,12 +78,20 @@ func BindCreateTrigger(ctx context.Context, statement *zpgparse.CreateTrigStmt, 
 	default:
 		return nil, bindError("42601", "invalid trigger timing", 0)
 	}
-	for bit, name := range map[int32]string{4: "insert", 8: "delete", 16: "update", 32: "truncate"} {
-		if statement.Events&bit != 0 {
-			trigger.Events = append(trigger.Events, name)
+	for _, event := range []struct {
+		bit  int32
+		name string
+	}{
+		{4, "insert"},
+		{16, "update"},
+		{8, "delete"},
+		{32, "truncate"},
+	} {
+		if statement.Events&event.bit != 0 {
+			trigger.Events = append(trigger.Events, event.name)
 		}
 	}
-	if statement.Events &^ int32(4|8|16|32) != 0 || len(trigger.Events) == 0 {
+	if statement.Events&^int32(4|8|16|32) != 0 || len(trigger.Events) == 0 {
 		return nil, bindError("42601", "invalid trigger events", 0)
 	}
 	columnIDs := make(map[string]model.ColumnID, len(columns))
@@ -284,12 +292,24 @@ func BindCreateTrigger(ctx context.Context, statement *zpgparse.CreateTrigStmt, 
 	}
 	slices.SortFunc(spec.Dependencies, func(a, b model.Dependency) int {
 		if a.Object != b.Object {
-			if a.Object < b.Object { return -1 }; return 1
+			if a.Object < b.Object {
+				return -1
+			}
+			return 1
 		}
 		if a.Column != b.Column {
-			if a.Column < b.Column { return -1 }; return 1
+			if a.Column < b.Column {
+				return -1
+			}
+			return 1
 		}
-		if a.Version < b.Version { return -1 }; if a.Version > b.Version { return 1 }; return 0
+		if a.Version < b.Version {
+			return -1
+		}
+		if a.Version > b.Version {
+			return 1
+		}
+		return 0
 	})
 	spec.Dependencies = slices.Compact(spec.Dependencies)
 	next, err := model.NewDescriptor(ctx, spec, options.Descriptors)
@@ -382,8 +402,12 @@ func resolveTriggerRoutine(ctx context.Context, b *binder, snapshot CatalogSnaps
 	}
 	for _, schemaName := range b.functionPath(parts) {
 		namespace, resolveErr := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: schemaName})
-		if isMissingObject(resolveErr) { continue }
-		if resolveErr != nil { return nil, 0, resolveErr }
+		if isMissingObject(resolveErr) {
+			continue
+		}
+		if resolveErr != nil {
+			return nil, 0, resolveErr
+		}
 		if len(parts) == 2 {
 			if err := b.checkSchemaUsage(namespace.Descriptor, 0); err != nil {
 				return nil, 0, err
@@ -391,16 +415,24 @@ func resolveTriggerRoutine(ctx context.Context, b *binder, snapshot CatalogSnaps
 		}
 		var selected *model.Descriptor
 		err = snapshot.ScanNamespace(ctx, namespace.Descriptor.ID(), model.ObjectRoutine, func(p catalog.PublishedDescriptor) error {
-			if p.Descriptor.Name().Name != name { return nil }
+			if p.Descriptor.Name().Name != name {
+				return nil
+			}
 			spec, specErr := p.Descriptor.Spec(ctx)
-			if specErr != nil { return specErr }
+			if specErr != nil {
+				return specErr
+			}
 			if spec.Routine != nil && !spec.Routine.Procedure && len(routineInputs(spec.Routine.Parameters)) == 0 && spec.Routine.Result.Type.ID == 2279 {
-				if selected != nil { return bindError("42725", "trigger routine is ambiguous", 0) }
+				if selected != nil {
+					return bindError("42725", "trigger routine is ambiguous", 0)
+				}
 				selected = p.Descriptor
 			}
 			return nil
 		})
-		if err != nil { return nil, 0, err }
+		if err != nil {
+			return nil, 0, err
+		}
 		if selected != nil {
 			b.dependency(namespace.Descriptor, 0)
 			if err := b.checkSchemaUsage(namespace.Descriptor, 0); err != nil {
@@ -438,22 +470,30 @@ func bindTriggerWhen(ctx context.Context, b *binder, snapshot CatalogSnapshot, o
 	}
 	statement := &zpgparse.RawStmt{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: &zpgparse.SelectStmt{TargetList: []*zpgparse.Node{{Node: &zpgparse.Node_ResTarget{ResTarget: &zpgparse.ResTarget{Val: owned}}}}}}}}
 	bound, err := Bind(ctx, statement, snapshot, options, layouts)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	if len(bound.Columns()) != 1 || bound.Columns()[0].Layout.Type.Storage != model.TypeBoolean {
 		return nil, bindError("42804", "trigger WHEN condition must be boolean", 0)
 	}
 	for _, dependency := range bound.Dependencies() {
 		published, depErr := snapshot.Descriptor(ctx, dependency.Object)
-		if depErr != nil { return nil, depErr }
+		if depErr != nil {
+			return nil, depErr
+		}
 		b.dependency(published.Descriptor, dependency.Column)
 	}
 	encoding, err := proto.Marshal(statement)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return &model.ExpressionDefinition{SemanticVersion: 1, SQL: sql, Encoding: encoding, Dependencies: bound.Dependencies()}, nil
 }
 
 func rewriteTriggerColumns(node *zpgparse.Node, columns map[string]int, oldOffset int, allowNew, allowOld bool) error {
-	if node == nil { return nil }
+	if node == nil {
+		return nil
+	}
 	if node.GetSubLink() != nil {
 		return bindError("0A000", "trigger WHEN condition cannot contain a subquery", 0)
 	}
@@ -463,12 +503,18 @@ func rewriteTriggerColumns(node *zpgparse.Node, columns map[string]int, oldOffse
 		}
 		row, name := strings.ToLower(reference.Fields[0].GetString_().Sval), reference.Fields[1].GetString_().Sval
 		index, ok := columns[name]
-		if !ok { return bindError("42703", "trigger WHEN column does not exist", int(reference.Location)+1) }
+		if !ok {
+			return bindError("42703", "trigger WHEN column does not exist", int(reference.Location)+1)
+		}
 		switch row {
 		case "new":
-			if !allowNew { return bindError("42P17", "NEW row is not available for this trigger", int(reference.Location)+1) }
+			if !allowNew {
+				return bindError("42P17", "NEW row is not available for this trigger", int(reference.Location)+1)
+			}
 		case "old":
-			if !allowOld { return bindError("42P17", "OLD row is not available for this trigger", int(reference.Location)+1) }
+			if !allowOld {
+				return bindError("42P17", "OLD row is not available for this trigger", int(reference.Location)+1)
+			}
 			index += oldOffset
 		default:
 			return bindError("42P17", "trigger WHEN can only reference OLD or NEW", int(reference.Location)+1)
@@ -485,7 +531,9 @@ func walkTriggerNodes(message protoreflect.Message, visit func(*zpgparse.Node) e
 	fields := message.Descriptor().Fields()
 	for i := 0; i < fields.Len(); i++ {
 		field := fields.Get(i)
-		if !message.Has(field) { continue }
+		if !message.Has(field) {
+			continue
+		}
 		value := message.Get(field)
 		if field.IsList() {
 			list := value.List()
@@ -493,12 +541,24 @@ func walkTriggerNodes(message protoreflect.Message, visit func(*zpgparse.Node) e
 				if field.Kind() == protoreflect.MessageKind {
 
 					child := list.Get(j).Message()
-					if node, ok := child.Interface().(*zpgparse.Node); ok { if err := visit(node); err != nil { return err } } else if err := walkTriggerNodes(child, visit); err != nil { return err }
+					if node, ok := child.Interface().(*zpgparse.Node); ok {
+						if err := visit(node); err != nil {
+							return err
+						}
+					} else if err := walkTriggerNodes(child, visit); err != nil {
+						return err
+					}
 				}
 			}
 		} else if field.Kind() == protoreflect.MessageKind {
 			child := value.Message()
-			if node, ok := child.Interface().(*zpgparse.Node); ok { if err := visit(node); err != nil { return err } } else if err := walkTriggerNodes(child, visit); err != nil { return err }
+			if node, ok := child.Interface().(*zpgparse.Node); ok {
+				if err := visit(node); err != nil {
+					return err
+				}
+			} else if err := walkTriggerNodes(child, visit); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -50,13 +50,13 @@ type Options struct {
 }
 
 type Router struct {
-	strategy byte
-	layout   []storage.KeyColumn
-	encoder  storage.KeyEncoder
-	children []child
-	fallback int
-	hashes   []builtin.Callable
-	limits   Limits
+	strategy   byte
+	layout     []storage.KeyColumn
+	encoder    storage.KeyEncoder
+	children   []child
+	fallback   int
+	hashes     []builtin.Callable
+	limits     Limits
 	ownedBytes uint64
 }
 
@@ -91,7 +91,7 @@ func NewRouter(ctx context.Context, options Options) (*Router, error) {
 	}
 	router := &Router{
 		strategy: parent.PartitionStrategy, encoder: options.Encoder, fallback: -1, limits: limits,
-		layout: make([]storage.KeyColumn, len(parent.PartitionKeys)),
+		layout:   make([]storage.KeyColumn, len(parent.PartitionKeys)),
 		children: make([]child, 0, len(options.Children)),
 	}
 	if router.strategy == 'h' {
@@ -187,6 +187,7 @@ func NewRouter(ctx context.Context, options Options) (*Router, error) {
 	router.ownedBytes = used
 	return router, nil
 }
+
 // OwnedBytes reports immutable routing metadata retained by the router.
 func (router *Router) OwnedBytes() uint64 {
 	if router == nil {
@@ -194,7 +195,6 @@ func (router *Router) OwnedBytes() uint64 {
 	}
 	return router.ownedBytes
 }
-
 
 func (router *Router) compileChild(ctx context.Context, parent, descriptor *model.Descriptor, maximum uint64) (child, uint64, error) {
 	if descriptor == nil || descriptor.State() != model.StatePublic || descriptor.Kind() != model.ObjectTable {
@@ -560,18 +560,33 @@ func (router *Router) Prune(ctx context.Context, spans []storage.KeySpan) ([]Tar
 			}
 			continue
 		}
-		lower, lowerBytes, err := router.spanCut(ctx, span.Lower, true, router.limits.MaxBytes-used)
+		lower, lowerBytes, lowerNull, err := router.spanCut(ctx, span.Lower, true, router.limits.MaxBytes-used)
 		if err != nil {
 			return nil, err
 		}
 		used += lowerBytes
-		upper, upperBytes, err := router.spanCut(ctx, span.Upper, false, router.limits.MaxBytes-used)
+		upper, upperBytes, upperNull, err := router.spanCut(ctx, span.Upper, false, router.limits.MaxBytes-used)
 		if err != nil {
 			return nil, err
 		}
 		used += upperBytes
-		if used > router.limits.MaxBytes || compareCuts(lower, upper) >= 0 {
+		if used > router.limits.MaxBytes {
 			return nil, ErrInvalidHierarchy
+		}
+		order := compareCuts(lower, upper)
+		if order > 0 {
+			return nil, ErrInvalidHierarchy
+		}
+		if order == 0 {
+			if !lowerNull && !upperNull {
+				return nil, ErrInvalidHierarchy
+			}
+			// Pure-NULL span (no finite non-null values in range): only the
+			// DEFAULT partition can hold rows when NULL itself is included.
+			if router.fallback >= 0 && (span.Lower.Inclusive || span.Upper.Inclusive) {
+				selected[router.fallback] = true
+			}
+			continue
 		}
 		for i, child := range router.children {
 			if child.bound.Default || compareCuts(child.lower, upper) < 0 && compareCuts(lower, child.upper) < 0 {
@@ -619,34 +634,55 @@ func (router *Router) exactSpanPoint(ctx context.Context, span storage.KeySpan, 
 	return span.Lower.Values, true, used, nil
 }
 
-func (router *Router) spanCut(ctx context.Context, bound storage.KeyBound, lower bool, maximum uint64) (encodedCut, uint64, error) {
+func (router *Router) spanCut(ctx context.Context, bound storage.KeyBound, lower bool, maximum uint64) (encodedCut, uint64, bool, error) {
 	if bound.Unbounded {
 		if len(bound.Values) != 0 || bound.Inclusive {
-			return encodedCut{}, 0, ErrInvalidHierarchy
+			return encodedCut{}, 0, false, ErrInvalidHierarchy
 		}
 		if lower {
-			return encodedCut{infinity: -1}, 0, nil
+			return encodedCut{infinity: -1}, 0, false, nil
 		}
-		return encodedCut{infinity: 1}, 0, nil
+		return encodedCut{infinity: 1}, 0, false, nil
 	}
 	if len(bound.Values) == 0 {
-		return encodedCut{}, 0, ErrInvalidHierarchy
+		return encodedCut{}, 0, false, ErrInvalidHierarchy
 	}
 	if len(bound.Values) > len(router.layout) {
-		return encodedCut{}, 0, ErrInvalidHierarchy
+		return encodedCut{}, 0, false, ErrInvalidHierarchy
 	}
+	firstNull := -1
 	for i, value := range bound.Values {
-		if value.Type != router.layout[i].Type.Storage || value.IsNull {
-			return encodedCut{}, 0, ErrInvalidHierarchy
+		if value.Type != router.layout[i].Type.Storage {
+			return encodedCut{}, 0, false, ErrInvalidHierarchy
 		}
+		if value.IsNull && firstNull < 0 {
+			firstNull = i
+		}
+	}
+	if firstNull >= 0 {
+		nullsFirst := router.layout[firstNull].NullsFirst
+		if firstNull == 0 {
+			if nullsFirst {
+				return encodedCut{infinity: -1}, 0, true, nil
+			}
+			return encodedCut{infinity: 1}, 0, true, nil
+		}
+		encoded, err := router.encoder.EncodePrefix(ctx, router.layout, bound.Values[:firstNull], maximum)
+		if err != nil {
+			return encodedCut{}, 0, false, err
+		}
+		if uint64(len(encoded)) > maximum {
+			return encodedCut{}, 0, false, ErrLimit
+		}
+		return encodedCut{prefix: encoded, after: !nullsFirst}, uint64(len(encoded)), true, nil
 	}
 	encoded, err := router.encoder.EncodePrefix(ctx, router.layout, bound.Values, maximum)
 	if err != nil {
-		return encodedCut{}, 0, err
+		return encodedCut{}, 0, false, err
 	}
 	if uint64(len(encoded)) > maximum {
-		return encodedCut{}, 0, ErrLimit
+		return encodedCut{}, 0, false, ErrLimit
 	}
 	after := !lower && bound.Inclusive || lower && !bound.Inclusive
-	return encodedCut{prefix: encoded, after: after}, uint64(len(encoded)), nil
+	return encodedCut{prefix: encoded, after: after}, uint64(len(encoded)), false, nil
 }

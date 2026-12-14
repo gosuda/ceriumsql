@@ -26,6 +26,7 @@ type Builder struct {
 	frozen          bool
 	self            *Builder
 	declaredMarkers bool
+	paramLayouts    map[uint32]LayoutID
 }
 type Graph struct {
 	root              RelID
@@ -379,7 +380,7 @@ func (b *Builder) AddScalar(ctx context.Context, spec ScalarSpec) (ScalarID, err
 			return 0, err
 		}
 	}
-	if err := b.graph.validateScalar(ctx, n, b.limits); err != nil {
+	if err := b.graph.validateScalar(ctx, n, b.limits, &b.paramLayouts); err != nil {
 		return 0, b.fail(err)
 	}
 	id, err := appendOne(b, &b.graph.scalars, n, b.limits.MaxNodes)
@@ -431,6 +432,37 @@ func (b *Builder) BindCTE(ctx context.Context, id CTEID, body RelID) error {
 	cte := &b.graph.ctes[id-1]
 	if cte.Body != 0 || !b.graph.compatibleOutputs(cte.outputs, b.graph.rels[body-1].outputs) {
 		return b.fail(invalid("CTE body schema mismatch or duplicate binding"))
+	}
+	if err := b.graph.validateCTEBodyScope(ctx, *cte, b.graph.rels[body-1]); err != nil {
+		return b.fail(err)
+	}
+	if cte.Recursive && (b.graph.rels[body-1].Kind != RecursiveUnion || b.graph.rels[body-1].CTE != id) {
+		return b.fail(invalid("recursive CTE needs its recursive union"))
+	}
+	if cte.Effects.Union(b.graph.rels[body-1].Effects) != cte.Effects {
+		return b.fail(invalid("CTE body effects exceed declaration"))
+	}
+	cte.Body = body
+	return nil
+}
+
+// RebindCTE replaces the bound body of an existing CTE when no CTEProducer
+// relation in the graph already references it.
+func (b *Builder) RebindCTE(ctx context.Context, id CTEID, body RelID) error {
+	if err := b.check(ctx); err != nil {
+		return err
+	}
+	if !validID(id, b.graph.ctes) || !validID(body, b.graph.rels) {
+		return b.fail(invalid("invalid CTE binding"))
+	}
+	cte := &b.graph.ctes[id-1]
+	if cte.Body == 0 || !b.graph.compatibleOutputs(cte.outputs, b.graph.rels[body-1].outputs) {
+		return b.fail(invalid("CTE body schema mismatch or unbound CTE"))
+	}
+	for _, rel := range b.graph.rels {
+		if rel.Kind == CTEProducer && rel.CTE == id {
+			return b.fail(invalid("CTE already has a producer relation"))
+		}
 	}
 	if err := b.graph.validateCTEBodyScope(ctx, *cte, b.graph.rels[body-1]); err != nil {
 		return b.fail(err)

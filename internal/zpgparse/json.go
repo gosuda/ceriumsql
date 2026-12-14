@@ -1,6 +1,7 @@
 package zpgparse
 
 import (
+	"fmt"
 	"strconv"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -11,15 +12,26 @@ func ParseToJSON(input string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return string(appendMessageJSON(nil, tree.ProtoReflect(), "")), nil
+	out, err := appendMessageJSON(nil, tree.ProtoReflect(), "", 0)
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
 }
 
-func appendMessageJSON(out []byte, message protoreflect.Message, parent protoreflect.Name) []byte {
+func appendMessageJSON(out []byte, message protoreflect.Message, parent protoreflect.Name, depth int) ([]byte, error) {
 	if !message.IsValid() {
-		return append(out, "null"...)
+		return append(out, "null"...), nil
+	}
+	descriptor := message.Descriptor()
+	nextDepth := depth
+	if descriptor.Name() != "Node" {
+		if depth >= maxASTDepth {
+			return nil, fmt.Errorf("json: nesting depth exceeds limit %d", maxASTDepth)
+		}
+		nextDepth = depth + 1
 	}
 	out = append(out, '{')
-	descriptor := message.Descriptor()
 	fields := descriptor.Fields()
 	first := true
 	for i := 0; i < fields.Len(); i++ {
@@ -56,36 +68,44 @@ func appendMessageJSON(out []byte, message protoreflect.Message, parent protoref
 				if j != 0 {
 					out = append(out, ',')
 				}
-				out = appendValueJSON(out, field, list.Get(j), descriptor.Name())
+				var err error
+				out, err = appendValueJSON(out, field, list.Get(j), descriptor.Name(), nextDepth)
+				if err != nil {
+					return nil, err
+				}
 			}
 			out = append(out, ']')
 			continue
 		}
-		out = appendValueJSON(out, field, value, descriptor.Name())
+		var err error
+		out, err = appendValueJSON(out, field, value, descriptor.Name(), nextDepth)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return append(out, '}')
+	return append(out, '}'), nil
 }
 
-func appendValueJSON(out []byte, field protoreflect.FieldDescriptor, value protoreflect.Value, parent protoreflect.Name) []byte {
+func appendValueJSON(out []byte, field protoreflect.FieldDescriptor, value protoreflect.Value, parent protoreflect.Name, depth int) ([]byte, error) {
 	switch field.Kind() {
 	case protoreflect.MessageKind:
-		return appendMessageJSON(out, value.Message(), parent)
+		return appendMessageJSON(out, value.Message(), parent, depth)
 	case protoreflect.StringKind:
-		return appendJSONString(out, value.String())
+		return appendJSONString(out, value.String()), nil
 	case protoreflect.BoolKind:
-		return strconv.AppendBool(out, value.Bool())
+		return strconv.AppendBool(out, value.Bool()), nil
 	case protoreflect.EnumKind:
 		enum := field.Enum().Values().ByNumber(value.Enum())
 		if enum == nil {
-			return strconv.AppendInt(out, int64(value.Enum()), 10)
+			return strconv.AppendInt(out, int64(value.Enum()), 10), nil
 		}
-		return appendJSONString(out, string(enum.Name()))
+		return appendJSONString(out, string(enum.Name())), nil
 	case protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind, protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind:
-		return strconv.AppendInt(out, value.Int(), 10)
+		return strconv.AppendInt(out, value.Int(), 10), nil
 	case protoreflect.Uint32Kind, protoreflect.Fixed32Kind, protoreflect.Uint64Kind, protoreflect.Fixed64Kind:
-		return strconv.AppendUint(out, value.Uint(), 10)
+		return strconv.AppendUint(out, value.Uint(), 10), nil
 	case protoreflect.FloatKind, protoreflect.DoubleKind:
-		return strconv.AppendFloat(out, value.Float(), 'f', 6, 64)
+		return strconv.AppendFloat(out, value.Float(), 'f', 6, 64), nil
 	default:
 		panic("unsupported PostgreSQL JSON field kind: " + field.Kind().String())
 	}

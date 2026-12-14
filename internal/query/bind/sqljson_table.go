@@ -14,8 +14,8 @@ type boundJSONTableColumn struct {
 	name     string
 	internal column
 	target   model.TypeLayout
-	onEmpty *zpgparse.JsonBehavior
-	onError *zpgparse.JsonBehavior
+	onEmpty  *zpgparse.JsonBehavior
+	onError  *zpgparse.JsonBehavior
 }
 
 type jsonTableBinding struct {
@@ -48,7 +48,7 @@ func (b *binder) jsonTable(n *zpgparse.JsonTable, s *scope) (relation, error) {
 	binding := jsonTableBinding{
 		binder: b, scope: s, position: position,
 		expressions: append(runtimeArguments, arguments[1]),
-		names: map[string]struct{}{rootPathName: {}}, pathNameID: 1,
+		names:       map[string]struct{}{rootPathName: {}}, pathNameID: 1,
 	}
 	if err := binding.bindColumns(n.Columns, 0); err != nil {
 		return relation{}, err
@@ -97,7 +97,7 @@ func (b *binder) jsonTable(n *zpgparse.JsonTable, s *scope) (relation, error) {
 	rootOrdinal := uint32(len(runtimeArguments) + 1)
 	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{
 		Rel: ir.Rel{
-			Kind: ir.Unnest, Scope: s.id, Span: sourceSpan(position), Effects: effects,
+			Kind: ir.Unnest, Scope: s.id, Span: b.sourceSpan(position), Effects: effects,
 			RowResult: rowResult, JSONTableRoot: rootOrdinal, JSONTableArguments: uint16(len(runtimeArguments)),
 			JSONTablePassing: uint16(len(n.Passing)), JSONTableFormat: format, JSONTableEncoding: encoding, JSONTableFlags: tableFlags,
 		},
@@ -368,7 +368,7 @@ func (state *jsonTableBinding) project(input relation) (relation, error) {
 		effects = effects.Union(value.effects)
 	}
 	id, err := state.binder.builder.AddRel(state.binder.ctx, ir.RelSpec{
-		Rel: ir.Rel{Kind: ir.Project, Scope: state.scope.id, Effects: effects},
+		Rel:    ir.Rel{Kind: ir.Project, Scope: state.scope.id, Effects: effects},
 		Inputs: []ir.RelID{input.id}, Outputs: outputSlots(columns), Bindings: bindings,
 	})
 	if err != nil {

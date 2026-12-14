@@ -1,6 +1,7 @@
 package zpgparse
 
 import (
+	"fmt"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"slices"
 	"strings"
@@ -14,6 +15,8 @@ type summaryState struct {
 	result *SummaryResult
 	ranges []summaryRange
 	filter bool
+	depth  int
+	err    error
 }
 
 func Summary(input string, truncateLimit int) (*SummaryResult, error) {
@@ -24,6 +27,9 @@ func Summary(input string, truncateLimit int) (*SummaryResult, error) {
 	s := summaryState{result: &SummaryResult{}}
 	for _, stmt := range tree.Stmts {
 		s.walk(stmt.ProtoReflect())
+		if s.err != nil {
+			return nil, s.err
+		}
 	}
 	for _, rv := range s.ranges {
 		n := rv.node
@@ -38,19 +44,32 @@ func Summary(input string, truncateLimit int) (*SummaryResult, error) {
 			s.result.Aliases[n.Alias.Aliasname] = name
 		}
 	}
-	var statementWalk func(protoreflect.Message) bool
-	statementWalk = func(m protoreflect.Message) bool {
+	var walkErr error
+	var statementWalk func(protoreflect.Message, int) bool
+	statementWalk = func(m protoreflect.Message, depth int) bool {
+		if walkErr != nil {
+			return false
+		}
 		name := string(m.Descriptor().Name())
 		if summaryStatementTypes[name] && !slices.Contains(s.result.StatementTypes, name) {
 			s.result.StatementTypes = append(s.result.StatementTypes, name)
 		}
 		if name == "ExplainStmt" || name == "PrepareStmt" || name == "ViewStmt" || name == "CreateTableAsStmt" {
-			utilityChildren(m, []string{"query"}, func(child protoreflect.Message) { utilityWalk(child, statementWalk) })
+			utilityChildren(m, []string{"query"}, func(child protoreflect.Message) {
+				if walkErr == nil {
+					walkErr = utilityWalkDepth(child, depth+1, statementWalk)
+				}
+			})
 		}
-		return true
+		return walkErr == nil
 	}
 	for _, stmt := range tree.Stmts {
-		utilityWalk(stmt.Stmt.ProtoReflect(), statementWalk)
+		if err = utilityWalkDepth(stmt.Stmt.ProtoReflect(), 0, statementWalk); err != nil {
+			return nil, err
+		}
+		if walkErr != nil {
+			return nil, walkErr
+		}
 	}
 	if truncateLimit != -1 {
 		s.result.TruncatedQuery, err = summaryTruncate(tree, truncateLimit)
@@ -102,7 +121,14 @@ func summaryRelationName(n *RangeVar) string {
 	return summaryQuote(n.Relname)
 }
 func (s *summaryState) addRange(n *Node, c SummaryResult_Context) {
-	if n == nil {
+	s.addRangeDepth(n, c, 0)
+}
+func (s *summaryState) addRangeDepth(n *Node, c SummaryResult_Context, depth int) {
+	if n == nil || s.err != nil {
+		return
+	}
+	if depth >= maxASTDepth {
+		s.err = fmt.Errorf("summary: nesting depth exceeds limit %d", maxASTDepth)
 		return
 	}
 	switch {
@@ -110,10 +136,10 @@ func (s *summaryState) addRange(n *Node, c SummaryResult_Context) {
 		s.ranges = append(s.ranges, summaryRange{n.GetRangeVar(), c})
 	case n.GetJoinExpr() != nil:
 		j := n.GetJoinExpr()
-		s.addRange(j.Larg, c)
-		s.addRange(j.Rarg, c)
+		s.addRangeDepth(j.Larg, c, depth+1)
+		s.addRangeDepth(j.Rarg, c, depth+1)
 	case n.GetRangeTableSample() != nil:
-		s.addRange(n.GetRangeTableSample().Relation, c)
+		s.addRangeDepth(n.GetRangeTableSample().Relation, c, depth+1)
 	}
 }
 func (s *summaryState) addRelation(n *RangeVar, c SummaryResult_Context) {
@@ -147,9 +173,15 @@ func (s *summaryState) addFunction(nodes []*Node, c SummaryResult_Context) {
 	s.result.Functions = append(s.result.Functions, f)
 }
 func (s *summaryState) walk(m protoreflect.Message) {
-	if !m.IsValid() {
+	if s.err != nil || !m.IsValid() {
 		return
 	}
+	if s.depth >= maxASTDepth {
+		s.err = fmt.Errorf("summary: nesting depth exceeds limit %d", maxASTDepth)
+		return
+	}
+	s.depth++
+	defer func() { s.depth-- }()
 	m = utilityUnwrap(m)
 	name := string(m.Descriptor().Name())
 	fields := utilityWalkFields[name]

@@ -14,7 +14,9 @@ import (
 
 type accessScalarExpression struct {
 	AccessExpression
-	object model.ObjectID
+	object     model.ObjectID
+	slots      []model.SlotID
+	checkSlots bool
 }
 
 type accessExpressionProof struct {
@@ -25,13 +27,16 @@ func (o *optimizer) accessExpression(expression AccessExpression) accessScalarEx
 	return accessScalarExpression{AccessExpression: expression}
 }
 
-func (o *optimizer) queryExpression(object model.ObjectID, root ir.ScalarID) accessScalarExpression {
-	return accessScalarExpression{AccessExpression: AccessExpression{Graph: o.graph, Root: root}, object: object}
+func (o *optimizer) queryExpression(object model.ObjectID, root ir.ScalarID, slots []model.SlotID) accessScalarExpression {
+	return accessScalarExpression{AccessExpression: AccessExpression{Graph: o.graph, Root: root}, object: object, slots: slots, checkSlots: true}
 }
 
 func (p *accessExpressionProof) column(expression accessScalarExpression, node ir.Scalar) (model.ColumnID, bool) {
 	if expression.object != 0 {
 		if node.Kind != ir.Slot {
+			return 0, false
+		}
+		if expression.checkSlots && !slices.Contains(expression.slots, node.Slot) {
 			return 0, false
 		}
 		slot, ok := expression.Graph.Slot(node.Slot)
@@ -228,11 +233,15 @@ func (p *accessExpressionProof) implies(antecedent accessScalarExpression, antec
 	}
 	if right.Kind == ir.NullTest && right.Negated && left.Kind == ir.Call && left.Strict {
 		wanted, _ := consequent.Graph.Operand(consequentID, 0)
-		for i := range left.OperandCount() {
-			actual, _ := antecedent.Graph.Operand(antecedentID, i)
-			equal, err := p.equal(antecedent, actual, consequent, wanted, depth+1)
-			if err != nil || equal {
-				return equal, err
+		wantedNode, wantedOK := consequent.Graph.Scalar(wanted)
+		wantedType, typeOK := consequent.Graph.Type(wantedNode.Layout)
+		if wantedOK && typeOK && wantedType.Storage != model.TypeComposite {
+			for i := range left.OperandCount() {
+				actual, _ := antecedent.Graph.Operand(antecedentID, i)
+				equal, err := p.equal(antecedent, actual, consequent, wanted, depth+1)
+				if err != nil || equal {
+					return equal, err
+				}
 			}
 		}
 	}
@@ -381,19 +390,19 @@ func accessStrategy(strategy uint8, sign int) bool {
 	}
 }
 
-func (o *optimizer) predicateImplies(object model.ObjectID, predicate ir.ScalarID, required AccessExpression) bool {
+func (o *optimizer) predicateImplies(object model.ObjectID, slots []model.SlotID, predicate ir.ScalarID, required AccessExpression) bool {
 	if predicate == 0 || required.Graph == nil || required.Root == 0 {
 		return false
 	}
 	proof := accessExpressionProof{optimizer: o}
-	proved, err := proof.implies(o.queryExpression(object, predicate), predicate, o.accessExpression(required), required.Root, 0)
+	proved, err := proof.implies(o.queryExpression(object, predicate, slots), predicate, o.accessExpression(required), required.Root, 0)
 	if err != nil {
 		o.err = err
 	}
 	return proved
 }
 
-func (o *optimizer) findAccessExpression(object model.ObjectID, root ir.ScalarID, required AccessExpression, depth uint32) ir.ScalarID {
+func (o *optimizer) findAccessExpression(object model.ObjectID, slots []model.SlotID, root ir.ScalarID, required AccessExpression, depth uint32) ir.ScalarID {
 	if root == 0 || required.Graph == nil || depth >= o.options.IR.MaxDepth || !o.step(1) {
 		if depth >= o.options.IR.MaxDepth {
 			o.err = ErrLimit
@@ -401,7 +410,7 @@ func (o *optimizer) findAccessExpression(object model.ObjectID, root ir.ScalarID
 		return 0
 	}
 	proof := accessExpressionProof{optimizer: o}
-	equal, err := proof.equal(o.queryExpression(object, root), root, o.accessExpression(required), required.Root, depth+1)
+	equal, err := proof.equal(o.queryExpression(object, root, slots), root, o.accessExpression(required), required.Root, depth+1)
 	if err != nil {
 		o.err = err
 		return 0
@@ -412,20 +421,20 @@ func (o *optimizer) findAccessExpression(object model.ObjectID, root ir.ScalarID
 	node, _ := o.graph.Scalar(root)
 	for i := range node.OperandCount() {
 		child, _ := o.graph.Operand(root, i)
-		if found := o.findAccessExpression(object, child, required, depth+1); found != 0 {
+		if found := o.findAccessExpression(object, slots, child, required, depth+1); found != 0 {
 			return found
 		}
 	}
 	return 0
 }
 
-func (o *optimizer) accessStatisticOrdinal(object model.ObjectID, id ir.ScalarID, path AccessPath, depth uint32) (int, bool) {
+func (o *optimizer) accessStatisticOrdinal(object model.ObjectID, slots []model.SlotID, id ir.ScalarID, path AccessPath, depth uint32) (int, bool) {
 	proof := accessExpressionProof{optimizer: o}
 	for ordinal, expression := range path.KeyExpressions {
 		if expression.Graph == nil {
 			continue
 		}
-		equal, err := proof.equal(o.queryExpression(object, id), id, o.accessExpression(expression), expression.Root, depth+1)
+		equal, err := proof.equal(o.queryExpression(object, id, slots), id, o.accessExpression(expression), expression.Root, depth+1)
 		if err != nil {
 			o.err = err
 			return 0, false
@@ -436,12 +445,12 @@ func (o *optimizer) accessStatisticOrdinal(object model.ObjectID, id ir.ScalarID
 	}
 	return 0, false
 }
-func (o *optimizer) accessDirectStatisticKey(object model.ObjectID, id ir.ScalarID, path AccessPath) (int, model.SlotID, bool) {
+func (o *optimizer) accessDirectStatisticKey(object model.ObjectID, slots []model.SlotID, id ir.ScalarID, path AccessPath) (int, model.SlotID, bool) {
 	node, ok := o.graph.Scalar(id)
 	if !ok || node.Kind != ir.Slot {
 		return 0, 0, false
 	}
-	column, ok := (&accessExpressionProof{optimizer: o}).column(o.queryExpression(object, id), node)
+	column, ok := (&accessExpressionProof{optimizer: o}).column(o.queryExpression(object, id, slots), node)
 	if !ok {
 		return 0, 0, false
 	}
@@ -453,7 +462,7 @@ func (o *optimizer) accessDirectStatisticKey(object model.ObjectID, id ir.Scalar
 	return 0, 0, false
 }
 
-func (o *optimizer) accessPathPredicateConjunct(object model.ObjectID, id ir.ScalarID, required AccessExpression, requiredID ir.ScalarID, depth uint32) bool {
+func (o *optimizer) accessPathPredicateConjunct(object model.ObjectID, slots []model.SlotID, id ir.ScalarID, required AccessExpression, requiredID ir.ScalarID, depth uint32) bool {
 	if depth >= o.options.IR.MaxDepth || !o.step(1) {
 		if o.err == nil {
 			o.err = ErrLimit
@@ -461,7 +470,7 @@ func (o *optimizer) accessPathPredicateConjunct(object model.ObjectID, id ir.Sca
 		return false
 	}
 	proof := accessExpressionProof{optimizer: o}
-	equal, err := proof.equal(o.queryExpression(object, id), id, o.accessExpression(required), requiredID, depth+1)
+	equal, err := proof.equal(o.queryExpression(object, id, slots), id, o.accessExpression(required), requiredID, depth+1)
 	if err != nil {
 		o.err = err
 		return false
@@ -475,7 +484,7 @@ func (o *optimizer) accessPathPredicateConjunct(object model.ObjectID, id ir.Sca
 	}
 	for i := range node.OperandCount() {
 		child, _ := required.Graph.Operand(requiredID, i)
-		if o.accessPathPredicateConjunct(object, id, required, child, depth+1) {
+		if o.accessPathPredicateConjunct(object, slots, id, required, child, depth+1) {
 			return true
 		}
 		if o.err != nil {
@@ -484,7 +493,6 @@ func (o *optimizer) accessPathPredicateConjunct(object model.ObjectID, id ir.Sca
 	}
 	return false
 }
-
 
 func accessStatisticOperator(path AccessPath, ordinal int, operatorID model.OperatorID) (string, bool) {
 	if ordinal < 0 || ordinal >= len(path.Operators) || path.Operators[ordinal] == 0 {
@@ -534,7 +542,7 @@ func reverseAccessStatisticOperator(operator string) string {
 	}
 }
 
-func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.ScalarID, path AccessPath, table *statistics.Table, depth uint32) (float64, bool) {
+func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, slots []model.SlotID, id ir.ScalarID, path AccessPath, table *statistics.Table, depth uint32) (float64, bool) {
 	if id == 0 || !o.step(1) {
 		return 0, false
 	}
@@ -542,7 +550,7 @@ func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.Scal
 		o.err = ErrLimit
 		return 0, false
 	}
-	if path.Predicate.Graph != nil && o.accessPathPredicateConjunct(object, id, path.Predicate, path.Predicate.Root, depth+1) {
+	if path.Predicate.Graph != nil && o.accessPathPredicateConjunct(object, slots, id, path.Predicate, path.Predicate.Root, depth+1) {
 		return 1, true
 	}
 	if o.err != nil {
@@ -553,7 +561,7 @@ func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.Scal
 		result, known := 1.0, false
 		for i := range scalar.OperandCount() {
 			child, _ := o.graph.Operand(id, i)
-			selectivity, childKnown := o.accessStatisticSelectivity(object, child, path, table, depth+1)
+			selectivity, childKnown := o.accessStatisticSelectivity(object, slots, child, path, table, depth+1)
 			if scalar.BoolOp == ir.And {
 				if childKnown {
 					result *= selectivity
@@ -574,13 +582,13 @@ func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.Scal
 	}
 	if scalar.Kind == ir.NullTest && scalar.OperandCount() == 1 {
 		operand, _ := o.graph.Operand(id, 0)
-		ordinal, expressionMatched := o.accessStatisticOrdinal(object, operand, path, depth+1)
+		ordinal, expressionMatched := o.accessStatisticOrdinal(object, slots, operand, path, depth+1)
 		var column statistics.Column
 		var found bool
 		if expressionMatched {
 			column, found = accessStatisticColumn(table, ordinal)
 		} else {
-			_, slot, directMatched := o.accessDirectStatisticKey(object, operand, path)
+			_, slot, directMatched := o.accessDirectStatisticKey(object, slots, operand, path)
 			if directMatched {
 				column, found = o.column(slot)
 			}
@@ -598,16 +606,16 @@ func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.Scal
 	}
 	leftID, _ := o.graph.Operand(id, 0)
 	rightID, _ := o.graph.Operand(id, 1)
-	ordinal, expressionMatched := o.accessStatisticOrdinal(object, leftID, path, depth+1)
+	ordinal, expressionMatched := o.accessStatisticOrdinal(object, slots, leftID, path, depth+1)
 	directSlot, directMatched := model.SlotID(0), false
 	if !expressionMatched {
-		ordinal, directSlot, directMatched = o.accessDirectStatisticKey(object, leftID, path)
+		ordinal, directSlot, directMatched = o.accessDirectStatisticKey(object, slots, leftID, path)
 	}
 	constantID, reversed := rightID, false
 	if !expressionMatched && !directMatched {
-		ordinal, expressionMatched = o.accessStatisticOrdinal(object, rightID, path, depth+1)
+		ordinal, expressionMatched = o.accessStatisticOrdinal(object, slots, rightID, path, depth+1)
 		if !expressionMatched {
-			ordinal, directSlot, directMatched = o.accessDirectStatisticKey(object, rightID, path)
+			ordinal, directSlot, directMatched = o.accessDirectStatisticKey(object, slots, rightID, path)
 		}
 		constantID, reversed = leftID, true
 	}
@@ -633,8 +641,8 @@ func (o *optimizer) accessStatisticSelectivity(object model.ObjectID, id ir.Scal
 	return o.statisticValueSelectivity(column, value, operator)
 }
 
-func (o *optimizer) accessPathSelectivity(object model.ObjectID, predicate ir.ScalarID, path AccessPath, table *statistics.Table) float64 {
-	selectivity, known := o.accessStatisticSelectivity(object, predicate, path, table, 0)
+func (o *optimizer) accessPathSelectivity(object model.ObjectID, slots []model.SlotID, predicate ir.ScalarID, path AccessPath, table *statistics.Table) float64 {
+	selectivity, known := o.accessStatisticSelectivity(object, slots, predicate, path, table, 0)
 	if !known {
 		return 1
 	}

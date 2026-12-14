@@ -273,6 +273,14 @@ func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier
 			add(binding.Expr, false)
 		}
 	}
+	for i := range logical.ViewMutationStepCount() {
+		step, _ := g.ViewMutationStep(n.Logical.Rel, i)
+		add(step.Predicate, false)
+		for j := range step.ProjectionCount() {
+			id, _ := g.ViewMutationProjection(n.Logical.Rel, i, j)
+			add(id, false)
+		}
+	}
 	if walkErr != nil {
 		return walkErr
 	}

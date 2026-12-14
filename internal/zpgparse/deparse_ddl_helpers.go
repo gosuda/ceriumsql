@@ -411,7 +411,7 @@ func (w *deparseWriter) columnDef(column *p.ColumnDef) {
 	}
 	if column.StorageName != "" {
 		w.text("STORAGE ")
-		w.text(column.StorageName)
+		w.ident(column.StorageName)
 		w.text(" ")
 	}
 	if column.RawDefault != nil {
@@ -421,7 +421,7 @@ func (w *deparseWriter) columnDef(column *p.ColumnDef) {
 	}
 	if column.Compression != "" {
 		w.text("COMPRESSION ")
-		w.text(column.Compression)
+		w.ident(column.Compression)
 		w.text(" ")
 	}
 	if len(column.Fdwoptions) > 0 {

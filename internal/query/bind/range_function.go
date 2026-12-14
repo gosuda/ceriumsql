@@ -66,7 +66,7 @@ func (b *binder) rangeFunction(node *zpgparse.RangeFunction, s *scope) (relation
 	if err != nil {
 		return relation{}, err
 	}
-	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.RowsFrom, Scope: s.id, Span: sourceSpan(int(items[0].call.Location) + 1), Effects: effects, RowsFromOrdinality: node.Ordinality}, Inputs: inputs, Outputs: outputSlots(columns)})
+	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.RowsFrom, Scope: s.id, Span: b.sourceSpan(int(items[0].call.Location) + 1), Effects: effects, RowsFromOrdinality: node.Ordinality}, Inputs: inputs, Outputs: outputSlots(columns)})
 	if err != nil {
 		return relation{}, err
 	}
@@ -167,6 +167,9 @@ func (b *binder) rangeFunctionCall(item rangeFunctionCall, alias *zpgparse.Alias
 			if source, found, err := b.userRowFunction(schema, name, arguments, s, pos, call.FuncVariadic); err != nil {
 				return relation{}, err
 			} else if found {
+				if !expandRangeUnnest(item.call, item.definitions) {
+					b.qualifyFuncCall(item.call, schema)
+				}
 				return b.userRangeFunction(item, alias, ordinality, s, source, name, pos)
 			}
 			continue
@@ -181,6 +184,9 @@ func (b *binder) rangeFunctionCall(item rangeFunctionCall, alias *zpgparse.Alias
 		_, informationFunction := b.options.CatalogRelations.InformationSchemaFunction(resolved.signature.ID)
 		if informationFunction != (schema == "information_schema") {
 			continue
+		}
+		if !expandRangeUnnest(item.call, item.definitions) {
+			b.qualifyFuncCall(item.call, schema)
 		}
 		signature := resolved.signature
 		args = resolved.arguments
@@ -260,7 +266,7 @@ func (b *binder) generatorRangeFunction(item rangeFunctionCall, alias *zpgparse.
 			return relation{}, err
 		}
 	}
-	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: kind, Scope: s.id, Span: sourceSpan(pos), Effects: effects}, Outputs: outputSlots(columns), Expressions: expressions})
+	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: kind, Scope: s.id, Span: b.sourceSpan(pos), Effects: effects}, Outputs: outputSlots(columns), Expressions: expressions})
 	return relation{id: id, columns: columns, effects: effects}, err
 }
 
@@ -305,7 +311,7 @@ func (b *binder) unnestRangeFunction(item rangeFunctionCall, alias *zpgparse.Ali
 			return relation{}, err
 		}
 	}
-	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Unnest, Scope: s.id, Span: sourceSpan(pos), Effects: effects, UnnestOrdinality: ordinality, UnnestRange: unnestRange}, Outputs: outputSlots(columns), Expressions: expressions})
+	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Unnest, Scope: s.id, Span: b.sourceSpan(pos), Effects: effects, UnnestOrdinality: ordinality, UnnestRange: unnestRange}, Outputs: outputSlots(columns), Expressions: expressions})
 	return relation{id: id, columns: columns, effects: effects}, err
 }
 

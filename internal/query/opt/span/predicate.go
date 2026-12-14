@@ -89,17 +89,19 @@ func (e *extractor) orderPreservingRelabel(inner, outer model.Type) bool {
 	return false
 }
 
-func (e *extractor) key(id ir.ScalarID) (int, bool) {
+func (e *extractor) key(id ir.ScalarID) (int, model.Type, bool) {
 	for i, key := range e.keys {
 		if !e.step() {
-			return 0, false
+			return 0, model.Type{}, false
 		}
 		if key.Expression != 0 && key.Expression == id {
-			return i, e.supportedType(key.Column.Type)
+			return i, key.Column.Type, e.supportedType(key.Column.Type)
 		}
 	}
 	n, ok := e.graph.Scalar(id)
 	sawBPChar := false
+	var domainBase model.Type
+	hasDomainBase := false
 	// Once around a slot is pure and preserves its value. Order-preserving
 	// binary relabels (varchar <-> text, domain -> base) are unwrapped without
 	// evaluating casts or function calls.
@@ -120,6 +122,10 @@ func (e *extractor) key(id ir.ScalarID) (int, bool) {
 			if !innerTypeOK || !e.orderPreservingRelabel(innerType, outerType) {
 				break
 			}
+			if !isBuiltinType(innerType.ID) && isBuiltinType(outerType.ID) {
+				domainBase = outerType
+				hasDomainBase = true
+			}
 			if outerType.ID == 1042 {
 				sawBPChar = true
 			}
@@ -129,20 +135,24 @@ func (e *extractor) key(id ir.ScalarID) (int, bool) {
 		break
 	}
 	if !ok || n.Kind != ir.Slot {
-		return 0, false
+		return 0, model.Type{}, false
 	}
 	for i, key := range e.keys {
 		if !e.step() {
-			return 0, false
+			return 0, model.Type{}, false
 		}
 		if key.Slot == n.Slot {
 			if sawBPChar && i < len(e.keyBPChar) {
 				e.keyBPChar[i] = true
 			}
-			return i, e.supportedType(key.Column.Type)
+			targetType := key.Column.Type
+			if !isBuiltinType(targetType.ID) && hasDomainBase {
+				targetType = domainBase
+			}
+			return i, targetType, e.supportedType(key.Column.Type)
 		}
 	}
-	return 0, false
+	return 0, model.Type{}, false
 }
 
 func (e *extractor) supportedType(typ model.Type) bool {
@@ -438,7 +448,7 @@ func (e *extractor) atom(id ir.ScalarID, n ir.Scalar) fact {
 	}
 	if n.Kind == ir.NullTest && n.OperandCount() == 1 {
 		arg, _ := e.graph.Operand(id, 0)
-		index, ok := e.key(arg)
+		index, _, ok := e.key(arg)
 		if !ok {
 			return full(false)
 		}
@@ -457,9 +467,9 @@ func (e *extractor) atom(id ir.ScalarID, n ir.Scalar) fact {
 	}
 	left, _ := e.graph.Operand(id, 0)
 	right, _ := e.graph.Operand(id, 1)
-	index, ok := e.key(left)
+	index, targetType, ok := e.key(left)
 	if !ok {
-		index, ok = e.key(right)
+		index, targetType, ok = e.key(right)
 		if !ok {
 			return full(false)
 		}
@@ -470,7 +480,6 @@ func (e *extractor) atom(id ir.ScalarID, n ir.Scalar) fact {
 		e.keyEnum[index] = true
 	}
 	value, typ, ok := e.constant(right)
-	targetType := e.keys[index].Column.Type
 	if !ok || !e.compatibleBoundType(typ, targetType, value) || !validBound(targetType, value) {
 		return full(false)
 	}
@@ -524,7 +533,7 @@ func (e *extractor) atomLike(id ir.ScalarID, n ir.Scalar) fact {
 	if !e.signatureBinaryCollationOK(n.Signature, leftType) || !e.signatureBinaryCollationOK(n.Signature, rightType) {
 		return full(false)
 	}
-	index, ok := e.key(left)
+	index, _, ok := e.key(left)
 	if !ok {
 		return full(false)
 	}
@@ -679,14 +688,13 @@ func (e *extractor) atomArrayQuantified(id ir.ScalarID, n ir.Scalar) fact {
 	if !e.signatureBinaryCollationOK(n.Signature, leftType) || !e.signatureBinaryCollationOK(n.Signature, elemType) {
 		return full(false)
 	}
-	index, ok := e.key(left)
+	index, targetType, ok := e.key(left)
 	if !ok {
 		return full(false)
 	}
 	if op.Function == 3508 && index < len(e.keyEnum) {
 		e.keyEnum[index] = true
 	}
-	targetType := e.keys[index].Column.Type
 	for rightNode.Kind == ir.Once && e.step() {
 		right, ok = e.graph.Operand(right, 0)
 		if !ok {
@@ -808,7 +816,7 @@ func (e *extractor) compatibleBoundType(source, target model.Type, value model.V
 		return source.Storage == model.TypeInt64 && target.Storage == model.TypeInt64 && validNumber(target, value)
 	}
 	if !isBuiltinType(target.ID) || !isBuiltinType(source.ID) {
-		if source.Storage != target.Storage || !e.supportedType(source) || !e.supportedType(target) {
+		if source.ID != target.ID || source.Storage != target.Storage || !e.supportedType(source) || !e.supportedType(target) {
 			return false
 		}
 		if source.Storage == model.TypeString && e.resolveCollation(source.Collation) != e.resolveCollation(target.Collation) {

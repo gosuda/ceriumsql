@@ -296,7 +296,18 @@ func CheckSetRoleAuthorization(ctx context.Context, snapshot CatalogSnapshot, cu
 
 // CheckSetSessionAuthorization verifies that targetRole exists in snapshot
 // (or is a built-in/predefined role) for SET [LOCAL] SESSION AUTHORIZATION.
+// Retained for compatibility until callers migrate to CheckSetSessionAuthorizationForCaller.
 func CheckSetSessionAuthorization(ctx context.Context, snapshot CatalogSnapshot, targetRole string, maxRoles uint64) (string, error) {
+	return CheckSetSessionAuthorizationForCaller(ctx, snapshot, "", targetRole, maxRoles)
+}
+
+// CheckSetSessionAuthorizationForCaller verifies that callerRole is allowed to
+// execute SET [LOCAL] SESSION AUTHORIZATION targetRole against snapshot and
+// returns the normalized target role name ("" for DEFAULT/NONE/reset).
+// Non-superusers may only select their own identity (or DEFAULT/NONE); any
+// other target fails closed with SQLSTATE 42501.
+func CheckSetSessionAuthorizationForCaller(ctx context.Context, snapshot CatalogSnapshot, callerRole, targetRole string, maxRoles uint64) (string, error) {
+	caller := normalizeRoleName(callerRole)
 	target := normalizeRoleName(targetRole)
 	if target == "" || target == "default" {
 		return "", nil
@@ -305,10 +316,31 @@ func CheckSetSessionAuthorization(ctx context.Context, snapshot CatalogSnapshot,
 	if err != nil {
 		return "", err
 	}
+	if target != caller && !roleIsSuperuser(roles, caller) {
+		return "", &model.Error{Code: "42501", Message: "permission denied to set session authorization"}
+	}
 	if _, exists := roles[target]; !exists && !isBuiltinSuperuserAlias(target) && !isPredefinedRole(target) {
 		return "", &model.Error{Code: "22023", Message: fmt.Sprintf("role %q does not exist", targetRole)}
 	}
 	return target, nil
+}
+
+// definerSearchPath returns a locked-down search_path for stored view and RLS
+// policy evaluation. Because all creation-time references are schema-qualified
+// in persisted ASTs, arbitrary caller user schemas must never be searched;
+// only pg_temp* is retained when allowTemp is true (for temporary views/tables),
+// leaving implicit pg_catalog-only resolution for unqualified syntax operators.
+func definerSearchPath(searchPath []string, allowTemp bool) []string {
+	if !allowTemp {
+		return nil
+	}
+	var out []string
+	for _, schema := range searchPath {
+		if isTempSchema(schema) {
+			out = append(out, schema)
+		}
+	}
+	return out
 }
 
 func (b *binder) cachedRoles() (map[string]model.RoleMetadata, error) {

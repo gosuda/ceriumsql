@@ -47,7 +47,7 @@ func (o *optimizer) inventory() {
 	}
 	for id := ir.RelID(1); id <= ir.RelID(o.graph.RelCount()) && o.step(1); id++ {
 		r, _ := o.graph.Rel(id)
-		if r.Kind != ir.Filter || r.SecurityBarrier {
+		if r.Kind != ir.Filter {
 			continue
 		}
 		child, _ := o.graph.Input(id, 0)
@@ -60,6 +60,23 @@ func (o *optimizer) inventory() {
 		}
 		for i := range outputs {
 			outputs[i], _ = o.graph.Output(id, uint32(i))
+		}
+		if r.SecurityBarrier {
+			// Phase 2A safe RLS pushdown: a security barrier's own level-0
+			// Immutable && !MayError conjuncts may seed scan/GIN/partition
+			// access paths below the barrier without crossing any inner
+			// barrier, while predicates above this barrier remain blocked by
+			// relation.SecurityBarrier in propagate*Predicate.
+			safePred := o.filterPredicateForOutputs(r.Predicate, outputs, 0)
+			if safePred == 0 && r.Effects.Volatility == ir.Immutable && !r.Effects.MayError {
+				if ps, ok := o.graph.Scalar(r.Predicate); ok && ps.Kind == ir.Const {
+					safePred = r.Predicate
+				}
+			}
+			if safePred != 0 {
+				o.propagateScanPredicate(child, safePred, outputs, parents, 0)
+			}
+			continue
 		}
 		if r.Effects.Volatility == ir.Immutable && !r.Effects.MayError {
 			o.propagateScanPredicate(child, r.Predicate, outputs, parents, 0)
@@ -177,22 +194,14 @@ func (o *optimizer) filterPredicateForOutputs(predicate ir.ScalarID, allowed []m
 		return 0
 	}
 	var match ir.ScalarID
-	count := 0
 	for i := range s.OperandCount() {
 		child, _ := o.graph.Operand(predicate, i)
 		sub := o.filterPredicateForOutputs(child, allowed, depth+1)
-		if sub != 0 {
+		if sub != 0 && match == 0 {
 			match = sub
-			count++
 		}
 	}
-	if count == 0 {
-		return 0
-	}
-	if count == 1 {
-		return match
-	}
-	return predicate
+	return match
 }
 
 func (o *optimizer) propagateScanPredicate(id ir.RelID, predicate ir.ScalarID, outputs []model.SlotID, parents []uint32, depth uint32) {

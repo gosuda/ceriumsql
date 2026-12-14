@@ -13,6 +13,10 @@ import (
 // role and command. Wrapping the scan directly (before any JOIN) preserves
 // outer-join semantics automatically and covers every query form uniformly.
 func (b *binder) applyScanRLS(scan relation, descriptor, namespace *model.Descriptor, table *model.TableMetadata, s *scope, position int) (relation, error) {
+	return b.applyScanRLSWithPolicyCols(scan, nil, descriptor, namespace, table, s, position)
+}
+
+func (b *binder) applyScanRLSWithPolicyCols(scan relation, overridePolicyCols []column, descriptor, namespace *model.Descriptor, table *model.TableMetadata, s *scope, position int) (relation, error) {
 	if table == nil || !table.RowSecurity || descriptor == nil {
 		return scan, nil
 	}
@@ -43,8 +47,12 @@ func (b *binder) applyScanRLS(scan relation, descriptor, namespace *model.Descri
 	if namespace != nil {
 		schemaName = namespace.Name().Name
 	}
-	policyCols := make([]column, 0, len(scan.columns))
-	for _, col := range scan.columns {
+	sourceCols := scan.columns
+	if overridePolicyCols != nil {
+		sourceCols = overridePolicyCols
+	}
+	policyCols := make([]column, 0, len(sourceCols))
+	for _, col := range sourceCols {
 		if col.internal {
 			continue
 		}
@@ -113,9 +121,10 @@ func (b *binder) applyScanRLS(scan relation, descriptor, namespace *model.Descri
 		b.dmlTargetID = savedDMLTargetID
 	}()
 
+	allowTemp := table.Persistence == "t"
 	var combined expression
 	for _, cmd := range commands {
-		pred, err := b.bindRLSUsingPredicate(policyScope, roles, table.Policies, cmd, position)
+		pred, err := b.bindRLSUsingPredicate(policyScope, roles, table.Policies, cmd, allowTemp, position)
 		if err != nil {
 			return relation{}, err
 		}
@@ -239,7 +248,7 @@ func (b *binder) bindMergeActionRLSUsing(s *scope, target mutationTarget, leftCo
 		b.dmlTargetID = savedDMLTargetID
 	}()
 
-	pred, err := b.bindRLSUsingPredicate(policyScope, roles, table.Policies, cmd, position)
+	pred, err := b.bindRLSUsingPredicate(policyScope, roles, table.Policies, cmd, table.Persistence == "t", position)
 	if err != nil {
 		return expression{}, false, err
 	}
@@ -326,13 +335,14 @@ func (b *binder) applyModifyRLS(s *scope, target mutationTarget, kind ir.ModifyK
 	spec.RLSRow = rlsRow
 	checkScope := b.rowImagePolicyScope(s.id, d, schemaName, columns, rlsRow, layout, false)
 
+	allowTemp := table.Persistence == "t"
 	if needInsertCheck {
-		insertCheck, err := b.bindRLSWithCheckPredicate(checkScope, roles, table.Policies, "INSERT", 0)
+		insertCheck, err := b.bindRLSWithCheckPredicate(checkScope, roles, table.Policies, "INSERT", allowTemp, 0)
 		if err != nil {
 			return err
 		}
 		if hasReturning {
-			selPred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, "SELECT", 0)
+			selPred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, "SELECT", allowTemp, 0)
 			if err != nil {
 				return err
 			}
@@ -345,12 +355,12 @@ func (b *binder) applyModifyRLS(s *scope, target mutationTarget, kind ir.ModifyK
 		spec.Effects = spec.Effects.Union(insertCheck.effects)
 	}
 	if needUpdateCheck {
-		updateCheck, err := b.bindRLSWithCheckPredicate(checkScope, roles, table.Policies, "UPDATE", 0)
+		updateCheck, err := b.bindRLSWithCheckPredicate(checkScope, roles, table.Policies, "UPDATE", allowTemp, 0)
 		if err != nil {
 			return err
 		}
 		if hasReturning || (kind == ir.Insert && spec.Conflict == ir.ConflictUpdate) || kind == ir.Merge {
-			selPred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, "SELECT", 0)
+			selPred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, "SELECT", allowTemp, 0)
 			if err != nil {
 				return err
 			}
@@ -368,7 +378,7 @@ func (b *binder) applyModifyRLS(s *scope, target mutationTarget, kind ir.ModifyK
 		// unconditionally (default-deny FALSE when no permissive SELECT/ALL policy exists).
 		var conflictUsing expression
 		for _, cmd := range []string{"UPDATE", "SELECT"} {
-			pred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, cmd, 0)
+			pred, err := b.bindRLSUsingPredicate(checkScope, roles, table.Policies, cmd, allowTemp, 0)
 			if err != nil {
 				return err
 			}
@@ -422,7 +432,7 @@ func (b *binder) rowImagePolicyScope(scopeID ir.ScopeID, descriptor *model.Descr
 	}
 }
 
-func (b *binder) bindRLSUsingPredicate(s *scope, roles map[string]model.RoleMetadata, policies []model.PolicyDescriptor, cmd string, position int) (expression, error) {
+func (b *binder) bindRLSUsingPredicate(s *scope, roles map[string]model.RoleMetadata, policies []model.PolicyDescriptor, cmd string, allowTemp bool, position int) (expression, error) {
 	var permissive []expression
 	var restrictive []expression
 	for _, policy := range policies {
@@ -435,7 +445,7 @@ func (b *binder) bindRLSUsingPredicate(s *scope, roles map[string]model.RoleMeta
 		if policy.Using == nil {
 			continue
 		}
-		expr, err := b.bindStoredPolicyExpr(s, policy.Using, position)
+		expr, err := b.bindStoredPolicyExpr(s, policy.Using, allowTemp, position)
 		if err != nil {
 			return expression{}, err
 		}
@@ -448,7 +458,7 @@ func (b *binder) bindRLSUsingPredicate(s *scope, roles map[string]model.RoleMeta
 	return b.combineRLSPredicates(s, permissive, restrictive)
 }
 
-func (b *binder) bindRLSWithCheckPredicate(s *scope, roles map[string]model.RoleMetadata, policies []model.PolicyDescriptor, cmd string, position int) (expression, error) {
+func (b *binder) bindRLSWithCheckPredicate(s *scope, roles map[string]model.RoleMetadata, policies []model.PolicyDescriptor, cmd string, allowTemp bool, position int) (expression, error) {
 	var permissive []expression
 	var restrictive []expression
 	for _, policy := range policies {
@@ -467,7 +477,7 @@ func (b *binder) bindRLSWithCheckPredicate(s *scope, roles map[string]model.Role
 		if def == nil {
 			continue
 		}
-		expr, err := b.bindStoredPolicyExpr(s, def, position)
+		expr, err := b.bindStoredPolicyExpr(s, def, allowTemp, position)
 		if err != nil {
 			return expression{}, err
 		}
@@ -480,7 +490,7 @@ func (b *binder) bindRLSWithCheckPredicate(s *scope, roles map[string]model.Role
 	return b.combineRLSPredicates(s, permissive, restrictive)
 }
 
-func (b *binder) bindStoredPolicyExpr(s *scope, def *model.ExpressionDefinition, position int) (expression, error) {
+func (b *binder) bindStoredPolicyExpr(s *scope, def *model.ExpressionDefinition, allowTemp bool, position int) (expression, error) {
 	if def == nil {
 		return b.addScalar(s, expression{typ: b.primitive(16), value: model.BoolVal(true)}, ir.Scalar{Kind: ir.Const}, nil)
 	}
@@ -508,6 +518,16 @@ func (b *binder) bindStoredPolicyExpr(s *scope, def *model.ExpressionDefinition,
 	if err := ValidateStatementFeatures(b.ctx, node); err != nil {
 		return expression{}, err
 	}
+	savedSearchPath := b.options.SearchPath
+	savedQualify := b.options.qualifyAST
+	b.options.SearchPath = definerSearchPath(savedSearchPath, allowTemp)
+	b.options.qualifyAST = false
+	b.storedDefinition++
+	defer func() {
+		b.options.SearchPath = savedSearchPath
+		b.options.qualifyAST = savedQualify
+		b.storedDefinition--
+	}()
 	bound, err := b.scalar(node, s)
 	if err != nil {
 		return expression{}, err

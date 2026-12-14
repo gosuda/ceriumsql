@@ -146,6 +146,9 @@ func (o *optimizer) explore(id ir.RelID) {
 		child := o.winner(children[0].node.Logical.Rel, required)
 		o.register(id, o.newExpression(n, []*expression{child}, nil))
 	case ir.Distinct:
+		if r.DistinctOn {
+			return
+		}
 		n := seed.node
 		n.Algorithm = physical.StreamDistinct
 		required := children[0].node.Delivered

@@ -21,10 +21,10 @@ type Catalog interface {
 }
 
 func RelationCapabilities(ctx context.Context, snapshot Catalog, descriptor *model.Descriptor, includeTriggers bool, columns []model.ColumnID) (Capability, error) {
-	return relationCapabilities(ctx, snapshot, descriptor, includeTriggers, columns, make(map[model.ObjectID]bool), 0)
+	return relationCapabilities(ctx, snapshot, descriptor, includeTriggers, columns, columns != nil, make(map[model.ObjectID]bool), 0)
 }
 
-func relationCapabilities(ctx context.Context, snapshot Catalog, descriptor *model.Descriptor, includeTriggers bool, columns []model.ColumnID, visited map[model.ObjectID]bool, depth uint32) (Capability, error) {
+func relationCapabilities(ctx context.Context, snapshot Catalog, descriptor *model.Descriptor, includeTriggers bool, columns []model.ColumnID, requireAll bool, visited map[model.ObjectID]bool, depth uint32) (Capability, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -36,15 +36,17 @@ func relationCapabilities(ctx context.Context, snapshot Catalog, descriptor *mod
 			return Delete, nil
 		}
 		result := Delete | Insert | Update
-		for _, id := range columns {
-			found := false
-			for _, column := range table.Columns {
-				if column.ID == id && column.State == model.StatePublic && !column.SystemIdentity {
-					found = true
-					break
+		if columns != nil {
+			writable := 0
+			for _, id := range columns {
+				for _, column := range table.Columns {
+					if column.ID == id && column.State == model.StatePublic && !column.SystemIdentity && column.Generated == nil {
+						writable++
+						break
+					}
 				}
 			}
-			if !found {
+			if (requireAll && writable != len(columns)) || (!requireAll && writable == 0) {
 				result &^= Insert | Update
 			}
 		}
@@ -93,7 +95,7 @@ func relationCapabilities(ctx context.Context, snapshot Catalog, descriptor *mod
 		return 0, model.ErrInvalidDescriptor
 	}
 	baseColumns := mapped
-	baseCapabilities, err := relationCapabilities(ctx, snapshot, base, includeTriggers, baseColumns, visited, depth+1)
+	baseCapabilities, err := relationCapabilities(ctx, snapshot, base, includeTriggers, baseColumns, requireAll, visited, depth+1)
 	delete(visited, descriptor.ID())
 	if err != nil {
 		return 0, err

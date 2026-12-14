@@ -615,7 +615,7 @@ func (b *binder) update(n *zpgparse.UpdateStmt, s *scope) (relation, error) {
 	} else {
 		b.rlsTargetID = target.descriptor.ID()
 	}
-	if required&model.PrivilegeSelect != 0 {
+	if required&model.PrivilegeSelect != 0 || targetViewReadsBase(target) {
 		b.rlsTargetCommand = "UPDATE+SELECT"
 	} else {
 		b.rlsTargetCommand = "UPDATE"
@@ -1027,7 +1027,7 @@ func (b *binder) delete(n *zpgparse.DeleteStmt, s *scope) (relation, error) {
 	} else {
 		b.rlsTargetID = target.descriptor.ID()
 	}
-	if required&model.PrivilegeSelect != 0 {
+	if required&model.PrivilegeSelect != 0 || targetViewReadsBase(target) {
 		b.rlsTargetCommand = "DELETE+SELECT"
 	} else {
 		b.rlsTargetCommand = "DELETE"

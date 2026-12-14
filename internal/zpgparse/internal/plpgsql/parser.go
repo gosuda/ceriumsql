@@ -463,14 +463,24 @@ func (p *parser) checkedExpression(query string, mode int) *Expression {
 			p.fail(err.Error())
 		}
 		for _, statement := range tree.Stmts {
-			p.bindVariables(statement.Stmt.ProtoReflect())
+			p.bindVariables(statement.Stmt.ProtoReflect(), 0)
 		}
 	}
 	return &Expression{Query: query, ParseMode: mode, SQL: tree}
 }
-func (p *parser) bindVariables(message protoreflect.Message) {
+
+const maxBindVariablesDepth = 512
+
+func (p *parser) bindVariables(message protoreflect.Message, depth int) {
 	if message == nil || !message.IsValid() {
 		return
+	}
+	nextDepth := depth
+	if message.Descriptor().Name() != "Node" {
+		if depth >= maxBindVariablesDepth {
+			p.fail("expression nesting depth exceeds limit")
+		}
+		nextDepth = depth + 1
 	}
 	if node, ok := message.Interface().(*pg_query.Node); ok {
 		ref := node.GetColumnRef()
@@ -505,10 +515,10 @@ func (p *parser) bindVariables(message protoreflect.Message) {
 		if field.IsList() {
 			list := message.Get(field).List()
 			for j := range list.Len() {
-				p.bindVariables(list.Get(j).Message())
+				p.bindVariables(list.Get(j).Message(), nextDepth)
 			}
 		} else if message.Has(field) {
-			p.bindVariables(message.Get(field).Message())
+			p.bindVariables(message.Get(field).Message(), nextDepth)
 		}
 	}
 }

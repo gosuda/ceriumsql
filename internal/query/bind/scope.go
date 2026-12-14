@@ -14,6 +14,7 @@ type column struct {
 	namespace         string
 	hidden            bool
 	field             *rowField
+	virtualExpr       func(*scope, int) (expression, error)
 	collation         collationState
 	record            recordSource
 	recordFields      []column
@@ -253,6 +254,9 @@ func (b *binder) reference(s *scope, c column, pos int) (expression, error) {
 	}
 	if c.field != nil {
 		return b.fieldReference(s, c, pos)
+	}
+	if c.virtualExpr != nil {
+		return c.virtualExpr(s, pos)
 	}
 	if err := b.capture(s, c.Slot); err != nil {
 		return expression{}, err

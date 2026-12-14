@@ -138,7 +138,7 @@ func (b *binder) importRoutineDefault(encoding routineDefaultEncoding, dependenc
 			operands[j] = scalars[id-1]
 		}
 		spec := ir.ScalarSpec{Scalar: source.Scalar.Metadata(), Operands: operands}
-		spec.Scope, spec.Layout, spec.Span = scope.id, layout, sourceSpan(pos)
+		spec.Scope, spec.Layout, spec.Span = scope.id, layout, b.sourceSpan(pos)
 		if spec.Signature != 0 {
 			if int(spec.Signature) > len(signatures) {
 				return expression{}, bindError("22023", "invalid routine default signature handle", pos)

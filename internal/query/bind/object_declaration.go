@@ -242,7 +242,7 @@ func bindCreateView(ctx context.Context, statement *zpgparse.ViewStmt, snapshot 
 			return nil, err
 		}
 	}
-	query, metadata, err := bindViewDefinition(ctx, statement.Query, statement.Aliases, statement.WithCheckOption, snapshot, options)
+	query, metadata, err := bindViewDefinition(ctx, statement.Query, statement.Aliases, statement.WithCheckOption, snapshot, options, true)
 	if err != nil {
 		return nil, err
 	}
@@ -374,12 +374,14 @@ func bindCreateView(ctx context.Context, statement *zpgparse.ViewStmt, snapshot 
 	return command, ctx.Err()
 }
 
-func bindViewDefinition(ctx context.Context, queryNode *zpgparse.Node, aliases []*zpgparse.Node, check zpgparse.ViewCheckOption, snapshot CatalogSnapshot, options CreateDeclarationOptions) (*BoundStatement, *model.ViewMetadata, error) {
+func bindViewDefinition(ctx context.Context, queryNode *zpgparse.Node, aliases []*zpgparse.Node, check zpgparse.ViewCheckOption, snapshot CatalogSnapshot, options CreateDeclarationOptions, qualify bool) (*BoundStatement, *model.ViewMetadata, error) {
 	if queryNode == nil || queryNode.GetSelectStmt() == nil {
 		return nil, nil, bindError("42601", "view definition must be a SELECT", 0)
 	}
 	raw := &zpgparse.RawStmt{Stmt: proto.Clone(queryNode).(*zpgparse.Node)}
-	bound, err := Bind(ctx, raw, snapshot, options.Bind, nil)
+	bindOpts := options.Bind
+	bindOpts.qualifyAST = qualify
+	bound, err := Bind(ctx, raw, snapshot, bindOpts, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -414,7 +416,7 @@ func bindViewDefinition(ctx context.Context, queryNode *zpgparse.Node, aliases [
 	if err != nil {
 		return nil, nil, err
 	}
-	definitionSQL, err := zpgparse.Deparse(&zpgparse.ParseResult{Stmts: []*zpgparse.RawStmt{raw}})
+	definitionSQL, err := zpgparse.Deparse(&zpgparse.ParseResult{Stmts: []*zpgparse.RawStmt{{Stmt: queryNode}}})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -428,7 +430,7 @@ func bindViewDefinition(ctx context.Context, queryNode *zpgparse.Node, aliases [
 	default:
 		return nil, nil, bindError("42601", "invalid view check option", 0)
 	}
-	automatic, err := analyzeAutomaticView(ctx, queryNode.GetSelectStmt(), bound, snapshot, options.Bind.SearchPath)
+	automatic, err := analyzeAutomaticView(ctx, raw.Stmt.GetSelectStmt(), bound, snapshot, options.Bind.SearchPath)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -506,7 +508,7 @@ func bindCreateTableAs(ctx context.Context, statement *zpgparse.CreateTableAsStm
 	if persistence == "" {
 		persistence = "p"
 	}
-	query, view, err := bindViewDefinition(ctx, statement.Query, into.ColNames, zpgparse.ViewCheckOption_NO_CHECK_OPTION, snapshot, options)
+	query, view, err := bindViewDefinition(ctx, statement.Query, into.ColNames, zpgparse.ViewCheckOption_NO_CHECK_OPTION, snapshot, options, true)
 	if err != nil {
 		return nil, err
 	}

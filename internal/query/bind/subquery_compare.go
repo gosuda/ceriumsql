@@ -21,7 +21,7 @@ func (b *binder) quantifiedSubquery(n *zpgparse.SubLink, s, child *scope, rel re
 	if err != nil {
 		return expression{}, err
 	}
-	name, err := subqueryOperatorName(n.OperName)
+	opSchema, name, err := subqueryOperatorName(n.OperName)
 	if err != nil {
 		return expression{}, err
 	}
@@ -29,10 +29,17 @@ func (b *binder) quantifiedSubquery(n *zpgparse.SubLink, s, child *scope, rel re
 	if n.SubLinkType == zpgparse.SubLinkType_ALL_SUBLINK {
 		kind = ir.AllSubquery
 	}
-	return b.comparisonSubquery(s, child, rel, left, name, kind, int(n.Location)+1)
+	expr, err := b.comparisonSubquery(s, child, rel, left, opSchema, name, kind, int(n.Location)+1)
+	if err == nil && b.options.qualifyAST && len(n.OperName) == 1 {
+		n.OperName = []*zpgparse.Node{
+			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+			n.OperName[0],
+		}
+	}
+	return expr, err
 }
 
-func (b *binder) comparisonSubquery(s, child *scope, rel relation, left expression, name string, kind ir.SubqueryKind, pos int) (expression, error) {
+func (b *binder) comparisonSubquery(s, child *scope, rel relation, left expression, opSchema, name string, kind ir.SubqueryKind, pos int) (expression, error) {
 	leftArgs := []expression{left}
 	rowSyntax := left.rowSyntax
 	if rowSyntax {
@@ -54,7 +61,7 @@ func (b *binder) comparisonSubquery(s, child *scope, rel relation, left expressi
 			return expression{}, err
 		}
 		args := []expression{leftArgs[i], {typ: rel.columns[i].Layout, nullable: rel.columns[i].Nullable}}
-		selected, err := b.resolveOperator(name, args, pos)
+		selected, err := b.resolveOperatorInSchema(opSchema, name, args, pos)
 		if err != nil {
 			return expression{}, err
 		}
@@ -149,7 +156,7 @@ func (b *binder) comparisonSubquery(s, child *scope, rel relation, left expressi
 	return b.addScalarComparisons(s, result, payload, args, comparisons)
 }
 
-func (b *binder) quantifiedArray(n *zpgparse.A_Expr, s *scope, name string, pos int) (expression, error) {
+func (b *binder) quantifiedArray(n *zpgparse.A_Expr, s *scope, opSchema, name string, pos int) (expression, error) {
 	left, err := b.scalar(n.Lexpr, s)
 	if err != nil {
 		return expression{}, err
@@ -166,12 +173,18 @@ func (b *binder) quantifiedArray(n *zpgparse.A_Expr, s *scope, name string, pos 
 		element.typ = array.typ.Children[0]
 	}
 	arguments := []expression{left, element}
-	selected, err := b.resolveOperator(name, arguments, pos)
+	selected, err := b.resolveOperatorInSchema(opSchema, name, arguments, pos)
 	if err != nil {
 		return expression{}, err
 	}
 	if selected.signature.Result != 16 || selected.signature.ReturnsSet {
 		return expression{}, bindError("42804", "ANY/ALL comparison operator must return scalar boolean", pos)
+	}
+	if b.options.qualifyAST && len(n.Name) == 1 {
+		n.Name = []*zpgparse.Node{
+			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+			n.Name[0],
+		}
 	}
 	selected.signature, err = b.specialize(selected.signature, arguments, pos)
 	if err != nil {
@@ -249,17 +262,20 @@ func (b *binder) companionArrayLayout(element model.TypeLayout, pos int) (model.
 	return arraySpec.Type.Layout, nil
 }
 
-func subqueryOperatorName(nodes []*zpgparse.Node) (string, error) {
+func subqueryOperatorName(nodes []*zpgparse.Node) (string, string, error) {
 	name := "="
 	if len(nodes) == 0 {
-		return name, nil
+		return "", name, nil
 	}
 	parts, err := names(nodes)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if len(parts) == 0 || len(parts) > 2 || len(parts) == 2 && parts[0] != "pg_catalog" {
-		return "", bindError("42601", "invalid operator name", 0)
+		return "", "", bindError("42601", "invalid operator name", 0)
 	}
-	return parts[len(parts)-1], nil
+	if len(parts) == 2 {
+		return parts[0], parts[1], nil
+	}
+	return "", parts[0], nil
 }

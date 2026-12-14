@@ -19,8 +19,9 @@ func (g *Graph) verify(ctx context.Context, root RelID, limits Limits, accepted 
 			}
 		}
 	}
+	var paramLayouts map[uint32]LayoutID
 	for i, n := range g.scalars {
-		if err := g.validateScalar(ctx, n, limits); err != nil {
+		if err := g.validateScalar(ctx, n, limits, &paramLayouts); err != nil {
 			return err
 		}
 		height := uint32(1)

@@ -196,9 +196,17 @@ func (b *binder) typeName(node *zpgparse.TypeName) (model.TypeLayout, error) {
 		if len(parts) < 2 || len(parts) > 3 {
 			return model.TypeLayout{}, bindError("42703", "column does not exist", pos)
 		}
-		typ, parent, err = b.pctColumnLayout(parts[:len(parts)-1], parts[len(parts)-1], pos)
+		var resolvedSchema string
+		typ, parent, resolvedSchema, err = b.pctColumnLayout(parts[:len(parts)-1], parts[len(parts)-1], pos)
 		if err != nil {
 			return typ, err
+		}
+		if b.options.qualifyAST && len(node.Names) == 2 && resolvedSchema != "" {
+			node.Names = []*zpgparse.Node{
+				{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: resolvedSchema}}},
+				node.Names[0],
+				node.Names[1],
+			}
 		}
 	} else if node.Setof {
 		return model.TypeLayout{}, missing("SETOF", pos)
@@ -214,9 +222,10 @@ func (b *binder) typeName(node *zpgparse.TypeName) (model.TypeLayout, error) {
 				break
 			}
 		}
-		logical, logicalType := b.logicalCatalogType(parts)
+		logical, logicalSchema, logicalType := b.logicalCatalogType(parts)
 		if logicalType {
 			typ = logical
+			b.qualifyTypeName(node, logicalSchema)
 		} else if id != 0 {
 			if err := ValidateBuiltinType(id, pos); err != nil {
 				return typ, err
@@ -232,8 +241,9 @@ func (b *binder) typeName(node *zpgparse.TypeName) (model.TypeLayout, error) {
 					return typ, missing("physical layout for resolved type", pos)
 				}
 			}
+			b.qualifyTypeName(node, "pg_catalog")
 		} else {
-			descriptor, _, err := b.resolve(parts, []model.ObjectKind{model.ObjectType}, "42704", pos)
+			descriptor, namespace, err := b.resolve(parts, []model.ObjectKind{model.ObjectType}, "42704", pos)
 			if err != nil {
 				return typ, err
 			}
@@ -248,6 +258,9 @@ func (b *binder) typeName(node *zpgparse.TypeName) (model.TypeLayout, error) {
 			parent = descriptor.Name().Parent
 			if err := b.validateIOLayout(typ, pos); err != nil {
 				return typ, err
+			}
+			if namespace != "" {
+				b.qualifyTypeName(node, namespace)
 			}
 		}
 	}
@@ -275,20 +288,30 @@ func (b *binder) typeName(node *zpgparse.TypeName) (model.TypeLayout, error) {
 	return typ, nil
 }
 
+func (b *binder) qualifyTypeName(node *zpgparse.TypeName, schema string) {
+	if !b.options.qualifyAST || node == nil || node.PctType || len(node.Names) != 1 || schema == "" {
+		return
+	}
+	node.Names = []*zpgparse.Node{
+		{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: schema}}},
+		node.Names[0],
+	}
+}
+
 // pctColumnLayout resolves the column type for rel.col%TYPE: relParts name a
 // table, view, or composite type and column is its public field. Resolving
 // through the catalog records the dependency so schema changes to the column
 // invalidate the declaration, as PostgreSQL's own %TYPE dependency does.
-func (b *binder) pctColumnLayout(relParts []string, column string, pos int) (model.TypeLayout, model.ObjectID, error) {
-	descriptor, _, err := b.resolve(relParts, []model.ObjectKind{
+func (b *binder) pctColumnLayout(relParts []string, column string, pos int) (model.TypeLayout, model.ObjectID, string, error) {
+	descriptor, namespace, err := b.resolve(relParts, []model.ObjectKind{
 		model.ObjectTable, model.ObjectView, model.ObjectMaterializedView, model.ObjectCompositeRelation,
 	}, "42P01", pos)
 	if err != nil {
-		return model.TypeLayout{}, 0, err
+		return model.TypeLayout{}, 0, "", err
 	}
 	spec, err := b.descriptorSpec(descriptor)
 	if err != nil {
-		return model.TypeLayout{}, 0, err
+		return model.TypeLayout{}, 0, "", err
 	}
 	var columns []model.ColumnDescriptor
 	switch descriptor.Name().Kind {
@@ -310,10 +333,10 @@ func (b *binder) pctColumnLayout(relParts []string, column string, pos int) (mod
 			continue
 		}
 		if candidate.Name == column {
-			return candidate.Layout, descriptor.Name().Parent, nil
+			return candidate.Layout, descriptor.Name().Parent, namespace, nil
 		}
 	}
-	return model.TypeLayout{}, 0, bindError("42703", fmt.Sprintf("column %q does not exist", column), pos)
+	return model.TypeLayout{}, 0, "", bindError("42703", fmt.Sprintf("column %q does not exist", column), pos)
 }
 
 func (b *binder) arrayTypeID(id model.TypeID) model.TypeID {
@@ -324,23 +347,24 @@ func (b *binder) arrayTypeID(id model.TypeID) model.TypeID {
 	return array
 }
 
-func (b *binder) logicalCatalogType(parts []string) (model.TypeLayout, bool) {
+func (b *binder) logicalCatalogType(parts []string) (model.TypeLayout, string, bool) {
 	if !b.options.CatalogRelations.IdentityComplete() {
-		return model.TypeLayout{}, false
+		return model.TypeLayout{}, "", false
 	}
 	name := parts[len(parts)-1]
 	if len(parts) == 2 {
-		return b.options.CatalogRelations.LookupType(parts[0], name)
+		typ, ok := b.options.CatalogRelations.LookupType(parts[0], name)
+		return typ, parts[0], ok
 	}
 	if typ, ok := b.options.CatalogRelations.LookupType("pg_catalog", name); ok {
-		return typ, true
+		return typ, "pg_catalog", true
 	}
 	for _, namespace := range b.options.SearchPath {
 		if typ, ok := b.options.CatalogRelations.LookupType(namespace, name); ok {
-			return typ, true
+			return typ, namespace, true
 		}
 	}
-	return model.TypeLayout{}, false
+	return model.TypeLayout{}, "", false
 }
 func sameType(a, b model.TypeLayout) bool {
 	return a.Type == b.Type && slices.EqualFunc(a.Children, b.Children, sameType)

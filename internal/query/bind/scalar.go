@@ -1,7 +1,11 @@
 package bind
 
 import (
+	"math/big"
 	"strconv"
+	"strings"
+
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
@@ -65,7 +69,7 @@ func (b *binder) addScalarComparisons(s *scope, e expression, payload ir.Scalar,
 	payload.Layout = layout
 	payload.Nullable = e.nullable
 	payload.Effects = e.effects
-	payload.Span = sourceSpan(e.position)
+	payload.Span = b.sourceSpan(e.position)
 	e.sourceSlot = payload.Slot
 	e.id, err = b.builder.AddScalar(b.ctx, ir.ScalarSpec{Scalar: payload, Operands: ids, Comparisons: comparisons, Value: e.value})
 	return e, err
@@ -82,7 +86,55 @@ func (b *binder) once(s *scope, input expression) (expression, error) {
 		recordFields: input.recordFields, rowArgs: input.rowArgs, rowSyntax: input.rowSyntax,
 	}, ir.Scalar{Kind: ir.Once}, []expression{input})
 }
+
+// ContainsCurrentOf reports whether a parsed SQL AST contains any
+// WHERE CURRENT OF <cursor> expression. Statements containing CurrentOfExpr
+// depend on live cursor position and must never be cached as reusable plans.
+func ContainsCurrentOf(node *zpgparse.Node) bool {
+	if node == nil {
+		return false
+	}
+	return protoContainsCurrentOf(node.ProtoReflect(), 0)
+}
+
+func protoContainsCurrentOf(msg protoreflect.Message, depth int) bool {
+	if !msg.IsValid() {
+		return false
+	}
+	if depth > 512 {
+		return true
+	}
+	if n, ok := msg.Interface().(*zpgparse.Node); ok && n != nil && n.GetCurrentOfExpr() != nil {
+		return true
+	}
+	nextDepth := depth
+	if msg.Descriptor().Name() != "Node" {
+		nextDepth = depth + 1
+	}
+	found := false
+	msg.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList() && fd.Kind() == protoreflect.MessageKind:
+			list := v.List()
+			for i := range list.Len() {
+				if protoContainsCurrentOf(list.Get(i).Message(), nextDepth) {
+					found = true
+					return false
+				}
+			}
+		case !fd.IsList() && !fd.IsMap() && fd.Kind() == protoreflect.MessageKind:
+			if protoContainsCurrentOf(v.Message(), nextDepth) {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
 func (b *binder) currentOf(n *zpgparse.CurrentOfExpr, s *scope) (expression, error) {
+	b.usesCurrentOf = true
 	if n == nil || n.CursorName == "" {
 		return expression{}, bindError("0A000", "WHERE CURRENT OF requires a cursor name", 0)
 	}
@@ -95,6 +147,9 @@ func (b *binder) currentOf(n *zpgparse.CurrentOfExpr, s *scope) (expression, err
 	row, err := b.options.CurrentOf(n.CursorName, b.currentOfTarget)
 	if err != nil {
 		return expression{}, err
+	}
+	if row.ObjectID != 0 && row.ObjectID != b.currentOfTarget.ID() {
+		return expression{}, bindError("0A000", "cursor \""+n.CursorName+"\" is not a simply updatable scan", 0)
 	}
 	if len(row.Columns) == 0 || len(row.Columns) != len(row.Values) || len(row.Columns) != len(row.Layouts) {
 		return expression{}, bindError("0A000", "cursor \""+n.CursorName+"\" is not a simply updatable scan", 0)
@@ -113,10 +168,12 @@ func (b *binder) currentOf(n *zpgparse.CurrentOfExpr, s *scope) (expression, err
 		if !found && hasTable {
 			for _, tc := range table.Columns {
 				if tc.ID == colID {
-					for _, candidate := range s.columns {
-						if candidate.Name == tc.Name {
-							col, found = candidate, true
-							break
+					if !tc.SystemIdentity {
+						for _, candidate := range s.columns {
+							if !candidate.internal && candidate.Name == tc.Name {
+								col, found = candidate, true
+								break
+							}
 						}
 					}
 					break
@@ -198,8 +255,11 @@ func (b *binder) scalar(node *zpgparse.Node, s *scope) (expression, error) {
 			e.typ = b.primitive(23)
 			e.value = model.Int64Val(int64(n.GetIval().Ival))
 		case n.GetFval() != nil:
-			text := n.GetFval().Fval
-			if integer, err := strconv.ParseInt(text, 10, 64); err == nil {
+			integer, isInt, numericText, err := parseNumericLiteral(n.GetFval().Fval, e.position)
+			if err != nil {
+				return e, err
+			}
+			if isInt {
 				id := model.TypeID(20)
 				if integer == int64(int32(integer)) {
 					id = 23
@@ -207,7 +267,7 @@ func (b *binder) scalar(node *zpgparse.Node, s *scope) (expression, error) {
 				e.typ = b.primitive(id)
 				e.value = model.Int64Val(integer)
 			} else {
-				e.value = model.StringVal(text)
+				e.value = model.StringVal(numericText)
 				e.inferred = 1700
 				return e, nil
 			}
@@ -448,6 +508,52 @@ func (b *binder) scalar(node *zpgparse.Node, s *scope) (expression, error) {
 	}
 	return expression{}, missing("scalar AST form", 0)
 }
+func parseNumericLiteral(text string, position int) (int64, bool, string, error) {
+	clean := strings.ReplaceAll(text, "_", "")
+	sign := ""
+	digits := clean
+	if strings.HasPrefix(digits, "-") || strings.HasPrefix(digits, "+") {
+		sign = digits[:1]
+		digits = digits[1:]
+	}
+	base := 10
+	switch {
+	case strings.HasPrefix(digits, "0x"), strings.HasPrefix(digits, "0X"):
+		base, digits = 16, digits[2:]
+	case strings.HasPrefix(digits, "0o"), strings.HasPrefix(digits, "0O"):
+		base, digits = 8, digits[2:]
+	case strings.HasPrefix(digits, "0b"), strings.HasPrefix(digits, "0B"):
+		base, digits = 2, digits[2:]
+	}
+	if integer, err := strconv.ParseInt(sign+digits, base, 64); err == nil {
+		return integer, true, "", nil
+	}
+	if base != 10 {
+		if len(digits) == 0 || len(digits) > 131072*4 {
+			return 0, false, "", bindError("22003", "numeric value out of range", position)
+		}
+		trimmed := strings.TrimLeft(digits, "0")
+		var maxSig int
+		switch base {
+		case 16:
+			maxSig = 108854
+		case 8:
+			maxSig = 145138
+		case 2:
+			maxSig = 435413
+		}
+		if len(trimmed) > maxSig {
+			return 0, false, "", bindError("22003", "numeric value out of range", position)
+		}
+		var bigVal big.Int
+		if _, ok := bigVal.SetString(sign+digits, base); !ok {
+			return 0, false, "", bindError("22P02", "invalid numeric literal", position)
+		}
+		return 0, false, bigVal.String(), nil
+	}
+	return 0, false, clean, nil
+}
+
 func (b *binder) scalarList(nodes []*zpgparse.Node, s *scope) ([]expression, error) {
 	if uint64(len(nodes)) > uint64(b.options.Limits.MaxOperands) {
 		return nil, bindError("54000", "expression operand limit exceeded", 0)
@@ -573,11 +679,18 @@ func (b *binder) subquery(n *zpgparse.SubLink, s *scope) (expression, error) {
 		if err != nil {
 			return e, err
 		}
-		name, err := subqueryOperatorName(n.OperName)
+		opSchema, name, err := subqueryOperatorName(n.OperName)
 		if err != nil {
 			return e, err
 		}
-		return b.comparisonSubquery(s, child, rel, left, name, ir.RowSubquery, position)
+		expr, err := b.comparisonSubquery(s, child, rel, left, opSchema, name, ir.RowSubquery, position)
+		if err == nil && b.options.qualifyAST && len(n.OperName) == 1 {
+			n.OperName = []*zpgparse.Node{
+				{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+				n.OperName[0],
+			}
+		}
+		return expr, err
 	case zpgparse.SubLinkType_ARRAY_SUBLINK:
 		if len(rel.columns) != 1 {
 			return e, bindError("42601", "subquery must return only one column", position)

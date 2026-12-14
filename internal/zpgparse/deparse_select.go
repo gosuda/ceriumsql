@@ -70,6 +70,10 @@ func (w *deparseWriter) selectStmt(n *p.SelectStmt, setOperand bool) {
 		w.invalid("nil SELECT operand")
 		return
 	}
+	if !w.enter() {
+		return
+	}
+	defer w.leave()
 	setop := n.Op.String()
 	isSet := setop == "SETOP_UNION" || setop == "SETOP_INTERSECT" || setop == "SETOP_EXCEPT"
 	parens := setOperand && (len(n.SortClause) > 0 || n.LimitOffset != nil || n.LimitCount != nil || len(n.LockingClause) > 0 || n.WithClause != nil || isSet)
@@ -188,7 +192,7 @@ func (w *deparseWriter) simpleSelect(n *p.SelectStmt) bool {
 				w.invalid("invalid WINDOW clause %T", node.GetNode())
 				return false
 			}
-			w.text(window.Name)
+			w.ident(window.Name)
 			w.text(" AS ")
 			w.window(window)
 		}
@@ -313,6 +317,10 @@ func (w *deparseWriter) table(node *p.Node) {
 		w.invalid("nil table reference")
 		return
 	}
+	if !w.enter() {
+		return
+	}
+	defer w.leave()
 	switch n := node.Node.(type) {
 	case *p.Node_RangeVar:
 		w.relation(n.RangeVar, deparseRelationNormal)
@@ -395,7 +403,7 @@ func (w *deparseWriter) join(n *p.JoinExpr) {
 		w.text(")")
 		if n.JoinUsingAlias != nil {
 			w.text(" AS ")
-			w.text(n.JoinUsingAlias.Aliasname)
+			w.ident(n.JoinUsingAlias.Aliasname)
 		}
 	}
 	if n.Alias != nil {

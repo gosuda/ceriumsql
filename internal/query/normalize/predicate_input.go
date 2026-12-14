@@ -63,7 +63,7 @@ func (n *normalizer) preparePredicateInput(scope ir.ScopeID, id ir.ScalarID, sub
 	}
 	clone.initialize()
 	cloned := clone.relation(input, depth+1)
-	clonedRel, _ := n.g.Rel(cloned)
+	clonedRel, _ := n.b.Rel(cloned)
 	plan := predicateInput{right: cloned, kind: ir.Join, rightEffects: clonedRel.Effects}
 	boolean := n.layouts[subquery.Layout]
 	if subquery.SubqueryKind == ir.ExistsSubquery {

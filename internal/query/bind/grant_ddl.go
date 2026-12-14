@@ -112,8 +112,11 @@ func resolveGrantPrivileges(objtype zpgparse.ObjectType, privNodes []*zpgparse.N
 		if priv == nil {
 			return 0, bindError("42601", "invalid privilege specification", 0)
 		}
-		if len(priv.Cols) != 0 && objtype != zpgparse.ObjectType_OBJECT_TABLE {
-			return 0, bindError("0LP01", "column privileges are only supported on tables and views", 0)
+		if len(priv.Cols) != 0 {
+			if objtype != zpgparse.ObjectType_OBJECT_TABLE {
+				return 0, bindError("0LP01", "column privileges are only supported on tables and views", 0)
+			}
+			return 0, bindError("0A000", "column-level privileges are not supported", 0)
 		}
 		name := strings.ToLower(strings.TrimSpace(priv.PrivName))
 		if name == "" || name == "all" || name == "all privileges" {

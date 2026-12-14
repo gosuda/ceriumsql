@@ -1,6 +1,7 @@
 package zpgparse
 
 import (
+	"fmt"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"sort"
 	"strings"
@@ -33,6 +34,9 @@ func summaryTruncate(tree *ParseResult, limit int) (string, error) {
 	walk = func(m protoreflect.Message, depth int) error {
 		if !m.IsValid() {
 			return nil
+		}
+		if depth >= maxASTDepth {
+			return fmt.Errorf("summary: nesting depth exceeds limit %d", maxASTDepth)
 		}
 		m = utilityUnwrap(m)
 		name := string(m.Descriptor().Name())

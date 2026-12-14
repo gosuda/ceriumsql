@@ -162,7 +162,7 @@ func (b *binder) rowSourceRelation(value expression, definitions []*zpgparse.Nod
 	effects := value.effects
 	effects.MayError = true
 	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{
-		Kind: ir.Unnest, Scope: s.id, Span: sourceSpan(position), Effects: effects,
+		Kind: ir.Unnest, Scope: s.id, Span: b.sourceSpan(position), Effects: effects,
 		RowFunction: call.Function, RowResult: layout, RowCollation: signature.InputCollation,
 		RowStrict: signature.Strict, RowVariadicArray: signature.VariadicArray, UnnestOrdinality: ordinality,
 	}, Outputs: outputSlots(columns), Expressions: expressions})

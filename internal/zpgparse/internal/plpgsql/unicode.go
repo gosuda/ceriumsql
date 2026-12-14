@@ -7,11 +7,46 @@ import (
 	"unicode/utf8"
 )
 
+func skipPLpgSQLIgnorable(data string, pos int) int {
+	for pos < len(data) {
+		switch data[pos] {
+		case ' ', '\t', '\r', '\n', '\f', '\v':
+			pos++
+		case '-':
+			if !strings.HasPrefix(data[pos:], "--") {
+				return pos
+			}
+			for pos < len(data) && data[pos] != '\n' && data[pos] != '\r' {
+				pos++
+			}
+		case '/':
+			if !strings.HasPrefix(data[pos:], "/*") {
+				return pos
+			}
+			pos = blockCommentEnd(data, pos)
+		default:
+			return pos
+		}
+	}
+	return pos
+}
+
+func isPLpgSQLIdentCont(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$' || c >= 0x80
+}
+
 func (s *scanner) unicodeToken(start int, quote byte) token {
 	t := s.quotedToken(start, start+2, quote, false)
 	escape := byte('\\')
-	probe := scanner{source: s.source, pos: t.end}
-	if keyword := probe.next(); keyword.text == "uescape" && !keyword.quoted {
+	pos := skipPLpgSQLIgnorable(s.source, t.end)
+	if pos+7 <= len(s.source) && strings.EqualFold(s.source[pos:pos+7], "uescape") &&
+		(pos+7 == len(s.source) || !isPLpgSQLIdentCont(s.source[pos+7])) {
+		valPos := skipPLpgSQLIgnorable(s.source, pos+7)
+		if valPos+2 < len(s.source) && (s.source[valPos] == 'u' || s.source[valPos] == 'U') &&
+			s.source[valPos+1] == '&' && (s.source[valPos+2] == '\'' || s.source[valPos+2] == '"') {
+			failAt(s.source, valPos, "invalid Unicode escape character")
+		}
+		probe := scanner{source: s.source, pos: valPos}
 		value := probe.next()
 		if value.kind != STRING || len(value.text) != 1 || strings.ContainsRune("0123456789abcdefABCDEF+'\" \t\r\n\f\v", rune(value.text[0])) {
 			failAt(s.source, value.start, "invalid Unicode escape character")

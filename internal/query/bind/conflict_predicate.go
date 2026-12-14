@@ -205,11 +205,15 @@ func (b *binder) conflictTruthImplies(antecedent, consequent conflictTruth, rema
 	}
 	if y.Kind == ir.NullTest && y.Negated != cn && x.Kind == ir.Call && x.Strict {
 		wanted, _ := c.Graph.Operand(ci, 0)
-		for i := range x.OperandCount() {
-			actual, _ := a.Graph.Operand(ai, i)
-			ok, err := b.conflictEqual(a, actual, c, wanted, remaining)
-			if err != nil || ok {
-				return ok, err
+		wantedScalar, _ := c.Graph.Scalar(wanted)
+		wantedType, _ := c.Graph.Type(wantedScalar.Layout)
+		if wantedType.Storage != model.TypeComposite {
+			for i := range x.OperandCount() {
+				actual, _ := a.Graph.Operand(ai, i)
+				ok, err := b.conflictEqual(a, actual, c, wanted, remaining)
+				if err != nil || ok {
+					return ok, err
+				}
 			}
 		}
 	}

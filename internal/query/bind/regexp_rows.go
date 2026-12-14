@@ -61,7 +61,7 @@ func (b *binder) regexpRangeFunction(item rangeFunctionCall, alias *zpgparse.Ali
 		}
 	}
 	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{
-		Kind: ir.Unnest, Scope: s.id, Span: sourceSpan(position), Effects: effects,
+		Kind: ir.Unnest, Scope: s.id, Span: b.sourceSpan(position), Effects: effects,
 		RowFunction: signature.ID, RowResult: resultLayout, RowCollation: collation.id, RowStrict: signature.Strict, UnnestOrdinality: ordinality,
 	}, Outputs: outputSlots(columns), Expressions: expressions})
 	return relation{id: id, columns: columns, effects: effects}, err

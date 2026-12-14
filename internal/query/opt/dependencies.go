@@ -333,7 +333,23 @@ func normalizeJoinPredicates(ctx context.Context, graph *ir.Graph, options Optio
 		walker := optimizer{graph: graph}
 		walker.relationScalars(&r, id, func(scalar ir.ScalarID) { scanScalar(scalar, depth+1) })
 	}
+	hasProducer := make([]bool, uint64(graph.CTECount())+1)
+	if graph.CTECount() != 0 {
+		for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
+			r, _ := graph.Rel(id)
+			if r.Kind == ir.CTEProducer && int(r.CTE) < len(hasProducer) {
+				hasProducer[r.CTE] = true
+			}
+		}
+	}
 	scanRel(graph.Root(), 0)
+	for id := ir.CTEID(1); id <= ir.CTEID(graph.CTECount()) && !needsRewrite; id++ {
+		if hasProducer[id] {
+			continue
+		}
+		cte, _ := graph.CTE(id)
+		scanRel(cte.Body, 0)
+	}
 	if !needsRewrite {
 		return graph, nil
 	}
@@ -567,6 +583,9 @@ func normalizeJoinPredicates(ctx context.Context, graph *ir.Graph, options Optio
 			}
 		}
 		for i := range spec.ViewMutationSteps {
+			if err := remapField(&spec.ViewMutationSteps[i].Predicate); err != nil {
+				return 0, err
+			}
 			for j := range spec.ViewMutationSteps[i].Projections {
 				if err := remapField(&spec.ViewMutationSteps[i].Projections[j]); err != nil {
 					return 0, err
@@ -590,6 +609,27 @@ func normalizeJoinPredicates(ctx context.Context, graph *ir.Graph, options Optio
 			return graph, nil
 		}
 		return nil, err
+	}
+	for id := ir.CTEID(1); id <= ir.CTEID(graph.CTECount()); id++ {
+		if hasProducer[id] {
+			continue
+		}
+		cte, _ := graph.CTE(id)
+		newBody, err := remapRel(cte.Body, 0)
+		if err != nil {
+			if errors.Is(err, ir.ErrLimit) {
+				return graph, nil
+			}
+			return nil, err
+		}
+		if newBody != cte.Body {
+			if err := b.RebindCTE(ctx, id, newBody); err != nil {
+				if errors.Is(err, ir.ErrLimit) {
+					return graph, nil
+				}
+				return nil, err
+			}
+		}
 	}
 	rebuilt, err := b.Build(ctx, newRoot)
 	if err != nil {
@@ -659,6 +699,14 @@ func (o *optimizer) relationScalars(n *ir.Rel, id ir.RelID, add func(ir.ScalarID
 		for j := range action.AssignmentCount() {
 			binding, _ := o.graph.MergeAssignment(id, i, j)
 			add(binding.Expr)
+		}
+	}
+	for i := range n.ViewMutationStepCount() {
+		step, _ := o.graph.ViewMutationStep(id, i)
+		add(step.Predicate)
+		for j := range step.ProjectionCount() {
+			scalar, _ := o.graph.ViewMutationProjection(id, i, j)
+			add(scalar)
 		}
 	}
 	add(n.Frame.Start.Offset)

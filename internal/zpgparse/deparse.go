@@ -41,6 +41,7 @@ func DeparseExpression(node *Node) (string, error) {
 	}
 	return string(w.buf), nil
 }
+
 // DeparsePartitionBound reconstructs one canonical partition-bound clause.
 func DeparsePartitionBound(bound *PartitionBoundSpec) (string, error) {
 	if bound == nil {
@@ -69,9 +70,44 @@ func DeparseFunctionSQLBody(node *Node) (string, error) {
 	return string(w.buf), nil
 }
 
+const maxASTDepth = 512
+
 type deparseWriter struct {
-	buf []byte
-	err error
+	buf   []byte
+	err   error
+	depth int
+}
+
+func (w *deparseWriter) enter() bool {
+	if w.err != nil {
+		return false
+	}
+	w.depth++
+	if w.depth > maxASTDepth {
+		w.invalid("expression nesting depth exceeds limit %d", maxASTDepth)
+		return false
+	}
+	return true
+}
+
+func (w *deparseWriter) leave() {
+	w.depth--
+}
+
+func deparseDollarQuoteTag(body string) string {
+	if !strings.Contains(body, "$$") && !strings.HasSuffix(body, "$") {
+		return "$$"
+	}
+	if !strings.Contains(body, "$outer$") && !strings.HasSuffix(body, "$outer") {
+		return "$outer$"
+	}
+	for i := 1; ; i++ {
+		prefix := "$outer" + strconv.Itoa(i)
+		tag := prefix + "$"
+		if !strings.Contains(body, tag) && !strings.HasSuffix(body, prefix) {
+			return tag
+		}
+	}
 }
 
 func (w *deparseWriter) text(s string)   { w.buf = append(w.buf, s...) }
@@ -85,6 +121,27 @@ func (w *deparseWriter) invalid(format string, args ...any) {
 	if w.err == nil {
 		w.err = fmt.Errorf("deparse: "+format, args...)
 	}
+}
+
+func (w *deparseWriter) colLabel(name string) {
+	safe := len(name) > 0 && (name[0] >= 'a' && name[0] <= 'z' || name[0] == '_')
+	for i := 1; safe && i < len(name); i++ {
+		c := name[i]
+		safe = c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_'
+	}
+	if safe {
+		w.text(name)
+		return
+	}
+	w.text("\"")
+	for i := range len(name) {
+		c := name[i]
+		if c == '"' {
+			w.text("\"")
+		}
+		w.buf = append(w.buf, c)
+	}
+	w.text("\"")
 }
 
 func (w *deparseWriter) ident(name string) {
@@ -171,6 +228,22 @@ func (w *deparseWriter) parenthesized(node *p.Node, parens bool) {
 
 func deparseNeedsBParens(node *p.Node) bool {
 	return node != nil && (node.GetBoolExpr() != nil || node.GetBooleanTest() != nil || node.GetNullTest() != nil || node.GetAExpr() != nil)
+}
+
+func deparseNeedsNullTestParens(node *p.Node) bool {
+	if node == nil {
+		return false
+	}
+	if node.GetBoolExpr() != nil || node.GetBooleanTest() != nil || node.GetNullTest() != nil {
+		return true
+	}
+	if aexpr := node.GetAExpr(); aexpr != nil {
+		switch aexpr.Kind {
+		case p.A_Expr_Kind_AEXPR_DISTINCT, p.A_Expr_Kind_AEXPR_NOT_DISTINCT:
+			return true
+		}
+	}
+	return false
 }
 
 func (w *deparseWriter) qualifiedOperator(parts []*p.Node) {

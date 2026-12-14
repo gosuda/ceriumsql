@@ -253,7 +253,7 @@ func (c *scopeClone) relation(id ir.RelID, depth uint32) ir.RelID {
 	// does for the non-cloned path. See relationScalarEffects for why a rewrite
 	// can raise a scalar's effects.
 	for _, input := range spec.Inputs {
-		if rel, ok := c.n.g.Rel(input); ok {
+		if rel, ok := c.n.b.Rel(input); ok {
 			spec.Effects = spec.Effects.Union(rel.Effects)
 		}
 	}

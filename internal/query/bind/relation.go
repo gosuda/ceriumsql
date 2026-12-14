@@ -163,7 +163,7 @@ func (b *binder) tableSample(sample *zpgparse.RangeTableSample, s *scope) (relat
 	}
 	effects.MayError = true
 	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{
-		Rel: ir.Rel{Kind: ir.Sample, Scope: s.id, Effects: effects, SampleMethod: method, SampleRepeatable: sample.Repeatable != nil},
+		Rel:    ir.Rel{Kind: ir.Sample, Scope: s.id, Effects: effects, SampleMethod: method, SampleRepeatable: sample.Repeatable != nil},
 		Inputs: []ir.RelID{input.id}, Outputs: outputSlots(input.columns), Expressions: expressions,
 	})
 	if err != nil {
@@ -172,7 +172,6 @@ func (b *binder) tableSample(sample *zpgparse.RangeTableSample, s *scope) (relat
 	input.id, input.effects = id, effects
 	return input, nil
 }
-
 
 func (b *binder) cteConsumer(cte cteBinding, alias *zpgparse.Alias, name string, s *scope) (relation, error) {
 	if cte.noReturning {
@@ -230,14 +229,23 @@ func (b *binder) view(d *model.Descriptor, view *model.ViewMetadata, alias *zpgp
 	b.views[d.ID()] = true
 	defer delete(b.views, d.ID())
 	// PostgreSQL view security semantics: security_invoker = true evaluates
-	// underlying RLS under the calling user; otherwise under the view owner.
+	// underlying RLS under the calling user; otherwise under the view owner
+	// without allowing caller pg_temp/pg_catalog search-path hijacking.
 	savedRole := b.options.CurrentRole
+	savedSearchPath := b.options.SearchPath
+	savedQualify := b.options.qualifyAST
+	b.options.qualifyAST = false
 	if !view.SecurityInvoker {
 		b.options.CurrentRole = view.OwnerName
 	}
+	b.options.SearchPath = definerSearchPath(savedSearchPath, view.Persistence == "t")
+	b.storedDefinition++
 	isolated := &scope{id: s.id, parent: s.parent, ctes: make(map[string]cteBinding)}
 	rel, err := b.selectStatementWithRowLocks(parsed.Stmt.GetSelectStmt(), isolated, nil, pushed)
+	b.storedDefinition--
 	b.options.CurrentRole = savedRole
+	b.options.SearchPath = savedSearchPath
+	b.options.qualifyAST = savedQualify
 	if err != nil {
 		return rel, err
 	}

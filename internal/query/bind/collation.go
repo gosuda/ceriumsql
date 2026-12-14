@@ -188,6 +188,12 @@ func (b *binder) columnCollation(n *zpgparse.CollateClause, typ model.TypeLayout
 			if !b.collatable(typ.Type) {
 				return 0, bindError("42804", "collations are not supported by this type", pos)
 			}
+			if b.options.qualifyAST && len(n.Collname) == 1 {
+				n.Collname = []*zpgparse.Node{
+					{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: schemaDesc.Descriptor.Name().Name}}},
+					n.Collname[0],
+				}
+			}
 			b.dependency(collDesc.Descriptor, 0)
 			return model.CollationID(collDesc.Descriptor.ID()), nil
 		}
@@ -200,6 +206,12 @@ func (b *binder) columnCollation(n *zpgparse.CollateClause, typ model.TypeLayout
 	}
 	if !b.collatable(typ.Type) {
 		return 0, bindError("42804", "collations are not supported by this type", pos)
+	}
+	if b.options.qualifyAST && len(n.Collname) == 1 {
+		n.Collname = []*zpgparse.Node{
+			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+			n.Collname[0],
+		}
 	}
 	return info.ID, nil
 }

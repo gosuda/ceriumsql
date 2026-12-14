@@ -34,7 +34,7 @@ func BindCatalogViewDefinition(ctx context.Context, source catalogrel.NativeView
 		}
 	}
 	options.SearchPath = path
-	bound, metadata, err := bindViewDefinition(ctx, parsed.Stmts[0].Stmt, nil, zpgparse.ViewCheckOption_NO_CHECK_OPTION, snapshot, CreateDeclarationOptions{Bind: options})
+	bound, metadata, err := bindViewDefinition(ctx, parsed.Stmts[0].Stmt, nil, zpgparse.ViewCheckOption_NO_CHECK_OPTION, snapshot, CreateDeclarationOptions{Bind: options}, false)
 	if err != nil {
 		return catalogrel.BoundViewDefinition{}, nativeViewDefinitionError(source, err)
 	}

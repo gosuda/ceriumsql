@@ -105,6 +105,8 @@ func (n *normalizer) scalar(id ir.ScalarID, depth uint32) scalarResult {
 		}
 		if source.Kind == ir.Field && args[0].n.Kind == ir.Row {
 			// Normalize every field first: unused constant errors are still planning errors.
+			// Matches PostgreSQL's eval_const_expressions_mutator (clauses.c T_FieldSelect),
+			// which simplifies direct FieldSelect(RowExpr) to the selected field expression.
 			result = args[0].row[source.FieldIndex]
 			break
 		}

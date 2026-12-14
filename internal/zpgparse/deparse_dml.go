@@ -7,9 +7,10 @@ func (w *deparseWriter) stmt(node *p.Node) {
 		w.invalid("nil statement")
 		return
 	}
-	if w.err != nil {
+	if !w.enter() {
 		return
 	}
+	defer w.leave()
 	switch n := node.Node.(type) {
 	case *p.Node_RawStmt:
 		w.stmt(n.RawStmt.Stmt)

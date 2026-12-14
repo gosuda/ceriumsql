@@ -4,11 +4,16 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
+
+func quoteRegclassIdent(ident string) string {
+	return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
+}
 
 func (b *binder) regclassLiteral(s *scope, e expression, target model.TypeLayout) (expression, error) {
 	oid, numeric, err := builtin.ParseRelationOID(b.ctx, e.value.StrVal, b.options.Limits.MaxBytes)
@@ -24,12 +29,14 @@ func (b *binder) regclassLiteral(s *scope, e expression, target model.TypeLayout
 			}
 			return e, err
 		}
-		catalogOID, isCatalog, err := b.catalogRegclassOID(parts, e.position)
+		catalogOID, catalogSchema, isCatalog, err := b.catalogRegclassOID(parts, e.position)
 		if err != nil {
 			return e, err
 		}
+		var resolvedSchema, resolvedName string
 		if isCatalog {
 			oid = catalogOID
+			resolvedSchema, resolvedName = catalogSchema, parts[len(parts)-1]
 		} else {
 			descriptor, namespace, err := b.declarationRelation(parts)
 			if err != nil {
@@ -38,6 +45,15 @@ func (b *binder) regclassLiteral(s *scope, e expression, target model.TypeLayout
 			b.dependency(namespace, 0)
 			b.dependency(descriptor, 0)
 			oid = descriptor.OID()
+			if namespace != nil {
+				resolvedSchema = namespace.Name().Name
+			}
+			resolvedName = descriptor.Name().Name
+		}
+		if b.options.qualifyAST && len(parts) == 1 && resolvedSchema != "" && e.literal != nil {
+			if constant := e.literal.GetAConst(); constant != nil && constant.GetSval() != nil {
+				constant.GetSval().Sval = quoteRegclassIdent(resolvedSchema) + "." + quoteRegclassIdent(resolvedName)
+			}
 		}
 	}
 	if b.rowRegclassLiterals != nil && e.literal != nil {
@@ -62,13 +78,14 @@ func ResolveRelationName(ctx context.Context, snapshot CatalogSnapshot, path, pa
 // logical catalog relations are exactly that: pg_constraint, pg_proc and their
 // peers carry no stored descriptor, so descriptor resolution alone rejects
 // canonical view expressions such as 'pg_catalog.pg_constraint'::regclass.
-func (b *binder) catalogRegclassOID(parts []string, position int) (model.OID, bool, error) {
+func (b *binder) catalogRegclassOID(parts []string, position int) (model.OID, string, bool, error) {
 	if len(parts) == 0 || len(parts) > 2 {
-		return 0, false, nil
+		return 0, "", false, nil
 	}
 	name := parts[len(parts)-1]
 	if len(parts) == 2 {
-		return b.catalogRegclassRelation(parts[0], name, position)
+		oid, ok, err := b.catalogRegclassRelation(parts[0], name, position)
+		return oid, parts[0], ok, err
 	}
 	// An unqualified name follows relational resolution: pg_catalog is searched
 	// implicitly unless the search path names it explicitly, then each search
@@ -76,16 +93,16 @@ func (b *binder) catalogRegclassOID(parts []string, position int) (model.OID, bo
 	if !slices.Contains(b.options.SearchPath, "pg_catalog") {
 		oid, ok, err := b.catalogRegclassRelation("pg_catalog", name, position)
 		if err != nil || ok {
-			return oid, ok, err
+			return oid, "pg_catalog", ok, err
 		}
 	}
 	for _, schema := range b.options.SearchPath {
 		oid, ok, err := b.catalogRegclassRelation(schema, name, position)
 		if err != nil || ok {
-			return oid, ok, err
+			return oid, schema, ok, err
 		}
 	}
-	return 0, false, nil
+	return 0, "", false, nil
 }
 
 func (b *binder) catalogRegclassRelation(schema, name string, position int) (model.OID, bool, error) {

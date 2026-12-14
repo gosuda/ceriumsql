@@ -100,7 +100,7 @@ func (g *Graph) validateValue(ctx context.Context, id LayoutID, value model.Valu
 	}
 	return nil
 }
-func (g *Graph) validateScalar(ctx context.Context, n Scalar, limits Limits) error {
+func (g *Graph) validateScalar(ctx context.Context, n Scalar, limits Limits, paramLayouts *map[uint32]LayoutID) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -201,9 +201,22 @@ func (g *Graph) validateScalar(ctx context.Context, n Scalar, limits Limits) err
 		if n.Parameter > limits.MaxOperands {
 			return limitError()
 		}
-		for _, previous := range g.scalars {
-			if previous.Kind == Param && previous.Parameter == n.Parameter && !g.sameLayout(previous.Layout, n.Layout) {
-				return invalid("parameter has inconsistent resolved types")
+		if paramLayouts != nil {
+			if *paramLayouts == nil {
+				*paramLayouts = make(map[uint32]LayoutID)
+			}
+			if prior, ok := (*paramLayouts)[n.Parameter]; ok {
+				if !g.sameLayout(prior, n.Layout) {
+					return invalid("parameter has inconsistent resolved types")
+				}
+			} else {
+				(*paramLayouts)[n.Parameter] = n.Layout
+			}
+		} else {
+			for _, previous := range g.scalars {
+				if previous.Kind == Param && previous.Parameter == n.Parameter && !g.sameLayout(previous.Layout, n.Layout) {
+					return invalid("parameter has inconsistent resolved types")
+				}
 			}
 		}
 	case SQLJSON:

@@ -9,7 +9,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
-func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.TableMetadata, inherit bool, scope *scope, position int, occurrence model.ScanOccurrence) (relation, error) {
+func (b *binder) inheritanceRelation(root, rootNamespace *model.Descriptor, rootTable *model.TableMetadata, inherit bool, scope *scope, position int, occurrence model.ScanOccurrence) (relation, bool, error) {
 	logicalColumns := make([]model.ColumnDescriptor, 0, len(rootTable.Columns))
 	for _, descriptorColumn := range rootTable.Columns {
 		if descriptorColumn.State == model.StatePublic {
@@ -21,28 +21,46 @@ func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.Ta
 		var err error
 		descriptors, err = b.inheritanceDescriptors(root, position)
 		if err != nil {
-			return relation{}, err
+			return relation{}, false, err
+		}
+	}
+	applyRLSPerBranch := false
+	if rootTable.RowSecurity {
+		for _, descriptor := range descriptors {
+			metadata, ok := descriptor.Table()
+			if !ok || metadata.PartitionStrategy != 0 {
+				continue
+			}
+			for _, col := range metadata.Columns {
+				if col.State == model.StatePublic && col.Generated != nil && !col.GeneratedStored {
+					applyRLSPerBranch = true
+					break
+				}
+			}
+			if applyRLSPerBranch {
+				break
+			}
 		}
 	}
 	branches := make([]relation, 0, len(descriptors))
 	for _, descriptor := range descriptors {
 		metadata, ok := descriptor.Table()
 		if !ok {
-			return relation{}, bindError("XX000", "inheritance member is not a table", position)
+			return relation{}, false, bindError("XX000", "inheritance member is not a table", position)
 		}
 		if metadata.PartitionStrategy != 0 {
 			continue
 		}
-		branch, err := b.inheritanceBranch(rootTable, descriptor, &metadata, scope, position, occurrence)
+		branch, err := b.inheritanceBranch(root, rootNamespace, rootTable, applyRLSPerBranch, descriptor, &metadata, scope, position, occurrence)
 		if err != nil {
-			return relation{}, err
+			return relation{}, false, err
 		}
 		branches = append(branches, branch)
 	}
 	if len(branches) == 0 {
 		empty, err := b.emptyInheritanceRelation(root, rootTable, scope)
 		empty.occurrence = occurrence
-		return empty, err
+		return empty, false, err
 	}
 	combined := branches[0]
 	if len(branches) == 1 && rootTable.PartitionStrategy != 0 {
@@ -51,7 +69,7 @@ func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.Ta
 		for i := range columns {
 			reference, err := b.reference(scope, combined.columns[i], position)
 			if err != nil {
-				return relation{}, err
+				return relation{}, false, err
 			}
 			var object model.ObjectID
 			var columnID model.ColumnID
@@ -61,7 +79,7 @@ func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.Ta
 			}
 			slot, err := b.slot(scope, columns[i].Layout, columns[i].Nullable, object, columnID)
 			if err != nil {
-				return relation{}, err
+				return relation{}, false, err
 			}
 			columns[i].Slot = slot
 			bindings[i] = ir.Binding{Slot: slot, Expr: reference.id}
@@ -73,13 +91,13 @@ func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.Ta
 			Bindings: bindings,
 		})
 		if err != nil {
-			return relation{}, err
+			return relation{}, false, err
 		}
 		combined = relation{id: id, columns: columns, effects: combined.effects, occurrence: occurrence}
 	}
 	for _, branch := range branches[1:] {
 		if len(combined.columns) != len(branch.columns) {
-			return relation{}, bindError("XX000", "inheritance relation width changed", position)
+			return relation{}, false, bindError("XX000", "inheritance relation width changed", position)
 		}
 		columns := slices.Clone(combined.columns)
 		for i := range columns {
@@ -92,80 +110,121 @@ func (b *binder) inheritanceRelation(root *model.Descriptor, rootTable *model.Ta
 			}
 			slot, err := b.slot(scope, columns[i].Layout, columns[i].Nullable, object, columnID)
 			if err != nil {
-				return relation{}, err
+				return relation{}, false, err
 			}
 			columns[i].Slot = slot
 		}
 		effects := combined.effects.Union(branch.effects)
 		id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.SetOp, Scope: scope.id, SetKind: ir.Union, All: true, Effects: effects}, Inputs: []ir.RelID{combined.id, branch.id}, Outputs: outputSlots(columns)})
 		if err != nil {
-			return relation{}, err
+			return relation{}, false, err
 		}
 		combined = relation{id: id, columns: columns, effects: effects, occurrence: occurrence}
 	}
-	return combined, nil
+	return combined, applyRLSPerBranch, nil
+}
+
+func (b *binder) scanInheritanceSchema(schemaID model.ObjectID, position int) error {
+	if b.inheritanceScannedSchemas == nil {
+		b.inheritanceScannedSchemas = make(map[model.ObjectID]bool)
+		b.inheritanceChildren = make(map[model.ObjectID][]*model.Descriptor)
+	}
+	if b.inheritanceScannedSchemas[schemaID] {
+		return nil
+	}
+	b.inheritanceScannedSchemas[schemaID] = true
+	touched := make(map[model.ObjectID]struct{})
+	if err := b.catalog.ScanNamespace(b.ctx, schemaID, model.ObjectTable, func(published catalog.PublishedDescriptor) error {
+		descriptor := published.Descriptor
+		if descriptor == nil || descriptor.State() != model.StatePublic {
+			return nil
+		}
+		b.inheritanceScannedCount++
+		if b.inheritanceScannedCount > uint64(b.options.Limits.MaxOperands) {
+			return bindError("54000", "inheritance catalog scan limit exceeded", position)
+		}
+		metadata, ok := descriptor.Table()
+		if !ok {
+			return bindError("XX000", "table descriptor has no table metadata", position)
+		}
+		for _, parent := range metadata.Parents {
+			if metadata.PartitionBound != nil && metadata.PartitionState == model.PartitionDetachPending {
+				continue
+			}
+			b.inheritanceChildren[parent] = append(b.inheritanceChildren[parent], descriptor)
+			touched[parent] = struct{}{}
+		}
+		return nil
+	}); err != nil {
+		delete(b.inheritanceScannedSchemas, schemaID)
+		return err
+	}
+	for parent := range touched {
+		slices.SortFunc(b.inheritanceChildren[parent], func(left, right *model.Descriptor) int {
+			return compareObjectID(left.ID(), right.ID())
+		})
+	}
+	return nil
+}
+
+func (b *binder) directInheritanceChildren(parent *model.Descriptor, expected uint32, position int) ([]*model.Descriptor, error) {
+	if expected == 0 {
+		return nil, nil
+	}
+	// Fast path: scan the parent's own schema first. When all active children
+	// reside in the same schema (the common case for partitioned tables), we
+	// avoid scanning every schema and table in the database.
+	if err := b.scanInheritanceSchema(parent.Name().Parent, position); err != nil {
+		return nil, err
+	}
+	if uint32(len(b.inheritanceChildren[parent.ID()])) < expected && !b.inheritanceFullScan {
+		var schemas []*model.Descriptor
+		if err := b.catalog.ScanNamespace(b.ctx, 0, model.ObjectSchema, func(published catalog.PublishedDescriptor) error {
+			if published.Descriptor == nil || published.Descriptor.State() != model.StatePublic {
+				return nil
+			}
+			b.inheritanceScannedCount++
+			if b.inheritanceScannedCount > uint64(b.options.Limits.MaxOperands) {
+				return bindError("54000", "inheritance catalog scan limit exceeded", position)
+			}
+			schemas = append(schemas, published.Descriptor)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		for _, schema := range schemas {
+			if err := b.scanInheritanceSchema(schema.ID(), position); err != nil {
+				return nil, err
+			}
+		}
+		b.inheritanceFullScan = true
+	}
+	return b.inheritanceChildren[parent.ID()], nil
 }
 
 func (b *binder) inheritanceDescriptors(root *model.Descriptor, position int) ([]*model.Descriptor, error) {
 	if b.catalog == nil {
 		return nil, bindError("55000", "catalog snapshot is not configured", position)
 	}
-	var schemas []*model.Descriptor
-	var scanned uint64
-	if err := b.catalog.ScanNamespace(b.ctx, 0, model.ObjectSchema, func(published catalog.PublishedDescriptor) error {
-		if published.Descriptor == nil || published.Descriptor.State() != model.StatePublic {
-			return nil
-		}
-		scanned++
-		if scanned > uint64(b.options.Limits.MaxOperands) {
-			return bindError("54000", "inheritance catalog scan limit exceeded", position)
-		}
-		schemas = append(schemas, published.Descriptor)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	children := make(map[model.ObjectID][]*model.Descriptor)
-	for _, schema := range schemas {
-		if err := b.catalog.ScanNamespace(b.ctx, schema.ID(), model.ObjectTable, func(published catalog.PublishedDescriptor) error {
-			descriptor := published.Descriptor
-			if descriptor == nil || descriptor.State() != model.StatePublic {
-				return nil
-			}
-			scanned++
-			if scanned > uint64(b.options.Limits.MaxOperands) {
-				return bindError("54000", "inheritance catalog scan limit exceeded", position)
-			}
-			metadata, ok := descriptor.Table()
-			if !ok {
-				return bindError("XX000", "table descriptor has no table metadata", position)
-			}
-			for _, parent := range metadata.Parents {
-				if metadata.PartitionBound != nil && metadata.PartitionState == model.PartitionDetachPending {
-					continue
-				}
-				children[parent] = append(children[parent], descriptor)
-			}
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-	}
-	for parent := range children {
-		slices.SortFunc(children[parent], func(left, right *model.Descriptor) int {
-			return compareObjectID(left.ID(), right.ID())
-		})
-	}
 	result := []*model.Descriptor{root}
 	visiting := make(map[model.ObjectID]bool)
 	visited := map[model.ObjectID]bool{root.ID(): true}
-	var visit func(model.ObjectID) error
-	visit = func(parent model.ObjectID) error {
-		if visiting[parent] {
+	var visit func(*model.Descriptor) error
+	visit = func(parent *model.Descriptor) error {
+		parentID := parent.ID()
+		if visiting[parentID] {
 			return bindError("42P17", "circular inheritance hierarchy", position)
 		}
-		visiting[parent] = true
-		for _, descriptor := range children[parent] {
+		parentTable, ok := parent.Table()
+		if !ok || parentTable.InheritanceChildren == 0 {
+			return nil
+		}
+		children, err := b.directInheritanceChildren(parent, parentTable.InheritanceChildren, position)
+		if err != nil {
+			return err
+		}
+		visiting[parentID] = true
+		for _, descriptor := range children {
 			if visiting[descriptor.ID()] {
 				return bindError("42P17", "circular inheritance hierarchy", position)
 			}
@@ -177,14 +236,14 @@ func (b *binder) inheritanceDescriptors(root *model.Descriptor, position int) ([
 			if uint64(len(result)) > uint64(b.options.Limits.MaxOperands) {
 				return bindError("54000", "inheritance member limit exceeded", position)
 			}
-			if err := visit(descriptor.ID()); err != nil {
+			if err := visit(descriptor); err != nil {
 				return err
 			}
 		}
-		delete(visiting, parent)
+		delete(visiting, parentID)
 		return nil
 	}
-	if err := visit(root.ID()); err != nil {
+	if err := visit(root); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -200,7 +259,7 @@ func compareObjectID(left, right model.ObjectID) int {
 	return 0
 }
 
-func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *model.Descriptor, table *model.TableMetadata, scope *scope, position int, occurrence model.ScanOccurrence) (relation, error) {
+func (b *binder) inheritanceBranch(root, rootNamespace *model.Descriptor, rootTable *model.TableMetadata, applyRLS bool, descriptor *model.Descriptor, table *model.TableMetadata, s *scope, position int, occurrence model.ScanOccurrence) (relation, error) {
 	type columnMapping struct {
 		wanted model.ColumnDescriptor
 		actual model.ColumnDescriptor
@@ -252,7 +311,7 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 	scanByID := make(map[model.ColumnID]column, len(scanned))
 	physicalLayouts := make([]storage.ColumnLayout, 0, len(scanned))
 	for _, descriptorColumn := range scanned {
-		slot, err := b.slot(scope, descriptorColumn.Layout, descriptorColumn.Nullable, descriptor.ID(), descriptorColumn.ID)
+		slot, err := b.slot(s, descriptorColumn.Layout, descriptorColumn.Nullable, descriptor.ID(), descriptorColumn.ID)
 		if err != nil {
 			return relation{}, err
 		}
@@ -261,11 +320,60 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 		scanByID[descriptorColumn.ID] = boundColumn
 		physicalLayouts = append(physicalLayouts, storage.ColumnLayout{ID: descriptorColumn.ID, Type: descriptorColumn.Layout.Type, Children: descriptorColumn.Layout.Children, Nullable: descriptorColumn.Nullable})
 	}
-	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Scan, Scope: scope.id, Occurrence: occurrence, Object: descriptor.ID(), DescriptorVersion: descriptor.Version(), Generation: descriptor.Physical().Generation, EncodingVersion: descriptor.Physical().EncodingVersion, Span: sourceSpan(position)}, Outputs: outputSlots(scanColumns)})
+	id, err := b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Scan, Scope: s.id, Occurrence: occurrence, Object: descriptor.ID(), DescriptorVersion: descriptor.Version(), Generation: descriptor.Physical().Generation, EncodingVersion: descriptor.Physical().EncodingVersion, Span: b.sourceSpan(position)}, Outputs: outputSlots(scanColumns)})
 	if err != nil {
 		return relation{}, err
 	}
 	branch := relation{id: id, columns: scanColumns, occurrence: occurrence}
+	if applyRLS {
+		policyCols := make([]column, 0, len(mappings)+1)
+		for _, mapping := range mappings {
+			if mapping.wanted.SystemIdentity {
+				continue
+			}
+			if mapping.actual.Generated != nil && !mapping.actual.GeneratedStored {
+				actual := mapping.actual
+				wanted := mapping.wanted
+				policyCols = append(policyCols, column{
+					ResultColumn: ResultColumn{Name: wanted.Name, Layout: wanted.Layout, Nullable: wanted.Nullable},
+					virtualExpr: func(evalScope *scope, pos int) (expression, error) {
+						bound, err := BindStoredGenerated(b.ctx, actual.Generated, actual.ID, physicalLayouts, actual.Layout, b.catalog, b.options)
+						if err != nil {
+							return expression{}, err
+						}
+						for _, dependency := range bound.Dependencies {
+							published, err := b.catalog.Descriptor(b.ctx, dependency.Object)
+							if err != nil {
+								return expression{}, err
+							}
+							b.dependency(published.Descriptor, dependency.Column)
+						}
+						return b.importColumnExpression(bound, scanByID, evalScope, pos)
+					},
+				})
+				continue
+			}
+			input, ok := scanByID[mapping.actual.ID]
+			if !ok {
+				return relation{}, model.ErrInvalidDescriptor
+			}
+			input.Name = mapping.wanted.Name
+			policyCols = append(policyCols, input)
+		}
+		tableOID := int64(descriptor.OID())
+		tableOIDLayout := b.primitive(26)
+		policyCols = append(policyCols, column{
+			ResultColumn: ResultColumn{Name: "tableoid", Layout: tableOIDLayout},
+			system:       true,
+			virtualExpr: func(evalScope *scope, pos int) (expression, error) {
+				return b.addScalar(evalScope, expression{typ: tableOIDLayout, value: model.Int64Val(tableOID), position: pos}, ir.Scalar{Kind: ir.Const}, nil)
+			},
+		})
+		branch, err = b.applyScanRLSWithPolicyCols(branch, policyCols, root, rootNamespace, rootTable, s, position)
+		if err != nil {
+			return relation{}, err
+		}
+	}
 	if hasVirtual {
 		columns := make([]column, 0, len(mappings))
 		bindings := make([]ir.Binding, 0, len(mappings))
@@ -284,7 +392,7 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 					}
 					b.dependency(published.Descriptor, dependency.Column)
 				}
-				value, err = b.importColumnExpression(bound, scanByID, scope, position)
+				value, err = b.importColumnExpression(bound, scanByID, s, position)
 				if err != nil {
 					return relation{}, err
 				}
@@ -293,12 +401,12 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 				if !ok {
 					return relation{}, model.ErrInvalidDescriptor
 				}
-				value, err = b.reference(scope, input, position)
+				value, err = b.reference(s, input, position)
 				if err != nil {
 					return relation{}, err
 				}
 			}
-			slot, err := b.slot(scope, mapping.wanted.Layout, value.nullable, descriptor.ID(), mapping.actual.ID)
+			slot, err := b.slot(s, mapping.wanted.Layout, value.nullable, descriptor.ID(), mapping.actual.ID)
 			if err != nil {
 				return relation{}, err
 			}
@@ -306,7 +414,7 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 			bindings = append(bindings, ir.Binding{Slot: slot, Expr: value.id})
 			effects = effects.Union(value.effects)
 		}
-		id, err = b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Project, Scope: scope.id, Effects: effects}, Inputs: []ir.RelID{branch.id}, Outputs: outputSlots(columns), Bindings: bindings})
+		id, err = b.builder.AddRel(b.ctx, ir.RelSpec{Rel: ir.Rel{Kind: ir.Project, Scope: s.id, Effects: effects}, Inputs: []ir.RelID{branch.id}, Outputs: outputSlots(columns), Bindings: bindings})
 		if err != nil {
 			return relation{}, err
 		}
@@ -315,7 +423,7 @@ func (b *binder) inheritanceBranch(rootTable *model.TableMetadata, descriptor *m
 	for _, mapping := range mappings {
 		b.dependency(descriptor, mapping.actual.ID)
 	}
-	branch, err = b.projectRelationIdentity(branch, scope, descriptor)
+	branch, err = b.projectRelationIdentity(branch, s, descriptor)
 	if err != nil {
 		return relation{}, err
 	}

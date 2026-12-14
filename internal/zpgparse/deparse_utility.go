@@ -744,7 +744,7 @@ func (w *deparseWriter) utilityStmt(node *p.Node) bool {
 		w.grantRole(n.GrantRoleStmt)
 	case *p.Node_ImportForeignSchemaStmt:
 		w.text("IMPORT FOREIGN SCHEMA ")
-		w.text(n.ImportForeignSchemaStmt.RemoteSchema)
+		w.ident(n.ImportForeignSchemaStmt.RemoteSchema)
 		w.text(" ")
 		switch n.ImportForeignSchemaStmt.ListType.String() {
 		case "FDW_IMPORT_SCHEMA_LIMIT_TO":
@@ -1018,10 +1018,7 @@ func (w *deparseWriter) doStmt(n *p.DoStmt) {
 			w.text(" ")
 		case "as":
 			body := deparseString(d.Arg)
-			delim := "$$"
-			if strings.Contains(body, "$$") {
-				delim = "$outer$"
-			}
+			delim := deparseDollarQuoteTag(body)
 			w.text(delim)
 			w.text(body)
 			w.text(delim)

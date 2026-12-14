@@ -48,7 +48,7 @@ func (w *deparseWriter) funcCallIn(n *p.FuncCall, context deparseExpressionConte
 	if n.Over != nil {
 		w.text(" OVER ")
 		if n.Over.Name != "" {
-			w.text(n.Over.Name)
+			w.ident(n.Over.Name)
 		} else {
 			w.window(n.Over)
 		}

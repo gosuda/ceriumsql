@@ -275,6 +275,9 @@ func (b *binder) function(n *zpgparse.FuncCall, s *scope) (expression, error) {
 			if n.AggWithinGroup {
 				e, found, err := b.userAggregate(schema, name, n, call, s, pos, directCount, mark)
 				if err != nil || found {
+					if err == nil {
+						b.qualifyFuncCall(n, schema)
+					}
 					return e, err
 				}
 				// Keep searching: the pinned ordered-set aggregates live under
@@ -283,14 +286,23 @@ func (b *binder) function(n *zpgparse.FuncCall, s *scope) (expression, error) {
 			}
 			e, found, err := b.userFunction(schema, name, call, s, pos, n.FuncVariadic)
 			if err != nil || found {
+				if err == nil {
+					b.qualifyFuncCall(n, schema)
+				}
 				return e, err
 			}
 			e, found, err = b.userAggregate(schema, name, n, call, s, pos, directCount, mark)
 			if err != nil || found {
+				if err == nil {
+					b.qualifyFuncCall(n, schema)
+				}
 				return e, err
 			}
 			e, found, err = b.declaredTypeConstructor(schema, name, call, s, pos, n.FuncVariadic)
 			if err != nil || found {
+				if err == nil {
+					b.qualifyFuncCall(n, schema)
+				}
 				return e, err
 			}
 			continue
@@ -306,6 +318,7 @@ func (b *binder) function(n *zpgparse.FuncCall, s *scope) (expression, error) {
 		if informationFunction != (schema == "information_schema") {
 			continue
 		}
+		b.qualifyFuncCall(n, schema)
 		selected := resolved.signature
 		args = resolved.arguments
 		metadata, orderedSet := builtin.LookupAggregateMetadata(selected.ID)
@@ -358,6 +371,16 @@ func (b *binder) function(n *zpgparse.FuncCall, s *scope) (expression, error) {
 	}
 	return expression{}, bindError("42883", "function does not exist", pos)
 }
+func (b *binder) qualifyFuncCall(n *zpgparse.FuncCall, schema string) {
+	if !b.options.qualifyAST || n == nil || len(n.Funcname) != 1 || schema == "" {
+		return
+	}
+	n.Funcname = []*zpgparse.Node{
+		{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: schema}}},
+		n.Funcname[0],
+	}
+}
+
 func (b *binder) functionPath(parts []string) []string {
 	if len(parts) == 2 {
 		return []string{parts[0]}

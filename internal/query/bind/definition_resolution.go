@@ -258,6 +258,7 @@ func (b *binder) invokeUserRoutine(s *scope, descriptor *model.Descriptor, metad
 
 // userOperator is one SQL-defined operator overload visible on the search path.
 type userOperator struct {
+	schema     string
 	descriptor *model.Descriptor
 	metadata   model.OperatorMetadata
 }
@@ -266,12 +267,23 @@ type userOperator struct {
 // search-path order. A schema resolution failure is recorded once; scans never
 // silently drop a candidate.
 func (b *binder) userOperatorsNamed(name string) []userOperator {
+	return b.userOperatorsInSchemas(b.operatorPath(), name)
+}
+
+func (b *binder) userOperatorsInSchema(schemaName, name string) []userOperator {
+	if schemaName == "" {
+		return nil
+	}
+	return b.userOperatorsInSchemas([]string{schemaName}, name)
+}
+
+func (b *binder) userOperatorsInSchemas(schemas []string, name string) []userOperator {
 	if b.catalog == nil || name == "" {
 		return nil
 	}
 	var found []userOperator
 	seenSchema := make(map[model.ObjectID]bool)
-	for _, schemaName := range b.operatorPath() {
+	for _, schemaName := range schemas {
 		namespace, err := b.catalog.Resolve(b.ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: schemaName})
 		if err != nil {
 			if isMissingObject(err) {
@@ -295,7 +307,7 @@ func (b *binder) userOperatorsNamed(name string) []userOperator {
 			if spec.Operator == nil {
 				return model.ErrInvalidDescriptor
 			}
-			found = append(found, userOperator{descriptor: published.Descriptor, metadata: *spec.Operator})
+			found = append(found, userOperator{schema: namespace.Descriptor.Name().Name, descriptor: published.Descriptor, metadata: *spec.Operator})
 			return nil
 		})
 		if scanErr != nil {
@@ -433,7 +445,7 @@ func (b *binder) userOperator(s *scope, descriptor *model.Descriptor, metadata m
 		effects.Volatility = ir.Volatile
 	}
 	signature, err := b.builder.AddSignature(b.ctx, ir.SignatureSpec{
-		Signature:  ir.Signature{Operator: model.OperatorID(descriptor.OID()), Result: resultID, InputCollation: state.id, Nullable: true, Strict: spec.Routine.Strict, Effects: effects},
+		Signature:  ir.Signature{Function: function, Result: resultID, InputCollation: state.id, Nullable: true, Strict: spec.Routine.Strict, Effects: effects},
 		Parameters: parameters,
 	})
 	if err != nil {
@@ -446,5 +458,5 @@ func (b *binder) userOperator(s *scope, descriptor *model.Descriptor, metadata m
 		nullable = slices.ContainsFunc(args, func(arg expression) bool { return arg.nullable })
 	}
 	bound := expression{typ: result, collation: resultState, nullable: nullable, effects: effects, position: pos}
-	return b.addScalar(s, bound, ir.Scalar{Kind: ir.Call, Function: function, Operator: model.OperatorID(descriptor.OID()), Signature: signature, Strict: spec.Routine.Strict}, args)
+	return b.addScalar(s, bound, ir.Scalar{Kind: ir.Call, Function: function, Signature: signature, Strict: spec.Routine.Strict}, args)
 }
