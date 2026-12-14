@@ -14,8 +14,8 @@ var _ storage.SnapshotObserver = (*snapshotReader)(nil)
 // reader's pinned snapshot. An overlay makes version-history counts unavailable:
 // its logical rows remain visible to ANALYZE, but it has no durable file history.
 func (reader *snapshotReader) ObserveSnapshot(ctx context.Context, target storage.ObjectRef) (observation storage.SnapshotObservation, err error) {
-	reader.mu.Lock()
-	defer reader.mu.Unlock()
+	reader.mu.RLock()
+	defer reader.mu.RUnlock()
 	if reader.closed {
 		return observation, storage.ErrClosed
 	}
@@ -31,9 +31,10 @@ func (reader *snapshotReader) ObserveSnapshot(ctx context.Context, target storag
 	observation.Files.Known = true
 	observation.DeltaBytes.Known = true
 	observation.VersionRows.Known = reader.spec.Overlay == nil
-	err = reader.pin.visit(ctx, target, func(file *sstFile) (visitErr error) {
+	err = reader.pin.visitSnapshot(ctx, target, reader.spec.Timestamp, func(file *sstFile) (visitErr error) {
 		fileObserved := false
-		for index := range file.count {
+		first, end := file.fragmentBlocks(0, file.count)
+		for index := first; index < end; index++ {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
@@ -47,10 +48,13 @@ func (reader *snapshotReader) ObserveSnapshot(ctx context.Context, target storag
 			}
 			blockObserved := false
 			for row := range block.Rows() {
-				_, _, timestamp, _, kind, rowErr := block.Version(row)
+				key, _, timestamp, _, kind, rowErr := block.Version(row)
 				if rowErr != nil {
 					visitErr = errors.Join(visitErr, rowErr)
 					break
+				}
+				if !file.containsKey(key) {
+					continue
 				}
 				if timestamp > reader.spec.Timestamp {
 					continue

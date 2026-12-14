@@ -66,11 +66,14 @@ type userAggregatePlan struct {
 	transition expr.ScalarCall
 	final      expr.ScalarCall
 
-	transitionLayout model.TypeLayout
-	resultLayout     model.TypeLayout
+	transitionLayout  model.TypeLayout
+	resultLayout      model.TypeLayout
+	transitionStorage model.DataType
+	resultStorage     model.DataType
 
-	initial    model.Value
-	hasInitial bool
+	initial      model.Value
+	initialBytes uint64
+	hasInitial   bool
 
 	// finalExtra appends the declaration's input argument types after the
 	// direct arguments, which is the extra-argument shape PostgreSQL's own
@@ -98,23 +101,29 @@ func resolveUserAggregate(ctx context.Context, metadata AggregateMetadata, optio
 	if metadata.Transition == 0 {
 		return nil, columnar.ErrValueLayout
 	}
-	plan := &userAggregatePlan{
-		metadata:         metadata,
-		transitionLayout: metadata.TransitionLayout,
-		resultLayout:     metadata.Result,
-		finalExtra:       metadata.FinalExtra,
-		directCount:      int(metadata.DirectArguments),
-		argumentN:        len(metadata.Arguments),
+	if int(metadata.DirectArguments) > len(metadata.Arguments) {
+		return nil, columnar.ErrValueLayout
 	}
-	if err := metadata.TransitionLayout.Validate(); err != nil {
+	plan := &userAggregatePlan{
+		metadata:          metadata,
+		transitionLayout:  metadata.TransitionLayout,
+		resultLayout:      metadata.Result,
+		transitionStorage: metadata.TransitionLayout.Type.Storage,
+		resultStorage:     metadata.Result.Type.Storage,
+		finalExtra:        metadata.FinalExtra,
+		directCount:       int(metadata.DirectArguments),
+		argumentN:         len(metadata.Arguments),
+	}
+	if err := metadata.TransitionLayout.ValidateDeclaredLayout(); err != nil {
 		return nil, err
 	}
-	if err := metadata.Result.Validate(); err != nil {
+	if err := metadata.Result.ValidateDeclaredLayout(); err != nil {
 		return nil, err
 	}
 	// The transition function receives the state followed by the aggregated
 	// (ORDER BY) arguments; direct arguments reach the final function instead.
-	aggregated := metadata.Arguments[min(int(metadata.DirectArguments), len(metadata.Arguments)):]
+	directCount := int(metadata.DirectArguments)
+	aggregated := metadata.Arguments[directCount:]
 	transitionArguments := make([]model.TypeLayout, 0, len(aggregated)+1)
 	transitionArguments = append(transitionArguments, metadata.TransitionLayout)
 	transitionArguments = append(transitionArguments, aggregated...)
@@ -125,11 +134,14 @@ func resolveUserAggregate(ctx context.Context, metadata AggregateMetadata, optio
 	plan.transition = transition
 	plan.strictTransition = options.Aggregates.FunctionStrict(metadata.Transition)
 	if metadata.Final != 0 {
-		finalArguments := []model.TypeLayout{metadata.TransitionLayout}
+		// PostgreSQL always passes (state, direct_args...) to FINALFUNC;
+		// FINALFUNC_EXTRA additionally appends trailing NULL placeholders for
+		// the aggregated arguments.
+		finalArguments := make([]model.TypeLayout, 0, 1+len(metadata.Arguments))
+		finalArguments = append(finalArguments, metadata.TransitionLayout)
+		finalArguments = append(finalArguments, metadata.Arguments[:directCount]...)
 		if metadata.FinalExtra {
-			// The extra arguments are the declared arguments themselves: the real
-			// direct values first, then placeholders for the aggregated ones.
-			finalArguments = append(finalArguments, metadata.Arguments...)
+			finalArguments = append(finalArguments, metadata.Arguments[directCount:]...)
 		}
 		final, err := options.Aggregates.ResolveFunction(metadata.Final, finalArguments, metadata.Result)
 		if err != nil {
@@ -143,28 +155,50 @@ func resolveUserAggregate(ctx context.Context, metadata AggregateMetadata, optio
 		if err != nil {
 			return nil, err
 		}
-		plan.initial, plan.hasInitial = value, true
+		limit := options.MaxRecordBytes
+		if limit == 0 {
+			limit = uint64(math.MaxInt) / 128
+		}
+		owned, used, err := model.CopyValue(ctx, value, limit)
+		if err != nil {
+			return nil, err
+		}
+		plan.initial, plan.initialBytes, plan.hasInitial = owned, used, true
 	}
 	return plan, nil
 }
 
 // initialTransition returns the starting state for one group. PostgreSQL starts
-// from INITCOND when the declaration provides one and from a NULL state
-// otherwise, passing that NULL to the first transition invocation.
+// from INITCOND when the declaration provides one and from a NULL state of the
+// transition storage type otherwise. INITCOND is cloned so group/frame cleanup
+// (such as clearArrays) can never mutate the plan's shared initial value.
 func (p *userAggregatePlan) initialTransition() transition {
 	if p.hasInitial {
-		return transition{value: p.initial}
+		return transition{value: p.initial.Clone(), bytes: p.initialBytes}
 	}
-	return transition{value: model.NullVal(p.transitionLayout.Type.Storage)}
+	return transition{value: model.NullVal(p.transitionStorage)}
 }
 
 // advance folds one row into the group state. A strict transition function is
-// skipped for any NULL input, and a non-strict one receives the NULLs.
+// skipped for any NULL input, and a non-strict one receives the NULLs. When a
+// strict transition function has no INITCOND, PostgreSQL's noTransValue rule
+// initializes the state directly from the first non-null input argument without
+// invoking the transition function.
 func (c *cursor) advanceUserAggregate(ctx context.Context, plan *userAggregatePlan, state *transition, arguments []model.Value) error {
 	if state.count == math.MaxInt64 {
 		return overflow()
 	}
 	if plan.strictTransition && !allPresent(arguments) {
+		return nil
+	}
+	if plan.strictTransition && state.count == 0 && !plan.hasInitial && state.value.IsNull && len(arguments) > 0 {
+		owned, used, err := model.CopyValue(ctx, arguments[0], c.options.MaxRecordBytes)
+		if err != nil {
+			return err
+		}
+		state.value = owned
+		state.bytes = used
+		state.count++
 		return nil
 	}
 	budget := builtin.CallBudget{OutputBytes: int64(c.options.MaxRecordBytes), MemoryBytes: c.options.MaxRecordBytes * 8}
@@ -176,11 +210,12 @@ func (c *cursor) advanceUserAggregate(ctx context.Context, plan *userAggregatePl
 		return err
 	}
 	// The transition result is owned by the call; the state must outlive it.
-	owned, _, err := model.CopyValue(ctx, result, c.options.MaxRecordBytes)
+	owned, used, err := model.CopyValue(ctx, result, c.options.MaxRecordBytes)
 	if err != nil {
 		return err
 	}
 	state.value = owned
+	state.bytes = used
 	state.count++
 	return nil
 }
@@ -193,25 +228,23 @@ func (c *cursor) finishUserAggregate(ctx context.Context, plan *userAggregatePla
 		// The transition state itself is the result; it may legitimately be NULL
 		// when every input was skipped.
 		if state.value.IsNull {
-			return model.NullVal(plan.resultLayout.Type.Storage), nil
+			return model.NullVal(plan.resultStorage), nil
 		}
 		owned, _, err := model.CopyValue(ctx, state.value, c.options.MaxRecordBytes)
 		return owned, err
 	}
 	if plan.strictFinal && state.value.IsNull {
-		return model.NullVal(plan.resultLayout.Type.Storage), nil
+		return model.NullVal(plan.resultStorage), nil
 	}
 	budget := builtin.CallBudget{OutputBytes: int64(c.options.MaxRecordBytes), MemoryBytes: c.options.MaxRecordBytes * 8}
-	inputs := make([]model.Value, 0, 1+plan.directCount+plan.argumentN)
+	inputs := make([]model.Value, 0, 1+plan.argumentN)
 	inputs = append(inputs, state.value)
-	// FINALFUNC_EXTRA passes the direct arguments, then a NULL for each
-	// aggregated input argument as a type placeholder. PostgreSQL's own
-	// percentile_disc_final(internal, float8, anyelement) is that shape: the real
-	// direct fraction followed by a null of the ordered type.
+	// Direct arguments are always passed to FINALFUNC; FINALFUNC_EXTRA
+	// additionally appends a NULL placeholder for each aggregated argument.
+	inputs = append(inputs, direct[:plan.directCount]...)
 	if plan.finalExtra {
-		inputs = append(inputs, direct[:plan.directCount]...)
-		for i := 0; i < plan.argumentN-plan.directCount; i++ {
-			inputs = append(inputs, model.NullVal(plan.metadata.Arguments[plan.directCount+i].Type.Storage))
+		for i := plan.directCount; i < plan.argumentN; i++ {
+			inputs = append(inputs, model.NullVal(plan.metadata.Arguments[i].Type.Storage))
 		}
 	}
 	result, err := plan.final(ctx, inputs, budget)
@@ -319,13 +352,17 @@ func compileUserAggregate(ctx context.Context, function model.FunctionID, call C
 	// whose final function returns a polymorphic type (anyelement, anyarray) has
 	// no single declared layout, so the planner's concrete output is authoritative
 	// and only storage compatibility is required.
+	if err := outputLayout.Validate(); err != nil {
+		return compiledCall{}, err
+	}
 	if !polymorphicResult(plan.resultLayout) {
 		if !model.TypeLayoutsEqual(outputLayout, plan.resultLayout) {
 			return compiledCall{}, columnar.ErrValueLayout
 		}
-	} else if outputLayout.Type.Storage != plan.resultLayout.Type.Storage {
+	} else if plan.resultLayout.Type.Storage != model.TypeAny && outputLayout.Type.Storage != plan.resultLayout.Type.Storage {
 		return compiledCall{}, columnar.ErrValueLayout
 	}
+	plan.resultStorage = outputLayout.Type.Storage
 	// Every aggregated argument is the declared type, or a concrete
 	// instantiation of a polymorphic declaration. The call carries only the
 	// aggregated arguments; the direct ones travel in DirectLayouts.
@@ -337,10 +374,17 @@ func compileUserAggregate(ctx context.Context, function model.FunctionID, call C
 			return compiledCall{}, columnar.ErrValueLayout
 		}
 		declared := metadata.Arguments[int(metadata.DirectArguments)+i]
-		if declared.Type.Storage != model.TypeAny && !sameDeclaredLayout(declared, layouts[column]) {
+		if declared.Type.Storage != model.TypeAny && !polymorphicResult(declared) && !sameDeclaredLayout(declared, layouts[column]) {
 			return compiledCall{}, columnar.ErrValueLayout
 		}
 		result.arguments[i], result.inputs[i] = column, layouts[column].Type
+	}
+	if plan.transitionStorage == model.TypeAny {
+		if len(result.inputs) > 0 {
+			plan.transitionStorage = result.inputs[0].Storage
+		} else {
+			plan.transitionStorage = outputLayout.Type.Storage
+		}
 	}
 	if call.FilterColumn != nil {
 		column := *call.FilterColumn

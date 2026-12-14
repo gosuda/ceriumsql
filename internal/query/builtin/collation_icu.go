@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -39,19 +40,19 @@ func effectiveCollationResolver(options ResolveOptions) CollationResolver {
 // Well-known predefined ICU collation OIDs (below FirstNormalObjectId 16384 so
 // they never collide with user-created catalog descriptors or pg_collation.dat).
 const (
-	CollationUndICU       model.CollationID = 16300
-	CollationEnUSICU      model.CollationID = 16301
-	CollationKoKRICU      model.CollationID = 16302
-	CollationJaJPICU      model.CollationID = 16303
-	CollationDeDEICU      model.CollationID = 16304
-	CollationFrFRICU      model.CollationID = 16305
-	CollationEsESICU      model.CollationID = 16306
-	CollationZhCNICU      model.CollationID = 16307
-	CollationUndCI        model.CollationID = 16308
-	CollationEnUSCI       model.CollationID = 16309
-	CollationKoKRCI       model.CollationID = 16310
-	CollationUndNumeric   model.CollationID = 16311
-	CollationEnUSNumeric  model.CollationID = 16312
+	CollationUndICU      model.CollationID = 16300
+	CollationEnUSICU     model.CollationID = 16301
+	CollationKoKRICU     model.CollationID = 16302
+	CollationJaJPICU     model.CollationID = 16303
+	CollationDeDEICU     model.CollationID = 16304
+	CollationFrFRICU     model.CollationID = 16305
+	CollationEsESICU     model.CollationID = 16306
+	CollationZhCNICU     model.CollationID = 16307
+	CollationUndCI       model.CollationID = 16308
+	CollationEnUSCI      model.CollationID = 16309
+	CollationKoKRCI      model.CollationID = 16310
+	CollationUndNumeric  model.CollationID = 16311
+	CollationEnUSNumeric model.CollationID = 16312
 )
 
 var predefinedICUCollations = []ICUCollationSpec{
@@ -124,9 +125,14 @@ func IsSupportedCollation(id model.CollationID, resolver CollationResolver) bool
 // ValidateICULocale validates an ICU/BCP-47 locale string and returns its parsed
 // language tag and collate options.
 func ValidateICULocale(locale string) (language.Tag, []collate.Option, error) {
+	tag, opts, _, err := validateICULocaleCanonical(locale)
+	return tag, opts, err
+}
+
+func validateICULocaleCanonical(locale string) (language.Tag, []collate.Option, string, error) {
 	trimmed := strings.TrimSpace(locale)
 	if trimmed == "" {
-		return language.Und, nil, sqlError("22023", "ICU locale cannot be empty")
+		return language.Und, nil, "", sqlError("22023", "ICU locale cannot be empty")
 	}
 	// Strip PostgreSQL "-x-icu" suffix if supplied in LOCALE.
 	normalized := strings.TrimSuffix(trimmed, "-x-icu")
@@ -134,10 +140,12 @@ func ValidateICULocale(locale string) (language.Tag, []collate.Option, error) {
 	normalized = strings.ReplaceAll(normalized, "_", "-")
 
 	var opts []collate.Option
+	var loose, ignoreCase, numeric bool
+	lower := strings.ToLower(normalized)
 	base := normalized
-	if idx := strings.Index(strings.ToLower(normalized), "-u-"); idx >= 0 {
-		base = normalized[:idx]
-		ext := strings.ToLower(normalized[idx+3:])
+	if idx := strings.Index(lower, "-u-"); idx >= 0 {
+		base = lower[:idx]
+		ext := lower[idx+3:]
 		parts := strings.Split(ext, "-")
 		for i := 0; i < len(parts); i++ {
 			switch parts[i] {
@@ -147,12 +155,14 @@ func ValidateICULocale(locale string) (language.Tag, []collate.Option, error) {
 					switch parts[i] {
 					case "level1":
 						opts = append(opts, collate.Loose)
+						loose = true
 					case "level2":
 						opts = append(opts, collate.IgnoreCase)
+						ignoreCase = true
 					case "level3", "level4", "identic":
 						// Default strength in golang.org/x/text/collate
 					default:
-						return language.Und, nil, sqlError("22023", "unsupported ICU collation strength: "+parts[i])
+						return language.Und, nil, "", sqlError("22023", "unsupported ICU collation strength: "+parts[i])
 					}
 				}
 			case "kn":
@@ -160,15 +170,18 @@ func ValidateICULocale(locale string) (language.Tag, []collate.Option, error) {
 					i++
 					if parts[i] == "true" {
 						opts = append(opts, collate.Numeric)
+						numeric = true
 					}
 				} else {
 					opts = append(opts, collate.Numeric)
+					numeric = true
 				}
 			case "kc":
 				if i+1 < len(parts) {
 					i++
 					if parts[i] == "false" {
 						opts = append(opts, collate.IgnoreCase)
+						ignoreCase = true
 					}
 				}
 			case "ka":
@@ -184,10 +197,26 @@ func ValidateICULocale(locale string) (language.Tag, []collate.Option, error) {
 	}
 	tag, err := language.Parse(base)
 	if err != nil {
-		return language.Und, nil, sqlError("22023", "invalid ICU locale "+locale+": "+err.Error())
+		return language.Und, nil, "", sqlError("22023", "invalid ICU locale "+locale+": "+err.Error())
 	}
-	return tag, opts, nil
+	var canonical strings.Builder
+	canonical.WriteString(tag.String())
+	if loose {
+		canonical.WriteString("|loose")
+	}
+	if ignoreCase {
+		canonical.WriteString("|ic")
+	}
+	if numeric {
+		canonical.WriteString("|num")
+	}
+	return tag, opts, canonical.String(), nil
 }
+
+const (
+	icuCollationCacheCap       = 512
+	maxPooledCollateBufferSize = 64 << 10
+)
 
 type pooledCollator struct {
 	collator *collate.Collator
@@ -195,38 +224,106 @@ type pooledCollator struct {
 }
 
 type compiledICUCollation struct {
-	spec ICUCollationSpec
-	pool sync.Pool
+	deterministic bool
+	pool          sync.Pool
 }
 
-var icuCollationCache sync.Map // map[string]*compiledICUCollation
+type icuCollationCacheKey struct {
+	locale        string
+	deterministic bool
+}
+
+type icuCollationCacheEntry struct {
+	key      icuCollationCacheKey
+	canonKey icuCollationCacheKey
+	compiled *compiledICUCollation
+	used     atomic.Bool
+}
+
+type icuCollationBoundedCache struct {
+	mu       sync.RWMutex
+	byKey    map[icuCollationCacheKey]*icuCollationCacheEntry
+	byCanon  map[icuCollationCacheKey]*compiledICUCollation
+	canonRef map[icuCollationCacheKey]int
+	ring     []*icuCollationCacheEntry
+	hand     int
+}
+
+var icuCollationCache = icuCollationBoundedCache{
+	byKey:    make(map[icuCollationCacheKey]*icuCollationCacheEntry),
+	byCanon:  make(map[icuCollationCacheKey]*compiledICUCollation),
+	canonRef: make(map[icuCollationCacheKey]int),
+}
 
 func getCompiledICUCollation(spec ICUCollationSpec) (*compiledICUCollation, error) {
-	cacheKey := spec.Locale
-	if spec.Deterministic {
-		cacheKey += "|det"
-	} else {
-		cacheKey += "|nondet"
+	rawKey := icuCollationCacheKey{locale: spec.Locale, deterministic: spec.Deterministic}
+	icuCollationCache.mu.RLock()
+	entry := icuCollationCache.byKey[rawKey]
+	icuCollationCache.mu.RUnlock()
+	if entry != nil {
+		if !entry.used.Load() {
+			entry.used.Store(true)
+		}
+		return entry.compiled, nil
 	}
-	if cached, ok := icuCollationCache.Load(cacheKey); ok {
-		return cached.(*compiledICUCollation), nil
-	}
-	tag, opts, err := ValidateICULocale(spec.Locale)
+
+	tag, opts, canonicalLocale, err := validateICULocaleCanonical(spec.Locale)
 	if err != nil {
 		return nil, err
 	}
-	compiled := &compiledICUCollation{
-		spec: spec,
-		pool: sync.Pool{
-			New: func() any {
-				return &pooledCollator{
-					collator: collate.New(tag, opts...),
-				}
-			},
-		},
+	canonKey := icuCollationCacheKey{locale: canonicalLocale, deterministic: spec.Deterministic}
+
+	icuCollationCache.mu.Lock()
+	defer icuCollationCache.mu.Unlock()
+	if existing := icuCollationCache.byKey[rawKey]; existing != nil {
+		existing.used.Store(true)
+		return existing.compiled, nil
 	}
-	actual, _ := icuCollationCache.LoadOrStore(cacheKey, compiled)
-	return actual.(*compiledICUCollation), nil
+	compiled := icuCollationCache.byCanon[canonKey]
+	if compiled == nil {
+		compiled = &compiledICUCollation{
+			deterministic: spec.Deterministic,
+			pool: sync.Pool{
+				New: func() any {
+					return &pooledCollator{
+						collator: collate.New(tag, opts...),
+					}
+				},
+			},
+		}
+		icuCollationCache.byCanon[canonKey] = compiled
+	}
+	newEntry := &icuCollationCacheEntry{
+		key:      rawKey,
+		canonKey: canonKey,
+		compiled: compiled,
+	}
+	newEntry.used.Store(true)
+	if len(icuCollationCache.ring) >= icuCollationCacheCap {
+		for {
+			victim := icuCollationCache.ring[icuCollationCache.hand]
+			if !victim.used.Load() {
+				delete(icuCollationCache.byKey, victim.key)
+				icuCollationCache.canonRef[victim.canonKey]--
+				if icuCollationCache.canonRef[victim.canonKey] <= 0 {
+					delete(icuCollationCache.canonRef, victim.canonKey)
+					if victim.canonKey != canonKey {
+						delete(icuCollationCache.byCanon, victim.canonKey)
+					}
+				}
+				icuCollationCache.ring[icuCollationCache.hand] = newEntry
+				icuCollationCache.hand = (icuCollationCache.hand + 1) % len(icuCollationCache.ring)
+				break
+			}
+			victim.used.Store(false)
+			icuCollationCache.hand = (icuCollationCache.hand + 1) % len(icuCollationCache.ring)
+		}
+	} else {
+		icuCollationCache.ring = append(icuCollationCache.ring, newEntry)
+	}
+	icuCollationCache.byKey[rawKey] = newEntry
+	icuCollationCache.canonRef[canonKey]++
+	return compiled, nil
 }
 
 // CompareCollationText compares two validated UTF-8 strings under collationID.
@@ -271,6 +368,11 @@ func CollationSortKey(collationID model.CollationID, resolver CollationResolver,
 	raw := entry.collator.KeyFromString(&entry.buf, s)
 	owned := make([]byte, len(raw))
 	copy(owned, raw)
+	if len(raw) > maxPooledCollateBufferSize {
+		entry.buf = collate.Buffer{}
+	} else {
+		entry.buf.Reset()
+	}
 	compiled.pool.Put(entry)
 	return owned, spec, nil
 }

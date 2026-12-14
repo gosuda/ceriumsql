@@ -2,6 +2,7 @@ package catalog_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
@@ -392,5 +394,267 @@ func TestDecodeDescriptorSinglePassRejectsCorruptDefaultLayoutWithoutPanic(t *te
 	var buf bytes.Buffer
 	if err := storage.EncodeValue(t.Context(), &buf, model.Int64Val(1), 64); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAddSessionOverlayAtomicOnError(t *testing.T) {
+	f := newCatalogFixture(t)
+	snap := f.snapshot(t, 1)
+	d1 := tableDescriptor(t, 20, "first", 1)
+	if err := snap.AddSessionOverlay([]*model.Descriptor{d1}); err != nil {
+		t.Fatalf("AddSessionOverlay initial: %v", err)
+	}
+	v1 := snap.CatalogIdentity().SnapshotOverlay
+
+	// Second batch replaces d1 with renamed d1b AND collides on name with d2;
+	// on error, d1 must remain intact in overlayByID/overlayByName/overlayByOID
+	// and SnapshotOverlay must not advance.
+	d1Spec, err := d1.Spec(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d1Spec.Name.Name = "renamed_first"
+	d1b, err := model.NewDescriptor(t.Context(), d1Spec, catalogLimits().Descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d2 := tableDescriptor(t, 21, "renamed_first", 1)
+	if err := snap.AddSessionOverlay([]*model.Descriptor{d1b, d2}); !errors.Is(err, model.ErrInvalidDescriptor) {
+		t.Fatalf("colliding AddSessionOverlay = %v, want ErrInvalidDescriptor", err)
+	}
+	if got := snap.CatalogIdentity().SnapshotOverlay; got != v1 {
+		t.Fatalf("SnapshotOverlay advanced on failed batch: got %d, want %d", got, v1)
+	}
+	if _, err := snap.Resolve(t.Context(), d1.Name()); err != nil {
+		t.Fatalf("original overlay name corrupted after failed batch: %v", err)
+	}
+	if _, err := snap.ResolveOID(t.Context(), d1.OID()); err != nil {
+		t.Fatalf("original overlay OID corrupted after failed batch: %v", err)
+	}
+	if _, err := snap.Resolve(t.Context(), d1b.Name()); !errors.Is(err, catalog.ErrUnknownObject) {
+		t.Fatalf("partial overlay entry leaked on failed batch: %v", err)
+	}
+}
+
+func TestApplyObjectChangesEmitsRenameAndDropDependencies(t *testing.T) {
+	f := newCatalogFixture(t)
+	empty := f.snapshot(t, 1)
+	tx := f.begin(t)
+	schema := ws2SchemaDescriptor(t, 10, "public")
+	tbl := tableDescriptor(t, 20, "orig", 1)
+	for _, d := range []*model.Descriptor{schema, tbl} {
+		ch, err := f.store.Create(t.Context(), empty, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.ApplyMutations(t.Context(), ch.Mutations); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := tx.Commit(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := f.snapshot(t, res.CommitTS)
+
+	// Rename emits NamespaceDependency covering all 6 relation kinds.
+	renamedSpec, err := tbl.Spec(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamedSpec.Version = 2
+	renamedSpec.Name.Name = "moved"
+	renamed, err := model.NewDescriptor(t.Context(), renamedSpec, catalogLimits().Descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, renameDeps, err := f.store.ApplyObjectChanges(t.Context(), snap, catalog.ObjectChangeSet{
+		Updates:        []catalog.ObjectUpdate{{Base: tbl, Next: renamed}},
+		MaxDescriptors: 16,
+	})
+	if err != nil {
+		t.Fatalf("ApplyObjectChanges rename: %v", err)
+	}
+	hasRenameNS := false
+	for _, dep := range renameDeps {
+		if dep.Target.ObjectID == catalog.NamespaceObjectID && len(dep.Spans) == 6 {
+			hasRenameNS = true
+			break
+		}
+	}
+	if !hasRenameNS {
+		t.Fatalf("ApplyObjectChanges rename omitted 6-kind NamespaceDependency: %+v", renameDeps)
+	}
+
+	// Drop emits NamespaceScanDependency entries including schemas and roles.
+	_, dropDeps, err := f.store.ApplyObjectChanges(t.Context(), snap, catalog.ObjectChangeSet{
+		Drops:          []*model.Descriptor{tbl},
+		MaxDescriptors: 16,
+	})
+	if err != nil {
+		t.Fatalf("ApplyObjectChanges drop: %v", err)
+	}
+	nsDeps := 0
+	for _, dep := range dropDeps {
+		if dep.Target.ObjectID == catalog.NamespaceObjectID {
+			nsDeps++
+		}
+	}
+	if nsDeps < 2 {
+		t.Fatalf("ApplyObjectChanges drop omitted NamespaceScanDependency entries: count=%d", nsDeps)
+	}
+}
+
+type countingCurrentViews struct {
+	base  *txn.Manager
+	calls int
+}
+
+func (c *countingCurrentViews) CurrentReadView(ctx context.Context) (txn.ReadView, error) {
+	c.calls++
+	return c.base.CurrentReadView(ctx)
+}
+
+func TestCurrentDescriptorsReusesContextReadViewAndWideCodec(t *testing.T) {
+	f := newCatalogFixture(t)
+	// Build a wide table with 450 columns (would exceed the old MaxBytes/512 token ceiling at 1 MiB MaxBytes).
+	const ncols = 450
+	cols := make([]model.ColumnDescriptor, ncols)
+	for i := range ncols {
+		cols[i] = model.ColumnDescriptor{
+			ID:       model.ColumnID(i + 1),
+			Name:     fmt.Sprintf("c%03d", i+1),
+			State:    model.StatePublic,
+			Nullable: true,
+			Layout:   model.TypeLayout{Type: model.Type{ID: 23, Modifier: -1, Storage: model.TypeInt64}},
+		}
+	}
+	wideLimits := catalogLimits()
+	wideLimits.Descriptor.MaxBytes = 1 << 20
+	wideDesc, err := model.NewDescriptor(t.Context(), model.DescriptorSpec{
+		ID: 40, OID: 40040, Version: 1, State: model.StatePublic,
+		Name:     model.NamespaceName{Parent: 10, Kind: model.ObjectTable, Name: "wide_tbl"},
+		Physical: model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
+		Table:    &model.TableMetadata{ColumnIDHighWatermark: ncols, Columns: cols},
+	}, wideLimits.Descriptor)
+	if err != nil {
+		t.Fatalf("NewDescriptor wide: %v", err)
+	}
+	encoded, err := catalog.EncodeDescriptor(t.Context(), wideDesc, wideLimits)
+	if err != nil {
+		t.Fatalf("EncodeDescriptor wide: %v", err)
+	}
+	decoded, err := catalog.DecodeDescriptor(t.Context(), encoded, wideLimits)
+	if err != nil {
+		t.Fatalf("DecodeDescriptor wide: %v", err)
+	}
+	if decoded.ID() != wideDesc.ID() {
+		t.Fatalf("decoded ID = %d, want %d", decoded.ID(), wideDesc.ID())
+	}
+
+	// Verify CurrentDescriptors reuses context ReadView without extra CurrentReadView calls,
+	// and cached Descriptor reads avoid extra storage reads at the same CatalogReadIdentity.
+	empty := f.snapshot(t, 1)
+	tbl := tableDescriptor(t, 41, "cached_tbl", 1)
+	ch, err := f.store.Create(t.Context(), empty, tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.commit(t, ch)
+
+	views := &countingCurrentViews{base: f.manager}
+	current, err := catalog.NewCurrentDescriptors(f.store, views)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := f.manager.CurrentReadView(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = view.Close() }()
+
+	ctxWithView := catalog.WithReadView(t.Context(), view)
+	d1, err := current.Descriptor(ctxWithView, tbl.ID())
+	if err != nil || d1.ID() != tbl.ID() {
+		t.Fatalf("Descriptor with context view: d=%v err=%v", d1, err)
+	}
+	readsAfterFirst := f.store.ReadCount()
+	d2, err := current.Descriptor(ctxWithView, tbl.ID())
+	if err != nil || d2.ID() != tbl.ID() {
+		t.Fatalf("second Descriptor with context view: d=%v err=%v", d2, err)
+	}
+	if views.calls != 0 {
+		t.Fatalf("CurrentReadView called %d times despite context ReadView", views.calls)
+	}
+	if f.store.ReadCount() != readsAfterFirst {
+		t.Fatalf("cached Descriptor incremented ReadCount: got %d, want %d", f.store.ReadCount(), readsAfterFirst)
+	}
+}
+
+func TestDescriptorCacheDoesNotBypassTransactionViewCoverage(t *testing.T) {
+	f := newCatalogFixture(t)
+	empty := f.snapshot(t, 1)
+	tbl := tableDescriptor(t, 50, "strict_tbl", 1)
+	ch, err := f.store.Create(t.Context(), empty, tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.commit(t, ch)
+
+	current, err := catalog.NewCurrentDescriptors(f.store, f.manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Warm descriptorCache at the live CatalogReadIdentity via CurrentReadView.
+	warmView, err := f.manager.CurrentReadView(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := current.DescriptorFromView(t.Context(), warmView, tbl.ID()); err != nil || got.ID() != tbl.ID() {
+		_ = warmView.Close()
+		t.Fatalf("warm CurrentReadView DescriptorFromView: d=%v err=%v", got, err)
+	}
+	_ = warmView.Close()
+
+	// Open a ReadWrite transactionView declaring only an unrelated descriptor (999),
+	// at the exact same live CatalogReadIdentity. Reading tbl.ID() must still fail
+	// Strict-2PL dependency coverage (storage.ErrInvalidScanPlan / 55000).
+	tx := f.begin(t)
+	txView, err := tx.ReadView(t.Context(), []txn.ReadDependency{f.store.DescriptorDependency(999)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = txView.Close() }()
+
+	snap, err := f.store.Snapshot(txView, txView.Timestamp(), catalog.BorrowReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := snap.Descriptor(t.Context(), tbl.ID()); !errors.Is(err, storage.ErrInvalidScanPlan) {
+		_ = snap.Close()
+		t.Fatalf("Snapshot(txView).Descriptor bypassed Strict-2PL coverage: err=%v, want storage.ErrInvalidScanPlan", err)
+	}
+	if err := snap.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := current.DescriptorFromView(t.Context(), txView, tbl.ID()); !errors.Is(err, storage.ErrInvalidScanPlan) {
+		t.Fatalf("DescriptorFromView(txView) bypassed Strict-2PL coverage: err=%v, want storage.ErrInvalidScanPlan", err)
+	}
+
+	// Declaring tbl.ID() allows reading it, and closing the view returns storage.ErrClosed.
+	declaredView, err := tx.ReadView(t.Context(), []txn.ReadDependency{f.store.DescriptorDependency(tbl.ID())})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := current.DescriptorFromView(t.Context(), declaredView, tbl.ID())
+	if err != nil || got.ID() != tbl.ID() {
+		_ = declaredView.Close()
+		t.Fatalf("DescriptorFromView(declaredView): d=%v err=%v", got, err)
+	}
+	if err := declaredView.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := current.DescriptorFromView(t.Context(), declaredView, tbl.ID()); !errors.Is(err, storage.ErrClosed) {
+		t.Fatalf("DescriptorFromView(closed txView) bypassed ErrClosed: err=%v", err)
 	}
 }

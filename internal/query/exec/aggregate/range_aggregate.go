@@ -173,6 +173,7 @@ func (c *cursor) advanceRangeAggregate(ctx context.Context, call compiledCall, s
 			return err
 		}
 		state.value = result
+		state.bytes = uint64(len(result.BytesVal))
 		state.count++
 		return nil
 	}
@@ -213,6 +214,7 @@ func (c *cursor) advanceRangeAggregate(ctx context.Context, call compiledCall, s
 	}
 	state.count++
 	state.value = model.NullVal(model.TypeBytes)
+	state.bytes = uint64(unsafe.Sizeof(rangeAggregateState{})) + uint64(cap(state.ranges.payload)) + uint64(cap(state.ranges.ends))*uint64(unsafe.Sizeof(int(0)))
 	return nil
 }
 

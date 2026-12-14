@@ -35,7 +35,7 @@ func NewGather(ctx context.Context, inputs []storage.BatchCursor, options Option
 		return nil, err
 	}
 	c := &gather{sources: sources, inputCount: len(inputs), batchRows: options.BatchRows, batchBytes: options.BatchBytes}
-	metadata := uint64(unsafe.Sizeof(gather{})) + uint64(unsafe.Sizeof(columnar.Builder{})) + options.BatchBytes + uint64(len(options.Layouts))*(uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(model.Value{})))
+	metadata := uint64(unsafe.Sizeof(gather{})) + uint64(unsafe.Sizeof(columnar.Builder{})) + uint64(len(options.Layouts))*(uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(model.Value{})))
 	if metadata > options.MetadataBytes-sources.budget.metadata {
 		return nil, errors.Join(exchangeBudget("admit gather metadata", nil), c.Close())
 	}

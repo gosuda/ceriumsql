@@ -17,6 +17,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 	externalsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
 )
 
@@ -29,6 +30,7 @@ type tapeFS struct {
 	initialRuns    int
 	failGeneration int
 	cancel         context.CancelFunc
+	cancelOnRead   context.CancelFunc
 	cleanupErr     error
 }
 
@@ -86,7 +88,11 @@ func (f *tapeFile) WriteAt(p []byte, offset int64) (int, error) {
 func (f *tapeFile) ReadAt(p []byte, offset int64) (int, error) {
 	f.fs.mu.Lock()
 	f.fs.reads++
+	cancelOnRead := f.fs.cancelOnRead
 	f.fs.mu.Unlock()
+	if cancelOnRead != nil {
+		cancelOnRead()
+	}
 	return f.File.ReadAt(p, offset)
 }
 
@@ -250,6 +256,37 @@ func TestFinalMergeReadFailureReleasesTape(t *testing.T) {
 	}
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("truncated final tape = %v", err)
+	}
+	assertReleased(t, q, dir)
+}
+
+func TestMergeHeadCancellationIsNotWrappedAsCorrupt(t *testing.T) {
+	dir := t.TempDir()
+	fs := &tapeFS{}
+	q := query(t, fs, false, dir)
+	layouts := []model.TypeLayout{integer, integer, text}
+	c := open(t, t.Context(), newSource(t, layouts, tapeRows(17)), options(t, q, layouts, []externalsort.Key{{Column: 0}}, 512))
+	out := columnar.Batch{MaxRows: 1}
+	if err := c.Next(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	fs.mu.Lock()
+	fs.cancelOnRead = cancel
+	fs.mu.Unlock()
+	var err error
+	for range 3 {
+		err = c.Next(ctx, &out)
+		if err != nil {
+			break
+		}
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled merge = %v, want context.Canceled", err)
+	}
+	if errors.Is(err, rowstore.ErrCorrupt) {
+		t.Fatalf("canceled merge was wrongly wrapped with ErrCorrupt: %v", err)
 	}
 	assertReleased(t, q, dir)
 }

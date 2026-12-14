@@ -16,20 +16,20 @@ var errCardinality = &model.Error{Code: "21000", Message: "more than one row ret
 var errFactoryCursor = errors.New("Apply factory returned no cursor")
 
 type cursor struct {
-	options                         Options
-	input, right                    storage.BatchCursor
-	ctx                             context.Context
-	cancel                          context.CancelFunc
-	cancelRight                     context.CancelFunc
-	stopQuery                       func() bool
-	claim                           columnar.Allocation
-	builder                         *columnar.Builder
-	leftBatch, rightBatch           columnar.Batch
-	leftIndex, rightIndex           int
-	leftDemand                      int
-	leftValues, rightValues, output []model.Value
-	haveLeft, matched, closed, eof  bool
-	closeErr                        error
+	options                                 Options
+	input, right                            storage.BatchCursor
+	ctx                                     context.Context
+	cancel                                  context.CancelFunc
+	cancelRight                             context.CancelFunc
+	stopQuery                               func() bool
+	claim                                   columnar.Allocation
+	builder                                 *columnar.Builder
+	leftBatch, rightBatch                   columnar.Batch
+	leftIndex, rightIndex                   int
+	leftDemand                              int
+	leftValues, rightValues, output         []model.Value
+	haveLeft, matched, pending, closed, eof bool
+	closeErr                                error
 }
 
 func (c *cursor) check(ctx context.Context) error {
@@ -272,22 +272,33 @@ func (c *cursor) Next(ctx context.Context, out *columnar.Batch) (err error) {
 	}
 	c.builder.Reset()
 	for count := 0; count < limit; count++ {
-		c.leftDemand = 1
-		if c.options.Kind != ir.LateralApply {
-			c.leftDemand = limit - count
-		}
-		row, err := c.next(call)
-		if err == io.EOF {
-			if count == 0 {
-				return io.EOF
+		var row []model.Value
+		if c.pending {
+			row = c.output
+			c.pending = false
+		} else {
+			c.leftDemand = 1
+			if c.options.Kind != ir.LateralApply {
+				c.leftDemand = limit - count
 			}
-			break
+			var nextErr error
+			row, nextErr = c.next(call)
+			if nextErr == io.EOF {
+				if count == 0 {
+					return io.EOF
+				}
+				break
+			}
+			if nextErr != nil {
+				return nextErr
+			}
 		}
-		if err != nil {
-			return err
-		}
-		if err := c.builder.Append(call, row); err != nil {
-			return err
+		if appendErr := c.builder.Append(call, row); appendErr != nil {
+			if errors.Is(appendErr, columnar.ErrBatchBudget) && c.builder.Rows() > 0 {
+				c.pending = true
+				break
+			}
+			return appendErr
 		}
 	}
 	return c.builder.Publish(out)
@@ -317,6 +328,7 @@ func (c *cursor) Close() error {
 	c.leftBatch.Reset()
 	c.rightBatch.Reset()
 	c.leftValues, c.rightValues, c.output = nil, nil, nil
+	c.pending = false
 	c.options = Options{}
 	if c.claim != nil {
 		c.claim.Release()

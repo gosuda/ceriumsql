@@ -3,9 +3,9 @@ package schema
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"math"
-	"reflect"
 	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -25,7 +25,7 @@ func (r *IndexJobRunner) stepDefined(ctx context.Context, job Job, policy IndexW
 	if job.State < JobPublic && (cancelJob || r.failure != nil) {
 		next.State = JobReverting
 		if r.failure != nil {
-			next.ErrorCode, next.FailureKey = r.failure.code, r.failure.key
+			next.ErrorCode, next.FailureKey = r.failure.code, r.fitFailureKey(next.ResumeKey, r.failure.key)
 		} else {
 			next.ErrorCode = "57014"
 		}
@@ -186,6 +186,9 @@ func definedBackfillChunk(ctx context.Context, transaction txn.MutationApplier, 
 	remainingKeys := limits.MaxKeyBytes
 	previous := current.ResumeKey
 	for _, key := range keys {
+		if err := ctx.Err(); err != nil {
+			return Job{}, err
+		}
 		if uint64(len(key)) > remainingKeys || len(key) == 0 || bytes.Compare(key, previous) <= 0 {
 			return Job{}, errIndexBackfillChunk
 		}
@@ -211,6 +214,9 @@ func definedBackfillChunk(ctx context.Context, transaction txn.MutationApplier, 
 		}
 		columns := make([]model.ColumnID, len(layout.Columns))
 		for i := range layout.Columns {
+			if err := ctx.Err(); err != nil {
+				return Job{}, err
+			}
 			columns[i] = layout.Columns[i].ID
 		}
 		request := storage.ReadRequest{Target: policy.Table, ColumnIDs: columns, Layout: layout.Columns}
@@ -225,6 +231,9 @@ func definedBackfillChunk(ctx context.Context, transaction txn.MutationApplier, 
 			}
 		}
 		for _, key := range keys {
+			if err := ctx.Err(); err != nil {
+				return Job{}, err
+			}
 			request.Key = key
 			row, err := transaction.Get(ctx, request)
 			if err != nil {
@@ -233,8 +242,11 @@ func definedBackfillChunk(ctx context.Context, transaction txn.MutationApplier, 
 				}
 				return Job{}, indexJobFailure(key, err)
 			}
-			if row.Deleted || !bytes.Equal(row.Key, key) {
+			if row.Deleted {
 				continue
+			}
+			if !bytes.Equal(row.Key, key) {
+				return Job{}, indexJobFailure(key, &model.Error{Code: "XX001", Message: "schema backfill read returned a different base key", Cause: storage.ErrCorruptStorage})
 			}
 			if definition.Operation == SchemaAddColumn {
 				if row.CommitTS > current.SnapshotTS {
@@ -332,11 +344,15 @@ func (r *IndexJobRunner) validateDefinedTable(ctx context.Context, reader txn.Re
 	}
 	request := storage.ReadRequest{Target: policy.Table, ColumnIDs: columns, Layout: layout.Columns}
 	var targetRequest storage.ReadRequest
+	var expectedStored []model.Value
+	var hasher indexValidationHasher
 	if generation != nil {
-		targetRequest = storage.ReadRequest{Target: generation.target, ColumnIDs: make([]model.ColumnID, len(generation.targetLayout)), Layout: generation.targetLayout}
-		for i := range generation.targetLayout {
-			targetRequest.ColumnIDs[i] = generation.targetLayout[i].ID
+		targetRequest = storage.ReadRequest{Target: generation.target, ColumnIDs: make([]model.ColumnID, len(generation.targetStoredLayout)), Layout: generation.targetStoredLayout}
+		for i := range generation.targetStoredLayout {
+			targetRequest.ColumnIDs[i] = generation.targetStoredLayout[i].ID
 		}
+		expectedStored = make([]model.Value, 0, len(generation.targetStoredLayout))
+		hasher = indexValidationHasher{Hash: sha256.New()}
 	}
 	var rows uint64
 	for {
@@ -367,10 +383,24 @@ func (r *IndexJobRunner) validateDefinedTable(ctx context.Context, reader txn.Re
 			if err != nil {
 				return indexJobFailure(key, err)
 			}
+			expectedStored = expectedStored[:0]
+			for i, column := range generation.targetColumns {
+				if column.virtual {
+					continue
+				}
+				expectedStored = append(expectedStored, expected.Values[i])
+			}
 			targetRequest.Key = expected.Key
 			actual, err := reader.Get(ctx, targetRequest)
-			if err != nil || actual.Deleted || !reflect.DeepEqual(actual.Values, expected.Values) {
+			if err != nil || actual.Deleted || len(actual.Values) != len(expectedStored) {
 				return indexJobFailure(key, errors.Join(errIndexValidationCorrupt, err))
+			}
+			equal, eqErr := canonicalValuesEqual(ctx, &hasher, actual.Values, expectedStored, max(generation.rowBytes, r.options.Validation.MaxBytes))
+			if eqErr != nil {
+				return indexJobFailure(key, eqErr)
+			}
+			if !equal {
+				return indexJobFailure(key, errIndexValidationCorrupt)
 			}
 		}
 		if complete {
@@ -387,7 +417,7 @@ func (r *IndexJobRunner) validateDefinedTable(ctx context.Context, reader txn.Re
 		// key collisions or stale writes; dual-write remains active throughout.
 		targetJob := scanJob
 		targetJob.TableID = generation.target.ObjectID
-		targetScan, err := NewTableKeyScan(ctx, reader, policy.Keys, policy.Keys, targetJob, generation.target, generation.targetLayout, generation.targetKeys, r.options.Scan)
+		targetScan, err := NewTableKeyScan(ctx, reader, policy.Keys, policy.Keys, targetJob, generation.target, generation.targetStoredLayout, generation.targetKeys, r.options.Scan)
 		if err != nil {
 			return err
 		}
@@ -411,4 +441,31 @@ func (r *IndexJobRunner) validateDefinedTable(ctx context.Context, reader txn.Re
 		}
 	}
 	return nil
+}
+
+func canonicalValuesEqual(ctx context.Context, hasher *indexValidationHasher, left, right []model.Value, maxBytes uint64) (bool, error) {
+	if len(left) != len(right) {
+		return false, nil
+	}
+	digest := func(values []model.Value) ([32]byte, error) {
+		hasher.Reset()
+		hasher.remaining = maxBytes
+		for _, value := range values {
+			if err := storage.EncodeValue(ctx, hasher, value, hasher.remaining); err != nil {
+				return [32]byte{}, err
+			}
+		}
+		var out [32]byte
+		hasher.Sum(out[:0])
+		return out, ctx.Err()
+	}
+	leftSum, err := digest(left)
+	if err != nil {
+		return false, err
+	}
+	rightSum, err := digest(right)
+	if err != nil {
+		return false, err
+	}
+	return leftSum == rightSum, nil
 }

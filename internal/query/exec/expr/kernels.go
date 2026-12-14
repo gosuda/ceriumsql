@@ -1,6 +1,8 @@
 package expr
 
 import (
+	"errors"
+	"math"
 	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -83,27 +85,46 @@ func evalField(e *evaluation, in instruction) error {
 }
 
 func evalFieldStore(e *evaluation, in instruction) error {
+	lanes := e.lanes()
+	if len(lanes) == 0 {
+		return nil
+	}
 	out := &e.state.registers[in.dst]
 	layout := &e.state.program.registers[in.dst].layout
 	parent := &e.state.registers[in.args[0]]
 	replacement := &e.state.registers[in.args[1]]
-	for _, lane := range e.lanes() {
-		if err := e.ctx.Err(); err != nil {
-			return err
+	fields := len(layout.Children)
+	perLane := uint64(fields) * uint64(unsafe.Sizeof(model.Value{}))
+	if perLane != 0 && uint64(len(lanes)) > e.remaining()/perLane {
+		return ErrLimit
+	}
+	if err := e.charge(uint64(len(lanes)) * perLane); err != nil {
+		return err
+	}
+	var backing []model.Value
+	if fields != 0 {
+		backing = make([]model.Value, len(lanes)*fields)
+	}
+	for i, lane := range lanes {
+		if i&255 == 0 {
+			if err := e.ctx.Err(); err != nil {
+				return err
+			}
 		}
-		if err := e.charge(uint64(len(layout.Children)) * uint64(unsafe.Sizeof(model.Value{}))); err != nil {
-			return err
+		dst := []model.Value{}
+		if fields != 0 {
+			start := i * fields
+			dst = backing[start : start+fields : start+fields]
 		}
-		value := model.Value{Type: model.TypeComposite, ArrayVal: make([]model.Value, len(layout.Children))}
 		if parent.null(lane) {
-			for i, child := range layout.Children {
-				value.ArrayVal[i] = model.NullVal(child.Type.Storage)
+			for j, child := range layout.Children {
+				dst[j] = model.NullVal(child.Type.Storage)
 			}
 		} else {
-			copy(value.ArrayVal, parent.values[lane].ArrayVal)
+			copy(dst, parent.values[lane].ArrayVal)
 		}
-		value.ArrayVal[in.index] = replacement.value(lane)
-		out.put(lane, value)
+		dst[in.index] = replacement.value(lane)
+		out.put(lane, model.Value{Type: model.TypeComposite, ArrayVal: dst})
 	}
 	return nil
 }
@@ -187,24 +208,7 @@ func evalInput(e *evaluation, in instruction) error {
 	input := &e.input.Columns[e.state.program.inputs[in.index].Column]
 	out := &e.state.registers[in.dst]
 	if !fixed(input.Type.Storage) {
-		for _, lane := range e.lanes() {
-			bytes, err := columnar.ValueBytes(e.ctx, input, e.input.Lane(lane), e.remaining())
-			if err != nil {
-				return err
-			}
-			if err := e.charge(bytes); err != nil {
-				return err
-			}
-			value, _, err := columnar.CopyValue(e.ctx, input, e.input.Lane(lane), bytes)
-			if err != nil {
-				return err
-			}
-			if err := validateValue(e.ctx, value, e.state.program.registers[in.dst].layout, 0); err != nil {
-				return err
-			}
-			out.put(lane, value)
-		}
-		return nil
+		return evalNonFixedInput(e, input, out, e.state.program.registers[in.dst].layout)
 	}
 	// Flatten selected encodings once, before any arithmetic kernel is dispatched.
 	switch input.Encoding {
@@ -249,6 +253,275 @@ func evalInput(e *evaluation, in instruction) error {
 		}
 	}
 	return nil
+}
+
+func evalNonFixedInput(e *evaluation, input *columnar.Vector, out *laneRegister, layout model.TypeLayout) error {
+	lanes := e.lanes()
+	if len(lanes) == 0 {
+		return nil
+	}
+	storage := input.Type.Storage
+	nullVal := model.NullVal(storage)
+	switch storage {
+	case model.TypeInterval:
+		for i, lane := range lanes {
+			if i&255 == 0 {
+				if err := e.ctx.Err(); err != nil {
+					return err
+				}
+			}
+			row := e.input.Lane(lane)
+			if input.IsNull(row) {
+				out.put(lane, nullVal)
+				continue
+			}
+			out.put(lane, model.Value{Type: model.TypeInterval, IntervalVal: input.Intervals[input.ValueIndex(row)]})
+		}
+		return nil
+	case model.TypeBytes:
+		needValidate := layout.Type.ID != 17
+		if input.Encoding == columnar.Constant {
+			row := e.input.Lane(lanes[0])
+			val := nullVal
+			if !input.IsNull(row) {
+				r := input.Ranges[0]
+				data := input.Data[r.Offset : uint64(r.Offset)+uint64(r.Length)]
+				val = model.Value{Type: model.TypeBytes, BytesVal: data[:len(data):len(data)]}
+				if needValidate {
+					if err := validateValue(e.ctx, val, layout, 0); err != nil {
+						return err
+					}
+				}
+			}
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				out.put(lane, val)
+			}
+			return nil
+		}
+		for i, lane := range lanes {
+			if i&255 == 0 {
+				if err := e.ctx.Err(); err != nil {
+					return err
+				}
+			}
+			row := e.input.Lane(lane)
+			if input.IsNull(row) {
+				out.put(lane, nullVal)
+				continue
+			}
+			r := input.Ranges[input.ValueIndex(row)]
+			data := input.Data[r.Offset : uint64(r.Offset)+uint64(r.Length)]
+			val := model.Value{Type: model.TypeBytes, BytesVal: data[:len(data):len(data)]}
+			if needValidate {
+				if err := validateValue(e.ctx, val, layout, 0); err != nil {
+					return err
+				}
+			}
+			out.put(lane, val)
+		}
+		return nil
+	case model.TypeVectorF32:
+		if input.Encoding == columnar.Constant {
+			row := e.input.Lane(lanes[0])
+			val := nullVal
+			if !input.IsNull(row) {
+				r := input.Ranges[0]
+				vec := input.Float32[r.Offset : uint64(r.Offset)+uint64(r.Length)]
+				val = model.Value{Type: model.TypeVectorF32, VectorVal: vec[:len(vec):len(vec)]}
+			}
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				out.put(lane, val)
+			}
+			return nil
+		}
+		for i, lane := range lanes {
+			if i&255 == 0 {
+				if err := e.ctx.Err(); err != nil {
+					return err
+				}
+			}
+			row := e.input.Lane(lane)
+			if input.IsNull(row) {
+				out.put(lane, nullVal)
+				continue
+			}
+			r := input.Ranges[input.ValueIndex(row)]
+			vec := input.Float32[r.Offset : uint64(r.Offset)+uint64(r.Length)]
+			out.put(lane, model.Value{Type: model.TypeVectorF32, VectorVal: vec[:len(vec):len(vec)]})
+		}
+		return nil
+	case model.TypeString, model.TypeJSONB, model.TypeUUID, model.TypeNumeric:
+		if input.Encoding == columnar.Constant {
+			row := e.input.Lane(lanes[0])
+			val := nullVal
+			if !input.IsNull(row) {
+				r := input.Ranges[0]
+				length := uint64(r.Length)
+				if length > e.remaining() {
+					return columnar.ErrBatchBudget
+				}
+				if err := e.charge(length); err != nil {
+					return err
+				}
+				val = model.Value{Type: storage, StrVal: string(input.Data[r.Offset : uint64(r.Offset)+length])}
+			}
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				out.put(lane, val)
+			}
+			return nil
+		}
+		rem := e.remaining()
+		var total uint64
+		for i, lane := range lanes {
+			if i&255 == 0 {
+				if err := e.ctx.Err(); err != nil {
+					return err
+				}
+			}
+			row := e.input.Lane(lane)
+			if input.IsNull(row) {
+				continue
+			}
+			r := input.Ranges[input.ValueIndex(row)]
+			if uint64(r.Length) > rem-total {
+				return columnar.ErrBatchBudget
+			}
+			total += uint64(r.Length)
+		}
+		if err := e.charge(total); err != nil {
+			return err
+		}
+		if total == 0 {
+			emptyVal := model.Value{Type: storage}
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				if input.IsNull(e.input.Lane(lane)) {
+					out.put(lane, nullVal)
+				} else {
+					out.put(lane, emptyVal)
+				}
+			}
+			return nil
+		}
+		if total <= 64<<10 {
+			buf := make([]byte, int(total))
+			offset := 0
+			for _, lane := range lanes {
+				row := e.input.Lane(lane)
+				if input.IsNull(row) {
+					continue
+				}
+				r := input.Ranges[input.ValueIndex(row)]
+				copy(buf[offset:], input.Data[r.Offset:uint64(r.Offset)+uint64(r.Length)])
+				offset += int(r.Length)
+			}
+			packed := string(buf)
+			offset = 0
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				row := e.input.Lane(lane)
+				if input.IsNull(row) {
+					out.put(lane, nullVal)
+					continue
+				}
+				r := input.Ranges[input.ValueIndex(row)]
+				length := int(r.Length)
+				out.put(lane, model.Value{Type: storage, StrVal: packed[offset : offset+length]})
+				offset += length
+			}
+			return nil
+		}
+		for i, lane := range lanes {
+			if i&255 == 0 {
+				if err := e.ctx.Err(); err != nil {
+					return err
+				}
+			}
+			row := e.input.Lane(lane)
+			if input.IsNull(row) {
+				out.put(lane, nullVal)
+				continue
+			}
+			r := input.Ranges[input.ValueIndex(row)]
+			out.put(lane, model.Value{Type: storage, StrVal: string(input.Data[r.Offset : uint64(r.Offset)+uint64(r.Length)])})
+		}
+		return nil
+	default:
+		if input.Encoding == columnar.Constant {
+			row := e.input.Lane(lanes[0])
+			bytes, err := columnar.ValueBytes(e.ctx, input, row, e.remaining())
+			if err != nil {
+				return err
+			}
+			if err := e.charge(bytes); err != nil {
+				return err
+			}
+			value, _, err := columnar.CopyValue(e.ctx, input, row, bytes)
+			if err != nil {
+				return err
+			}
+			if err := validateValue(e.ctx, value, layout, 0); err != nil {
+				return err
+			}
+			for i, lane := range lanes {
+				if i&255 == 0 {
+					if err := e.ctx.Err(); err != nil {
+						return err
+					}
+				}
+				out.put(lane, value)
+			}
+			return nil
+		}
+		rem := e.remaining()
+		var total uint64
+		for _, lane := range lanes {
+			bytes, err := columnar.ValueBytes(e.ctx, input, e.input.Lane(lane), rem-total)
+			if err != nil {
+				return err
+			}
+			total += bytes
+		}
+		if err := e.charge(total); err != nil {
+			return err
+		}
+		remaining := total
+		for _, lane := range lanes {
+			value, used, err := columnar.CopyValue(e.ctx, input, e.input.Lane(lane), remaining)
+			if err != nil {
+				return err
+			}
+			remaining -= used
+			if err := validateValue(e.ctx, value, layout, 0); err != nil {
+				return err
+			}
+			out.put(lane, value)
+		}
+		return nil
+	}
 }
 
 func copyFixed(e *evaluation, out *laneRegister, input *columnar.Vector, lane, nullIndex, index int) error {
@@ -310,7 +583,7 @@ func evalCopy(e *evaluation, in instruction) error {
 	return nil
 }
 
-func evalCall(e *evaluation, in instruction) error {
+func evalCall(e *evaluation, in instruction) (err error) {
 	if len(e.lanes()) == 0 {
 		return nil
 	}
@@ -322,6 +595,14 @@ func evalCall(e *evaluation, in instruction) error {
 		}
 		return in.vector(e.ctx, e.lanes(), args, &out.vector)
 	}
+	if _, err = e.beginCallAdmission(); err != nil {
+		return err
+	}
+	defer func() {
+		if releaseErr := e.endCallAdmission(); releaseErr != nil {
+			err = errors.Join(err, releaseErr)
+		}
+	}()
 	args := e.args[:len(in.args)]
 	for _, lane := range e.lanes() {
 		if err := e.ctx.Err(); err != nil {
@@ -353,13 +634,16 @@ func (e *evaluation) retainCallResult(value model.Value, owned bool, budget uint
 	if err != nil {
 		return model.Value{}, err
 	}
-	if err := e.charge(bytes); err != nil {
-		return model.Value{}, err
-	}
 	if owned {
+		if err := e.charge(bytes); err != nil {
+			return model.Value{}, err
+		}
 		return value, nil
 	}
-	if err := e.charge(bytes); err != nil {
+	if bytes > math.MaxUint64/2 {
+		return model.Value{}, ErrLimit
+	}
+	if err := e.charge(bytes * 2); err != nil {
 		return model.Value{}, err
 	}
 	value, _, err = model.CopyValue(e.ctx, value, bytes)
@@ -516,24 +800,50 @@ func evalOnce(e *evaluation, in instruction) error {
 }
 
 func evalNested(e *evaluation, in instruction) error {
+	lanes := e.lanes()
+	if len(lanes) == 0 {
+		return nil
+	}
 	out := &e.state.registers[in.dst]
-	for _, lane := range e.lanes() {
-		if err := e.ctx.Err(); err != nil {
-			return err
+	argc := len(in.args)
+	perLane := uint64(argc) * uint64(unsafe.Sizeof(model.Value{}))
+	hasDims := in.op == opArray && argc != 0
+	if hasDims {
+		perLane += uint64(unsafe.Sizeof(model.ArrayDimension{}))
+	}
+	if perLane != 0 && uint64(len(lanes)) > e.remaining()/perLane {
+		return ErrLimit
+	}
+	if err := e.charge(uint64(len(lanes)) * perLane); err != nil {
+		return err
+	}
+	var backing []model.Value
+	if argc != 0 {
+		backing = make([]model.Value, len(lanes)*argc)
+	}
+	var dims []model.ArrayDimension
+	if hasDims {
+		dims = make([]model.ArrayDimension, len(lanes))
+	}
+	storage := out.vector.Type.Storage
+	for idx, lane := range lanes {
+		if idx&255 == 0 {
+			if err := e.ctx.Err(); err != nil {
+				return err
+			}
 		}
-		cost := uint64(len(in.args)) * uint64(unsafe.Sizeof(model.Value{}))
-		if in.op == opArray && len(in.args) != 0 {
-			cost += uint64(unsafe.Sizeof(model.ArrayDimension{}))
+		elems := []model.Value{}
+		if argc != 0 {
+			start := idx * argc
+			elems = backing[start : start+argc : start+argc]
+			for i, r := range in.args {
+				elems[i] = e.state.registers[r].value(lane)
+			}
 		}
-		if err := e.charge(cost); err != nil {
-			return err
-		}
-		value := model.Value{Type: out.vector.Type.Storage, ArrayVal: make([]model.Value, len(in.args))}
-		for i, r := range in.args {
-			value.ArrayVal[i] = e.state.registers[r].value(lane)
-		}
-		if in.op == opArray && len(in.args) != 0 {
-			value.Dimensions = []model.ArrayDimension{{Length: int32(len(in.args)), LowerBound: 1}}
+		value := model.Value{Type: storage, ArrayVal: elems}
+		if hasDims {
+			dims[idx] = model.ArrayDimension{Length: int32(argc), LowerBound: 1}
+			value.Dimensions = dims[idx : idx+1 : idx+1]
 		}
 		out.put(lane, value)
 	}

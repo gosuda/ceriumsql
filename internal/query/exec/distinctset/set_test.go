@@ -269,6 +269,14 @@ func TestCorruptRunNeverAdmitsDuplicate(t *testing.T) {
 				}
 			}
 			got, err := s.Insert(t.Context(), row)
+			if region == "footer" {
+				// Lookups do not re-read the validated run footer; duplicate admission is
+				// still prevented, and merging the run detects the footer corruption.
+				if got || err != nil {
+					t.Fatalf("duplicate lookup after footer corruption = %v, %v", got, err)
+				}
+				got, err = s.Insert(t.Context(), []model.Value{model.Int64Val(43)})
+			}
 			var sqlErr *model.Error
 			if got || !errors.As(err, &sqlErr) || sqlErr.Code != "XX001" {
 				t.Fatalf("corruption = %v, %v", got, err)
@@ -308,6 +316,62 @@ func TestCloseIsIdempotentAndPreventsAdmission(t *testing.T) {
 	}
 	if got, err := s.Insert(t.Context(), []model.Value{model.Int64Val(2)}); got || !errors.Is(err, runtime.ErrClosed) {
 		t.Fatalf("insert after close = %v, %v", got, err)
+	}
+	released(t, f)
+}
+
+func TestLazyResidentAllocationAndHashIndexGrowth(t *testing.T) {
+	f := setup(t, []model.TypeLayout{intLayout})
+	f.options.MemoryBytes = 4 << 20
+	f.options.WorkBytes = 8 << 20
+	f.options.MaxKeys = 20000
+	s := create(t, f)
+	if live := f.query.Usage().Work.Live; live >= 2<<20 {
+		t.Fatalf("New eagerly reserved resident memory: live=%d", live)
+	}
+	const n = 5000
+	for i := int64(n - 1); i >= 0; i-- {
+		insert(t, s, []model.Value{model.Int64Val(i)}, true)
+	}
+	if f.query.Usage().Spill.Peak != 0 {
+		t.Fatalf("5000 int64 keys spilled unexpectedly within 4 MiB memory: %+v", f.query.Usage())
+	}
+	for i := int64(0); i < n; i++ {
+		found, err := s.Contains(t.Context(), []model.Value{model.Int64Val(i)})
+		if err != nil || !found {
+			t.Fatalf("Contains(%d) = %v, %v; want true", i, found, err)
+		}
+		insert(t, s, []model.Value{model.Int64Val(i)}, false)
+	}
+	found, err := s.Contains(t.Context(), []model.Value{model.Int64Val(n)})
+	if err != nil || found {
+		t.Fatalf("Contains(%d) = %v, %v; want false", n, found, err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	released(t, f)
+}
+
+func TestSpillLookupDoesNotRereadRunFooter(t *testing.T) {
+	f := setup(t, []model.TypeLayout{intLayout})
+	f.options.MemoryBytes = 0
+	s := create(t, f)
+	row := []model.Value{model.Int64Val(7)}
+	insert(t, s, row, true)
+	// A single-key run requires 3 reads per readKey (index, header, key) and 0 footer reads.
+	before := f.fs.reads
+	for range 10 {
+		found, err := s.Contains(t.Context(), row)
+		if err != nil || !found {
+			t.Fatalf("Contains = %v, %v", found, err)
+		}
+	}
+	if reads := f.fs.reads - before; reads != 30 {
+		t.Fatalf("10 lookups used %d reads, want 30 (no per-lookup footer read)", reads)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
 	}
 	released(t, f)
 }

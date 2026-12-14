@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 
@@ -588,6 +589,422 @@ func TestHashRejectsLogicalRowsBeyondBatchBound(t *testing.T) {
 	}
 	if left.closes != 1 || right.closes != 1 {
 		t.Fatalf("input closes: left=%d right=%d", left.closes, right.closes)
+	}
+	released(t, q, dir)
+}
+
+type countingFS struct {
+	runtime.OSFileSystem
+	created atomic.Int64
+}
+
+func (fs *countingFS) CreateTemp(dir, pattern string) (runtime.SpillFile, error) {
+	fs.created.Add(1)
+	return fs.OSFileSystem.CreateTemp(dir, pattern)
+}
+
+func TestReplayRightAndFullJoinAvoidsSpoolRewrites(t *testing.T) {
+	for _, kind := range []ir.JoinKind{ir.RightJoin, ir.FullJoin} {
+		t.Run(fmt.Sprintf("kind=%d", kind), func(t *testing.T) {
+			dir := t.TempDir()
+			fs := &countingFS{}
+			q := newQuery(t, fs, dir)
+			o := options(t, q, kind)
+			o.Keys = nil
+			o.MemoryBytes = 0
+			o.HashBytes = 1
+			o.RightLayouts = []model.TypeLayout{integer, integer, boolean}
+			o.Residual = residual(t)
+			o.ResidualInputs = []join.Column{{Side: join.Right, Index: 2}}
+
+			left := make([][]model.Value, 20)
+			for i := range left {
+				left[i] = pair(int64(i), int64(100+i))
+			}
+			right := make([][]model.Value, 10)
+			for i := range right {
+				flag := model.BoolVal(i%3 == 0)
+				if i%3 == 2 {
+					flag = model.NullVal(model.TypeBoolean)
+				}
+				right[i] = []model.Value{model.Int64Val(int64(i)), model.Int64Val(int64(200 + i)), flag}
+			}
+
+			c := open(t, t.Context(), newSource(t, o.LeftLayouts, left), newSource(t, o.RightLayouts, right), o)
+			got := collect(t, c)
+			var want []string
+			for i := range left {
+				for j := range right {
+					if j%3 == 0 {
+						want = append(want, fmt.Sprintf("%d,%d", 100+i, 200+j))
+					}
+				}
+			}
+			for j := range right {
+				if j%3 != 0 {
+					want = append(want, fmt.Sprintf("NULL,%d", 200+j))
+				}
+			}
+			assertBag(t, got, want)
+			// Only the initial left and right partition spools should be created; no O(L) replacement spools.
+			if created := fs.created.Load(); created > 2 {
+				t.Fatalf("replay created %d spill files for 20 left rows, want <= 2", created)
+			}
+			released(t, q, dir)
+		})
+	}
+}
+
+func TestResidualBatchingPreservesSemanticsAcrossModes(t *testing.T) {
+	left := [][]model.Value{pair(1, 10), pair(1, 11), pair(2, 12), {model.NullVal(model.TypeInt64), model.Int64Val(13)}}
+	var right [][]model.Value
+	for i := range 12 {
+		flag := model.BoolVal(i%4 == 0)
+		if i%4 == 2 {
+			flag = model.NullVal(model.TypeBoolean)
+		}
+		right = append(right, []model.Value{model.Int64Val(1), model.Int64Val(int64(20 + i)), flag})
+	}
+	right = append(right,
+		[]model.Value{model.Int64Val(2), model.Int64Val(40), model.BoolVal(false)},
+		[]model.Value{model.Int64Val(2), model.Int64Val(41), model.NullVal(model.TypeBoolean)},
+		[]model.Value{model.Int64Val(3), model.Int64Val(50), model.BoolVal(true)},
+	)
+	expected := func(kind ir.JoinKind) []string {
+		var out []string
+		matchedRight := make([]bool, len(right))
+		for _, l := range left {
+			matched := false
+			for j, r := range right {
+				if !l[0].IsNull && !r[0].IsNull && l[0].IntVal == r[0].IntVal && !r[2].IsNull && r[2].IntVal != 0 {
+					matched = true
+					matchedRight[j] = true
+					if kind != ir.SemiJoin && kind != ir.AntiJoin {
+						out = append(out, fmt.Sprintf("%d,%d", l[1].IntVal, r[1].IntVal))
+					}
+				}
+			}
+			switch kind {
+			case ir.SemiJoin:
+				if matched {
+					out = append(out, fmt.Sprintf("%d", l[1].IntVal))
+				}
+			case ir.AntiJoin:
+				if !matched {
+					out = append(out, fmt.Sprintf("%d", l[1].IntVal))
+				}
+			case ir.LeftJoin, ir.FullJoin:
+				if !matched {
+					out = append(out, fmt.Sprintf("%d,NULL", l[1].IntVal))
+				}
+			}
+		}
+		if kind == ir.RightJoin || kind == ir.FullJoin {
+			for j, r := range right {
+				if !matchedRight[j] {
+					out = append(out, fmt.Sprintf("NULL,%d", r[1].IntVal))
+				}
+			}
+		}
+		return out
+	}
+
+	for _, kind := range []ir.JoinKind{ir.InnerJoin, ir.LeftJoin, ir.RightJoin, ir.FullJoin, ir.SemiJoin, ir.AntiJoin} {
+		want := expected(kind)
+		for _, mode := range []string{"in-memory", "spill-hash", "replay"} {
+			t.Run(fmt.Sprintf("%d/%s", kind, mode), func(t *testing.T) {
+				dir := t.TempDir()
+				q := newQuery(t, runtime.OSFileSystem{}, dir)
+				o := options(t, q, kind)
+				o.BatchRows = 4
+				o.RightLayouts = []model.TypeLayout{integer, integer, boolean}
+				o.Residual = residual(t)
+				o.ResidualInputs = []join.Column{{Side: join.Right, Index: 2}}
+				switch mode {
+				case "in-memory":
+					o.MemoryBytes = 1 << 20
+					o.HashBytes = 1 << 16
+				case "spill-hash":
+					o.MemoryBytes = 0
+					o.HashBytes = 1 << 16
+				case "replay":
+					o.MemoryBytes = 0
+					o.HashBytes = 1
+				}
+				c := open(t, t.Context(), newSource(t, o.LeftLayouts, left), newSource(t, o.RightLayouts, right), o)
+				assertBag(t, collect(t, c), want)
+				released(t, q, dir)
+			})
+		}
+	}
+}
+
+func TestInMemoryHashJoinStreamsWithoutSpoolingAndFallsBackToSpill(t *testing.T) {
+	var left, right [][]model.Value
+	for i := int64(0); i < 30; i++ {
+		if i < 24 {
+			left = append(left, pair(i%15, 100+i))
+		}
+		if i >= 6 {
+			right = append(right, pair(i%15, 200+i))
+		}
+	}
+	left = append(left, []model.Value{model.NullVal(model.TypeInt64), model.Int64Val(900)})
+	right = append(right, []model.Value{model.NullVal(model.TypeInt64), model.Int64Val(901)})
+
+	expected := func(kind ir.JoinKind) []string {
+		var out []string
+		matchedRight := make([]bool, len(right))
+		for _, l := range left {
+			matched := false
+			for j, r := range right {
+				if !l[0].IsNull && !r[0].IsNull && l[0].IntVal == r[0].IntVal {
+					matched = true
+					matchedRight[j] = true
+					if kind != ir.SemiJoin && kind != ir.AntiJoin {
+						out = append(out, fmt.Sprintf("%d,%d", l[1].IntVal, r[1].IntVal))
+					}
+				}
+			}
+			switch kind {
+			case ir.SemiJoin:
+				if matched {
+					out = append(out, fmt.Sprintf("%d", l[1].IntVal))
+				}
+			case ir.AntiJoin:
+				if !matched {
+					out = append(out, fmt.Sprintf("%d", l[1].IntVal))
+				}
+			case ir.LeftJoin, ir.FullJoin:
+				if !matched {
+					out = append(out, fmt.Sprintf("%d,NULL", l[1].IntVal))
+				}
+			}
+		}
+		if kind == ir.RightJoin || kind == ir.FullJoin {
+			for j, r := range right {
+				if !matchedRight[j] {
+					out = append(out, fmt.Sprintf("NULL,%d", r[1].IntVal))
+				}
+			}
+		}
+		return out
+	}
+
+	for _, kind := range []ir.JoinKind{ir.InnerJoin, ir.LeftJoin, ir.RightJoin, ir.FullJoin, ir.SemiJoin, ir.AntiJoin} {
+		want := expected(kind)
+		for _, scenario := range []struct {
+			name        string
+			memoryBytes uint64
+			hashBytes   uint64
+			wantNoSpill bool
+		}{
+			{"in-memory-streaming", 1 << 20, 1 << 16, true},
+			{"fallback-memory-limit", 2048, 1 << 16, false},
+			{"fallback-hash-limit", 1 << 20, 200, false},
+		} {
+			t.Run(fmt.Sprintf("%d/%s", kind, scenario.name), func(t *testing.T) {
+				dir := t.TempDir()
+				fs := &countingFS{}
+				q := newQuery(t, fs, dir)
+				o := options(t, q, kind)
+				o.MemoryBytes = scenario.memoryBytes
+				o.HashBytes = scenario.hashBytes
+				l := newSource(t, o.LeftLayouts, left)
+				r := newSource(t, o.RightLayouts, right)
+				c := open(t, t.Context(), l, r, o)
+				assertBag(t, collect(t, c), want)
+				if !l.closed || !r.closed {
+					t.Fatal("join retained inputs")
+				}
+				if scenario.wantNoSpill && (fs.created.Load() != 0 || q.Usage().Spill.Peak != 0) {
+					t.Fatalf("in-memory hash join spilled unexpectedly: files=%d spill=%+v", fs.created.Load(), q.Usage().Spill)
+				}
+				released(t, q, dir)
+			})
+		}
+	}
+}
+
+func TestEmptyLeftClosesRightWithoutConsumingWhenRightNotPreserved(t *testing.T) {
+	for _, kind := range []ir.JoinKind{ir.InnerJoin, ir.LeftJoin, ir.SemiJoin, ir.AntiJoin} {
+		for _, memory := range []uint64{0, 1 << 20} {
+			t.Run(fmt.Sprintf("%d/mem=%d", kind, memory), func(t *testing.T) {
+				dir := t.TempDir()
+				q := newQuery(t, runtime.OSFileSystem{}, dir)
+				o := options(t, q, kind)
+				o.MemoryBytes = memory
+				right := &forbiddenMarkSource{}
+				c := open(t, t.Context(), newSource(t, o.LeftLayouts, nil), right, o)
+				var out columnar.Batch
+				if err := c.Next(t.Context(), &out); err != io.EOF {
+					t.Fatalf("Next=%v, want EOF", err)
+				}
+				if !right.closed {
+					t.Fatal("empty left retained right child")
+				}
+				released(t, q, dir)
+			})
+		}
+	}
+}
+
+func boolAndTextNotNullResidual(t *testing.T) *expr.Program {
+	t.Helper()
+	b, err := ir.NewBuilder(ir.Limits{MaxNodes: 64, MaxOperands: 128, MaxSlots: 8, MaxDepth: 16, MaxBytes: 1 << 20, SourceBytes: 1024})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := b.AddScope(t.Context(), 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boolLayout, err := b.AddLayout(t.Context(), boolean)
+	if err != nil {
+		t.Fatal(err)
+	}
+	textLayout, err := b.AddLayout(t.Context(), text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flagSlot, err := b.AddSlot(t.Context(), ir.SlotInfo{Scope: scope, Layout: boolLayout, Nullable: true, Object: 1, Column: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	textSlot, err := b.AddSlot(t.Context(), ir.SlotInfo{Scope: scope, Layout: textLayout, Nullable: true, Object: 1, Column: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flagExpr, err := b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Slot, Scope: scope, Layout: boolLayout, Slot: flagSlot, Nullable: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	textExpr, err := b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Slot, Scope: scope, Layout: textLayout, Slot: textSlot, Nullable: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	isNull, err := b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.NullTest, Scope: scope, Layout: boolLayout}, Operands: []ir.ScalarID{textExpr}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	isNotNull, err := b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Bool, BoolOp: ir.Not, Scope: scope, Layout: boolLayout}, Operands: []ir.ScalarID{isNull}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: ir.Scalar{Kind: ir.Bool, BoolOp: ir.And, Scope: scope, Layout: boolLayout, Nullable: true}, Operands: []ir.ScalarID{flagExpr, isNotNull}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := b.AddRel(t.Context(), ir.RelSpec{Rel: ir.Rel{Kind: ir.Scan, Scope: scope, Object: 1, DescriptorVersion: 1, Generation: 1}, Outputs: []model.SlotID{flagSlot, textSlot}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := b.Build(t.Context(), rel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, err := expr.Compile(t.Context(), graph, []ir.ScalarID{root}, expr.Options{
+		Limits: expr.DefaultLimits(),
+		Inputs: []expr.Input{{Slot: flagSlot, Column: 0}, {Slot: textSlot, Column: 1}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return program
+}
+
+func newTightWorkQuery(t *testing.T, workBytes int64, dir string) *runtime.Query {
+	t.Helper()
+	pool, err := runtime.NewPool(runtime.PoolConfig{Parallelism: 1, QueueCapacity: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	budget, err := runtime.NewBudget(64<<20, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := runtime.NewQuery(t.Context(), pool, budget, runtime.OSFileSystem{}, runtime.QueryConfig{
+		WorkBytes:   workBytes,
+		OutputBytes: 4 << 20,
+		SpillBytes:  16 << 20,
+		Directory:   dir,
+		MaxFiles:    9,
+		MaxReaders:  2,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := q.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return q
+}
+
+func TestResidualBatchingUnderTightWorkMemoryDoesNotStarveEval(t *testing.T) {
+	dir := t.TempDir()
+	// After in-memory build (~352 KiB live), only ~64 KiB remains in WorkMemory,
+	// while the 150 matching candidates carry >80 KiB of text payload. Capping
+	// predicateBuilder preserves headroom for predicate.Eval across chunks.
+	q := newTightWorkQuery(t, 416<<10, dir)
+	o := options(t, q, ir.InnerJoin)
+	o.BatchRows = 1024
+	o.BatchBytes = 32 << 20
+	o.MemoryBytes = 512 << 10
+	o.HashBytes = 64 << 10
+	o.WorkBytes = 2 << 20
+	o.RightLayouts = []model.TypeLayout{integer, integer, boolean, text}
+	o.Residual = boolAndTextNotNullResidual(t)
+	o.ResidualInputs = []join.Column{{Side: join.Right, Index: 2}, {Side: join.Right, Index: 3}}
+
+	left := [][]model.Value{pair(1, 10)}
+	pad := strings.Repeat("x", 512)
+	var right [][]model.Value
+	var want []string
+	for i := range 150 {
+		flag := i%2 == 0
+		right = append(right, []model.Value{model.Int64Val(1), model.Int64Val(int64(100 + i)), model.BoolVal(flag), model.StringVal(pad)})
+		if flag {
+			want = append(want, fmt.Sprintf("10,%d", 100+i))
+		}
+	}
+	c := open(t, t.Context(), newSource(t, o.LeftLayouts, left), newSource(t, o.RightLayouts, right), o)
+	assertBag(t, collect(t, c), want)
+	released(t, q, dir)
+}
+
+func TestSpillInMemoryBuildStaysWithinWorkBytes(t *testing.T) {
+	dir := t.TempDir()
+	const workLimit = 1280 << 10
+	q := newTightWorkQuery(t, workLimit, dir)
+	o := options(t, q, ir.InnerJoin)
+	o.RightLayouts = []model.TypeLayout{integer, integer, text}
+	o.MemoryBytes = 512 << 10
+	o.HashBytes = 64 << 10
+	o.WorkBytes = workLimit
+	o.MaxPartitions = 3
+
+	var left, right [][]model.Value
+	for i := int64(0); i < 50; i++ {
+		left = append(left, pair(i, i))
+	}
+	pad := strings.Repeat("p", 512)
+	var want []string
+	for i := int64(0); i < 350; i++ {
+		key := i % 50
+		right = append(right, []model.Value{model.Int64Val(key), model.Int64Val(1000 + i), model.StringVal(pad)})
+		want = append(want, fmt.Sprintf("%d,%d", key, 1000+i))
+	}
+	c := open(t, t.Context(), newSource(t, o.LeftLayouts, left), newSource(t, o.RightLayouts, right), o)
+	assertBag(t, collect(t, c), want)
+	if usage := q.Usage(); usage.Work.Peak > workLimit {
+		t.Fatalf("spillInMemoryBuild exceeded WorkBytes: peak=%d limit=%d", usage.Work.Peak, workLimit)
 	}
 	released(t, q, dir)
 }

@@ -15,7 +15,7 @@ func compileRegexpFunction(signature Signature, options ResolveOptions) scalarKe
 	if collation == 100 {
 		collation = options.DefaultCollation
 	}
-	indeterminate := collation != 950 && collation != 951
+	indeterminate := !IsSupportedCollation(collation, effectiveCollationResolver(options))
 	return func(ctx context.Context, arguments []model.Value, budget CallBudget) (model.Value, error) {
 		if signature.ID != 1623 && signature.ID != 1986 && signature.ID != 1987 && indeterminate {
 			return model.Value{}, sqlError("42P22", "regular expression requires a resolved C or POSIX collation")
@@ -53,11 +53,10 @@ func regexpOperator(ctx context.Context, id model.FunctionID, arguments []model.
 	case 1238, 1239, 1240, 1241, 1656, 1657:
 		flags.ignoreCase = true
 	}
-	_, found, _, release, err := regexpFirst(ctx, arguments[0].StrVal, arguments[1].StrVal, flags, 0, budget)
+	found, err := regexpTest(ctx, arguments[0].StrVal, arguments[1].StrVal, flags, budget)
 	if err != nil {
 		return model.Value{}, err
 	}
-	defer release()
 	switch id {
 	case 1239, 1241, 1252, 1256, 1657, 1659:
 		found = !found
@@ -65,61 +64,119 @@ func regexpOperator(ctx context.Context, id model.FunctionID, arguments []model.
 	return model.BoolVal(found), nil
 }
 
+func regexpTest(ctx context.Context, text, pattern string, flags regexpFlags, budget CallBudget) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if err := regexpMemoryFits(budget.MemoryBytes, text, pattern); err != nil {
+		return false, err
+	}
+	needed, err := regexpInputBytes(budget.MemoryBytes, text, pattern)
+	if err != nil {
+		return false, err
+	}
+	program, err := compileRegexp(ctx, pattern, flags, budget.MemoryBytes)
+	if err != nil {
+		return false, err
+	}
+	if program.re2 != nil {
+		if err := validateRegexpText(ctx, text); err != nil {
+			return false, err
+		}
+		if budget.Allocator != nil {
+			claim, err := budget.Allocator.Reserve(needed)
+			if err != nil {
+				return false, sqlError("54000", "regular expression exceeded memory budget")
+			}
+			defer claim.Release()
+		}
+		return program.re2.MatchString(text), ctx.Err()
+	}
+	runtime, err := newRegexpRuntimeWithBase(ctx, budget.MemoryBytes, budget.Allocator, needed)
+	if err != nil {
+		return false, err
+	}
+	defer runtime.close()
+	runtime.bindGroups(program.groups)
+	scratch, err := acquireRegexpScratch(ctx, text)
+	if err != nil {
+		return false, err
+	}
+	defer releaseRegexpScratch(scratch)
+	_, found, err := program.findWithMode(runtime, scratch.runes, 0, false)
+	return found, err
+}
+
 func regexpFirst(ctx context.Context, text, pattern string, flags regexpFlags, start int, budget CallBudget) (regexpMatch, bool, []int, func(), error) {
 	if err := regexpMemoryFits(budget.MemoryBytes, text, pattern); err != nil {
 		return regexpMatch{}, false, nil, nil, err
 	}
-	runtime, err := newRegexpRuntime(ctx, budget.MemoryBytes, budget.Allocator)
+	needed, err := regexpInputBytes(budget.MemoryBytes, text, pattern)
 	if err != nil {
 		return regexpMatch{}, false, nil, nil, err
-	}
-	fail := func(err error) (regexpMatch, bool, []int, func(), error) {
-		runtime.close()
-		return regexpMatch{}, false, nil, nil, err
-	}
-	if err := runtime.bindInput(text, pattern); err != nil {
-		return fail(err)
 	}
 	program, err := compileRegexp(ctx, pattern, flags, budget.MemoryBytes)
 	if err != nil {
-		return fail(err)
+		return regexpMatch{}, false, nil, nil, err
+	}
+	runtime, err := newRegexpRuntimeWithBase(ctx, budget.MemoryBytes, budget.Allocator, needed)
+	if err != nil {
+		return regexpMatch{}, false, nil, nil, err
+	}
+	var scratch *regexpEvalScratch
+	release := func() {
+		releaseRegexpScratch(scratch)
+		scratch = nil
+		runtime.close()
+	}
+	fail := func(err error) (regexpMatch, bool, []int, func(), error) {
+		release()
+		return regexpMatch{}, false, nil, nil, err
 	}
 	runtime.bindGroups(program.groups)
-	characters, offsets, err := decodeRegexpRunes(ctx, text)
+	scratch, err = acquireRegexpScratch(ctx, text)
 	if err != nil {
 		return fail(err)
 	}
-	match, found, err := program.find(runtime, characters, start)
+	match, found, err := program.find(runtime, scratch.runes, start)
 	if err != nil {
 		return fail(err)
 	}
-	return match, found, offsets, runtime.close, nil
+	return match, found, scratch.offsets, release, nil
 }
 
 func regexpAll(ctx context.Context, text, pattern string, flags regexpFlags, start int, budget CallBudget) ([]regexpMatch, []int, func(), error) {
 	if err := regexpMemoryFits(budget.MemoryBytes, text, pattern); err != nil {
 		return nil, nil, nil, err
 	}
-	runtime, err := newRegexpRuntime(ctx, budget.MemoryBytes, budget.Allocator)
+	needed, err := regexpInputBytes(budget.MemoryBytes, text, pattern)
 	if err != nil {
 		return nil, nil, nil, err
-	}
-	fail := func(err error) ([]regexpMatch, []int, func(), error) {
-		runtime.close()
-		return nil, nil, nil, err
-	}
-	if err := runtime.bindInput(text, pattern); err != nil {
-		return fail(err)
 	}
 	program, err := compileRegexp(ctx, pattern, flags, budget.MemoryBytes)
 	if err != nil {
-		return fail(err)
+		return nil, nil, nil, err
+	}
+	runtime, err := newRegexpRuntimeWithBase(ctx, budget.MemoryBytes, budget.Allocator, needed)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	var scratch *regexpEvalScratch
+	release := func() {
+		releaseRegexpScratch(scratch)
+		scratch = nil
+		runtime.close()
+	}
+	fail := func(err error) ([]regexpMatch, []int, func(), error) {
+		release()
+		return nil, nil, nil, err
 	}
 	runtime.bindGroups(program.groups)
-	characters, offsets, err := decodeRegexpRunes(ctx, text)
+	scratch, err = acquireRegexpScratch(ctx, text)
 	if err != nil {
 		return fail(err)
 	}
+	characters := scratch.runes
 	matches := make([]regexpMatch, 0, 8)
 	search := start
 	for search <= len(characters) {
@@ -146,7 +203,7 @@ func regexpAll(ctx context.Context, text, pattern string, flags regexpFlags, sta
 			break
 		}
 	}
-	return matches, offsets, runtime.close, nil
+	return matches, scratch.offsets, release, nil
 }
 
 func regexpFlagsArgument(arguments []model.Value, index int) (regexpFlags, error) {
@@ -359,11 +416,10 @@ func regexpLike(ctx context.Context, arguments []model.Value, budget CallBudget)
 	if err := rejectRegexpGlobal("regexp_like", flags); err != nil {
 		return model.Value{}, err
 	}
-	_, found, _, release, err := regexpFirst(ctx, arguments[0].StrVal, arguments[1].StrVal, flags, 0, budget)
+	found, err := regexpTest(ctx, arguments[0].StrVal, arguments[1].StrVal, flags, budget)
 	if err != nil {
 		return model.Value{}, err
 	}
-	defer release()
 	return model.BoolVal(found), nil
 }
 
@@ -592,6 +648,9 @@ func regexpReplace(ctx context.Context, id model.FunctionID, arguments []model.V
 	if err != nil {
 		return model.Value{}, err
 	}
+	if _, err := textCharacters(ctx, arguments[2].StrVal); err != nil {
+		return model.Value{}, err
+	}
 	flags.global = occurrence != 1
 	matches, offsets, release, err := regexpAll(ctx, arguments[0].StrVal, arguments[1].StrVal, flags, start, budget)
 	if err != nil {
@@ -627,9 +686,6 @@ func regexpReplace(ctx context.Context, id model.FunctionID, arguments []model.V
 }
 
 func appendRegexpReplacement(ctx context.Context, output *strings.Builder, replacement, text string, offsets []int, match regexpMatch, outputLimit int64) error {
-	if _, err := textCharacters(ctx, replacement); err != nil {
-		return err
-	}
 	for position := 0; position < len(replacement); {
 		if position&4095 == 0 {
 			if err := ctx.Err(); err != nil {
@@ -681,7 +737,6 @@ func appendRegexpText(ctx context.Context, output *strings.Builder, value string
 	}
 	return writeText(ctx, output, value)
 }
-
 
 func regexpOwnedSliceOffsets(ctx context.Context, text string, offsets []int, span regexpSpan, outputLimit int64) (model.Value, error) {
 	piece := text[offsets[span.start]:offsets[span.end]]

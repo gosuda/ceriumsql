@@ -23,6 +23,7 @@ func (c *cursor) advanceNumericStatistics(ctx context.Context, state *transition
 		return err
 	}
 	state.moments = moments
+	state.bytes = numericStatisticsBytes(c.options.MaxRecordBytes)
 	state.count++
 	return nil
 }

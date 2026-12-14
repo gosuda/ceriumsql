@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
@@ -13,6 +14,12 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/zeebo/xxh3"
+)
+
+const (
+	maxRootPartitionFanout = 16
+	maxSubPartitionFanout  = 8
 )
 
 type group struct {
@@ -21,45 +28,72 @@ type group struct {
 	counts [2]uint64
 }
 
+type pendingPartition struct {
+	spool *rowstore.Spool
+	depth int
+}
+
+func groupBaseOverhead(columns int) uint64 {
+	return uint64(unsafe.Sizeof(group{})) + 96 + uint64(columns)*uint64(unsafe.Sizeof(model.Value{}))
+}
+
+func partitionHash(key []byte, depth int) uint64 {
+	if depth <= 0 {
+		return xxh3.Hash(key)
+	}
+	return xxh3.HashSeed(key, uint64(depth)*0x9e3779b97f4a7c15)
+}
+
 type cursor struct {
-	options     Options
-	inputs      [2]storage.BatchCursor
-	ctx         context.Context
-	cancel      context.CancelFunc
-	stopQuery   func() bool
-	claim       columnar.Allocation
-	builder     *columnar.Builder
-	layouts     []model.TypeLayout
-	keyLayout   []storage.KeyColumn
-	orderLayout []storage.KeyColumn
-	row         []model.Value
-	keyValues   []model.Value
-	pending     []model.Value
-	lastKey     []byte
-	lastOrder   []byte
-	haveOrder   bool
-	lookup      map[string]*group
-	groups      []*group
-	groupIndex  int
-	maxGroups   int
-	perGroup    uint64
-	baseClaim   uint64
-	maxClaim    uint64
-	claimed     uint64
-	repeats     uint64
-	metadata    uint64
-	spillBytes  uint64
-	partition   *rowstore.Spool
-	deferred    *rowstore.Spool
-	reader      *rowstore.Reader
-	batch       columnar.Batch
-	lane        int
-	side        int
-	passes      int
-	initialized bool
-	exhausted   bool
-	closed      bool
-	closeErr    error
+	options        Options
+	inputs         [2]storage.BatchCursor
+	ctx            context.Context
+	cancel         context.CancelFunc
+	stopQuery      func() bool
+	claim          columnar.Allocation
+	builder        *columnar.Builder
+	layouts        []model.TypeLayout
+	keyLayout      []storage.KeyColumn
+	orderLayout    []storage.KeyColumn
+	row            []model.Value
+	keyValues      []model.Value
+	pending        []model.Value
+	lastKey        []byte
+	lastOrder      []byte
+	haveOrder      bool
+	lookup         map[string]*group
+	groups         []*group
+	groupIndex     int
+	minGroupBytes  uint64
+	usedGroupBytes uint64
+	fixedWork      uint64
+	spoolWork      uint64
+	baseClaim      uint64
+	maxClaim       uint64
+	claimed        uint64
+	repeats        uint64
+	metadata       uint64
+	spillBytes     uint64
+	partition      *rowstore.Spool
+	partDepth      int
+	pendingParts   []pendingPartition
+	reader         *rowstore.Reader
+	batch          columnar.Batch
+	lane           int
+	side           int
+	inputsConsumed bool
+	initialized    bool
+	exhausted      bool
+	closed         bool
+	closeErr       error
+}
+
+func (c *cursor) effectiveMaxRecordBytes() uint64 {
+	return max(c.options.MaxRecordBytes, c.options.MaxLargeRecordBytes)
+}
+
+func (c *cursor) effectiveDecodeBytes() uint64 {
+	return max(c.options.MaxRecordBytes*8, c.options.MaxLargeRecordBytes)
 }
 
 func (c *cursor) unionAll() bool {
@@ -124,7 +158,7 @@ func (c *cursor) inputRow(ctx context.Context) ([]model.Value, error) {
 		c.lane = 0
 	}
 	clear(c.row)
-	remaining := c.options.MaxRecordBytes * 8
+	remaining := c.effectiveDecodeBytes()
 	for i := range c.options.Layouts {
 		value, used, err := columnar.CopyValue(ctx, &c.batch.Columns[i], c.batch.Lane(c.lane), remaining)
 		if err != nil {
@@ -141,93 +175,323 @@ func (c *cursor) key(ctx context.Context, row []model.Value) ([]byte, error) {
 	for i, col := range c.options.DistinctColumns {
 		c.keyValues[i] = row[col]
 	}
-	return c.options.Encoder.EncodePrefix(ctx, c.keyLayout, c.keyValues[:len(c.keyLayout)], c.options.MaxRecordBytes)
+	return c.options.Encoder.EncodePrefix(ctx, c.keyLayout, c.keyValues[:len(c.keyLayout)], c.effectiveMaxRecordBytes())
 }
 
-func (c *cursor) newGroup(ctx context.Context, key []byte, row []model.Value) (*group, error) {
+func (c *cursor) newGroup(ctx context.Context, key []byte, row []model.Value) (*group, uint64, error) {
 	g := &group{key: string(key), row: make([]model.Value, len(c.options.Layouts))}
-	remaining := c.options.MaxRecordBytes * 8
+	remaining := c.effectiveDecodeBytes()
+	var copied uint64
 	for i := range g.row {
 		value, used, err := model.CopyValue(ctx, row[i], remaining)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		g.row[i], remaining = value, remaining-used
+		copied += used
 	}
-	return g, nil
+	return g, c.minGroupBytes + uint64(len(key)) + copied, nil
 }
 
-func (c *cursor) deferRow(ctx context.Context, row []model.Value) error {
-	if c.deferred == nil {
-		if c.spillBytes >= c.options.MaxSpillBytes {
-			return resource("set operation deferred byte limit", nil)
+func (c *cursor) partitionFanout() int {
+	capFanout := maxRootPartitionFanout
+	if c.partDepth > 0 {
+		capFanout = maxSubPartitionFanout
+	}
+	usedByPending := uint64(len(c.pendingParts)) * c.metadata
+	if c.partition != nil {
+		usedByPending += c.metadata + c.options.MaxRecordBytes*9 + 8192
+	}
+	overhead := c.fixedWork + usedByPending + c.options.PartitionMemoryBytes
+	if c.options.WorkBytes <= overhead || c.spoolWork == 0 {
+		return 1
+	}
+	fanout := int((c.options.WorkBytes - overhead) / c.spoolWork)
+	if fanout < 1 {
+		return 1
+	}
+	return min(fanout, capFanout)
+}
+
+func (c *cursor) newPartitionSpool(ctx context.Context, fanout int) (*rowstore.Spool, error) {
+	if c.spillBytes >= c.options.MaxSpillBytes {
+		return nil, resource("set operation deferred byte limit", nil)
+	}
+	var mem uint64
+	if c.options.PartitionMemoryBytes > 0 {
+		divisor := uint64(fanout + len(c.pendingParts) + 1)
+		mem = c.options.PartitionMemoryBytes / divisor
+	}
+	return rowstore.New(ctx, c.options.Query, c.layouts, rowstore.Limits{
+		MemoryBytes:         mem,
+		MaxBytes:            c.options.MaxSpillBytes - c.spillBytes,
+		MaxRows:             math.MaxInt64,
+		MaxRecordBytes:      c.options.MaxRecordBytes,
+		MaxLargeRecordBytes: c.options.MaxLargeRecordBytes,
+		MetadataBytes:       c.metadata,
+		DecodeBytes:         c.options.MaxRecordBytes * 8,
+		MaxReaders:          1,
+	})
+}
+
+func (c *cursor) foldSpool(ctx context.Context, src, dst *rowstore.Spool, extraRow []model.Value) (err error) {
+	srcBytes := src.Bytes()
+	dstBefore := dst.Bytes()
+	if err = src.Seal(ctx); err != nil {
+		return errors.Join(err, src.Close())
+	}
+	r, err := src.Reader(ctx)
+	if err != nil {
+		return errors.Join(err, src.Close())
+	}
+	defer func() {
+		if r != nil {
+			err = errors.Join(err, r.Close())
 		}
-		var err error
-		c.deferred, err = rowstore.New(ctx, c.options.Query, c.layouts, rowstore.Limits{
-			MemoryBytes: c.options.PartitionMemoryBytes, MaxBytes: c.options.MaxSpillBytes - c.spillBytes,
-			MaxRows: math.MaxInt64, MaxRecordBytes: c.options.MaxRecordBytes,
-			MetadataBytes: c.metadata, DecodeBytes: c.options.MaxRecordBytes * 8, MaxReaders: 1,
-		})
-		if err != nil {
+		err = errors.Join(err, src.Close())
+	}()
+	for {
+		if err = c.check(ctx); err != nil {
+			return err
+		}
+		_, row, readErr := r.NextRow(ctx)
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return readErr
+		}
+		if _, err = dst.AppendRow(ctx, row); err != nil {
 			return err
 		}
 	}
-	before := c.deferred.Bytes()
-	_, err := c.deferred.AppendRow(ctx, row)
-	c.spillBytes += c.deferred.Bytes() - before
-	return err
+	closeReaderErr := r.Close()
+	r = nil
+	if closeReaderErr != nil {
+		return closeReaderErr
+	}
+	if _, err = dst.AppendRow(ctx, extraRow); err != nil {
+		return err
+	}
+	added := dst.Bytes() - dstBefore
+	if added > srcBytes {
+		c.spillBytes += added - srcBytes
+	}
+	if c.spillBytes > c.options.MaxSpillBytes {
+		return resource("set operation deferred byte limit", nil)
+	}
+	return nil
 }
 
-func (c *cursor) loadPartition(ctx context.Context) error {
-	if c.passes == c.options.MaxPasses {
-		return resource("set operation deferred pass limit", nil)
+func (c *cursor) loadPartition(ctx context.Context) (err error) {
+	if c.inputsConsumed {
+		if len(c.pendingParts) == 0 {
+			c.exhausted = true
+			return nil
+		}
+		last := len(c.pendingParts) - 1
+		next := c.pendingParts[last]
+		c.pendingParts[last] = pendingPartition{}
+		c.pendingParts = c.pendingParts[:last]
+		if next.depth >= c.options.MaxPasses {
+			return errors.Join(resource("set operation deferred pass limit", nil), next.spool.Close())
+		}
+		c.partition = next.spool
+		c.partDepth = next.depth
+	} else {
+		c.partDepth = 0
 	}
-	c.passes++
 	clear(c.lookup)
 	clear(c.groups)
 	c.groups = c.groups[:0]
 	c.groupIndex = 0
+	c.usedGroupBytes = 0
 	if c.claimed > c.baseClaim {
-		if err := c.claim.Resize(c.baseClaim); err != nil {
+		if err = c.claim.Resize(c.baseClaim); err != nil {
 			return err
 		}
 		c.claimed = c.baseClaim
 	}
 	if c.partition != nil {
-		var err error
 		c.reader, err = c.partition.Reader(ctx)
 		if err != nil {
 			return err
 		}
 	}
+
+	fanout := c.partitionFanout()
+	var (
+		children    []*rowstore.Spool
+		bucketMap   []int
+		openBuckets []int
+		spillGuard  *runtime.Spill
+	)
+	defer func() {
+		if spillGuard != nil {
+			err = errors.Join(err, spillGuard.Close(), spillGuard.WaitClosed())
+		}
+		for _, sp := range children {
+			if sp != nil {
+				err = errors.Join(err, sp.Close())
+			}
+		}
+	}()
+
+	deferRow := func(key []byte, row []model.Value) error {
+		if c.spillBytes >= c.options.MaxSpillBytes {
+			return resource("set operation deferred byte limit", nil)
+		}
+		if children == nil {
+			children = make([]*rowstore.Spool, fanout)
+			bucketMap = make([]int, fanout)
+			for i := range bucketMap {
+				bucketMap[i] = -1
+			}
+		}
+		bucket := int(partitionHash(key, c.partDepth) % uint64(fanout))
+		target := bucketMap[bucket]
+		if target < 0 {
+			canOpenNew := true
+			// Keep 1 spare file slot whenever opening >= 2 child spools so the
+			// next recursion depth can always open at least one spill file.
+			if len(openBuckets) >= 1 && spillGuard == nil {
+				guard, guardErr := c.options.Query.NewSpill(ctx)
+				if guardErr == nil {
+					spillGuard = guard
+				} else if errors.Is(guardErr, runtime.ErrBudget) {
+					canOpenNew = false
+				} else if !errors.Is(guardErr, runtime.ErrSpillDisabled) {
+					return guardErr
+				}
+			}
+			if canOpenNew {
+				sp, spErr := c.newPartitionSpool(ctx, fanout)
+				if spErr == nil {
+					before := sp.Bytes()
+					_, appendErr := sp.AppendRow(ctx, row)
+					if appendErr == nil {
+						c.spillBytes += sp.Bytes() - before
+						if c.spillBytes > c.options.MaxSpillBytes {
+							return errors.Join(resource("set operation deferred byte limit", nil), sp.Close())
+						}
+						children[bucket] = sp
+						bucketMap[bucket] = bucket
+						openBuckets = append(openBuckets, bucket)
+						return nil
+					}
+					closeErr := sp.Close()
+					if errors.Is(appendErr, runtime.ErrBudget) && len(openBuckets) > 0 && closeErr == nil {
+						canOpenNew = false
+					} else {
+						return errors.Join(appendErr, closeErr)
+					}
+				} else if errors.Is(spErr, runtime.ErrBudget) && len(openBuckets) > 0 {
+					canOpenNew = false
+				} else {
+					return spErr
+				}
+			}
+			if !canOpenNew {
+				target = openBuckets[bucket%len(openBuckets)]
+				bucketMap[bucket] = target
+			}
+		}
+		sp := children[target]
+		before := sp.Bytes()
+		_, appendErr := sp.AppendRow(ctx, row)
+		if appendErr != nil {
+			if errors.Is(appendErr, runtime.ErrBudget) && !sp.Spilled() && c.options.PartitionMemoryBytes > 0 && len(openBuckets) > 1 {
+				dest := -1
+				for _, b := range openBuckets {
+					if b != target && children[b].Spilled() {
+						dest = b
+						break
+					}
+				}
+				if dest < 0 {
+					for _, b := range openBuckets {
+						if b != target {
+							dest = b
+							break
+						}
+					}
+				}
+				if dest >= 0 {
+					children[target] = nil
+					if foldErr := c.foldSpool(ctx, sp, children[dest], row); foldErr != nil {
+						return foldErr
+					}
+					for i, mapped := range bucketMap {
+						if mapped == target {
+							bucketMap[i] = dest
+						}
+					}
+					for i, b := range openBuckets {
+						if b == target {
+							openBuckets = append(openBuckets[:i], openBuckets[i+1:]...)
+							break
+						}
+					}
+					return nil
+				}
+			}
+			return appendErr
+		}
+		c.spillBytes += sp.Bytes() - before
+		if c.spillBytes > c.options.MaxSpillBytes {
+			return resource("set operation deferred byte limit", nil)
+		}
+		return nil
+	}
+
 	for {
-		if err := c.check(ctx); err != nil {
+		if err = c.check(ctx); err != nil {
 			return err
 		}
-		row, err := c.inputRow(ctx)
-		if err == io.EOF {
+		row, readErr := c.inputRow(ctx)
+		if readErr == io.EOF {
 			break
 		}
-		if err != nil {
-			return err
+		if readErr != nil {
+			return readErr
 		}
-		key, err := c.key(ctx, row)
-		if err != nil {
-			return err
+		key, keyErr := c.key(ctx, row)
+		if keyErr != nil {
+			return keyErr
 		}
 		g, ok := c.lookup[string(key)]
 		if !ok {
-			if len(c.groups) == c.maxGroups {
-				if err := c.deferRow(ctx, row); err != nil {
+			minNew := c.minGroupBytes + uint64(len(key))
+			if len(c.groups) > 0 && (minNew > c.options.GroupBytes || c.usedGroupBytes > c.options.GroupBytes-minNew) {
+				if err = deferRow(key, row); err != nil {
 					return err
 				}
 				continue
 			}
-			need := min(c.maxClaim, c.baseClaim+uint64(len(c.groups)+1)*c.perGroup)
+			var gBytes uint64
+			g, gBytes, err = c.newGroup(ctx, key, row)
+			if err != nil {
+				return err
+			}
+			if len(c.groups) > 0 && (gBytes > c.options.GroupBytes || c.usedGroupBytes > c.options.GroupBytes-gBytes) {
+				if err = deferRow(key, row); err != nil {
+					return err
+				}
+				continue
+			}
+			var need uint64
+			if len(c.groups) == 0 && gBytes > c.options.GroupBytes {
+				if c.options.MaxLargeRecordBytes == 0 {
+					return resource("set operation group exceeds workspace", nil)
+				}
+				need = c.baseClaim + gBytes
+			} else {
+				need = min(c.maxClaim, c.baseClaim+c.usedGroupBytes+gBytes)
+			}
 			if need > c.claimed {
 				if resizeErr := c.claim.Resize(need); resizeErr != nil {
 					if errors.Is(resizeErr, runtime.ErrBudget) && len(c.groups) > 0 {
-						if err := c.deferRow(ctx, row); err != nil {
+						if err = deferRow(key, row); err != nil {
 							return err
 						}
 						continue
@@ -236,12 +500,9 @@ func (c *cursor) loadPartition(ctx context.Context) error {
 				}
 				c.claimed = need
 			}
-			g, err = c.newGroup(ctx, key, row)
-			if err != nil {
-				return err
-			}
 			c.lookup[g.key] = g
 			c.groups = append(c.groups, g)
+			c.usedGroupBytes += gBytes
 		}
 		side := row[len(c.options.Layouts)].IntVal
 		if side < 0 || side > 1 {
@@ -252,28 +513,45 @@ func (c *cursor) loadPartition(ctx context.Context) error {
 		}
 		g.counts[side]++
 	}
+	if !c.inputsConsumed {
+		c.inputsConsumed = true
+	}
 	if c.reader != nil {
-		err := c.reader.Close()
+		closeErr := c.reader.Close()
 		c.reader = nil
-		if err != nil {
-			return err
+		if closeErr != nil {
+			return closeErr
 		}
 	}
 	if c.partition != nil {
-		err := c.partition.Close()
+		closeErr := c.partition.Close()
 		c.partition = nil
-		if err != nil {
-			return err
+		if closeErr != nil {
+			return closeErr
 		}
 	}
 	clear(c.row)
 	clear(c.keyValues)
-	if c.deferred != nil {
-		if err := c.deferred.Seal(ctx); err != nil {
+	if spillGuard != nil {
+		guard := spillGuard
+		spillGuard = nil
+		if guardErr := errors.Join(guard.Close(), guard.WaitClosed()); guardErr != nil {
+			return guardErr
+		}
+	}
+	for i := len(openBuckets) - 1; i >= 0; i-- {
+		b := openBuckets[i]
+		sp := children[b]
+		if sp == nil {
+			continue
+		}
+		if err = sp.Seal(ctx); err != nil {
 			return err
 		}
-		c.partition, c.deferred = c.deferred, nil
-	} else {
+		children[b] = nil
+		c.pendingParts = append(c.pendingParts, pendingPartition{spool: sp, depth: c.partDepth + 1})
+	}
+	if len(c.pendingParts) == 0 {
 		c.exhausted = true
 	}
 	return nil
@@ -341,7 +619,7 @@ func (c *cursor) nextOrdered(ctx context.Context) ([]model.Value, error) {
 		for i, key := range c.options.OrderedInput {
 			c.keyValues[i] = row[key.Column]
 		}
-		order, err := c.options.Encoder.EncodePrefix(ctx, c.orderLayout, c.keyValues[:len(c.orderLayout)], c.options.MaxRecordBytes)
+		order, err := c.options.Encoder.EncodePrefix(ctx, c.orderLayout, c.keyValues[:len(c.orderLayout)], c.effectiveMaxRecordBytes())
 		if err != nil {
 			return nil, err
 		}
@@ -463,10 +741,13 @@ func (c *cursor) Close() error {
 		c.closeErr = errors.Join(c.closeErr, c.partition.Close())
 		c.partition = nil
 	}
-	if c.deferred != nil {
-		c.closeErr = errors.Join(c.closeErr, c.deferred.Close())
-		c.deferred = nil
+	for i := range c.pendingParts {
+		if c.pendingParts[i].spool != nil {
+			c.closeErr = errors.Join(c.closeErr, c.pendingParts[i].spool.Close())
+			c.pendingParts[i].spool = nil
+		}
 	}
+	c.pendingParts = nil
 	if c.builder != nil {
 		c.closeErr = errors.Join(c.closeErr, c.builder.Close())
 		c.builder = nil

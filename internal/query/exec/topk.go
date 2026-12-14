@@ -41,6 +41,7 @@ func (c *invocation) topK(input storage.BatchCursor, node physical.NodeSpec, slo
 			if node.Limit.WithTies {
 				cursor.keys = keys
 				cursor.keyColumns = keyColumns
+				cursor.keyValues = make([]model.Value, len(keys))
 			}
 			return cursor, nil
 		}
@@ -62,6 +63,9 @@ func (c *invocation) topK(input storage.BatchCursor, node physical.NodeSpec, slo
 	sortOptions.Layouts = layouts
 	sortOptions.BatchRows = env.Limits.BatchRows
 	sortOptions.BatchBytes = env.Limits.BatchBytes
+	if sortOptions.MaxLargeRecordBytes == 0 {
+		sortOptions.MaxLargeRecordBytes = env.Spool.MaxLargeRecordBytes
+	}
 	sortOptions.Keys = make([]exsort.Key, len(keys))
 	for i, key := range keys {
 		sortOptions.Keys[i] = exsort.Key{Column: keyColumns[i], Descending: key.Descending, NullsFirst: key.NullsFirst}
@@ -86,6 +90,7 @@ func (c *invocation) topK(input storage.BatchCursor, node physical.NodeSpec, slo
 		if node.Limit.WithTies {
 			cursor.keys = keys
 			cursor.keyColumns = keyColumns
+			cursor.keyValues = make([]model.Value, len(keys))
 		}
 		return cursor, nil
 	}

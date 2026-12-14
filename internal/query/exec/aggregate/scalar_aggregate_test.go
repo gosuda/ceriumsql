@@ -190,9 +190,10 @@ func TestMoneyBitAggregatesGroupSpillDistinctOrder(t *testing.T) {
 		t.Run(fmt.Sprintf("distinct=%v", distinct), func(t *testing.T) {
 			q, dir := query(t, false, 32<<20)
 			layouts := []model.TypeLayout{int8, money, fixedBits, boolean}
+			const groupCount = 40
 			var input [][]model.Value
 			for round := range 5 {
-				for id := range 12 {
+				for id := range groupCount {
 					amount, fill := int64(100), byte(0xa0)
 					if round%2 != 0 {
 						amount, fill = 200, 0xc0
@@ -212,7 +213,7 @@ func TestMoneyBitAggregatesGroupSpillDistinctOrder(t *testing.T) {
 			o.GroupBytes = 32 << 10
 			o.PartitionMemoryBytes = 16384
 			rows, err := drain(t, open(t, newSource(t, layouts, input), o))
-			if err != nil || len(rows) != 12 {
+			if err != nil || len(rows) != groupCount {
 				t.Fatalf("money/bit groups=%v, error=%v", rows, err)
 			}
 			wantSum, wantXor := int64(600), byte(0)
@@ -222,7 +223,7 @@ func TestMoneyBitAggregatesGroupSpillDistinctOrder(t *testing.T) {
 			seen := make(map[int64]bool)
 			for _, row := range rows {
 				id := row[0].IntVal
-				if id < 0 || id >= 12 || seen[id] || row[1].IsNull || row[1].IntVal != wantSum {
+				if id < 0 || id >= groupCount || seen[id] || row[1].IsNull || row[1].IntVal != wantSum {
 					t.Fatalf("invalid money group=%v", row)
 				}
 				seen[id] = true
@@ -259,7 +260,7 @@ func TestBitAggregateSpillCancellationReleasesResources(t *testing.T) {
 	defer cancel()
 	layouts := []model.TypeLayout{int8, fixedBits}
 	var input [][]model.Value
-	for id := range 12 {
+	for id := range 80 {
 		input = append(input, []model.Value{model.Int64Val(int64(id)), packedBits(9, 0xa0)})
 	}
 	s := newSource(t, layouts, input)

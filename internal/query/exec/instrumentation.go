@@ -61,8 +61,9 @@ type BufferStats struct {
 }
 
 // BufferCacheStatsProvider is an optional interface implemented by storage
-// backends, snapshot readers, or environment hooks to report cumulative block
-// cache hit and miss counts for per-query delta calculation.
+// backends to report cumulative server-wide block cache hit and miss counts.
+// Per-query EXPLAIN (ANALYZE, BUFFERS) metrics are attributed from
+// storage.ScanObservation counters rather than global cache deltas.
 type BufferCacheStatsProvider interface {
 	BlockCacheStats() (hits, misses uint64)
 }
@@ -99,6 +100,7 @@ type nodeCounters struct {
 	nanos                                  measuredCounter
 	readBytes, decodedBytes                measuredCounter
 	blocksRead, blocksPruned, rangesPruned measuredCounter
+	cacheHits, cacheMisses                 atomic.Uint64
 }
 
 func (n *nodeCounters) ObserveScan(observation storage.ScanObservation) {
@@ -107,25 +109,27 @@ func (n *nodeCounters) ObserveScan(observation storage.ScanObservation) {
 	n.blocksRead.add(observation.BlocksRead.Value, observation.BlocksRead.Known)
 	n.blocksPruned.add(observation.BlocksPruned.Value, observation.BlocksPruned.Known)
 	n.rangesPruned.add(observation.RangesPruned.Value, observation.RangesPruned.Known)
+	if observation.CacheHits != 0 {
+		n.cacheHits.Add(observation.CacheHits)
+	}
+	if observation.CacheMisses != 0 {
+		n.cacheMisses.Add(observation.CacheMisses)
+	}
 }
 
 // Instrumentation is owned by one execution invocation. It can be attached as
 // both an executor observer and a lock-wait observer.
 type Instrumentation struct {
-	mu               sync.Mutex
-	nodes            []nodeCounters
-	started          time.Time
-	executionNanos   uint64
-	finished         bool
-	usage            runtime.QueryUsage
-	usageKnown       bool
-	buffersProvider  BufferCacheStatsProvider
-	cacheHitsStart   uint64
-	cacheMissesStart uint64
-	cacheTracked     bool
-	buffers          BufferStats
-	lockWaitNanos    atomic.Uint64
-	timing           bool
+	mu             sync.Mutex
+	nodes          []nodeCounters
+	started        time.Time
+	executionNanos uint64
+	finished       bool
+	usage          runtime.QueryUsage
+	usageKnown     bool
+	buffers        BufferStats
+	lockWaitNanos  atomic.Uint64
+	timing         bool
 }
 
 // NewInstrumentation enables per-invocation counters. When timing is false,
@@ -148,21 +152,6 @@ func (i *Instrumentation) bind(plan *physical.Plan) error {
 	i.nodes = make([]nodeCounters, int(count)+1)
 	i.started = time.Now()
 	return nil
-}
-
-func (i *Instrumentation) beginBuffers(provider BufferCacheStatsProvider) {
-	if i == nil || provider == nil {
-		return
-	}
-	hits, misses := provider.BlockCacheStats()
-	i.mu.Lock()
-	if !i.cacheTracked {
-		i.buffersProvider = provider
-		i.cacheHitsStart = hits
-		i.cacheMissesStart = misses
-		i.cacheTracked = true
-	}
-	i.mu.Unlock()
 }
 
 func (i *Instrumentation) ObserveLockWait(wait time.Duration) {
@@ -203,15 +192,6 @@ func (i *Instrumentation) finish() {
 		if !i.started.IsZero() {
 			i.executionNanos = uint64(time.Since(i.started))
 		}
-		if i.cacheTracked && i.buffersProvider != nil {
-			hitsEnd, missesEnd := i.buffersProvider.BlockCacheStats()
-			if hitsEnd >= i.cacheHitsStart {
-				i.buffers.SharedHitBlocks = hitsEnd - i.cacheHitsStart
-			}
-			if missesEnd >= i.cacheMissesStart {
-				i.buffers.SharedReadBlocks = missesEnd - i.cacheMissesStart
-			}
-		}
 	}
 	i.mu.Unlock()
 }
@@ -232,13 +212,16 @@ func (i *Instrumentation) Snapshot() Observation {
 	result.Nodes = make([]NodeObservation, max(0, len(nodes)-1))
 
 	i.mu.Unlock()
-	var scanBlocksRead uint64
+	var scanCacheHits, scanSharedReads uint64
 	for index := 1; index < len(nodes); index++ {
 		counters := &nodes[index]
 		blocksRead := counters.blocksRead.snapshot()
+		var nodeBlocksRead uint64
 		if blocksRead.Known {
-			scanBlocksRead += blocksRead.Value
+			nodeBlocksRead = blocksRead.Value
 		}
+		scanCacheHits += counters.cacheHits.Load()
+		scanSharedReads += max(counters.cacheMisses.Load(), nodeBlocksRead)
 		result.Nodes[index-1] = NodeObservation{
 			Node:        physical.NodeID(index),
 			Rows:        counters.rows.Load(),
@@ -254,9 +237,8 @@ func (i *Instrumentation) Snapshot() Observation {
 			},
 		}
 	}
-	if result.Buffers.SharedReadBlocks < scanBlocksRead {
-		result.Buffers.SharedReadBlocks = scanBlocksRead
-	}
+	result.Buffers.SharedHitBlocks = scanCacheHits
+	result.Buffers.SharedReadBlocks = scanSharedReads
 	return result
 }
 func (i *Instrumentation) withNode(ctx context.Context, node physical.NodeID) context.Context {
@@ -314,7 +296,6 @@ func (c *cursorObservation) SampleUnit(lane uint32) (uint64, bool) {
 	}
 	return source.SampleUnit(lane)
 }
-
 
 func (c *cursorObservation) ObserveScan(observation storage.ScanObservation) {
 	c.node.ObserveScan(observation)
@@ -378,4 +359,3 @@ func (i *Instrumentation) wrap(id physical.NodeID, algorithm physical.Algorithm,
 	}
 	return base
 }
-

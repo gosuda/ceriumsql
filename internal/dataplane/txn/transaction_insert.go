@@ -338,9 +338,11 @@ func (transaction *Transaction) applyPreparedRow(ctx context.Context, state *row
 	}
 	if state.operation == storage.MutationInsert {
 		if previous != nil {
+			transaction.manager.locks.retainShare(transaction.owner, pointLock(state.mutation.Target, originalKey))
 			return &model.Error{Code: "23505", Message: "row already exists", Cause: storage.ErrInvalidMutation}
 		}
 	} else if previous == nil {
+		transaction.manager.locks.retainShare(transaction.owner, pointLock(state.mutation.Target, originalKey))
 		return storage.ErrRowNotFound
 	}
 	if moved {
@@ -349,6 +351,8 @@ func (transaction *Transaction) applyPreparedRow(ctx context.Context, state *row
 			return lookupErr
 		}
 		if existing != nil {
+			transaction.manager.locks.retainShare(transaction.owner, pointLock(state.mutation.Target, originalKey))
+			transaction.manager.locks.retainShare(transaction.owner, pointLock(state.mutation.Target, state.mutation.Key))
 			return &model.Error{Code: "23505", Message: "row already exists", Cause: storage.ErrInvalidMutation}
 		}
 	}

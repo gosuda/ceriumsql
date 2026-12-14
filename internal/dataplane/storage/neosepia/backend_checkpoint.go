@@ -43,12 +43,27 @@ func (backend *Backend) Checkpoint(ctx context.Context, request storage.Checkpoi
 // Capture only links immutable files while holding the publication mutex;
 // checksum validation runs afterward against the independent linked namespace.
 func (backend *Backend) captureCheckpoint(ctx context.Context, spec storage.SnapshotSpec) (_ *checkpointBuilder, err error) {
+	if backend.closed {
+		return nil, storage.ErrClosed
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := spec.Validate(); err != nil {
+		return nil, err
+	}
+	if spec.Timestamp != spec.Fence.ClosedTS {
+		return nil, storage.ErrSnapshotNotClosed
+	}
 	if err := backend.prepareRead(ctx, spec); err != nil {
 		return nil, err
 	}
 	if !backend.memtable.empty() && spec.Fence.LogPosition >= backend.memtable.firstPos {
-		if err := backend.flushMemtableLocked(ctx, spec.Fence.LogPosition); err != nil {
+		if err := backend.flushMemtableReleasingMu(ctx, spec.Fence.LogPosition); err != nil {
 			return nil, err
+		}
+		if backend.closed {
+			return nil, storage.ErrClosed
 		}
 	}
 	pin, err := backend.runs.pinCheckpoint(ctx, spec)

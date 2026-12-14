@@ -31,7 +31,7 @@ func (pin *runPin) scan(ctx context.Context, timestamp model.Timestamp, directio
 	return pin.scanWithMem(ctx, nil, timestamp, direction, spec, limits)
 }
 
-func (pin *runPin) scanWithMem(ctx context.Context, mem *memtableSnapshot, timestamp model.Timestamp, direction storage.ScanDirection, spec paxScanSpec, limits pinnedScanLimits) (_ *pinnedScanCursor, err error) {
+func (pin *runPin) scanWithMem(ctx context.Context, mem *memtableSnapshot, timestamp model.Timestamp, direction storage.ScanDirection, spec paxScanSpec, limits pinnedScanLimits) (*pinnedScanCursor, error) {
 	if direction != storage.ScanForward && direction != storage.ScanReverse {
 		return nil, storage.ErrInvalidScanPlan
 	}
@@ -39,11 +39,18 @@ func (pin *runPin) scanWithMem(ctx context.Context, mem *memtableSnapshot, times
 	if err != nil {
 		return nil, err
 	}
+	return scanWithMemRetained(ctx, retained, mem, timestamp, direction, spec, limits)
+}
+
+func scanWithMemRetained(ctx context.Context, retained *runPin, mem *memtableSnapshot, timestamp model.Timestamp, direction storage.ScanDirection, spec paxScanSpec, limits pinnedScanLimits) (_ *pinnedScanCursor, err error) {
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, retained.Close())
 		}
 	}()
+	if direction != storage.ScanForward && direction != storage.ScanReverse {
+		return nil, storage.ErrInvalidScanPlan
+	}
 	wrapperBytes := uint64(unsafe.Sizeof(pinnedScanCursor{}))
 	if wrapperBytes > limits.SourceBytes {
 		return nil, columnar.ErrBatchBudget
@@ -72,16 +79,14 @@ func (pin *runPin) scanWithMem(ctx context.Context, mem *memtableSnapshot, times
 		return nil, columnar.ErrBatchBudget
 	}
 	perSource := metadata + sourceOverhead
-	var memBlocks []*memPAXBlock
+	var memState *memTargetState
 	if mem != nil && len(spec.Spans) != 0 && timestamp >= mem.firstCommitTS {
-		memBlockLimits := blockLimits{MaxRows: max(1, spec.MaxRows), MaxBytes: max(limits.BlockBytes, uint64(4<<20)), MaxDecodedBytes: max(limits.BlockBytes, uint64(16<<20))}
-		memBlocks, err = mem.targetBlocks(ctx, spec.Target, memBlockLimits)
-		if err != nil {
-			return nil, err
+		if st := mem.targets[targetGeneration(spec.Target)]; st != nil && st.rows > 0 {
+			memState = st
 		}
 	}
 	var count uint64
-	if len(memBlocks) > 0 {
+	if memState != nil {
 		if ledgerBytes > sourceBytes || count >= (sourceBytes-ledgerBytes)/perSource {
 			return nil, columnar.ErrBatchBudget
 		}
@@ -110,8 +115,8 @@ func (pin *runPin) scanWithMem(ctx context.Context, mem *memtableSnapshot, times
 			}
 		}
 	}()
-	if len(memBlocks) > 0 {
-		sources = append(sources, newMemVersionCursor(memBlocks, direction, limits.BlockBytes, memory))
+	if memState != nil {
+		sources = append(sources, newDirectMemVersionCursor(memState, spec.Spans, direction, timestamp))
 	}
 	if count != 0 && len(spec.Spans) != 0 {
 		if err := retained.visitScanSources(ctx, timestamp, spec, observer, func(file *sstFile, sequence []*sstFile) error {

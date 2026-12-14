@@ -84,7 +84,7 @@ func NewTable(ctx context.Context, spec Spec, encoder storage.KeyEncoder, limits
 		return nil, ErrInvalidSpec
 	}
 	n := uint64(len(spec.Partitions))
-	if n > limits.MaxPartitions || n > limits.MaxSpans || uint64(len(spec.KeyLayout)) > limits.MaxNodes {
+	if n > limits.MaxPartitions || uint64(len(spec.KeyLayout)) > limits.MaxNodes {
 		return nil, ErrLimit
 	}
 	if err := budget.allocate(1, uint64(unsafe.Sizeof(Table{}))); err != nil {
@@ -204,7 +204,7 @@ func (t *Table) Route(ctx context.Context, requested []storage.KeySpan, limits L
 	}
 	var count uint64
 	if err := t.intersections(ctx, spans, budget, func(_ uint64, _ interval) error {
-		if count == limits.MaxMorsels || count == limits.MaxSpans {
+		if count == limits.MaxMorsels {
 			return ErrLimit
 		}
 		count++

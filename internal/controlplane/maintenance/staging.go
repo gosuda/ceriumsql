@@ -96,6 +96,10 @@ func checkDestination(ctx context.Context, parent *os.Root, name string) (err er
 	return ctx.Err()
 }
 
+func (stage *stagedTree) stagedPath() string {
+	return filepath.Join(filepath.Dir(stage.path), stage.name)
+}
+
 func (stage *stagedTree) publish(ctx context.Context) error {
 	for _, directory := range [...]string{"commits", "runs", "."} {
 		if err := ctx.Err(); err != nil {
@@ -119,10 +123,17 @@ func (stage *stagedTree) publish(ctx context.Context) error {
 	// A directory rename cannot replace a nonempty directory or a regular file.
 	// This also protects a destination populated after checkDestination. Some
 	// filesystems (e.g., overlayfs) reject rename over an existing empty
-	// directory with EEXIST; Remove (rmdir) only succeeds if it is still empty.
+	// directory with EEXIST, and Windows rejects it with ERROR_ACCESS_DENIED
+	// (os.ErrPermission); Remove (rmdir) only succeeds if it is still empty.
 	if err := stage.parent.Rename(stage.name, stage.destination); err != nil {
-		if !errors.Is(err, os.ErrExist) {
+		if !errors.Is(err, os.ErrExist) && !errors.Is(err, os.ErrPermission) {
 			return err
+		}
+		if _, statErr := stage.parent.Lstat(stage.destination); statErr != nil {
+			if errors.Is(statErr, os.ErrNotExist) {
+				return err
+			}
+			return statErr
 		}
 		if checkErr := checkDestination(ctx, stage.parent, stage.destination); checkErr != nil {
 			return checkErr

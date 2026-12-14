@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -374,4 +375,69 @@ func TestConsumeRowsClosesChildOnEveryTermination(t *testing.T) {
 			released(t, q)
 		})
 	}
+}
+
+func TestApplyFlushesPartialBatchOnBatchBudget(t *testing.T) {
+	q := query(t)
+	textLayout := model.TypeLayout{Type: model.Type{ID: 25, Modifier: -1, Storage: model.TypeString}}
+	wide := strings.Repeat("w", 2500)
+	left := newSource(t.Context(), t, q, model.Int64Val(1), model.Int64Val(2), model.Int64Val(3))
+	f := factory(func(ctx context.Context, _ []model.Value) (storage.BatchCursor, error) {
+		owner, err := columnar.NewBuilder([]model.TypeLayout{textLayout}, columnar.BuilderOptions{MaxRows: 2, MaxBytes: 16 << 10, Allocator: q.Allocator(runtime.WorkMemory)})
+		if err != nil {
+			return nil, err
+		}
+		s := &source{owner: owner, values: []model.Value{model.StringVal(wide)}, life: ctx}
+		t.Cleanup(func() {
+			if err := s.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+		return s, nil
+	})
+	o := apply.Options{
+		Kind:          ir.ScalarApply,
+		LeftLayouts:   []model.TypeLayout{integer},
+		RightLayouts:  []model.TypeLayout{textLayout},
+		OutputLayouts: []model.TypeLayout{integer, textLayout},
+		Output:        []apply.Column{{Side: apply.Left}, {Side: apply.Right}},
+		Factory:       f,
+		Query:         q,
+		BatchRows:     4,
+		BatchBytes:    4096,
+		MaxRowBytes:   8192,
+		WorkBytes:     64 << 10,
+	}
+	cursor := open(t, left, o)
+	var got []int64
+	batch := columnar.Batch{MaxRows: 4}
+	for {
+		err := cursor.Next(t.Context(), &batch)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for row := range batch.Rows() {
+			lane := batch.Lane(row)
+			id, _, err := columnar.CopyValue(t.Context(), &batch.Columns[0], lane, 4096)
+			if err != nil {
+				t.Fatal(err)
+			}
+			txt, _, err := columnar.CopyValue(t.Context(), &batch.Columns[1], lane, 4096)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if txt.StrVal != wide {
+				t.Fatalf("row %d text len=%d want %d", id.IntVal, len(txt.StrVal), len(wide))
+			}
+			got = append(got, id.IntVal)
+		}
+	}
+	want := []int64{1, 2, 3}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("apply partial flush ids=%v want=%v", got, want)
+	}
+	released(t, q)
 }

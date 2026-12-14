@@ -73,37 +73,37 @@ type Environment struct {
 	// portal closes it when releasing. BorrowReader retains the caller's reader
 	// instead, leaving its lifetime with whoever opened it, which is required
 	// when a nested statement runs against a view the enclosing frame owns.
-	Reader       storage.SnapshotReader
-	BorrowReader bool
-	SampleSeed   uint64
-	Functions       expr.Resolver
-	Sequences       model.SequenceRuntime
-	Relations       model.RelationRuntime
-	Temporal        model.TemporalRuntime
-	Settings        model.SettingsRuntime
-	TextSearch      model.TextSearchRuntime
-	Advisory        model.AdvisoryLockRuntime
-	Native          model.NativeScalarRuntime
-	Triggers        model.TriggerRuntime
+	Reader               storage.SnapshotReader
+	BorrowReader         bool
+	SampleSeed           uint64
+	Functions            expr.Resolver
+	Sequences            model.SequenceRuntime
+	Relations            model.RelationRuntime
+	Temporal             model.TemporalRuntime
+	Settings             model.SettingsRuntime
+	TextSearch           model.TextSearchRuntime
+	Advisory             model.AdvisoryLockRuntime
+	Native               model.NativeScalarRuntime
+	Triggers             model.TriggerRuntime
 	SessionIntrospection model.SessionIntrospection
-	Catalog         catalogrel.Scanner
-	Builtin         builtin.ResolveOptions
-	CopySource      builtin.RowSourcePlan
-	Keys            storage.KeyEncoder
-	Parameters      []expr.ParameterValue
-	Limits          Limits
-	row             []model.Value
-	Spool           rowstore.Limits
-	Sort            exsort.Options
-	Join            exjoin.Options
-	Aggregate       exaggregate.Options
-	Set             exset.Options
-	Window          exwindow.Options
-	Modify          exmodify.Options
-	MutationTargets MutationTargets
-	Apply           exapply.Options
-	Recursive       exrecursive.Options
-	Exchange        exexchange.HashOptions
+	Catalog              catalogrel.Scanner
+	Builtin              builtin.ResolveOptions
+	CopySource           builtin.RowSourcePlan
+	Keys                 storage.KeyEncoder
+	Parameters           []expr.ParameterValue
+	Limits               Limits
+	row                  []model.Value
+	Spool                rowstore.Limits
+	Sort                 exsort.Options
+	Join                 exjoin.Options
+	Aggregate            exaggregate.Options
+	Set                  exset.Options
+	Window               exwindow.Options
+	Modify               exmodify.Options
+	MutationTargets      MutationTargets
+	Apply                exapply.Options
+	Recursive            exrecursive.Options
+	Exchange             exexchange.HashOptions
 }
 
 // Portal serializes Next and Close. Published batches are borrowed until either
@@ -157,13 +157,6 @@ func Open(ctx context.Context, graph *fragment.FragmentGraph, env Environment) (
 		if err = env.Instrumentation.bind(graph.Plan()); err != nil {
 			return nil, err
 		}
-		provider := env.BufferCacheStats
-		if provider == nil {
-			if readerProvider, ok := env.Reader.(BufferCacheStatsProvider); ok {
-				provider = readerProvider
-			}
-		}
-		env.Instrumentation.beginBuffers(provider)
 	}
 	if err = preflight(graph, env); err != nil {
 		return nil, fmt.Errorf("execution preflight: %w", err)

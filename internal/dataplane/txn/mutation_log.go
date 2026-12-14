@@ -11,6 +11,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
@@ -26,7 +27,7 @@ const mutationLogWorkspaceBytes = 8192
 
 const (
 	mutationLogWriteBufferBytes = 64 << 10
-	spillEncryptChunkBytes      = 32 << 10
+	spillEncryptChunkBytes      = 64 << 10 // 4096 AES blocks per chunk (12-bit block index)
 )
 
 var (
@@ -881,81 +882,81 @@ func normalizedLogOperation(op storage.MutationOp) bool {
 }
 
 // encryptedSpillFile wraps an OS temporary spill file with seekable AES-256-CTR
-// encryption using an ephemeral random key and IV. It produces zero byte
-// expansion, never mutates caller buffers in WriteAt, rotates the IV and
-// re-encrypts retained bytes on shrinking Truncate to prevent CTR keystream
-// reuse across savepoint rollbacks, and zeroes key material on Close.
+// encryption using an ephemeral random key and per-chunk monotonic epochs.
+// It produces zero byte expansion, never mutates caller buffers in WriteAt,
+// supports concurrent ReadAt under RLock, performs O(1) Truncate (re-encrypting
+// at most one partial boundary chunk to prevent CTR keystream reuse across
+// savepoint rollbacks), and zeroes key material on Close.
 type encryptedSpillFile struct {
-	mu         sync.Mutex
+	mu         sync.RWMutex
 	file       *os.File
 	block      cipher.Block
 	key        [32]byte
-	iv         [aes.BlockSize]byte
+	salt       uint64
+	epochs     []uint64
+	nextEpoch  uint64
 	maxWritten int64
 	closed     bool
 }
 
 func newEncryptedSpillFile(file *os.File) (*encryptedSpillFile, error) {
-	e := &encryptedSpillFile{file: file}
+	e := &encryptedSpillFile{file: file, nextEpoch: 1}
 	if _, err := rand.Read(e.key[:]); err != nil {
 		clear(e.key[:])
 		return nil, err
 	}
-	if _, err := rand.Read(e.iv[:]); err != nil {
+	var saltBuf [8]byte
+	if _, err := rand.Read(saltBuf[:]); err != nil {
 		clear(e.key[:])
-		clear(e.iv[:])
+		clear(saltBuf[:])
 		return nil, err
 	}
+	e.salt = binary.BigEndian.Uint64(saltBuf[:])
+	clear(saltBuf[:])
 	block, err := aes.NewCipher(e.key[:])
 	if err != nil {
 		clear(e.key[:])
-		clear(e.iv[:])
+		e.salt = 0
 		return nil, err
 	}
 	e.block = block
 	return e, nil
 }
 
-func ctrCounter(iv [aes.BlockSize]byte, blockIndex uint64) [aes.BlockSize]byte {
-	hi := binary.BigEndian.Uint64(iv[:8])
-	lo := binary.BigEndian.Uint64(iv[8:])
-	newLo := lo + blockIndex
-	if newLo < lo {
-		hi++
-	}
+func ctrChunkCounter(salt, epoch, chunkIndex, blockInChunk uint64) [aes.BlockSize]byte {
 	var out [aes.BlockSize]byte
-	binary.BigEndian.PutUint64(out[:8], hi)
-	binary.BigEndian.PutUint64(out[8:], newLo)
+	binary.BigEndian.PutUint64(out[:8], salt^epoch)
+	binary.BigEndian.PutUint64(out[8:], (chunkIndex<<12)|blockInChunk)
 	return out
 }
 
-func ctrXOR(block cipher.Block, iv [aes.BlockSize]byte, dst, src []byte, off int64) {
+func ctrXORChunk(block cipher.Block, salt, epoch, chunkIndex uint64, dst, src []byte, inChunkOff int) {
 	if len(src) == 0 {
 		return
 	}
-	blockIndex := uint64(off) / aes.BlockSize
-	blockOffset := int(uint64(off) % aes.BlockSize)
+	blockInChunk := uint64(inChunkOff) / aes.BlockSize
+	blockOffset := inChunkOff % aes.BlockSize
 	if blockOffset != 0 {
-		counter := ctrCounter(iv, blockIndex)
+		counter := ctrChunkCounter(salt, epoch, chunkIndex, blockInChunk)
 		var keystream [aes.BlockSize]byte
 		block.Encrypt(keystream[:], counter[:])
 		take := min(len(src), aes.BlockSize-blockOffset)
-		for i := 0; i < take; i++ {
+		for i := range take {
 			dst[i] = src[i] ^ keystream[blockOffset+i]
 		}
 		dst = dst[take:]
 		src = src[take:]
-		blockIndex++
+		blockInChunk++
 	}
 	if len(src) > 0 {
-		counter := ctrCounter(iv, blockIndex)
+		counter := ctrChunkCounter(salt, epoch, chunkIndex, blockInChunk)
 		cipher.NewCTR(block, counter[:]).XORKeyStream(dst, src)
 	}
 }
 
 func (e *encryptedSpillFile) ReadAt(p []byte, off int64) (int, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
 	if e.closed {
 		return 0, os.ErrClosed
 	}
@@ -963,10 +964,65 @@ func (e *encryptedSpillFile) ReadAt(p []byte, off int64) (int, error) {
 		return e.file.ReadAt(p, off)
 	}
 	n, err := e.file.ReadAt(p, off)
-	if n > 0 {
-		ctrXOR(e.block, e.iv, p[:n], p[:n], off)
+	for pos := 0; pos < n; {
+		absOff := off + int64(pos)
+		chunkIdx := int(absOff / spillEncryptChunkBytes)
+		inChunkOff := int(absOff % spillEncryptChunkBytes)
+		take := min(n-pos, spillEncryptChunkBytes-inChunkOff)
+		if chunkIdx < len(e.epochs) && e.epochs[chunkIdx] != 0 {
+			ctrXORChunk(e.block, e.salt, e.epochs[chunkIdx], uint64(chunkIdx), p[pos:pos+take], p[pos:pos+take], inChunkOff)
+		}
+		pos += take
 	}
 	return n, err
+}
+
+func (e *encryptedSpillFile) overwriteChunkLocked(chunkIdx, inChunkOff int, data []byte) error {
+	chunkStart := int64(chunkIdx) * spillEncryptChunkBytes
+	existingLen := int(min(int64(spillEncryptChunkBytes), e.maxWritten-chunkStart))
+	totalLen := max(existingLen, inChunkOff+len(data))
+	chunkBuf := make([]byte, totalLen)
+	defer clear(chunkBuf)
+	if existingLen > 0 {
+		n, err := e.file.ReadAt(chunkBuf[:existingLen], chunkStart)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		if n > 0 {
+			ctrXORChunk(e.block, e.salt, e.epochs[chunkIdx], uint64(chunkIdx), chunkBuf[:n], chunkBuf[:n], 0)
+		}
+	}
+	copy(chunkBuf[inChunkOff:], data)
+	newEpoch := e.nextEpoch
+	e.nextEpoch++
+	ctrXORChunk(e.block, e.salt, newEpoch, uint64(chunkIdx), chunkBuf, chunkBuf, 0)
+	n, err := e.file.WriteAt(chunkBuf, chunkStart)
+	if err != nil {
+		return err
+	}
+	if n != len(chunkBuf) {
+		return io.ErrShortWrite
+	}
+	e.epochs[chunkIdx] = newEpoch
+	return nil
+}
+
+func (e *encryptedSpillFile) writeEncryptedZerosLocked(chunkIdx, fromInChunk, toInChunk int) error {
+	if fromInChunk >= toInChunk {
+		return nil
+	}
+	zeroLen := toInChunk - fromInChunk
+	zeros := make([]byte, zeroLen)
+	defer clear(zeros)
+	ctrXORChunk(e.block, e.salt, e.epochs[chunkIdx], uint64(chunkIdx), zeros, zeros, fromInChunk)
+	n, err := e.file.WriteAt(zeros, int64(chunkIdx)*spillEncryptChunkBytes+int64(fromInChunk))
+	if err != nil {
+		return err
+	}
+	if n != zeroLen {
+		return io.ErrShortWrite
+	}
+	return nil
 }
 
 func (e *encryptedSpillFile) WriteAt(p []byte, off int64) (int, error) {
@@ -981,27 +1037,81 @@ func (e *encryptedSpillFile) WriteAt(p []byte, off int64) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
+	if off > e.maxWritten {
+		if tailRem := int(e.maxWritten % spillEncryptChunkBytes); tailRem > 0 {
+			tailIdx := int(e.maxWritten / spillEncryptChunkBytes)
+			if tailIdx < len(e.epochs) && e.epochs[tailIdx] != 0 {
+				nextChunkStart := int64(tailIdx+1) * spillEncryptChunkBytes
+				fillEnd := min(off, nextChunkStart)
+				endInChunk := int(fillEnd - int64(tailIdx)*spillEncryptChunkBytes)
+				if err := e.writeEncryptedZerosLocked(tailIdx, tailRem, endInChunk); err != nil {
+					return 0, err
+				}
+				e.maxWritten = fillEnd
+			}
+		}
+	}
 	buf := make([]byte, min(len(p), spillEncryptChunkBytes))
+	defer clear(buf)
 	written := 0
 	for written < len(p) {
-		take := min(len(buf), len(p)-written)
+		absOff := off + int64(written)
+		chunkIdx := int(absOff / spillEncryptChunkBytes)
+		inChunkOff := int(absOff % spillEncryptChunkBytes)
+		take := min(len(p)-written, spillEncryptChunkBytes-inChunkOff)
+		if chunkIdx >= len(e.epochs) {
+			e.epochs = slices.Grow(e.epochs, chunkIdx+1-len(e.epochs))
+			e.epochs = e.epochs[:chunkIdx+1]
+		}
+		if absOff < e.maxWritten && e.epochs[chunkIdx] != 0 {
+			if err := e.overwriteChunkLocked(chunkIdx, inChunkOff, p[written:written+take]); err != nil {
+				return written, err
+			}
+			written += take
+			if end := off + int64(written); end > e.maxWritten {
+				e.maxWritten = end
+			}
+			continue
+		}
+		freshChunk := false
+		if e.epochs[chunkIdx] == 0 {
+			e.epochs[chunkIdx] = e.nextEpoch
+			e.nextEpoch++
+			freshChunk = true
+			if inChunkOff > 0 {
+				if err := e.writeEncryptedZerosLocked(chunkIdx, 0, inChunkOff); err != nil {
+					e.epochs[chunkIdx] = 0
+					return written, err
+				}
+				if leadEnd := int64(chunkIdx)*spillEncryptChunkBytes + int64(inChunkOff); leadEnd > e.maxWritten {
+					e.maxWritten = leadEnd
+				}
+			}
+		}
 		chunk := buf[:take]
-		ctrXOR(e.block, e.iv, chunk, p[written:written+take], off+int64(written))
-		n, err := e.file.WriteAt(chunk, off+int64(written))
+		ctrXORChunk(e.block, e.salt, e.epochs[chunkIdx], uint64(chunkIdx), chunk, p[written:written+take], inChunkOff)
+		n, err := e.file.WriteAt(chunk, absOff)
 		written += n
 		if end := off + int64(written); end > e.maxWritten {
 			e.maxWritten = end
 		}
 		if err != nil {
-			clear(buf)
 			return written, err
 		}
 		if n != take {
-			clear(buf)
 			return written, io.ErrShortWrite
 		}
+		if freshChunk {
+			chunkEnd := absOff + int64(take)
+			if e.maxWritten > chunkEnd {
+				nextChunkStart := int64(chunkIdx+1) * spillEncryptChunkBytes
+				liveEndInChunk := int(min(nextChunkStart, e.maxWritten) - int64(chunkIdx)*spillEncryptChunkBytes)
+				if err := e.writeEncryptedZerosLocked(chunkIdx, inChunkOff+take, liveEndInChunk); err != nil {
+					return written, err
+				}
+			}
+		}
 	}
-	clear(buf)
 	return written, nil
 }
 
@@ -1014,38 +1124,56 @@ func (e *encryptedSpillFile) Truncate(size int64) error {
 	if err := e.file.Truncate(size); err != nil {
 		return err
 	}
-	if size < e.maxWritten {
-		var newIV [aes.BlockSize]byte
-		if _, err := rand.Read(newIV[:]); err != nil {
-			return err
+	if size > e.maxWritten {
+		if tailRem := int(e.maxWritten % spillEncryptChunkBytes); tailRem > 0 {
+			tailIdx := int(e.maxWritten / spillEncryptChunkBytes)
+			if tailIdx < len(e.epochs) && e.epochs[tailIdx] != 0 {
+				nextChunkStart := int64(tailIdx+1) * spillEncryptChunkBytes
+				endInChunk := int(min(size, nextChunkStart) - int64(tailIdx)*spillEncryptChunkBytes)
+				if err := e.writeEncryptedZerosLocked(tailIdx, tailRem, endInChunk); err != nil {
+					return err
+				}
+			}
 		}
-		if size > 0 {
-			buf := make([]byte, min(size, spillEncryptChunkBytes))
+		e.maxWritten = size
+		return nil
+	}
+	if size < e.maxWritten {
+		chunkIdx := int(size / spillEncryptChunkBytes)
+		rem := int(size % spillEncryptChunkBytes)
+		if rem > 0 && chunkIdx < len(e.epochs) && e.epochs[chunkIdx] != 0 {
+			chunkStart := int64(chunkIdx) * spillEncryptChunkBytes
+			buf := make([]byte, rem)
 			defer clear(buf)
-			for pos := int64(0); pos < size; {
-				chunkLen := min(int64(len(buf)), size-pos)
-				chunk := buf[:chunkLen]
-				n, readErr := e.file.ReadAt(chunk, pos)
-				if readErr != nil && !errors.Is(readErr, io.EOF) {
-					return readErr
-				}
-				if n == 0 {
-					break
-				}
-				chunk = chunk[:n]
-				ctrXOR(e.block, e.iv, chunk, chunk, pos)
-				ctrXOR(e.block, newIV, chunk, chunk, pos)
-				written, writeErr := e.file.WriteAt(chunk, pos)
+			n, readErr := e.file.ReadAt(buf, chunkStart)
+			if readErr != nil && !errors.Is(readErr, io.EOF) {
+				return readErr
+			}
+			if n > 0 {
+				newEpoch := e.nextEpoch
+				e.nextEpoch++
+				ctrXORChunk(e.block, e.salt, e.epochs[chunkIdx], uint64(chunkIdx), buf[:n], buf[:n], 0)
+				ctrXORChunk(e.block, e.salt, newEpoch, uint64(chunkIdx), buf[:n], buf[:n], 0)
+				written, writeErr := e.file.WriteAt(buf[:n], chunkStart)
 				if writeErr != nil {
 					return writeErr
 				}
-				if written != len(chunk) {
+				if written != n {
 					return io.ErrShortWrite
 				}
-				pos += int64(written)
+				e.epochs[chunkIdx] = newEpoch
+			} else {
+				e.epochs[chunkIdx] = 0
 			}
 		}
-		e.iv = newIV
+		keep := chunkIdx
+		if rem > 0 {
+			keep = chunkIdx + 1
+		}
+		if keep < len(e.epochs) {
+			clear(e.epochs[keep:])
+			e.epochs = e.epochs[:keep]
+		}
 		e.maxWritten = size
 	}
 	return nil
@@ -1056,7 +1184,9 @@ func (e *encryptedSpillFile) Close() error {
 	defer e.mu.Unlock()
 	err := e.file.Close()
 	clear(e.key[:])
-	clear(e.iv[:])
+	e.salt = 0
+	clear(e.epochs)
+	e.epochs = nil
 	e.block = nil
 	e.closed = true
 	return err

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -300,5 +301,117 @@ func TestSpillRequiresExplicitDirectoryAndPropagatesCreateFailure(t *testing.T) 
 	requireState(t, err, "53200")
 	if !errors.Is(err, ErrSpillDisabled) {
 		t.Fatal(err)
+	}
+}
+
+func TestOSFileSystemEncryptsSpillFilesAndSupportsTruncateAndConcurrentReads(t *testing.T) {
+	dir := t.TempDir()
+	query := testQuery(t, OSFileSystem{}, QueryConfig{Directory: dir, SpillBytes: 1 << 20, MaxFiles: 2, MaxReaders: 8})
+	spill, err := query.NewSpill(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := bytes.Repeat([]byte("TOP-SECRET-ROW-PAYLOAD-1234567890!"), 4096) // ~139 KiB (>2 chunks)
+	if _, err := spill.Append(t.Context(), secret); err != nil {
+		t.Fatal(err)
+	}
+	// Raw bytes on disk must not contain plaintext.
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("spill entries=%v err=%v", entries, err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, entries[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != len(secret) {
+		t.Fatalf("raw size = %d, want %d (zero byte expansion)", len(raw), len(secret))
+	}
+	if bytes.Contains(raw, []byte("TOP-SECRET-ROW-PAYLOAD")) {
+		t.Fatal("plaintext leaked to spill file on disk")
+	}
+
+	// Truncate mid-chunk and re-append different payload; verify ciphertext changes and reads match.
+	cut := int64(spillEncryptChunkBytes + 123)
+	if err := spill.Truncate(t.Context(), cut); err != nil {
+		t.Fatal(err)
+	}
+	replacement := bytes.Repeat([]byte("DIFFERENT-SECOND-BRANCH-DATA!"), 1000)
+	if _, err := spill.Append(t.Context(), replacement); err != nil {
+		t.Fatal(err)
+	}
+	expected := append(bytes.Clone(secret[:cut]), replacement...)
+
+	// Multiple concurrent readers read overlapping ranges simultaneously under RLock.
+	var wg sync.WaitGroup
+	for range 4 {
+		r, err := spill.Reader(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		wg.Go(func() {
+			defer func() { _ = r.Close() }()
+			got := make([]byte, len(expected))
+			n, err := r.ReadAt(t.Context(), got, 0)
+			if err != nil || n != len(expected) || !bytes.Equal(got, expected) {
+				t.Errorf("concurrent read mismatch: n=%d err=%v equal=%v", n, err, bytes.Equal(got, expected))
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestEncryptedSpillFileSparseWriteAtAndExtendingTruncate(t *testing.T) {
+	dir := t.TempDir()
+	f, err := OSFileSystem{}.CreateTemp(dir, "sparse-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = f.Close()
+		_ = os.Remove(f.Name())
+	}()
+
+	// 1) Sparse WriteAt on an empty file at offset 100 inside chunk 0.
+	if n, err := f.WriteAt([]byte("abc"), 100); err != nil || n != 3 {
+		t.Fatalf("sparse WriteAt(100) = %d, %v", n, err)
+	}
+	// 2) Sparse WriteAt with intra-chunk gap inside chunk 0.
+	if n, err := f.WriteAt([]byte("def"), 200); err != nil || n != 3 {
+		t.Fatalf("sparse WriteAt(200) = %d, %v", n, err)
+	}
+	// 3) Extending Truncate past chunk 0 and across multiple chunks (> 3 chunks).
+	extendedSize := int64(3*spillEncryptChunkBytes + 500)
+	if err := f.Truncate(extendedSize); err != nil {
+		t.Fatalf("extending Truncate(%d) = %v", extendedSize, err)
+	}
+	// 4) WriteAt inside an untouched sparse middle chunk (chunk 2) within the extended file.
+	midOff := int64(2*spillEncryptChunkBytes + 77)
+	if n, err := f.WriteAt([]byte("MID"), midOff); err != nil || n != 3 {
+		t.Fatalf("WriteAt in sparse chunk 2 = %d, %v", n, err)
+	}
+	// 5) Sparse WriteAt past extendedSize into chunk 4 (skipping chunk 3).
+	farOff := int64(4*spillEncryptChunkBytes + 19)
+	if n, err := f.WriteAt([]byte("FAR"), farOff); err != nil || n != 3 {
+		t.Fatalf("sparse WriteAt in chunk 4 = %d, %v", n, err)
+	}
+
+	totalLen := int(farOff) + 3
+	want := make([]byte, totalLen)
+	copy(want[100:], "abc")
+	copy(want[200:], "def")
+	copy(want[midOff:], "MID")
+	copy(want[farOff:], "FAR")
+
+	got := make([]byte, totalLen)
+	if n, err := f.ReadAt(got, 0); err != nil || n != totalLen {
+		t.Fatalf("ReadAt(%d) = %d, %v", totalLen, n, err)
+	}
+	if !bytes.Equal(got, want) {
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("first mismatch at offset %d: got 0x%02x want 0x%02x", i, got[i], want[i])
+			}
+		}
 	}
 }

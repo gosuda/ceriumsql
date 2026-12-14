@@ -60,6 +60,7 @@ func (c *cursor) advanceScalarAggregate(ctx context.Context, call compiledCall, 
 		return err
 	}
 	state.value = result
+	state.bytes = uint64(len(result.BytesVal))
 	state.count++
 	return nil
 }

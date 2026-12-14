@@ -58,7 +58,7 @@ func checkSources(ctx context.Context, count int, o Options) (sourceBudget, erro
 	}
 	b.queue = b.slot * uint64(count)
 	b.metadata = uint64(unsafe.Sizeof(Sources{})) + 1024
-	if !addSourceBytes(&b.metadata, uint64(count), uint64(unsafe.Sizeof(source{}))+uint64(unsafe.Sizeof(columnar.Builder{}))+1024+b.slot, o.MetadataBytes) ||
+	if !addSourceBytes(&b.metadata, uint64(count), uint64(unsafe.Sizeof(source{}))+uint64(unsafe.Sizeof(columnar.Builder{}))+1024, o.MetadataBytes) ||
 		!addSourceBytes(&b.metadata, uint64(count), uint64(o.BatchRows)*4, o.MetadataBytes) ||
 		!addSourceBytes(&b.metadata, uint64(count), uint64(len(o.Layouts))*(2*uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(model.Value{}))), o.MetadataBytes) {
 		return b, exchangeBudget("admit exchange metadata", nil)

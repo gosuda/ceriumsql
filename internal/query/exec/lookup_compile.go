@@ -204,7 +204,11 @@ func (f *indexOwnerLookupFactory) ownerKeyInSpans(ctx context.Context, ownerKey 
 			if err != nil {
 				return false, err
 			}
-			cmp := bytes.Compare(ownerKey, lower)
+			key := ownerKey
+			if len(span.Lower.Values) < len(f.scan.Request.KeyLayout) {
+				key = ownerKey[:min(len(ownerKey), len(lower))]
+			}
+			cmp := bytes.Compare(key, lower)
 			if cmp < 0 || (cmp == 0 && !span.Lower.Inclusive) {
 				continue
 			}
@@ -214,7 +218,11 @@ func (f *indexOwnerLookupFactory) ownerKeyInSpans(ctx context.Context, ownerKey 
 			if err != nil {
 				return false, err
 			}
-			cmp := bytes.Compare(ownerKey, upper)
+			key := ownerKey
+			if len(span.Upper.Values) < len(f.scan.Request.KeyLayout) {
+				key = ownerKey[:min(len(ownerKey), len(upper))]
+			}
+			cmp := bytes.Compare(key, upper)
 			if cmp > 0 || (cmp == 0 && !span.Upper.Inclusive) {
 				continue
 			}
@@ -312,11 +320,11 @@ func (c *exactRowCursor) Close() error {
 }
 
 type lookupFactory struct {
-	env      *Environment
-	scan     physical.ScanSpec
-	keys     []exjoin.Key
-	mapping  []int
-	program  *expr.Program
+	env           *Environment
+	scan          physical.ScanSpec
+	keys          []exjoin.Key
+	mapping       []int
+	program       *expr.Program
 	layouts       []model.TypeLayout
 	captures      *columnar.Batch
 	allowAdmitted bool

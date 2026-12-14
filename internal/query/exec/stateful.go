@@ -22,9 +22,12 @@ type limitCursor struct {
 	withTies          bool
 	keys              []storage.KeyColumn
 	keyColumns        []int
+	keyValues         []model.Value
 	boundary          []byte
 	boundaryClaim     columnar.Allocation
 	source            columnar.Batch
+	sourceRow         int
+	pendingRow        bool
 	output            *columnar.Builder
 	ended             bool
 	closed            bool
@@ -43,7 +46,7 @@ func (l *limitCursor) Next(ctx context.Context, out *columnar.Batch) error {
 		}
 		return io.EOF
 	}
-	if l.remaining == 0 && l.boundary == nil {
+	if l.remaining == 0 && l.boundary == nil && !l.pendingRow {
 		l.ended = true
 		var closeErr error
 		if l.output != nil {
@@ -53,22 +56,26 @@ func (l *limitCursor) Next(ctx context.Context, out *columnar.Batch) error {
 		return eofAfter(errors.Join(l.input.Close(), closeErr))
 	}
 	maxRows := batchRows(out, l.env)
-	l.source.MaxRows = maxRows
-	if !l.withTies && l.offset <= math.MaxUint64-l.remaining && l.offset+l.remaining < uint64(maxRows) {
-		l.source.MaxRows = int(l.offset + l.remaining)
-	}
-	err := l.input.Next(ctx, &l.source)
-	if err != nil {
-		if err == io.EOF {
-			l.ended = true
-			var closeErr error
-			if l.output != nil {
-				closeErr = l.output.Close()
-				l.output = nil
-			}
-			return eofAfter(errors.Join(l.input.Close(), closeErr))
+	var err error
+	if l.sourceRow >= l.source.Rows() {
+		l.source.MaxRows = maxRows
+		if !l.withTies && l.offset <= math.MaxUint64-l.remaining && l.offset+l.remaining < uint64(maxRows) {
+			l.source.MaxRows = int(l.offset + l.remaining)
 		}
-		return err
+		err = l.input.Next(ctx, &l.source)
+		if err != nil {
+			if err == io.EOF {
+				l.ended = true
+				var closeErr error
+				if l.output != nil {
+					closeErr = l.output.Close()
+					l.output = nil
+				}
+				return eofAfter(errors.Join(l.input.Close(), closeErr))
+			}
+			return err
+		}
+		l.sourceRow = 0
 	}
 	if l.output == nil {
 		l.output, err = builder(l.env, l.layouts)
@@ -78,44 +85,54 @@ func (l *limitCursor) Next(ctx context.Context, out *columnar.Batch) error {
 	} else {
 		l.output.Reset()
 	}
-	for row := range l.source.Rows() {
+	for l.sourceRow < l.source.Rows() && l.output.Rows() < maxRows {
 		if err = ctx.Err(); err != nil {
 			return err
 		}
-		if l.offset > 0 {
-			l.offset--
-			continue
-		}
-		if l.remaining == 0 {
-			if !l.withTies {
-				l.ended = true
-				break
+		row := l.sourceRow
+		if !l.pendingRow {
+			if l.offset > 0 {
+				l.offset--
+				l.sourceRow++
+				continue
 			}
-			key, claim, keyErr := l.key(ctx, row)
-			if keyErr != nil {
-				return keyErr
-			}
-			equal := bytes.Equal(key, l.boundary)
-			key = nil
-			claim.Release()
-			if !equal {
-				l.ended = true
-				break
-			}
-		} else {
-			l.remaining--
-			if l.remaining == 0 && l.withTies {
-				l.boundary, l.boundaryClaim, err = l.key(ctx, row)
-				if err != nil {
-					return err
+			if l.remaining == 0 {
+				if !l.withTies {
+					l.ended = true
+					break
+				}
+				key, claim, keyErr := l.key(ctx, row)
+				if keyErr != nil {
+					return keyErr
+				}
+				equal := bytes.Equal(key, l.boundary)
+				key = nil
+				claim.Release()
+				if !equal {
+					l.ended = true
+					break
+				}
+			} else {
+				l.remaining--
+				if l.remaining == 0 && l.withTies {
+					l.boundary, l.boundaryClaim, err = l.key(ctx, row)
+					if err != nil {
+						return err
+					}
 				}
 			}
 		}
 		if err = appendLane(ctx, l.env, l.output, &l.source, row); err != nil {
+			if errors.Is(err, columnar.ErrBatchBudget) && l.output.Rows() > 0 {
+				l.pendingRow = true
+				break
+			}
 			return err
 		}
+		l.pendingRow = false
+		l.sourceRow++
 	}
-	if l.remaining == 0 && !l.withTies {
+	if l.remaining == 0 && !l.withTies && !l.pendingRow {
 		l.ended = true
 	}
 	// A terminal prefix is owned before closing the source, so storage pins can be
@@ -125,6 +142,7 @@ func (l *limitCursor) Next(ctx context.Context, out *columnar.Batch) error {
 			return err
 		}
 		l.source.Reset()
+		l.sourceRow = 0
 	}
 	return l.output.Publish(out)
 }
@@ -142,7 +160,10 @@ func (l *limitCursor) key(ctx context.Context, row int) ([]byte, columnar.Alloca
 	if err != nil {
 		return nil, nil, err
 	}
-	values := l.env.row[:len(l.keys)]
+	if len(l.keyValues) < len(l.keys) {
+		l.keyValues = make([]model.Value, len(l.keys))
+	}
+	values := l.keyValues[:len(l.keys)]
 	remaining := l.env.Limits.BatchBytes
 	defer clear(values)
 	for i, col := range l.keyColumns {
@@ -173,6 +194,10 @@ func (l *limitCursor) Close() error {
 	l.closed = true
 	l.closeErr = l.input.Close()
 	l.source.Reset()
+	l.sourceRow = 0
+	l.pendingRow = false
+	clear(l.keyValues)
+	l.keyValues = nil
 	if l.output != nil {
 		l.closeErr = errors.Join(l.closeErr, l.output.Close())
 		l.output = nil
@@ -186,17 +211,19 @@ func (l *limitCursor) Close() error {
 }
 
 type materializeCursor struct {
-	input    storage.BatchCursor
-	env      *Environment
-	layouts  []model.TypeLayout
-	spool    *rowstore.Spool
-	reader   *rowstore.Reader
-	source   columnar.Batch
-	output   *columnar.Builder
-	ready    bool
-	ended    bool
-	closed   bool
-	closeErr error
+	input      storage.BatchCursor
+	env        *Environment
+	layouts    []model.TypeLayout
+	spool      *rowstore.Spool
+	reader     *rowstore.Reader
+	source     columnar.Batch
+	output     *columnar.Builder
+	pendingRow []model.Value
+	hasPending bool
+	ready      bool
+	ended      bool
+	closed     bool
+	closeErr   error
 }
 
 func (m *materializeCursor) fill(ctx context.Context) error {
@@ -237,7 +264,7 @@ func (m *materializeCursor) fill(ctx context.Context) error {
 }
 func (m *materializeCursor) Next(ctx context.Context, out *columnar.Batch) error {
 	out.Reset()
-	if m.closed || m.ended {
+	if m.closed || (m.ended && !m.hasPending) {
 		if m.output != nil {
 			err := m.output.Close()
 			m.output = nil
@@ -263,19 +290,32 @@ func (m *materializeCursor) Next(ctx context.Context, out *columnar.Batch) error
 	}
 	maxRows := batchRows(out, m.env)
 	for m.output.Rows() < maxRows {
-		_, row, err := m.reader.NextRow(ctx)
-		if err == io.EOF {
-			m.ended = true
-			break
+		var row []model.Value
+		if m.hasPending {
+			row = m.pendingRow
+			m.pendingRow = nil
+			m.hasPending = false
+		} else {
+			var err error
+			_, row, err = m.reader.NextRow(ctx)
+			if err == io.EOF {
+				m.ended = true
+				break
+			}
+			if err != nil {
+				return err
+			}
 		}
-		if err != nil {
-			return err
-		}
-		if err = m.output.Append(ctx, row); err != nil {
+		if err := m.output.Append(ctx, row); err != nil {
+			if errors.Is(err, columnar.ErrBatchBudget) && m.output.Rows() > 0 {
+				m.pendingRow = row
+				m.hasPending = true
+				break
+			}
 			return err
 		}
 	}
-	if m.output.Rows() == 0 && m.ended {
+	if m.output.Rows() == 0 && m.ended && !m.hasPending {
 		err := m.output.Close()
 		m.output = nil
 		if err != nil {
@@ -292,6 +332,8 @@ func (m *materializeCursor) Close() error {
 	m.closed = true
 	m.closeErr = m.input.Close()
 	m.source.Reset()
+	m.pendingRow = nil
+	m.hasPending = false
 	if m.output != nil {
 		m.closeErr = errors.Join(m.closeErr, m.output.Close())
 		m.output = nil

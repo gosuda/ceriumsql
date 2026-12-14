@@ -33,18 +33,18 @@ type JSONTableColumnSpec struct {
 }
 
 type JSONTableSpec struct {
-	Root         []byte
-	InputFormat  SQLJSONInputFormat
+	Root          []byte
+	InputFormat   SQLJSONInputFormat
 	InputEncoding SQLJSONEncoding
-	Passing      int
-	EmptyOnError bool
-	UseTZ       bool
-	Columns      []JSONTableColumnSpec
+	Passing       int
+	EmptyOnError  bool
+	UseTZ         bool
+	Columns       []JSONTableColumnSpec
 }
 
 type jsonTableColumnPlan struct {
-	spec JSONTableColumnSpec
-	path *JSONPathPlan
+	spec  JSONTableColumnSpec
+	path  *JSONPathPlan
 	value *SQLJSONPlan
 }
 
@@ -121,11 +121,14 @@ func ResolveJSONTable(ctx context.Context, spec JSONTableSpec, arguments []model
 			}
 			used += plan.columns[i].path.OwnedBytes()
 		}
-		if column.Kind == JSONTableNested || column.Kind == JSONTableOrdinality {
+		if column.Kind == JSONTableNested {
 			continue
 		}
 		if column.Output < 1 || column.Output > len(result.Children) {
 			return nil, sqlError("XX000", "invalid JSON_TABLE output mapping")
+		}
+		if column.Kind == JSONTableOrdinality {
+			continue
 		}
 		kind := SQLJSONValueKind
 		if column.Kind == JSONTableExists {
@@ -187,7 +190,7 @@ func (plan *JSONTablePlan) Open(ctx context.Context, values []model.Value, optio
 	if allocator, ok := options.Allocator.(InvocationAllocator); ok {
 		budget.Allocator = allocator
 	}
-	document, err := decodeSQLJSONDocument(values[0], plan.arguments[0], plan.spec.InputFormat, plan.spec.InputEncoding)
+	document, err := decodeSQLJSONDocument(ctx, values[0], plan.arguments[0], plan.spec.InputFormat, plan.spec.InputEncoding, budget.MemoryBytes)
 	if err != nil {
 		if plan.spec.EmptyOnError && suppressibleSQLJSONError(err) {
 			return &jsonTableIterator{done: true}, nil
@@ -206,7 +209,7 @@ func (plan *JSONTablePlan) Open(ctx context.Context, values []model.Value, optio
 		format, encoding := SQLJSONInputFormat(values[base+1].IntVal), SQLJSONEncoding(values[base+2].IntVal)
 		value, layout := values[base+3], plan.arguments[base+3]
 		if format != SQLJSONDefaultInput {
-			text, decodeErr := decodeSQLJSONDocument(value, layout, format, encoding)
+			text, decodeErr := decodeSQLJSONDocument(ctx, value, layout, format, encoding, budget.MemoryBytes)
 			if decodeErr != nil {
 				if plan.spec.EmptyOnError && suppressibleSQLJSONError(decodeErr) {
 					return &jsonTableIterator{done: true}, nil
@@ -227,7 +230,7 @@ func (plan *JSONTablePlan) Open(ctx context.Context, values []model.Value, optio
 	}
 	life, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
 	iterator := &jsonTableIterator{
-		plan: plan, execution: execution, resources: resources, budget: budget,
+		plan: plan, execution: execution, resources: resources, budget: execution.budget,
 		life: life, cancel: cancel, requests: make(chan context.Context), responses: make(chan jsonTableResponse),
 		row: make([]model.Value, len(plan.result.Children)),
 	}

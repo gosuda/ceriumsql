@@ -95,7 +95,11 @@ func (manager *Manager) Begin(ctx context.Context, options TransactionOptions) (
 	if _, exists := manager.transactions[transaction.id]; exists {
 		return nil, errors.Join(errTransactionOptions, transaction.closeConstruction())
 	}
-	transaction.life, transaction.cancel = context.WithCancelCause(manager.life)
+	lifeParent := manager.life
+	if isNonWounding(ctx) {
+		lifeParent = WithNonWounding(lifeParent)
+	}
+	transaction.life, transaction.cancel = context.WithCancelCause(lifeParent)
 	owner, err := manager.locks.register(transaction.life, transaction.id, options.WaitOwner)
 	if err != nil {
 		transaction.cancel(err)

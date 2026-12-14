@@ -729,6 +729,7 @@ func (c *invocation) node(id physical.NodeID, node physical.NodeSpec, layouts []
 			if err != nil {
 				return nil, err
 			}
+			cursor.keyValues = make([]model.Value, len(cursor.keys))
 		}
 		return cursor, nil
 	case physical.UnionAll:
@@ -863,6 +864,9 @@ func (c *invocation) sort(input storage.BatchCursor, node physical.NodeSpec, slo
 	options.Layouts = layouts
 	options.BatchRows = c.portal.env.Limits.BatchRows
 	options.BatchBytes = c.portal.env.Limits.BatchBytes
+	if options.MaxLargeRecordBytes == 0 {
+		options.MaxLargeRecordBytes = c.portal.env.Spool.MaxLargeRecordBytes
+	}
 	keys, columns, err := c.orderColumns(node.Delivered.Ordering, slots, layouts)
 	if err != nil {
 		return nil, err

@@ -90,9 +90,10 @@ func TestSQLBitwiseAggregateGroupedSpillPreservesMultiplicity(t *testing.T) {
 		{"NULL", "5", "5", "2"},
 		{"NULL", "NULL", "NULL", "NULL"},
 	}
+	const groups = 60
 	var values []string
 	for round := range 4 {
-		for group := range 9 {
+		for group := range groups {
 			values = append(values, fmt.Sprintf("(%d,%s::int2)", group, inputs[group%3][round]))
 		}
 	}
@@ -104,7 +105,7 @@ func TestSQLBitwiseAggregateGroupedSpillPreservesMultiplicity(t *testing.T) {
 		{null, null, null, null},
 	}
 	var want [][]model.Value
-	for group := range 9 {
+	for group := range groups {
 		want = append(want, append([]model.Value{model.Int64Val(int64(group))}, results[group%3]...))
 	}
 	for _, spill := range []bool{false, true} {

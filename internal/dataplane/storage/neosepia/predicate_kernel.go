@@ -239,6 +239,9 @@ type predicateScratch struct {
 	xdata  [][]byte
 	xvalid []bool
 	pool   [][]byte
+	users  []int
+	tm     [][]byte
+	nm     [][]byte
 }
 
 // Close releases every borrowed reference and pooled buffer.
@@ -425,6 +428,7 @@ func compilePredicate(ctx context.Context, predicate storage.Predicate, layout [
 			}
 		case storage.PredicateIn:
 			cn.kind = predIn
+			cn.family = pinnedPredOps[n.Operator].family
 			cn.negated = n.Negated
 			cn.left = predScalarOperand(predicate.Node(n.Left), predicate, colPos, prog)
 			for k := uint32(0); k < n.ArgumentCount; k++ {
@@ -709,11 +713,10 @@ func (p *predicateProgram) Filter(ctx context.Context, batch *columnar.Batch, sc
 	for _, kind := range p.colKinds {
 		perLane += predColBytes(kind)
 	}
-	retained := scratch.allocatedBytes()
-	if retained > maxBytes || base > maxBytes-retained {
+	if base > maxBytes || uint64(n) > (maxBytes-base)/perLane {
 		return errPredicateBudget
 	}
-	if uint64(n) > (maxBytes-retained-base)/perLane {
+	if !scratch.projectedBytes(n, p, base, maxBytes) {
 		return errPredicateBudget
 	}
 	if err := scratch.prepare(n, len(p.cols), p.colKinds); err != nil {
@@ -722,10 +725,20 @@ func (p *predicateProgram) Filter(ctx context.Context, batch *columnar.Batch, sc
 	if err := predExtractColumns(ctx, p, batch, scratch, incoming, n); err != nil {
 		return err
 	}
-	tm, _, err := predEvalBools(ctx, p, scratch, n)
+	tm, nm, err := predEvalBools(ctx, p, scratch, n)
 	if err != nil {
+		scratch.releaseMasks()
 		return err
 	}
+	defer func() {
+		if tm != nil {
+			scratch.pool = append(scratch.pool, tm)
+		}
+		if nm != nil {
+			scratch.pool = append(scratch.pool, nm)
+		}
+		scratch.releaseMasks()
+	}()
 	out := scratch.sel[:0]
 	if incoming != nil {
 		for i := range n {
@@ -750,7 +763,6 @@ func (p *predicateProgram) Filter(ctx context.Context, batch *columnar.Batch, sc
 			}
 		}
 	}
-	scratch.releaseMasks()
 	batch.Selection = out
 	return nil
 }
@@ -884,11 +896,17 @@ func resizePredU32(s [][]uint32, ncols, n int, kinds []predColKind, want predCol
 func (s *predicateScratch) checkoutMask(n int) []byte {
 	for i, buf := range s.pool {
 		if cap(buf) >= n {
-			copy(s.pool[i:], s.pool[i+1:])
-			s.pool[len(s.pool)-1] = nil
-			s.pool = s.pool[:len(s.pool)-1]
+			last := len(s.pool) - 1
+			s.pool[i] = s.pool[last]
+			s.pool[last] = nil
+			s.pool = s.pool[:last]
 			return buf[:n]
 		}
+	}
+	if len(s.pool) > 0 {
+		last := len(s.pool) - 1
+		s.pool[last] = nil
+		s.pool = s.pool[:last]
 	}
 	return make([]byte, n)
 }
@@ -905,8 +923,67 @@ func (s *predicateScratch) releaseMasks() {
 
 func (s *predicateScratch) allocatedBytes() uint64 {
 	return uint64(cap(s.sel)+cap(s.empty))*4 + uint64(cap(s.xvalid)) + uint64(cap(s.xdata))*24 +
+		uint64(cap(s.users))*uint64(unsafe.Sizeof(int(0))) + uint64(cap(s.tm)+cap(s.nm))*uint64(unsafe.Sizeof([]byte{})) +
 		predBufferBytes(s.xnull) + predBufferBytes(s.xint) + predBufferBytes(s.xfloat) +
 		predBufferBytes(s.xoff) + predBufferBytes(s.xlen) + predBufferBytes(s.pool)
+}
+
+func (s *predicateScratch) projectedBytes(n int, p *predicateProgram, base, maxBytes uint64) bool {
+	total := base
+	add := func(v uint64) bool {
+		if v > maxBytes-total {
+			return false
+		}
+		total += v
+		return true
+	}
+	if !add(uint64(max(cap(s.sel), n))*4 + uint64(cap(s.empty))*4) {
+		return false
+	}
+	if !add(predProjectedSliceBytes(s.xnull, len(p.cols), n, nil, predNullOnly, true)) {
+		return false
+	}
+	if !add(predProjectedSliceBytes(s.xint, len(p.cols), n, p.colKinds, predColInt, false)) {
+		return false
+	}
+	if !add(predProjectedSliceBytes(s.xfloat, len(p.cols), n, p.colKinds, predColFloat, false)) {
+		return false
+	}
+	if !add(predProjectedSliceBytes(s.xoff, len(p.cols), n, p.colKinds, predColText, false)) {
+		return false
+	}
+	if !add(predProjectedSliceBytes(s.xlen, len(p.cols), n, p.colKinds, predColText, false)) {
+		return false
+	}
+	var poolBytes uint64
+	for _, buf := range s.pool[:cap(s.pool)] {
+		poolBytes += uint64(cap(buf))
+	}
+	neededPool := uint64(p.boolCount) * 2 * uint64(n)
+	if !add(max(poolBytes, neededPool)) {
+		return false
+	}
+	return true
+}
+
+func predProjectedSliceBytes[T any](buffers [][]T, ncols, n int, kinds []predColKind, want predColKind, all bool) uint64 {
+	var value T
+	elem := uint64(unsafe.Sizeof(value))
+	full := buffers[:cap(buffers)]
+	var total uint64
+	limit := max(len(full), ncols)
+	for i := range limit {
+		var existing uint64
+		if i < len(full) {
+			existing = uint64(cap(full[i])) * elem
+		}
+		var required uint64
+		if i < ncols && (all || kinds[i] == want) {
+			required = uint64(n) * elem
+		}
+		total += max(existing, required)
+	}
+	return total
 }
 
 func predBufferBytes[T any](buffers [][]T) uint64 {
@@ -1182,7 +1259,26 @@ func predExtractTexts(vec *columnar.Vector, nulls []byte, offs, lens []uint32, i
 // reference-counted mask reuse, returning the root TRUE and NULL masks.
 // Masks are position-indexed over the incoming lanes.
 func predEvalBools(ctx context.Context, p *predicateProgram, s *predicateScratch, n int) ([]byte, []byte, error) {
-	users := make([]int, len(p.nodes))
+	nodeCount := len(p.nodes)
+	if cap(s.users) < nodeCount {
+		s.users = make([]int, nodeCount)
+	} else {
+		s.users = s.users[:nodeCount]
+		clear(s.users)
+	}
+	if cap(s.tm) < nodeCount {
+		s.tm = make([][]byte, nodeCount)
+	} else {
+		s.tm = s.tm[:nodeCount]
+		clear(s.tm)
+	}
+	if cap(s.nm) < nodeCount {
+		s.nm = make([][]byte, nodeCount)
+	} else {
+		s.nm = s.nm[:nodeCount]
+		clear(s.nm)
+	}
+	users, tm, nm := s.users, s.tm, s.nm
 	for _, cn := range p.nodes {
 		switch cn.kind {
 		case predAnd, predOr:
@@ -1195,8 +1291,6 @@ func predEvalBools(ctx context.Context, p *predicateProgram, s *predicateScratch
 		}
 	}
 	users[p.root]++
-	tm := make([][]byte, len(p.nodes))
-	nm := make([][]byte, len(p.nodes))
 	release := func(idx uint32) {
 		users[idx]--
 		if users[idx] == 0 {
@@ -1210,8 +1304,21 @@ func predEvalBools(ctx context.Context, p *predicateProgram, s *predicateScratch
 			}
 		}
 	}
+	returnAll := func() {
+		for i := range nodeCount {
+			if tm[i] != nil {
+				s.pool = append(s.pool, tm[i])
+				tm[i] = nil
+			}
+			if nm[i] != nil {
+				s.pool = append(s.pool, nm[i])
+				nm[i] = nil
+			}
+		}
+	}
 	for idx := range p.nodes {
 		if err := ctx.Err(); err != nil {
+			returnAll()
 			return nil, nil, err
 		}
 		cn := &p.nodes[idx]
@@ -1239,6 +1346,7 @@ func predEvalBools(ctx context.Context, p *predicateProgram, s *predicateScratch
 			err = predEvalOr(ctx, tm[cn.a], nm[cn.a], tm[cn.b], nm[cn.b], tm[idx], nm[idx], n)
 		}
 		if err != nil {
+			returnAll()
 			return nil, nil, err
 		}
 		switch cn.kind {
@@ -1251,7 +1359,9 @@ func predEvalBools(ctx context.Context, p *predicateProgram, s *predicateScratch
 			}
 		}
 	}
-	return tm[p.root], nm[p.root], nil
+	rootT, rootN := tm[p.root], nm[p.root]
+	tm[p.root], nm[p.root] = nil, nil
+	return rootT, rootN, nil
 }
 
 func predEvalBoolColumn(cn *predCompiledNode, s *predicateScratch, t, n []byte, lanes int) {

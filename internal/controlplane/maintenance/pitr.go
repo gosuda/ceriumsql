@@ -160,11 +160,19 @@ func RestorePITRFromChain(ctx context.Context, chainDirs []string, walArchiveDir
 	}
 
 	basePos := manifest.Fence.LogPosition
-	positions, err := discoverArchivedWALPositions(ctx, archiveRoot, basePos)
+	positions, err := discoverArchivedWALPositions(ctx, archiveRoot, basePos, options.Limits.MaxFiles)
 	if err != nil {
 		return result, err
 	}
 	slices.Sort(positions)
+
+	totalFiles := uint64(len(manifest.Files))
+	var totalBytes uint64
+	for _, f := range manifest.Files {
+		if err := admit(&totalBytes, f.Size, options.Limits.MaxTotalBytes); err != nil {
+			return result, err
+		}
+	}
 
 	commitsRoot, err := openChildRoot(stage.root, "commits")
 	if err != nil {
@@ -226,8 +234,20 @@ func RestorePITRFromChain(ctx context.Context, chainDirs []string, walArchiveDir
 			break
 		}
 
-		if err := writeStagedWALSegment(ctx, commitsRoot, walName, plainWAL, dbLiveCipher); err != nil {
+		if err := admit(&totalFiles, 1, options.Limits.MaxFiles); err != nil {
 			return result, err
+		}
+		if err := admit(&totalBytes, uint64(len(plainWAL)), options.Limits.MaxTotalBytes); err != nil {
+			return result, err
+		}
+		writtenBytes, err := writeStagedWALSegment(ctx, commitsRoot, walName, plainWAL, dbLiveCipher)
+		if err != nil {
+			return result, err
+		}
+		if writtenBytes > uint64(len(plainWAL)) {
+			if err := admit(&totalBytes, writtenBytes-uint64(len(plainWAL)), options.Limits.MaxTotalBytes); err != nil {
+				return result, err
+			}
 		}
 		recoveredPos = pos
 		recoveredTS = walCommitTS
@@ -244,6 +264,11 @@ func RestorePITRFromChain(ctx context.Context, chainDirs []string, walArchiveDir
 	archiveRoot = nil
 	if closeArchiveErr != nil {
 		return result, closeArchiveErr
+	}
+	if options.VerifyPITR != nil {
+		if err := options.VerifyPITR(ctx, stage.stagedPath()); err != nil {
+			return result, fmt.Errorf("verify staged PITR tree before publish: %w", err)
+		}
 	}
 	if err := stage.publish(ctx); err != nil {
 		return result, err
@@ -262,7 +287,7 @@ func RestorePITRFromChain(ctx context.Context, chainDirs []string, walArchiveDir
 func pitrCommitName(pos uint64) string  { return fmt.Sprintf("%020d.wal", pos) }
 func pitrWALMetaName(pos uint64) string { return fmt.Sprintf("%020d.meta", pos) }
 
-func discoverArchivedWALPositions(ctx context.Context, archiveRoot *os.Root, after uint64) (positions []uint64, err error) {
+func discoverArchivedWALPositions(ctx context.Context, archiveRoot *os.Root, after uint64, maxFiles uint64) (positions []uint64, err error) {
 	dir, err := archiveRoot.Open(".")
 	if err != nil {
 		return nil, err
@@ -283,6 +308,9 @@ func discoverArchivedWALPositions(ctx context.Context, archiveRoot *os.Root, aft
 				continue
 			}
 			if pos > after {
+				if uint64(len(positions)) >= maxFiles {
+					return nil, ErrLimit
+				}
 				positions = append(positions, pos)
 			}
 		}
@@ -396,8 +424,10 @@ func readArchivedWALSegment(ctx context.Context, archiveRoot *os.Root, walName s
 			return nil, err
 		}
 	}
-	if hasMeta && meta.SHA256 != "" && hex.EncodeToString(digest.Sum(nil)) != meta.SHA256 {
-		return nil, ErrCorrupt
+	if hasMeta {
+		if meta.SHA256 == "" || hex.EncodeToString(digest.Sum(nil)) != meta.SHA256 {
+			return nil, ErrCorrupt
+		}
 	}
 	return raw, nil
 }
@@ -438,29 +468,35 @@ func validatePlainWALSegment(plain []byte) (uint64, model.Timestamp, error) {
 	return pos, commitTS, nil
 }
 
-func writeStagedWALSegment(ctx context.Context, commitsRoot *os.Root, walName string, plainWAL []byte, dbLiveCipher *backupCipher) (err error) {
+func writeStagedWALSegment(ctx context.Context, commitsRoot *os.Root, walName string, plainWAL []byte, dbLiveCipher *backupCipher) (written uint64, err error) {
 	dst, err := commitsRoot.OpenFile(walName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { err = errors.Join(err, dst.Close()) }()
 	if dbLiveCipher != nil {
-		if _, _, _, err := encryptStreamWithCipher(ctx, dst, bytes.NewReader(plainWAL), dbLiveCipher, nil); err != nil {
-			return err
+		_, _, encSize, encErr := encryptStreamWithCipher(ctx, dst, bytes.NewReader(plainWAL), dbLiveCipher, nil)
+		if encErr != nil {
+			return 0, encErr
 		}
+		written = encSize
 	} else {
 		n, writeErr := dst.Write(plainWAL)
 		if n != len(plainWAL) {
 			writeErr = errors.Join(writeErr, io.ErrShortWrite)
 		}
 		if writeErr != nil {
-			return writeErr
+			return 0, writeErr
 		}
+		written = uint64(n)
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return 0, err
 	}
-	return dst.Sync()
+	if err := dst.Sync(); err != nil {
+		return 0, err
+	}
+	return written, nil
 }
 
 func inspectRestoredLiveEncryption(stageRoot *os.Root, c *backupCipher) (_ *backupCipher, err error) {

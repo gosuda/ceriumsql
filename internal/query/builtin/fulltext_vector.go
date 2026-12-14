@@ -66,7 +66,7 @@ func decodeTSVector(ctx context.Context, data []byte) ([]tsLexeme, error) {
 			return nil, sqlError("22P03", "unexpected number of tsvector positions")
 		}
 		positions := make([]tsPosition, npos)
-		last := -1
+		last := 0
 		for i := range positions {
 			positions[i] = tsPosition(binary.BigEndian.Uint16(data[offset:]))
 			offset += 2
@@ -311,29 +311,49 @@ func formatTSVector(ctx context.Context, data []byte, budget int64) (string, err
 
 func compareTSVector(left, right []tsLexeme, leftBytes, rightBytes int) int {
 	if leftBytes != rightBytes {
-		if leftBytes < rightBytes { return -1 }
+		if leftBytes < rightBytes {
+			return -1
+		}
 		return 1
 	}
 	if len(left) != len(right) {
-		if len(left) < len(right) { return -1 }
+		if len(left) < len(right) {
+			return -1
+		}
 		return 1
 	}
 	for i := range left {
 		lh, rh := len(left[i].positions) != 0, len(right[i].positions) != 0
 		if lh != rh {
-			if lh { return -1 }
+			if lh {
+				return -1
+			}
 			return 1
 		}
-		if order := bytes.Compare([]byte(left[i].text), []byte(right[i].text)); order != 0 { return order }
+		if order := bytes.Compare([]byte(left[i].text), []byte(right[i].text)); order != 0 {
+			return order
+		}
 		if len(left[i].positions) != len(right[i].positions) {
-			if len(left[i].positions) > len(right[i].positions) { return -1 }
+			if len(left[i].positions) > len(right[i].positions) {
+				return -1
+			}
 			return 1
 		}
 		for j := range left[i].positions {
 			lp, rp := tsPositionNumber(left[i].positions[j]), tsPositionNumber(right[i].positions[j])
-			if lp != rp { if lp > rp { return -1 }; return 1 }
+			if lp != rp {
+				if lp > rp {
+					return -1
+				}
+				return 1
+			}
 			lw, rw := tsPositionWeight(left[i].positions[j]), tsPositionWeight(right[i].positions[j])
-			if lw != rw { if lw > rw { return -1 }; return 1 }
+			if lw != rw {
+				if lw > rw {
+					return -1
+				}
+				return 1
+			}
 		}
 	}
 	return 0
@@ -344,12 +364,19 @@ func tsVectorWeight(value model.Value) (int, error) {
 		return 0, sqlError("22023", "unrecognized weight")
 	}
 	switch value.StrVal[0] {
-	case 'A', 'a': return 3, nil
-	case 'B', 'b': return 2, nil
-	case 'C', 'c': return 1, nil
-	case 'D', 'd': return 0, nil
-	default: return 0, sqlError("22023", "unrecognized weight")
+	case 'A', 'a':
+		return 3, nil
+	case 'B', 'b':
+		return 2, nil
+	case 'C', 'c':
+		return 1, nil
+	case 'D', 'd':
+		return 0, nil
+	default:
+		return 0, sqlError("22023", "unrecognized weight")
 	}
 }
 
-func isTSSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v' }
+func isTSSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v'
+}

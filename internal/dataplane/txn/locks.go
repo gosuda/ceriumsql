@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -148,15 +149,39 @@ type lockRecord struct {
 	schemaIndex   int
 }
 
+type lockKeyNode struct {
+	key     string
+	records []*lockRecord
+	left    *lockKeyNode
+	right   *lockKeyNode
+	height  int8
+}
+
+type lockKeyIndex struct {
+	byKey map[string]*lockKeyNode
+	root  *lockKeyNode
+}
+
+type pointWaiter struct {
+	ch    chan struct{}
+	count int
+	dirty bool
+}
+
 type objectLockBucket struct {
-	wide          []*lockRecord
-	points        map[uint64]map[string][]*lockRecord
-	prefixes      map[uint64]map[string][]*lockRecord
-	ownerCounts   map[*lockOwner]int
-	total         int
-	changed       chan struct{}
-	waiters       int
-	pendingNotify bool
+	wide               []*lockRecord
+	points             map[uint64]*lockKeyIndex
+	prefixes           map[uint64]*lockKeyIndex
+	ownerCounts        map[*lockOwner]int
+	total              int
+	changed            chan struct{}
+	rangeChanged       chan struct{}
+	pointWaiters       map[uint64]map[string]*pointWaiter
+	dirtyPoints        []*pointWaiter
+	waiters            int
+	rangeWaiters       int
+	pendingWideNotify  bool
+	pendingRangeNotify bool
 }
 
 type lockPosition struct {
@@ -218,6 +243,9 @@ func (r *lockRegistry) register(ctx context.Context, id model.TxnID, waitOwners 
 	}
 	if len(waitOwners) == 1 {
 		waitOwner = waitOwners[0]
+	}
+	if r.waitGraph != nil && waitOwner == 0 {
+		waitOwner = locks.WaitOwner((uint64(1) << 63) | r.age)
 	}
 	owner := &lockOwner{registry: r, id: id, age: r.age, nonWounding: isNonWounding(ctx), waitOwner: waitOwner}
 	owner.ctx, owner.cancel = context.WithCancelCause(ctx)
@@ -299,7 +327,12 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 			r.lockCount--
 		}
 	}()
-	defer r.waitGraph.EndWait(owner.waitOwner)
+	registeredWait := false
+	defer func() {
+		if registeredWait {
+			r.waitGraph.EndWait(owner.waitOwner)
+		}
+	}()
 	if !covered {
 		request.Lower.Key = cloneLockKey(request.Lower.Key)
 		request.Upper.Key = cloneLockKey(request.Upper.Key)
@@ -308,6 +341,7 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 	var waitContext context.Context
 	var stopWait context.CancelFunc
 	var blockers []locks.WaitOwner
+	var lastBlockers []locks.WaitOwner
 	for {
 		if err := r.active(owner); err != nil {
 			return false, err
@@ -336,8 +370,16 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 			granted = true
 			return true, nil
 		}
-		if err := r.waitGraph.BeginWait(owner.waitOwner, blockers); err != nil {
-			return false, err
+		if r.waitGraph != nil && owner.waitOwner != 0 && (len(blockers) != 0 || registeredWait) {
+			slices.Sort(blockers)
+			blockers = slices.Compact(blockers)
+			if !registeredWait || !slices.Equal(blockers, lastBlockers) {
+				if err := r.waitGraph.BeginWait(owner.waitOwner, blockers); err != nil {
+					return false, err
+				}
+				lastBlockers = append(lastBlockers[:0], blockers...)
+				registeredWait = len(blockers) != 0
+			}
 		}
 		if waitContext == nil && timeoutConfigured && timeout > 0 {
 			waitContext, stopWait = context.WithTimeoutCause(ctx, timeout, ErrLockTimeout)
@@ -353,15 +395,33 @@ func (r *lockRegistry) acquireWithConflict(ctx context.Context, owner *lockOwner
 		waitStarted := time.Now()
 		bucket := r.bucketLocked(request.ObjectID)
 		bucket.waiters++
-		changed := bucket.changed
+		wideChanged := bucket.changed
+		var specificChanged <-chan struct{}
+		var pw *pointWaiter
+		var pwKey string
+		isPointWait := isPointLockRequest(request) && !isTableLockMode(conflictMode)
+		if isPointWait {
+			pwKey = string(request.Lower.Key)
+			pw = bucket.acquirePointWaiterLocked(request.Generation, pwKey)
+			specificChanged = pw.ch
+		} else {
+			bucket.rangeWaiters++
+			specificChanged = bucket.rangeChanged
+		}
 		r.mu.Unlock()
 		select {
 		case <-ctx.Done():
 		case <-owner.ctx.Done():
 		case <-timeoutDone:
-		case <-changed:
+		case <-wideChanged:
+		case <-specificChanged:
 		}
 		r.mu.Lock()
+		if isPointWait {
+			bucket.releasePointWaiterLocked(request.Generation, pwKey, pw)
+		} else {
+			bucket.rangeWaiters--
+		}
 		bucket.waiters--
 		if bucket.total == 0 && bucket.waiters == 0 {
 			delete(r.objects, request.ObjectID)
@@ -445,36 +505,31 @@ func (r *lockRegistry) acquireEligible(ctx context.Context, owner *lockOwner, re
 				}
 				conflicts = append(conflicts, record.request)
 			}
-			if genPoints := bucket.points[request.Generation]; len(genPoints) != 0 {
-				for _, records := range genPoints {
-					for _, record := range records {
-						if record.owner == owner {
-							continue
-						}
-						if !lockRequestsConflict(request, conflictMode, record.request, record.mode) {
-							continue
-						}
-						if len(conflicts) == maxParts {
-							return nil, 0, errLockCapacity
-						}
-						conflicts = append(conflicts, record.request)
+			var capErr error
+			visitEligible := func(records []*lockRecord) bool {
+				for _, record := range records {
+					if record.owner == owner {
+						continue
 					}
+					if !lockRequestsConflict(request, conflictMode, record.request, record.mode) {
+						continue
+					}
+					if len(conflicts) == maxParts {
+						capErr = errLockCapacity
+						return true
+					}
+					conflicts = append(conflicts, record.request)
+				}
+				return false
+			}
+			if genPoints := bucket.points[request.Generation]; genPoints != nil && len(genPoints.byKey) != 0 {
+				if genPoints.rangeScan(!request.Lower.Unbounded, string(request.Lower.Key), request.Upper, visitEligible) {
+					return nil, 0, capErr
 				}
 			}
-			if genPrefixes := bucket.prefixes[request.Generation]; len(genPrefixes) != 0 {
-				for _, records := range genPrefixes {
-					for _, record := range records {
-						if record.owner == owner {
-							continue
-						}
-						if !lockRequestsConflict(request, conflictMode, record.request, record.mode) {
-							continue
-						}
-						if len(conflicts) == maxParts {
-							return nil, 0, errLockCapacity
-						}
-						conflicts = append(conflicts, record.request)
-					}
+			if genPrefixes := bucket.prefixes[request.Generation]; genPrefixes != nil && len(genPrefixes.byKey) != 0 {
+				if genPrefixes.scanOverlappingPrefixes(request.Lower, request.Upper, visitEligible) {
+					return nil, 0, capErr
 				}
 			}
 		}
@@ -489,7 +544,9 @@ func (r *lockRegistry) acquireEligible(ctx context.Context, owner *lockOwner, re
 		}
 		if !conflict.Lower.Unbounded {
 			left := lockRequest{ObjectID: request.ObjectID, Generation: request.Generation, Lower: lower, Upper: complementLockBound(conflict.Lower)}
-			if validLockRequest(left) && lockContains(request, left) {
+			// An exclusive finite empty-key upper bound admits no key (the empty key
+			// is the minimum), so such a fragment would only waste a lock record.
+			if validLockRequest(left) && !lockUpperAdmitsNothing(left.Upper) && lockContains(request, left) {
 				if len(parts) == maxParts {
 					return nil, 0, errLockCapacity
 				}
@@ -550,6 +607,15 @@ func compareLockRequestLower(a, b lockRequest) int {
 }
 
 func compareLockLower(a, b lockBound) int {
+	if a.Unbounded || b.Unbounded {
+		if a.Unbounded == b.Unbounded {
+			return 0
+		}
+		if a.Unbounded {
+			return -1
+		}
+		return 1
+	}
 	order := compareLockBounds(a, b, lowerLockEdge(a), lowerLockEdge(b))
 	if order == 0 && a.Inclusive != b.Inclusive {
 		if a.Inclusive {
@@ -561,6 +627,15 @@ func compareLockLower(a, b lockBound) int {
 }
 
 func compareLockUpper(a, b lockBound) int {
+	if a.Unbounded || b.Unbounded {
+		if a.Unbounded == b.Unbounded {
+			return 0
+		}
+		if a.Unbounded {
+			return 1
+		}
+		return -1
+	}
 	order := compareLockBounds(a, b, -lowerLockEdge(a), -lowerLockEdge(b))
 	if order == 0 && a.Inclusive != b.Inclusive {
 		if a.Inclusive {
@@ -570,6 +645,13 @@ func compareLockUpper(a, b lockBound) int {
 	}
 	return order
 }
+
+// lockUpperAdmitsNothing reports whether an upper bound excludes every finite
+// key: an exclusive empty-key bound (plain or prefix) lies before all keys.
+func lockUpperAdmitsNothing(upper lockBound) bool {
+	return !upper.Unbounded && !upper.Inclusive && len(upper.Key) == 0
+}
+
 func complementLockBound(bound lockBound) lockBound {
 	if !bound.Unbounded {
 		bound.Inclusive = !bound.Inclusive
@@ -895,26 +977,30 @@ func (r *lockRegistry) conflicts(owner *lockOwner, request lockRequest, mode loc
 	genPoints := bucket.points[request.Generation]
 	genPrefixes := bucket.prefixes[request.Generation]
 	if isPointLockRequest(request) {
-		if len(genPoints) != 0 {
-			for _, record := range genPoints[string(request.Lower.Key)] {
-				if checkRecord(record) {
-					return true, blockers
+		if genPoints != nil && len(genPoints.byKey) != 0 {
+			if node := genPoints.byKey[string(request.Lower.Key)]; node != nil {
+				for _, record := range node.records {
+					if checkRecord(record) {
+						return true, blockers
+					}
 				}
 			}
 		}
-		if len(genPrefixes) != 0 {
+		if genPrefixes != nil && len(genPrefixes.byKey) != 0 {
 			key := request.Lower.Key
-			if len(key)+1 <= len(genPrefixes) {
+			if len(key)+1 <= len(genPrefixes.byKey) {
 				for i := len(key); i >= 0; i-- {
-					for _, record := range genPrefixes[string(key[:i])] {
-						if checkRecord(record) {
-							return true, blockers
+					if node := genPrefixes.byKey[string(key[:i])]; node != nil {
+						for _, record := range node.records {
+							if checkRecord(record) {
+								return true, blockers
+							}
 						}
 					}
 				}
 			} else {
-				for _, records := range genPrefixes {
-					for _, record := range records {
+				for _, node := range genPrefixes.byKey {
+					for _, record := range node.records {
 						if checkRecord(record) {
 							return true, blockers
 						}
@@ -924,18 +1010,22 @@ func (r *lockRegistry) conflicts(owner *lockOwner, request lockRequest, mode loc
 		}
 		return conflict, blockers
 	}
-	for _, records := range genPoints {
+	visitRange := func(records []*lockRecord) bool {
 		for _, record := range records {
 			if checkRecord(record) {
-				return true, blockers
+				return true
 			}
 		}
+		return false
 	}
-	for _, records := range genPrefixes {
-		for _, record := range records {
-			if checkRecord(record) {
-				return true, blockers
-			}
+	if genPoints != nil && len(genPoints.byKey) != 0 {
+		if genPoints.rangeScan(!request.Lower.Unbounded, string(request.Lower.Key), request.Upper, visitRange) {
+			return true, blockers
+		}
+	}
+	if genPrefixes != nil && len(genPrefixes.byKey) != 0 {
+		if genPrefixes.scanOverlappingPrefixes(request.Lower, request.Upper, visitRange) {
+			return true, blockers
 		}
 	}
 	return conflict, blockers
@@ -971,6 +1061,20 @@ func (r *lockRegistry) savepoint(owner *lockOwner) (lockPosition, error) {
 		position.ordinal = owner.locks.ordinal
 	}
 	return position, nil
+}
+
+// retainShare marks the owner's lock covering request as having observed the
+// key's prior state so statement/savepoint rollback downgrades it to lockShare
+// under Strict 2PL rather than dropping read protection.
+func (r *lockRegistry) retainShare(owner *lockOwner, request lockRequest) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if owner == nil || owner.registry != r || owner.state != lockOwnerActive {
+		return
+	}
+	if matched, covered, _ := coveredRecord(owner, request, lockShare, lockShare); covered && matched != nil && matched.mode != lockShare {
+		matched.retainedShare = true
+	}
 }
 
 // rollback acknowledges cleanup of writes made after position under Strict 2PL.
@@ -1015,7 +1119,7 @@ func (r *lockRegistry) rollbackLocks(owner *lockOwner, position lockPosition, re
 				}
 				record.mode = lockShare
 				record.retainedShare = false
-				r.markBucketDirtyLocked(record.request.ObjectID, &dirty)
+				r.markBucketDirtyLocked(r.objects[record.request.ObjectID], record, &dirty)
 				prev = &record.previous
 				continue
 			}
@@ -1074,47 +1178,251 @@ func (r *lockRegistry) bucketLocked(objectID model.ObjectID) *objectLockBucket {
 	bucket := r.objects[objectID]
 	if bucket == nil {
 		bucket = &objectLockBucket{
-			ownerCounts: make(map[*lockOwner]int),
-			changed:     make(chan struct{}),
+			ownerCounts:  make(map[*lockOwner]int),
+			changed:      make(chan struct{}),
+			rangeChanged: make(chan struct{}),
 		}
 		r.objects[objectID] = bucket
 	}
 	return bucket
 }
 
-func insertKeyedLock(target *map[uint64]map[string][]*lockRecord, gen uint64, key string, record *lockRecord) int {
-	if *target == nil {
-		*target = make(map[uint64]map[string][]*lockRecord)
+func (b *objectLockBucket) acquirePointWaiterLocked(gen uint64, key string) *pointWaiter {
+	if b.pointWaiters == nil {
+		b.pointWaiters = make(map[uint64]map[string]*pointWaiter)
 	}
-	genMap := (*target)[gen]
-	if genMap == nil {
-		genMap = make(map[string][]*lockRecord)
-		(*target)[gen] = genMap
+	genWaiters := b.pointWaiters[gen]
+	if genWaiters == nil {
+		genWaiters = make(map[string]*pointWaiter)
+		b.pointWaiters[gen] = genWaiters
 	}
-	slice := genMap[key]
-	idx := len(slice)
-	genMap[key] = append(slice, record)
-	return idx
+	pw := genWaiters[key]
+	if pw == nil {
+		pw = &pointWaiter{ch: make(chan struct{})}
+		genWaiters[key] = pw
+	}
+	pw.count++
+	return pw
 }
 
-func removeKeyedLock(target map[uint64]map[string][]*lockRecord, gen uint64, key string, idx int) {
-	genMap := target[gen]
-	slice := genMap[key]
+func (b *objectLockBucket) releasePointWaiterLocked(gen uint64, key string, pw *pointWaiter) {
+	pw.count--
+	if pw.count == 0 {
+		if genWaiters := b.pointWaiters[gen]; genWaiters != nil {
+			delete(genWaiters, key)
+			if len(genWaiters) == 0 {
+				delete(b.pointWaiters, gen)
+			}
+		}
+	}
+}
+
+func avlHeight(n *lockKeyNode) int8 {
+	if n == nil {
+		return 0
+	}
+	return n.height
+}
+
+func avlRefresh(n *lockKeyNode) {
+	lh, rh := avlHeight(n.left), avlHeight(n.right)
+	if lh > rh {
+		n.height = lh + 1
+	} else {
+		n.height = rh + 1
+	}
+}
+
+func avlRotateRight(y *lockKeyNode) *lockKeyNode {
+	x := y.left
+	y.left = x.right
+	x.right = y
+	avlRefresh(y)
+	avlRefresh(x)
+	return x
+}
+
+func avlRotateLeft(x *lockKeyNode) *lockKeyNode {
+	y := x.right
+	x.right = y.left
+	y.left = x
+	avlRefresh(x)
+	avlRefresh(y)
+	return y
+}
+
+func avlBalance(n *lockKeyNode) *lockKeyNode {
+	avlRefresh(n)
+	bf := avlHeight(n.left) - avlHeight(n.right)
+	if bf > 1 {
+		if avlHeight(n.left.right) > avlHeight(n.left.left) {
+			n.left = avlRotateLeft(n.left)
+		}
+		return avlRotateRight(n)
+	}
+	if bf < -1 {
+		if avlHeight(n.right.left) > avlHeight(n.right.right) {
+			n.right = avlRotateRight(n.right)
+		}
+		return avlRotateLeft(n)
+	}
+	return n
+}
+
+func avlInsert(n, item *lockKeyNode) *lockKeyNode {
+	if n == nil {
+		return item
+	}
+	if item.key < n.key {
+		n.left = avlInsert(n.left, item)
+	} else {
+		n.right = avlInsert(n.right, item)
+	}
+	return avlBalance(n)
+}
+
+func avlPopMin(n *lockKeyNode) (*lockKeyNode, *lockKeyNode) {
+	if n.left == nil {
+		return n.right, n
+	}
+	var minNode *lockKeyNode
+	n.left, minNode = avlPopMin(n.left)
+	return avlBalance(n), minNode
+}
+
+func avlDelete(n *lockKeyNode, key string) *lockKeyNode {
+	if n == nil {
+		return nil
+	}
+	if key < n.key {
+		n.left = avlDelete(n.left, key)
+		return avlBalance(n)
+	}
+	if key > n.key {
+		n.right = avlDelete(n.right, key)
+		return avlBalance(n)
+	}
+	if n.left == nil {
+		return n.right
+	}
+	if n.right == nil {
+		return n.left
+	}
+	rightRoot, succ := avlPopMin(n.right)
+	succ.left = n.left
+	succ.right = rightRoot
+	n.left, n.right = nil, nil
+	return avlBalance(succ)
+}
+
+func keyPastUpper(key string, upper lockBound) bool {
+	if upper.Unbounded {
+		return false
+	}
+	uKey := string(upper.Key)
+	if upper.Prefix && upper.Inclusive {
+		return key > uKey && !strings.HasPrefix(key, uKey)
+	}
+	return key > uKey
+}
+
+func avlRangeScan(n *lockKeyNode, hasLower bool, lowerKey string, upper lockBound, visit func([]*lockRecord) bool) bool {
+	if n == nil {
+		return false
+	}
+	if !hasLower || n.key > lowerKey {
+		if avlRangeScan(n.left, hasLower, lowerKey, upper, visit) {
+			return true
+		}
+	}
+	if keyPastUpper(n.key, upper) {
+		return false
+	}
+	if !hasLower || n.key >= lowerKey {
+		if visit(n.records) {
+			return true
+		}
+	}
+	return avlRangeScan(n.right, hasLower, lowerKey, upper, visit)
+}
+
+func (idx *lockKeyIndex) rangeScan(hasLower bool, lowerKey string, upper lockBound, visit func([]*lockRecord) bool) bool {
+	if idx == nil || idx.root == nil {
+		return false
+	}
+	return avlRangeScan(idx.root, hasLower, lowerKey, upper, visit)
+}
+
+func (idx *lockKeyIndex) scanOverlappingPrefixes(lower, upper lockBound, visit func([]*lockRecord) bool) bool {
+	if idx == nil || len(idx.byKey) == 0 {
+		return false
+	}
+	if !lower.Unbounded {
+		key := lower.Key
+		if len(key) <= len(idx.byKey) {
+			for i := len(key) - 1; i >= 0; i-- {
+				if node := idx.byKey[string(key[:i])]; node != nil {
+					if visit(node.records) {
+						return true
+					}
+				}
+			}
+		} else {
+			keyStr := string(key)
+			for pKey, node := range idx.byKey {
+				if len(pKey) < len(keyStr) && strings.HasPrefix(keyStr, pKey) {
+					if visit(node.records) {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return idx.rangeScan(!lower.Unbounded, string(lower.Key), upper, visit)
+}
+
+func insertKeyedLock(target *map[uint64]*lockKeyIndex, gen uint64, key string, record *lockRecord) int {
+	if *target == nil {
+		*target = make(map[uint64]*lockKeyIndex)
+	}
+	idx := (*target)[gen]
+	if idx == nil {
+		idx = &lockKeyIndex{byKey: make(map[string]*lockKeyNode)}
+		(*target)[gen] = idx
+	}
+	node := idx.byKey[key]
+	if node == nil {
+		node = &lockKeyNode{key: key, records: []*lockRecord{record}, height: 1}
+		idx.byKey[key] = node
+		idx.root = avlInsert(idx.root, node)
+		return 0
+	}
+	slot := len(node.records)
+	node.records = append(node.records, record)
+	return slot
+}
+
+func removeKeyedLock(target map[uint64]*lockKeyIndex, gen uint64, key string, slot int) {
+	idx := target[gen]
+	node := idx.byKey[key]
+	slice := node.records
 	last := len(slice) - 1
-	if idx != last {
+	if slot != last {
 		moved := slice[last]
-		slice[idx] = moved
-		moved.bucketIndex = idx
+		slice[slot] = moved
+		moved.bucketIndex = slot
 	}
 	slice[last] = nil
 	slice = slice[:last]
 	if len(slice) == 0 {
-		delete(genMap, key)
-		if len(genMap) == 0 {
+		node.records = nil
+		delete(idx.byKey, key)
+		idx.root = avlDelete(idx.root, key)
+		if len(idx.byKey) == 0 {
 			delete(target, gen)
 		}
 	} else {
-		genMap[key] = slice
+		node.records = slice
 	}
 }
 
@@ -1252,10 +1560,7 @@ func (r *lockRegistry) removeRecordLocked(record *lockRecord, dirty *[]*objectLo
 			bucket.ownerCounts[owner] = remaining
 		}
 		if bucket.waiters > 0 {
-			if !bucket.pendingNotify {
-				bucket.pendingNotify = true
-				*dirty = append(*dirty, bucket)
-			}
+			r.markBucketDirtyLocked(bucket, record, dirty)
 		} else if bucket.total == 0 {
 			delete(r.objects, objectID)
 		}
@@ -1287,17 +1592,50 @@ func (r *lockRegistry) removeRecordLocked(record *lockRecord, dirty *[]*objectLo
 	*record = lockRecord{}
 }
 
-func (r *lockRegistry) markBucketDirtyLocked(objectID model.ObjectID, dirty *[]*objectLockBucket) {
-	if bucket := r.objects[objectID]; bucket != nil && bucket.waiters > 0 && !bucket.pendingNotify {
-		bucket.pendingNotify = true
+func (r *lockRegistry) markBucketDirtyLocked(bucket *objectLockBucket, record *lockRecord, dirty *[]*objectLockBucket) {
+	if bucket == nil || bucket.waiters == 0 {
+		return
+	}
+	wasQueued := bucket.pendingWideNotify || bucket.pendingRangeNotify || len(bucket.dirtyPoints) != 0
+	if record.indexKind == lockIndexPoint {
+		if bucket.rangeWaiters > 0 {
+			bucket.pendingRangeNotify = true
+		}
+		if genWaiters := bucket.pointWaiters[record.request.Generation]; genWaiters != nil {
+			if pw := genWaiters[string(record.request.Lower.Key)]; pw != nil && !pw.dirty {
+				pw.dirty = true
+				bucket.dirtyPoints = append(bucket.dirtyPoints, pw)
+			}
+		}
+	} else {
+		bucket.pendingWideNotify = true
+	}
+	nowQueued := bucket.pendingWideNotify || bucket.pendingRangeNotify || len(bucket.dirtyPoints) != 0
+	if !wasQueued && nowQueued {
 		*dirty = append(*dirty, bucket)
 	}
 }
 
 func (r *lockRegistry) notifyBucketsLocked(dirty []*objectLockBucket) {
 	for _, bucket := range dirty {
-		bucket.pendingNotify = false
-		close(bucket.changed)
-		bucket.changed = make(chan struct{})
+		if bucket.pendingWideNotify {
+			bucket.pendingWideNotify = false
+			close(bucket.changed)
+			bucket.changed = make(chan struct{})
+		}
+		if bucket.pendingRangeNotify {
+			bucket.pendingRangeNotify = false
+			close(bucket.rangeChanged)
+			bucket.rangeChanged = make(chan struct{})
+		}
+		if len(bucket.dirtyPoints) != 0 {
+			for _, pw := range bucket.dirtyPoints {
+				pw.dirty = false
+				close(pw.ch)
+				pw.ch = make(chan struct{})
+			}
+			clear(bucket.dirtyPoints)
+			bucket.dirtyPoints = bucket.dirtyPoints[:0]
+		}
 	}
 }

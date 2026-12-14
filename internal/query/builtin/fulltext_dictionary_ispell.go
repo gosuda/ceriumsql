@@ -633,6 +633,9 @@ func (a *ispellAffix) compileCondition(mask string) error {
 					return sqlError("F0000", "invalid affix condition \""+mask+"\"")
 				}
 				count = count*10 + int(digits[j]-'0')
+				if count > 256 {
+					return sqlError("F0000", "invalid affix condition \""+mask+"\"")
+				}
 			}
 			if count < 1 {
 				return sqlError("F0000", "invalid affix condition \""+mask+"\"")
@@ -909,8 +912,7 @@ func (a *ispellAffix) conditionMatches(word string) bool {
 	var match func(position int, text []byte) bool
 	match = func(position int, text []byte) bool {
 		if position == len(a.cond) {
-			// A trailing repeat may absorb whatever text remains.
-			return len(text) == 0 || a.cond[position-1].repeat
+			return len(text) == 0
 		}
 		class := a.cond[position]
 		consumed := func(ch byte) bool {
@@ -918,15 +920,13 @@ func (a *ispellAffix) conditionMatches(word string) bool {
 			return class.none != contains
 		}
 		if class.repeat {
-			for skip := len(text); skip >= 0; skip-- {
+			maxSkip := 0
+			for maxSkip < len(text) && consumed(text[maxSkip]) {
+				maxSkip++
+			}
+			for skip := maxSkip; skip >= 0; skip-- {
 				if match(position+1, text[skip:]) {
 					return true
-				}
-				if skip == 0 {
-					break
-				}
-				if len(text) < skip || !consumed(text[skip-1]) {
-					break
 				}
 			}
 			return false
@@ -1051,18 +1051,23 @@ func (d *nativeIspellDictionary) decodeFlags(flags string) []string {
 		return nil
 	}
 	if d.useAliases {
+		if len(d.aliases) == 0 {
+			return nil
+		}
+		maxIndex := len(d.aliases) - 1
 		index := 0
 		for i := 0; i < len(flags); i++ {
 			if flags[i] < '0' || flags[i] > '9' {
 				return nil
 			}
-			index = index*10 + int(flags[i]-'0')
-		}
-		if index >= len(d.aliases) {
-			return nil
+			digit := int(flags[i] - '0')
+			if digit > maxIndex || index > (maxIndex-digit)/10 {
+				return nil
+			}
+			index = index*10 + digit
 		}
 		// Alias index 0 is the empty flag set.
-		if index == 0 || d.aliases[index] == "" {
+		if index <= 0 || index >= len(d.aliases) || d.aliases[index] == "" {
 			return nil
 		}
 		return d.decodeAliasFlags(d.aliases[index])

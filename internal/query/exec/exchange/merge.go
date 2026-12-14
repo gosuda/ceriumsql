@@ -44,6 +44,7 @@ type orderedMerge struct {
 	builder       *columnar.Builder
 	output        columnar.Batch
 	work          columnar.Allocation
+	rowClaim      columnar.Allocation
 	outputHeaders columnar.Allocation
 	advance       int
 	pending       bool
@@ -79,8 +80,7 @@ func mergeWork(ctx context.Context, inputCount int, o MergeOptions) (uint64, err
 		{uint64(len(o.Keys)), uint64(unsafe.Sizeof(externalsort.Key{})) + uint64(unsafe.Sizeof(storage.KeyColumn{})) + uint64(unsafe.Sizeof(model.Value{}))},
 		{uint64(len(o.Sources.Layouts)), uint64(unsafe.Sizeof(model.Value{}))},
 		{uint64(inputCount), 2 * o.MaxKeyBytes},
-		{1, o.MaxKeyBytes},
-		{8, o.Sources.BatchBytes},
+		{2, o.MaxKeyBytes},
 	} {
 		if !admit(allocation.count, allocation.bytes) {
 			return 0, mergeResource("admit ordered exchange workspace", nil)
@@ -257,7 +257,21 @@ func (c *orderedMerge) load(ctx context.Context, index int) error {
 		}
 		break
 	}
-	remaining := c.options.Sources.BatchBytes * 8
+	keyLimit := c.sources.budget.slot
+	var keyBytes uint64
+	for _, key := range c.options.Keys {
+		size, err := columnar.ValueBytes(ctx, &head.batch.Columns[key.Column], head.batch.Lane(0), keyLimit-keyBytes)
+		if err != nil {
+			return err
+		}
+		keyBytes += size
+	}
+	keyClaim, err := c.options.Sources.Query.Allocator(runtime.WorkMemory).Reserve(keyBytes)
+	if err != nil {
+		return err
+	}
+	defer keyClaim.Release()
+	remaining := keyLimit
 	defer clear(c.keyValues)
 	for i, key := range c.options.Keys {
 		value, used, err := columnar.CopyValue(ctx, &head.batch.Columns[key.Column], head.batch.Lane(0), remaining)
@@ -381,7 +395,20 @@ func (c *orderedMerge) Next(ctx context.Context, out *columnar.Batch) (err error
 		}
 		if !c.pending {
 			head := &c.heads[c.heap[0]]
-			remaining := c.options.Sources.BatchBytes * 8
+			rowLimit := c.sources.budget.slot
+			var rowBytes uint64
+			for i := range c.row {
+				size, err := columnar.ValueBytes(ctx, &head.batch.Columns[i], head.batch.Lane(0), rowLimit-rowBytes)
+				if err != nil {
+					return err
+				}
+				rowBytes += size
+			}
+			c.rowClaim, err = c.options.Sources.Query.Allocator(runtime.WorkMemory).Reserve(rowBytes)
+			if err != nil {
+				return err
+			}
+			remaining := rowLimit
 			for i := range c.row {
 				value, used, err := columnar.CopyValue(ctx, &head.batch.Columns[i], head.batch.Lane(0), remaining)
 				if err != nil {
@@ -399,6 +426,10 @@ func (c *orderedMerge) Next(ctx context.Context, out *columnar.Batch) (err error
 			return err
 		}
 		clear(c.row)
+		if c.rowClaim != nil {
+			c.rowClaim.Release()
+			c.rowClaim = nil
+		}
 		c.pending = false
 		c.advance = c.pop()
 	}
@@ -434,6 +465,10 @@ func (c *orderedMerge) Close() error {
 	if c.outputHeaders != nil {
 		c.outputHeaders.Release()
 		c.outputHeaders = nil
+	}
+	if c.rowClaim != nil {
+		c.rowClaim.Release()
+		c.rowClaim = nil
 	}
 	if c.work != nil {
 		c.work.Release()

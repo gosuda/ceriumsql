@@ -157,9 +157,13 @@ func (c *invocation) scanInput(node physical.NodeSpec, decision [32]byte) (_ sto
 			return nil, ErrCapability
 		}
 	}
+	queueBytes := env.Exchange.WorkBytes
+	if queueBytes > 1 {
+		queueBytes /= 2
+	}
 	sources := exchange.Options{
 		Query: env.Query, Layouts: layouts, BatchRows: env.Limits.BatchRows, BatchBytes: env.Limits.BatchBytes,
-		QueueBytes: env.Exchange.WorkBytes, MetadataBytes: limit, ParallelEligible: true, EstimatedRows: node.Estimate.Rows,
+		QueueBytes: queueBytes, MetadataBytes: limit, ParallelEligible: true, EstimatedRows: node.Estimate.Rows,
 	}
 	keys := make([]exsort.Key, len(node.Delivered.Ordering))
 	for i, order := range spec.Ordering[:len(keys)] {

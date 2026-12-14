@@ -55,6 +55,13 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 	if err != nil {
 		return nil, nil, err
 	}
+	if len(set.Drops) != 0 {
+		scanDependencies, scanErr := s.TypeCascadeScanDependencies(ctx, snapshot)
+		if scanErr != nil {
+			return nil, nil, scanErr
+		}
+		dependencies = append(dependencies, scanDependencies...)
+	}
 	dropped := make(map[model.ObjectID]bool, len(ordered))
 	for _, descriptor := range ordered {
 		dropped[descriptor.ID()] = true
@@ -157,6 +164,13 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
+		if update.Base.Name() != update.Next.Name() {
+			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
+			if depErr != nil {
+				return nil, nil, depErr
+			}
+			dependencies = append(dependencies, nameDep)
+		}
 	}
 	for _, descriptor := range ordered {
 		change, err := s.Drop(ctx, snapshot, descriptor.ID(), descriptor.Version())
@@ -177,7 +191,6 @@ func (s *Store) PlanObjectDrops(ctx context.Context, snapshot *CatalogSnapshot, 
 	}
 	return s.objectDropOrder(ctx, snapshot, requested, cascade, maximum)
 }
-
 
 // ordinaryObjectKind lists the descriptor kinds this generic lifecycle accepts.
 // Triggers are nested metadata and aggregates are ObjectRoutine descriptors, so
@@ -355,23 +368,35 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 // every dependent.
 var objectScanKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator, model.ObjectCollation}
 
-// scanDescriptors walks the requested standalone descriptor kinds under every
-// published schema, enforcing the shared scan budget and reporting limitMsg on
-// overflow so each caller keeps its own error text.
+// scanDescriptors walks every published schema, the requested standalone
+// descriptor kinds under each schema, and cluster-wide role descriptors,
+// enforcing the shared scan budget and reporting limitMsg on overflow so each
+// caller keeps its own error text.
 func scanDescriptors(ctx context.Context, snapshot *CatalogSnapshot, maximum uint32, kinds []model.ObjectKind, limitMsg string, visit func(*model.Descriptor) error) error {
 	var count uint32
-	return snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema PublishedDescriptor) error {
+	step := func(descriptor *model.Descriptor) error {
+		if count == maximum {
+			return &model.Error{Code: "54000", Message: limitMsg}
+		}
+		count++
+		return visit(descriptor)
+	}
+	if err := snapshot.ScanNamespace(ctx, 0, model.ObjectSchema, func(schema PublishedDescriptor) error {
+		if err := step(schema.Descriptor); err != nil {
+			return err
+		}
 		for _, kind := range kinds {
 			if err := snapshot.ScanNamespace(ctx, schema.Descriptor.ID(), kind, func(published PublishedDescriptor) error {
-				if count == maximum {
-					return &model.Error{Code: "54000", Message: limitMsg}
-				}
-				count++
-				return visit(published.Descriptor)
+				return step(published.Descriptor)
 			}); err != nil {
 				return err
 			}
 		}
 		return nil
+	}); err != nil {
+		return err
+	}
+	return snapshot.ScanNamespace(ctx, 0, model.ObjectRole, func(published PublishedDescriptor) error {
+		return step(published.Descriptor)
 	})
 }

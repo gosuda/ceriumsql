@@ -341,9 +341,10 @@ func TestPairedSpillEarlyCloseAndCancelReleaseResources(t *testing.T) {
 func TestPairedMomentsSurviveDeferredGroupSpill(t *testing.T) {
 	q, dir := query(t, false, 32<<20)
 	layouts := []model.TypeLayout{int8, float8, float8}
+	const groupCount = 60
 	var rows [][]model.Value
 	for x := range 6 {
-		for id := range 9 {
+		for id := range groupCount {
 			rows = append(rows, []model.Value{model.Int64Val(int64(id)), model.Float64Val(float64(2*x + 1)), model.Float64Val(float64(x))})
 		}
 	}
@@ -351,13 +352,13 @@ func TestPairedMomentsSurviveDeferredGroupSpill(t *testing.T) {
 	o := options(t, q, layouts, []model.TypeLayout{int8, int8, float8}, []int{0}, calls)
 	o.GroupBytes = 32 << 10
 	got, err := drain(t, open(t, newSource(t, layouts, rows), o))
-	if err != nil || len(got) != 9 {
+	if err != nil || len(got) != groupCount {
 		t.Fatalf("spilled paired groups=%v error=%v", got, err)
 	}
 	seen := make(map[int64]bool)
 	for _, row := range got {
 		id := row[0].IntVal
-		invalidGroup := id < 0 || id >= 9 || seen[id]
+		invalidGroup := id < 0 || id >= groupCount || seen[id]
 		wrongSlope := row[2].IsNull || row[2].FloatVal != 2
 		if invalidGroup || row[1].IntVal != 6 || wrongSlope {
 			t.Fatalf("spilled group=%v, want unique id and count=6 slope=2", row)

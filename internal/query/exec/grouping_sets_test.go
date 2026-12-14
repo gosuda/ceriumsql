@@ -160,14 +160,15 @@ func TestSQLGroupingSetsTypedNulls(t *testing.T) {
 }
 
 func TestSQLGroupingSetsReplayAndAggregateSpill(t *testing.T) {
+	const groups = 64
 	var values []string
 	var want [][]model.Value
-	for group := range 9 {
+	for group := range groups {
 		values = append(values, fmt.Sprintf("(%d,2),(%d,2),(%d,5)", group, group, group))
 		row := []model.Value{model.Int64Val(int64(group)), model.Int64Val(3), model.Int64Val(9)}
 		want = append(want, row, row)
 	}
-	total := []model.Value{model.NullVal(model.TypeInt64), model.Int64Val(27), model.Int64Val(81)}
+	total := []model.Value{model.NullVal(model.TypeInt64), model.Int64Val(groups * 3), model.Int64Val(groups * 9)}
 	want = append(want, total, total)
 	graph := sqlGraph(t, `SELECT g,count(*),sum(x) FROM (VALUES`+strings.Join(values, ",")+`) v(g,x) GROUP BY GROUPING SETS ((g),(),(g),())`, nil)
 	env, dir := groupingSetsEnvironment(t, true)

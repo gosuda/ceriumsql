@@ -108,7 +108,8 @@ func (s *Store) TransactionSnapshot(reader TransactionReadView, ownership Reader
 }
 
 // AddSessionOverlay adds validated session-owned descriptors to this borrowed
-// snapshot without publishing them to the database catalog.
+// snapshot without publishing them to the database catalog. The batch is staged
+// and validated completely before mutating overlay maps or overlayVersion.
 func (s *CatalogSnapshot) AddSessionOverlay(descriptors []*model.Descriptor) error {
 	if s == nil || s.closed {
 		return storage.ErrClosed
@@ -116,30 +117,44 @@ func (s *CatalogSnapshot) AddSessionOverlay(descriptors []*model.Descriptor) err
 	if len(descriptors) == 0 {
 		return nil
 	}
-	if s.overlayByID == nil {
-		s.overlayByID = make(map[model.ObjectID]*model.Descriptor, len(descriptors))
-		s.overlayByName = make(map[model.NamespaceName]*model.Descriptor, len(descriptors))
-		s.overlayByOID = make(map[model.OID]*model.Descriptor, len(descriptors))
+	stagedByID := make(map[model.ObjectID]*model.Descriptor, len(s.overlayByID)+len(descriptors))
+	stagedByName := make(map[model.NamespaceName]*model.Descriptor, len(s.overlayByName)+len(descriptors))
+	stagedByOID := make(map[model.OID]*model.Descriptor, len(s.overlayByOID)+len(descriptors))
+	for k, v := range s.overlayByID {
+		stagedByID[k] = v
 	}
-	s.overlayVersion++
+	for k, v := range s.overlayByName {
+		stagedByName[k] = v
+	}
+	for k, v := range s.overlayByOID {
+		stagedByOID[k] = v
+	}
 	for _, descriptor := range descriptors {
 		if descriptor == nil {
 			return model.ErrInvalidDescriptor
 		}
-		if previous := s.overlayByID[descriptor.ID()]; previous != nil && previous.Name() != descriptor.Name() {
-			delete(s.overlayByName, previous.Name())
-			delete(s.overlayByOID, previous.OID())
+		if previous := stagedByID[descriptor.ID()]; previous != nil {
+			if previous.Name() != descriptor.Name() {
+				delete(stagedByName, previous.Name())
+			}
+			if previous.OID() != descriptor.OID() {
+				delete(stagedByOID, previous.OID())
+			}
 		}
-		if previous := s.overlayByName[descriptor.Name()]; previous != nil && previous.ID() != descriptor.ID() {
+		if previous := stagedByName[descriptor.Name()]; previous != nil && previous.ID() != descriptor.ID() {
 			return model.ErrInvalidDescriptor
 		}
-		if previous := s.overlayByOID[descriptor.OID()]; previous != nil && previous.ID() != descriptor.ID() {
+		if previous := stagedByOID[descriptor.OID()]; previous != nil && previous.ID() != descriptor.ID() {
 			return model.ErrInvalidDescriptor
 		}
-		s.overlayByID[descriptor.ID()] = descriptor
-		s.overlayByName[descriptor.Name()] = descriptor
-		s.overlayByOID[descriptor.OID()] = descriptor
+		stagedByID[descriptor.ID()] = descriptor
+		stagedByName[descriptor.Name()] = descriptor
+		stagedByOID[descriptor.OID()] = descriptor
 	}
+	s.overlayByID = stagedByID
+	s.overlayByName = stagedByName
+	s.overlayByOID = stagedByOID
+	s.overlayVersion++
 	return nil
 }
 func (s *CatalogSnapshot) Timestamp() model.Timestamp { return s.timestamp }
@@ -172,6 +187,17 @@ func (s *CatalogSnapshot) row(ctx context.Context, id model.ObjectID, key []byte
 	}
 	return row, nil
 }
+func (s *CatalogSnapshot) hasCacheableIdentity() bool {
+	return s.identity.Live || s.identity.Fixed > 0
+}
+
+func isDependencyCheckedReader(reader any) bool {
+	_, ok := reader.(interface {
+		ProvisionalBinding(uint64) (*model.ProvisionalBinding, error)
+	})
+	return ok
+}
+
 func (s *CatalogSnapshot) Descriptor(ctx context.Context, id model.ObjectID) (PublishedDescriptor, error) {
 	if descriptor := s.overlayByID[id]; descriptor != nil {
 		return PublishedDescriptor{Descriptor: descriptor}, nil
@@ -179,15 +205,45 @@ func (s *CatalogSnapshot) Descriptor(ctx context.Context, id model.ObjectID) (Pu
 	if id == 0 || id >= NamespaceObjectID {
 		return PublishedDescriptor{}, ErrUnknownObject
 	}
+	var identityKey descriptorCacheKey
+	var useIdentityCache bool
+	if !s.allowUnpublished && !isDependencyCheckedReader(s.reader) {
+		if s.closed {
+			return PublishedDescriptor{}, storage.ErrClosed
+		}
+		if err := ctx.Err(); err != nil {
+			return PublishedDescriptor{}, err
+		}
+		identityKey, useIdentityCache = cacheIdentityFor(s.identity, id)
+		if useIdentityCache {
+			if cached, ok := s.store.cache.lookupIdentity(identityKey); ok {
+				return cached, nil
+			}
+		}
+	}
 	row, err := s.row(ctx, DescriptorObjectID, numberKey(uint64(id)))
 	if err != nil {
 		return PublishedDescriptor{}, err
 	}
-	d, err := DecodeDescriptor(ctx, row.Values[1].BytesVal, s.store.limits)
-	if err != nil {
-		return PublishedDescriptor{}, err
+	cacheCommit := row.CommitTS > 0 && s.hasCacheableIdentity()
+	var d *model.Descriptor
+	if cacheCommit {
+		if cached, ok := s.store.cache.lookupCommit(decodedDescriptorKey{id: id, commitTS: row.CommitTS}); ok {
+			d = cached
+		}
 	}
-	if d.ID() != id {
+	if d == nil {
+		d, err = DecodeDescriptor(ctx, row.Values[1].BytesVal, s.store.limits)
+		if err != nil {
+			return PublishedDescriptor{}, err
+		}
+		if d.ID() != id {
+			return PublishedDescriptor{}, ErrCorruptCatalog
+		}
+		if cacheCommit {
+			s.store.cache.storeCommit(decodedDescriptorKey{id: id, commitTS: row.CommitTS}, d)
+		}
+	} else if d.ID() != id {
 		return PublishedDescriptor{}, ErrCorruptCatalog
 	}
 	if row.CommitTS == 0 {
@@ -203,7 +259,11 @@ func (s *CatalogSnapshot) Descriptor(ctx context.Context, id model.ObjectID) (Pu
 		}
 		d = d.WithProvisionalBinding(binding)
 	}
-	return PublishedDescriptor{Descriptor: d, PublishedAt: row.CommitTS}, nil
+	published := PublishedDescriptor{Descriptor: d, PublishedAt: row.CommitTS}
+	if useIdentityCache && row.CommitTS > 0 {
+		s.store.cache.storeIdentity(identityKey, published)
+	}
+	return published, nil
 }
 func (s *CatalogSnapshot) resolveRow(ctx context.Context, row model.Row) (PublishedDescriptor, error) {
 	id, version, err := decodeReference(row.Values[1].BytesVal)

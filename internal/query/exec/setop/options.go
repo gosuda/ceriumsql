@@ -33,11 +33,11 @@ type OrderKey struct {
 // leading keys and checks monotonicity while reading; it never chooses by hash.
 // DISTINCT and binary operators compare complete rows. DistinctColumns may
 // explicitly enumerate all columns for DISTINCT; binary operators require nil.
-// Limits are positive except PartitionMemoryBytes (zero forces disk). WorkBytes
-// excludes input/output batches. MaxSpillBytes caps cumulative deferred record
-// bytes, including in-memory records. MaxPasses bounds repeated partition I/O:
-// each pass resolves resident keys and rewrites the remainder, O(rows*passes)
-// in the worst case. At most two spools and one reader are live.
+// Limits are positive except PartitionMemoryBytes (zero forces disk) and
+// MaxLargeRecordBytes (zero uses MaxRecordBytes). WorkBytes excludes
+// input/output batches. MaxSpillBytes caps cumulative deferred record bytes,
+// including in-memory records. MaxPasses bounds partition recursion depth:
+// overflow keys are hash-partitioned into disjoint spools across passes.
 // Layouts and index slices are copied; Query and Encoder are borrowed.
 type Options struct {
 	Mode                 Mode
@@ -51,6 +51,7 @@ type Options struct {
 	BatchRows            int
 	BatchBytes           uint64
 	MaxRecordBytes       uint64
+	MaxLargeRecordBytes  uint64
 	GroupBytes           uint64
 	PartitionMemoryBytes uint64
 	MaxSpillBytes        uint64
@@ -100,7 +101,7 @@ func (c *cursor) configure(ctx context.Context) error {
 	if missingInput || invalidBatch || invalidState || o.MaxPasses <= 0 {
 		return runtime.ErrInvalidConfig
 	}
-	for _, n := range []uint64{o.BatchBytes, o.MaxRecordBytes, o.GroupBytes, o.PartitionMemoryBytes, o.MaxSpillBytes, o.WorkBytes} {
+	for _, n := range []uint64{o.BatchBytes, o.MaxRecordBytes, o.MaxLargeRecordBytes, o.GroupBytes, o.PartitionMemoryBytes, o.MaxSpillBytes, o.WorkBytes} {
 		if n > uint64(math.MaxInt)/128 {
 			return runtime.ErrInvalidConfig
 		}
@@ -195,19 +196,19 @@ func (c *cursor) configure(ctx context.Context) error {
 	if _, err := o.Encoder.EncodePrefix(ctx, c.orderLayout, nil, o.MaxRecordBytes); err != nil {
 		return err
 	}
-	perGroup := uint64(256) + o.MaxRecordBytes*9 + uint64(len(o.Layouts))*uint64(unsafe.Sizeof(model.Value{}))
-	c.maxGroups = int(o.GroupBytes / perGroup)
-	if c.maxGroups == 0 {
+	c.minGroupBytes = groupBaseOverhead(len(o.Layouts))
+	if o.GroupBytes < c.minGroupBytes {
 		return resource("set operation group exceeds workspace", nil)
 	}
 	c.metadata = base + 4096
-	c.perGroup = perGroup
 	fixed := base + o.GroupBytes + o.MaxRecordBytes*32
 	spoolWork := c.metadata + o.MaxRecordBytes*9 + 8192
 	spoolPeak := spoolWork*2 + o.MaxRecordBytes*9 + 8192 + o.PartitionMemoryBytes*2
 	if fixed > o.WorkBytes || spoolPeak > o.WorkBytes-fixed {
 		return resource("set operation work limit cannot admit partitions", nil)
 	}
+	c.fixedWork = fixed
+	c.spoolWork = spoolWork
 	initial := min(fixed, base+o.MaxRecordBytes*2)
 	if o.Mode != DistinctOn && !c.unionAll() {
 		initial = min(fixed, base+o.MaxRecordBytes*4)

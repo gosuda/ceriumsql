@@ -121,6 +121,71 @@ func padText(ctx context.Context, text, fill string, length, budget int64, prepe
 	return model.StringVal(output.String()), nil
 }
 
+type textTrimRuneSet struct {
+	ascii      [2]uint64
+	small      [4]rune
+	smallCount int
+	extra      map[rune]struct{}
+}
+
+func newTextTrimRuneSet(ctx context.Context, set string) (textTrimRuneSet, error) {
+	var index textTrimRuneSet
+	steps := 0
+	for _, r := range set {
+		if steps%cancellationChunk == 0 {
+			if err := ctx.Err(); err != nil {
+				return textTrimRuneSet{}, err
+			}
+		}
+		steps++
+		if r < utf8.RuneSelf {
+			index.ascii[r>>6] |= uint64(1) << (uint(r) & 63)
+			continue
+		}
+		if index.extra != nil {
+			index.extra[r] = struct{}{}
+			continue
+		}
+		exists := false
+		for i := 0; i < index.smallCount; i++ {
+			if index.small[i] == r {
+				exists = true
+				break
+			}
+		}
+		if exists {
+			continue
+		}
+		if index.smallCount < len(index.small) {
+			index.small[index.smallCount] = r
+			index.smallCount++
+			continue
+		}
+		index.extra = make(map[rune]struct{}, 8)
+		for i := 0; i < index.smallCount; i++ {
+			index.extra[index.small[i]] = struct{}{}
+		}
+		index.extra[r] = struct{}{}
+	}
+	return index, nil
+}
+
+func (set *textTrimRuneSet) contains(r rune) bool {
+	if r < utf8.RuneSelf {
+		return set.ascii[r>>6]&(uint64(1)<<(uint(r)&63)) != 0
+	}
+	if set.extra != nil {
+		_, ok := set.extra[r]
+		return ok
+	}
+	for i := 0; i < set.smallCount; i++ {
+		if set.small[i] == r {
+			return true
+		}
+	}
+	return false
+}
+
 func trimText(ctx context.Context, text, set string, edges textTrimEdges, budget int64) (model.Value, error) {
 	if _, err := textCharacters(ctx, text); err != nil {
 		return model.Value{}, err
@@ -128,15 +193,24 @@ func trimText(ctx context.Context, text, set string, edges textTrimEdges, budget
 	if _, err := textCharacters(ctx, set); err != nil {
 		return model.Value{}, err
 	}
+	if len(text) == 0 || len(set) == 0 {
+		return ownedText(ctx, budget, text)
+	}
+	members, err := newTextTrimRuneSet(ctx, set)
+	if err != nil {
+		return model.Value{}, err
+	}
 	begin, end, work := 0, len(text), 0
 	if edges&textTrimLeading != 0 {
 		for begin < end {
-			character, width := utf8.DecodeRuneInString(text[begin:end])
-			member, err := textTrimContains(ctx, set, character, &work)
-			if err != nil {
-				return model.Value{}, err
+			if work%cancellationChunk == 0 {
+				if err := ctx.Err(); err != nil {
+					return model.Value{}, err
+				}
 			}
-			if !member {
+			work++
+			character, width := utf8.DecodeRuneInString(text[begin:end])
+			if !members.contains(character) {
 				break
 			}
 			begin += width
@@ -144,33 +218,20 @@ func trimText(ctx context.Context, text, set string, edges textTrimEdges, budget
 	}
 	if edges&textTrimTrailing != 0 {
 		for begin < end {
-			character, width := utf8.DecodeLastRuneInString(text[begin:end])
-			member, err := textTrimContains(ctx, set, character, &work)
-			if err != nil {
-				return model.Value{}, err
+			if work%cancellationChunk == 0 {
+				if err := ctx.Err(); err != nil {
+					return model.Value{}, err
+				}
 			}
-			if !member {
+			work++
+			character, width := utf8.DecodeLastRuneInString(text[begin:end])
+			if !members.contains(character) {
 				break
 			}
 			end -= width
 		}
 	}
 	return ownedText(ctx, budget, text[begin:end])
-}
-
-func textTrimContains(ctx context.Context, set string, character rune, work *int) (bool, error) {
-	for _, candidate := range set {
-		if *work%cancellationChunk == 0 {
-			if err := ctx.Err(); err != nil {
-				return false, err
-			}
-		}
-		(*work)++
-		if candidate == character {
-			return true, nil
-		}
-	}
-	return false, nil
 }
 
 func trimBytes(ctx context.Context, input, set []byte, edges textTrimEdges, budget int64) (model.Value, error) {

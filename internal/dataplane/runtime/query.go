@@ -56,23 +56,25 @@ type QueryUsage struct {
 // close before Close can finish; cancellation never unlinks beneath a reader.
 // Direct callers must stop accessing borrowed buffers before calling Close.
 type Query struct {
-	group        *Group
-	work         *Budget
-	output       *Budget
-	spill        *Budget
-	config       QueryConfig
-	fs           FileSystem
-	mu           sync.Mutex
-	closed       bool
-	files        map[*Spill]struct{}
-	buffers      map[*Buffer]struct{}
-	readers      int
-	peakReaders  int
-	peakFiles    int
-	firstCleanup error
-	stopCancel   func() bool
-	closeOnce    sync.Once
-	closeErr     error
+	group          *Group
+	work           *Budget
+	output         *Budget
+	spill          *Budget
+	config         QueryConfig
+	fs             FileSystem
+	mu             sync.Mutex
+	closed         bool
+	files          map[*Spill]struct{}
+	pendingFiles   int
+	creatingSpills sync.WaitGroup
+	buffers        map[*Buffer]struct{}
+	readers        int
+	peakReaders    int
+	peakFiles      int
+	firstCleanup   error
+	stopCancel     func() bool
+	closeOnce      sync.Once
+	closeErr       error
 }
 
 func NewQuery(ctx context.Context, pool *Pool, sharedMemory *Budget, fs FileSystem, config QueryConfig) (*Query, error) {
@@ -216,6 +218,7 @@ func (q *Query) Close() error {
 		q.stopCancel()
 		q.mu.Unlock()
 		q.closeErr = q.group.Close()
+		q.creatingSpills.Wait()
 		q.mu.Lock()
 		files := make([]*Spill, 0, len(q.files))
 		for file := range q.files {

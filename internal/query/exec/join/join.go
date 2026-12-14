@@ -13,6 +13,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/distinctset"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
@@ -87,14 +88,19 @@ type entry struct {
 	next     int
 	matched  bool
 }
+type residualCandidate struct {
+	index    int
+	position rowstore.Position
+	ordinal  uint64
+}
 type cursor struct {
 	options                                                                           Options
 	left, right                                                                       storage.BatchCursor
 	ctx                                                                               context.Context
 	cancel                                                                            context.CancelFunc
 	stopQuery                                                                         func() bool
-	claim, hashClaim                                                                  columnar.Allocation
-	metadata, hashBytes                                                               uint64
+	claim, hashClaim, buildRowClaim, replayMatchClaim                                 columnar.Allocation
+	metadata, hashBytes, replayBudget                                                 uint64
 	partitions                                                                        []partition
 	partitioned                                                                       *partitionedState
 	part                                                                              int
@@ -103,8 +109,24 @@ type cursor struct {
 	keyValues, row, output, predicateRow                                              []model.Value
 	builder, predicateBuilder                                                         *columnar.Builder
 	predicate                                                                         *expr.State
+	predBatchLimit                                                                    int
+	candBuf                                                                           []residualCandidate
+	matchedCandidates                                                                 []residualCandidate
+	matchedIdx                                                                        int
+	batchLeftEOF                                                                      bool
+	markKeyTruths                                                                     []model.Value
 	leftReader, rightReader                                                           *rowstore.Reader
-	replacement                                                                       *rowstore.Spool
+	replayMatchedBits                                                                 []byte
+	replayMatchedSet                                                                  *distinctset.Set
+	replayRightOrdinal                                                                uint64
+	inMemoryBuild                                                                     bool
+	buildRows                                                                         [][]model.Value
+	buildRowSizes                                                                     []uint64
+	buildRowBytes, buildRowReserved                                                   uint64
+	probeBatch                                                                        columnar.Batch
+	probeIndex                                                                        int
+	probeRow                                                                          []model.Value
+	probeEOF                                                                          bool
 	entries                                                                           []entry
 	buckets                                                                           []int
 	leftRow                                                                           []model.Value
@@ -208,6 +230,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		return resource("admit join memory partitions", nil)
 	}
 	c.hashBytes = min(o.HashBytes, available-o.MemoryBytes)
+	c.replayBudget = c.hashBytes + spoolWork
 	var err error
 	c.claim, err = o.Query.Allocator(runtime.WorkMemory).Reserve(fixed)
 	if err != nil {
@@ -332,8 +355,10 @@ func (c *cursor) configureRows(ctx context.Context, base uint64) error {
 		return err
 	}
 	if o.Residual != nil {
+		c.predBatchLimit = min(o.BatchRows, 1024)
 		c.predicateRow = make([]model.Value, len(layouts))
-		c.predicateBuilder, err = columnar.NewBuilder(layouts, columnar.BuilderOptions{MaxRows: 1, MaxBytes: o.BatchBytes, Allocator: o.Query.Allocator(runtime.WorkMemory)})
+		predMaxBytes := min(o.BatchBytes, max(o.MaxRecordBytes*4, o.WorkBytes/16))
+		c.predicateBuilder, err = columnar.NewBuilder(layouts, columnar.BuilderOptions{MaxRows: c.predBatchLimit, MaxBytes: predMaxBytes, Allocator: o.Query.Allocator(runtime.WorkMemory)})
 		if err != nil {
 			return err
 		}
@@ -452,17 +477,36 @@ func (c *cursor) closePartition() error {
 		err = errors.Join(err, c.rightReader.Close())
 		c.rightReader = nil
 	}
-	if c.replacement != nil {
-		err = errors.Join(err, c.replacement.Close())
-		c.replacement = nil
+	if c.replayMatchedSet != nil {
+		err = errors.Join(err, c.replayMatchedSet.Close())
+		c.replayMatchedSet = nil
+	}
+	c.replayMatchedBits = nil
+	c.replayRightOrdinal = 0
+	if c.replayMatchClaim != nil {
+		c.replayMatchClaim.Release()
+		c.replayMatchClaim = nil
 	}
 	c.leftRow = nil
 	c.entries = nil
 	c.buckets = nil
+	c.buildRows = nil
+	c.buildRowSizes = nil
+	c.buildRowBytes = 0
+	c.buildRowReserved = 0
+	c.inMemoryBuild = false
+	if c.buildRowClaim != nil {
+		c.buildRowClaim.Release()
+		c.buildRowClaim = nil
+	}
 	if c.hashClaim != nil {
 		c.hashClaim.Release()
 		c.hashClaim = nil
 	}
+	c.candBuf = c.candBuf[:0]
+	c.matchedCandidates = c.matchedCandidates[:0]
+	c.matchedIdx = 0
+	c.batchLeftEOF = false
 	if c.part < len(c.partitions) {
 		p := &c.partitions[c.part]
 		if p.left != nil {
@@ -535,6 +579,11 @@ func (c *cursor) Close() error {
 	c.options = Options{}
 	c.markBatch.Reset()
 	c.markRow = nil
+	c.probeBatch.Reset()
+	c.probeRow = nil
+	c.candBuf = nil
+	c.matchedCandidates = nil
+	c.markKeyTruths = nil
 	c.ctx, c.cancel, c.stopQuery = nil, nil, nil
 	if c.claim != nil {
 		c.claim.Release()

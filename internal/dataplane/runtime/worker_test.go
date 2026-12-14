@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 func TestGroupCloseJoinsQueuedWorkAndBlockedProducerCleanup(t *testing.T) {
@@ -252,5 +254,65 @@ func TestGroupLimitAndCallerExecution(t *testing.T) {
 	}
 	if _, err := group.Submit(t.Context(), Task{Run: func(context.Context) error { return nil }}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("submission after wait = %v", err)
+	}
+}
+
+func TestWorkerPanicRecoveryIsolatesQueryAndKeepsPoolHealthy(t *testing.T) {
+	pool, err := NewPool(PoolConfig{Parallelism: 1, QueueCapacity: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	group, err := pool.NewGroup(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cleaned atomic.Bool
+	f, err := group.Submit(t.Context(), Task{
+		Run: func(context.Context) error {
+			panic("operator exploded")
+		},
+		Cleanup: func() error {
+			cleaned.Store(true)
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitErr := f.Wait(t.Context())
+	if !errors.Is(waitErr, ErrClosed) {
+		t.Fatalf("panic future err = %v, want cause ErrClosed", waitErr)
+	}
+	var me *model.Error
+	if !errors.As(waitErr, &me) || me.Code != "XX000" {
+		t.Fatalf("panic future SQLSTATE = %v, want XX000", waitErr)
+	}
+	if !cleaned.Load() {
+		t.Fatal("task Cleanup did not run after Run panic")
+	}
+	if err := group.Wait(); !errors.Is(err, ErrClosed) {
+		t.Fatalf("group.Wait after panic = %v", err)
+	}
+
+	// Single worker must still be alive for subsequent queries.
+	nextGroup, err := pool.NewGroup(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ran atomic.Bool
+	nextFuture, err := nextGroup.Submit(t.Context(), Task{Run: func(context.Context) error {
+		ran.Store(true)
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := nextFuture.Wait(t.Context()); err != nil || !ran.Load() {
+		t.Fatalf("pool worker died after panic: err=%v ran=%v", err, ran.Load())
+	}
+	if err := nextGroup.Wait(); err != nil {
+		t.Fatal(err)
 	}
 }

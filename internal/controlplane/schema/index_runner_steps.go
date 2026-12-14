@@ -105,6 +105,26 @@ func (r *IndexJobRunner) drive(ctx context.Context, cancelJob bool) (Job, error)
 	}
 }
 
+func (r *IndexJobRunner) fitFailureKey(resumeKey, failureKey []byte) []byte {
+	if len(failureKey) == 0 {
+		return nil
+	}
+	opts := r.options.Jobs.options
+	keyLen := uint64(len(failureKey))
+	resumeLen := uint64(len(resumeKey))
+	if keyLen > opts.KeyBytes || keyLen > math.MaxUint32 {
+		return nil
+	}
+	if uint64(jobHeaderBytes) > opts.RecordBytes || resumeLen > opts.RecordBytes-uint64(jobHeaderBytes) {
+		return nil
+	}
+	remaining := opts.RecordBytes - uint64(jobHeaderBytes) - resumeLen
+	if keyLen > remaining || uint64(jobHeaderBytes)+resumeLen+keyLen > uint64(math.MaxInt) {
+		return nil
+	}
+	return failureKey
+}
+
 func (r *IndexJobRunner) step(ctx context.Context, job Job, policy IndexWritePolicy, cancelJob bool) (bool, error) {
 	if job.Kind != AddIndexJob {
 		return r.stepDefined(ctx, job, policy, cancelJob)
@@ -121,7 +141,7 @@ func (r *IndexJobRunner) step(ctx context.Context, job Job, policy IndexWritePol
 		next.State = JobReverting
 		if r.failure != nil {
 			next.ErrorCode = r.failure.code
-			next.FailureKey = r.failure.key
+			next.FailureKey = r.fitFailureKey(next.ResumeKey, r.failure.key)
 		} else {
 			next.ErrorCode = "57014"
 		}

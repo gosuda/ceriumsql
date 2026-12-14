@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -216,7 +217,7 @@ func TestBinaryBagsResidentAndSpilled(t *testing.T) {
 				o := options(t, q, []model.TypeLayout{int8})
 				o.Mode, o.Kind, o.All = setop.Binary, tc.kind, tc.all
 				if spill {
-					o.GroupBytes = 10 << 10
+					o.GroupBytes = 512
 				}
 				l, r := newSource(t, o.Layouts, left), newSource(t, o.Layouts, right)
 				rows, err := drain(t, open(t, o, l, r))
@@ -287,7 +288,7 @@ func TestDistinctSQLNumericAndNaNEquality(t *testing.T) {
 			q, dir := query(t, 16<<20)
 			o := options(t, q, []model.TypeLayout{decimal, float8})
 			if spill {
-				o.GroupBytes = 10 << 10
+				o.GroupBytes = 768
 			}
 			input := [][]model.Value{
 				{number("1.00"), model.Float64Val(math.NaN())},
@@ -392,7 +393,7 @@ func TestResourceLimitsCloseInputsAndSpools(t *testing.T) {
 			}
 			q, dir := query(t, quota)
 			o := options(t, q, []model.TypeLayout{int8})
-			o.GroupBytes = 10 << 10
+			o.GroupBytes = 512
 			switch limit {
 			case "group":
 				o.GroupBytes = 1
@@ -429,7 +430,7 @@ func TestCancellationAndEarlyCloseReleaseSpilledState(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			q, dir := query(t, 16<<20)
 			o := options(t, q, []model.TypeLayout{int8})
-			o.GroupBytes = 10 << 10
+			o.GroupBytes = 512
 			c := open(t, o, newSource(t, o.Layouts, ints(1, 2, 3, 1, 2, 3)))
 			out := columnar.Batch{MaxRows: 1}
 			if err := c.Next(t.Context(), &out); err != nil {
@@ -474,7 +475,7 @@ func TestBinaryNumericKeysUseNotDistinctEquality(t *testing.T) {
 		t.Run(fmt.Sprint(kind), func(t *testing.T) {
 			q, dir := query(t, 16<<20)
 			o := options(t, q, []model.TypeLayout{decimal, float8})
-			o.Mode, o.Kind, o.All, o.GroupBytes = setop.Binary, kind, true, 10<<10
+			o.Mode, o.Kind, o.All, o.GroupBytes = setop.Binary, kind, true, 768
 			left := [][]model.Value{
 				{number("3.000"), model.Float64Val(math.NaN())},
 				{number("4.0"), model.Float64Val(0)},
@@ -559,5 +560,251 @@ func TestDistinctEmptyAndZeroColumnRows(t *testing.T) {
 			}
 			released(t, q, dir)
 		})
+	}
+}
+
+func queryWithFiles(t *testing.T, spillBytes int64, maxFiles int) (*runtime.Query, string) {
+	t.Helper()
+	dir := t.TempDir()
+	pool, err := runtime.NewPool(runtime.PoolConfig{Parallelism: 1, QueueCapacity: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := pool.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	budget, err := runtime.NewBudget(128<<20, 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, err := runtime.NewQuery(t.Context(), pool, budget, runtime.OSFileSystem{}, runtime.QueryConfig{WorkBytes: 64 << 20, OutputBytes: 8 << 20, SpillBytes: spillBytes, Directory: dir, MaxFiles: maxFiles, MaxReaders: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := q.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	return q, dir
+}
+
+func TestHighCardinalityDistinctSucceedsBeyondLegacyLimit(t *testing.T) {
+	q, dir := queryWithFiles(t, 64<<20, 32)
+	o := options(t, q, []model.TypeLayout{int8})
+	o.BatchRows = 128
+	o.MaxRecordBytes = 64 << 10
+	o.GroupBytes = 64 << 10
+	o.PartitionMemoryBytes = 0
+	o.MaxSpillBytes = 32 << 20
+	o.WorkBytes = 32 << 20
+	o.MaxPasses = 8
+
+	const distinctCount = 4000
+	input := make([][]model.Value, 0, distinctCount*2)
+	for i := int64(0); i < distinctCount; i++ {
+		input = append(input, []model.Value{model.Int64Val(i)})
+	}
+	for i := int64(distinctCount - 1); i >= 0; i-- {
+		input = append(input, []model.Value{model.Int64Val(i)})
+	}
+
+	b, err := columnar.NewBuilder(o.Layouts, columnar.BuilderOptions{MaxRows: 128, MaxBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &bulkSource{builder: b, rows: input, maxBatch: 128}
+	t.Cleanup(func() { _ = src.Close() })
+
+	rows, err := drainBulk(t, open(t, o, src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != distinctCount {
+		t.Fatalf("distinct rows=%d, want %d", len(rows), distinctCount)
+	}
+	seen := make(map[int64]struct{}, distinctCount)
+	for _, row := range rows {
+		seen[row[0].IntVal] = struct{}{}
+	}
+	if len(seen) != distinctCount {
+		t.Fatalf("unique values=%d, want %d", len(seen), distinctCount)
+	}
+	if q.Usage().Spill.Peak == 0 {
+		t.Fatal("expected K-way spill for 4000 groups within 64 KiB GroupBytes")
+	}
+	released(t, q, dir)
+}
+
+func TestHighCardinalityBinarySetOpsKWaySpill(t *testing.T) {
+	const total = 1500
+	left := make([][]model.Value, 0, total)
+	right := make([][]model.Value, 0, total)
+	// Keys [0..999] appear twice in left, keys [500..1499] appear once in right.
+	for i := int64(0); i < 1000; i++ {
+		left = append(left, []model.Value{model.Int64Val(i)}, []model.Value{model.Int64Val(i)})
+	}
+	for i := int64(500); i < 1500; i++ {
+		right = append(right, []model.Value{model.Int64Val(i)})
+	}
+	cases := []struct {
+		name      string
+		kind      ir.SetKind
+		all       bool
+		wantCount int
+	}{
+		{"union", ir.Union, false, 1500},
+		{"intersect", ir.Intersect, false, 500},
+		{"intersect_all", ir.Intersect, true, 500},
+		{"except", ir.Except, false, 500},
+		{"except_all", ir.Except, true, 1500},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			q, dir := queryWithFiles(t, 64<<20, 32)
+			o := options(t, q, []model.TypeLayout{int8})
+			o.Mode, o.Kind, o.All = setop.Binary, tc.kind, tc.all
+			o.BatchRows = 128
+			o.MaxRecordBytes = 64 << 10
+			o.GroupBytes = 32 << 10
+			o.PartitionMemoryBytes = 0
+			o.MaxSpillBytes = 32 << 20
+			o.WorkBytes = 32 << 20
+			o.MaxPasses = 8
+			lb, err := columnar.NewBuilder(o.Layouts, columnar.BuilderOptions{MaxRows: 128, MaxBytes: 1 << 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rb, err := columnar.NewBuilder(o.Layouts, columnar.BuilderOptions{MaxRows: 128, MaxBytes: 1 << 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ls := &bulkSource{builder: lb, rows: left, maxBatch: 128}
+			rs := &bulkSource{builder: rb, rows: right, maxBatch: 128}
+			t.Cleanup(func() { _ = ls.Close(); _ = rs.Close() })
+			rows, err := drainBulk(t, open(t, o, ls, rs))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != tc.wantCount {
+				t.Fatalf("%s rows=%d, want %d", tc.name, len(rows), tc.wantCount)
+			}
+			if q.Usage().Spill.Peak == 0 {
+				t.Fatalf("%s did not trigger K-way spill", tc.name)
+			}
+			released(t, q, dir)
+		})
+	}
+}
+
+func TestLargeToastRowsDistinctResidentAndSpilled(t *testing.T) {
+	bigA := strings.Repeat("a", 70<<10)
+	bigB := strings.Repeat("b", 70<<10)
+	rows := [][]model.Value{
+		{model.StringVal(bigA)},
+		{model.StringVal(bigB)},
+		{model.StringVal(bigA)},
+	}
+	for _, tc := range []struct {
+		name       string
+		groupBytes uint64
+		wantSpill  bool
+	}{
+		{"resident", 1 << 20, false},
+		{"spilled", 200 << 10, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q, dir := queryWithFiles(t, 16<<20, 8)
+			o := options(t, q, []model.TypeLayout{text})
+			o.BatchRows = 4
+			o.BatchBytes = 1 << 20
+			o.MaxRecordBytes = 1024
+			o.MaxLargeRecordBytes = 256 << 10
+			o.GroupBytes = tc.groupBytes
+			o.PartitionMemoryBytes = 0
+			b, err := columnar.NewBuilder(o.Layouts, columnar.BuilderOptions{MaxRows: 4, MaxBytes: 1 << 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := &bulkSource{builder: b, rows: rows, maxBatch: 4}
+			t.Cleanup(func() { _ = src.Close() })
+			got, err := drainBulk(t, open(t, o, src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 2 {
+				t.Fatalf("large distinct rows=%d, want 2", len(got))
+			}
+			seen := map[string]bool{got[0][0].StrVal: true, got[1][0].StrVal: true}
+			if !seen[bigA] || !seen[bigB] {
+				t.Fatalf("large distinct lost payload")
+			}
+			if tc.wantSpill && q.Usage().Spill.Peak == 0 {
+				t.Fatal("expected spill for large rows")
+			}
+			released(t, q, dir)
+		})
+	}
+}
+
+type bulkSource struct {
+	builder  *columnar.Builder
+	rows     [][]model.Value
+	index    int
+	maxBatch int
+	closed   bool
+}
+
+func (s *bulkSource) Next(ctx context.Context, out *columnar.Batch) error {
+	if s.index >= len(s.rows) {
+		return io.EOF
+	}
+	s.builder.Reset()
+	limit := s.maxBatch
+	if out.MaxRows > 0 {
+		limit = min(limit, out.MaxRows)
+	}
+	for range min(limit, len(s.rows)-s.index) {
+		if err := s.builder.Append(ctx, s.rows[s.index]); err != nil {
+			return err
+		}
+		s.index++
+	}
+	return s.builder.Publish(out)
+}
+
+func (s *bulkSource) Close() error {
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	return s.builder.Close()
+}
+
+func drainBulk(t *testing.T, c storage.BatchCursor) ([][]model.Value, error) {
+	t.Helper()
+	var rows [][]model.Value
+	out := columnar.Batch{MaxRows: 128}
+	for {
+		err := c.Next(t.Context(), &out)
+		if err == io.EOF {
+			return rows, nil
+		}
+		if err != nil {
+			return rows, err
+		}
+		for i := range out.Rows() {
+			row := make([]model.Value, len(out.Columns))
+			for j := range row {
+				v, _, err := columnar.CopyValue(t.Context(), &out.Columns[j], out.Lane(i), 1<<20)
+				if err != nil {
+					t.Fatal(err)
+				}
+				row[j] = v
+			}
+			rows = append(rows, row)
+		}
 	}
 }

@@ -66,6 +66,7 @@ type valuesCursor struct {
 	next      uint64
 	output    *columnar.Builder
 	evaluated columnar.Batch
+	pending   bool
 	closed    bool
 	closeErr  error
 }
@@ -98,17 +99,28 @@ func (v *valuesCursor) Next(ctx context.Context, out *columnar.Batch) error {
 		}
 		if len(v.layouts) == 0 {
 			if err = v.output.Append(ctx, nil); err != nil {
+				if errors.Is(err, columnar.ErrBatchBudget) && v.output.Rows() > 0 {
+					break
+				}
 				return err
 			}
 		} else {
-			input := columnar.Batch{Length: 1}
-			state := v.states[v.next]
-			if err = state.Eval(ctx, &input, v.env.Parameters, &v.evaluated, expr.Direct); err != nil {
-				return err
+			if !v.pending {
+				input := columnar.Batch{Length: 1}
+				state := v.states[v.next]
+				if err = state.Eval(ctx, &input, v.env.Parameters, &v.evaluated, expr.Direct); err != nil {
+					return err
+				}
+				v.pending = true
 			}
 			if err = appendLane(ctx, v.env, v.output, &v.evaluated, 0); err != nil {
+				if errors.Is(err, columnar.ErrBatchBudget) && v.output.Rows() > 0 {
+					break
+				}
 				return err
 			}
+			v.pending = false
+			state := v.states[v.next]
 			if err = state.Close(); err != nil {
 				return err
 			}
@@ -124,6 +136,7 @@ func (v *valuesCursor) Close() error {
 	}
 	v.closed = true
 	v.evaluated.Reset()
+	v.pending = false
 	for _, state := range v.states {
 		if state != nil {
 			v.closeErr = errors.Join(v.closeErr, state.Close())

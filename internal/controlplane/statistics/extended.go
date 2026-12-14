@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	ndistinctWireMagic   uint64 = 0x4e44560000000001
+	ndistinctWireMagic    uint64 = 0x4e44560000000001
 	dependenciesWireMagic uint64 = 0x4644500000000001
 )
 
@@ -313,7 +313,8 @@ func summarizeExtendedDefinition(ctx context.Context, encoder storage.KeyEncoder
 	if err := working.add(fixed, 1); err != nil {
 		return ExtendedStatistic{}, err
 	}
-	defer func() { working.used -= fixed }()
+	var payload uint64
+	defer func() { working.used -= fixed + payload }()
 	values := make([]model.Value, reservoir.rows*dimensions)
 	layouts := make([]model.TypeLayout, dimensions)
 	operators := make([][2]model.OperatorID, len(definition.Expressions))
@@ -349,7 +350,7 @@ func summarizeExtendedDefinition(ctx context.Context, encoder storage.KeyEncoder
 			if err := working.add(bytes, 1); err != nil {
 				return ExtendedStatistic{}, err
 			}
-			defer func(n uint64) { working.used -= n }(bytes)
+			payload += bytes
 			values[row*dimensions+dimension] = owned
 		}
 	}
@@ -395,7 +396,7 @@ func summarizeExtendedDefinition(ctx context.Context, encoder storage.KeyEncoder
 		target = min(definition.Target, o.Limits.MaxValues)
 	}
 	if slices.Contains(definition.Kinds, byte('m')) {
-		list, err := buildMCVList(ctx, encoder, values, layouts, entries, groups, reservoir.rows, target, o.MaxKeyBytes)
+		list, err := buildMCVList(ctx, encoder, values, layouts, entries, groups, reservoir.rows, target, o.MaxKeyBytes, working)
 		if err != nil {
 			return ExtendedStatistic{}, err
 		}
@@ -412,7 +413,7 @@ func summarizeExtendedDefinition(ctx context.Context, encoder storage.KeyEncoder
 		if definition.TargetSet {
 			histogramBins = min(definition.Target, o.Limits.MaxValues)
 		}
-		expressions, err := expressionStatisticRecords(ctx, encoder, values, layouts, operators, len(definition.Keys), reservoir.rows, order, target, histogramBins, o, working, output)
+		expressions, err := expressionStatisticRecords(ctx, encoder, values, layouts, operators, len(definition.Keys), reservoir.rows, live, order, target, histogramBins, o, working, output)
 		if err != nil {
 			return ExtendedStatistic{}, err
 		}
@@ -420,7 +421,6 @@ func summarizeExtendedDefinition(ctx context.Context, encoder storage.KeyEncoder
 	}
 	return statistic, ctx.Err()
 }
-
 
 func extendedTupleEntries(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, rows int, o AnalyzeOptions, working *meter) ([]tupleEntry, uint64, error) {
 	keyLayout := make([]storage.KeyColumn, len(layouts))
@@ -478,6 +478,8 @@ func estimateDistinct(groups, singletons int, sampleRows, liveRows float64) floa
 
 func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, rows int, o AnalyzeOptions, working *meter) ([]FunctionalDependency, error) {
 	dependencies := make([]FunctionalDependency, len(layouts))
+	var currentKeyBytes uint64
+	defer func() { working.used -= currentKeyBytes }()
 	for dependent := range layouts {
 		determinants := make([]uint32, 0, len(layouts)-1)
 		determinantLayout := make([]storage.KeyColumn, 0, len(layouts)-1)
@@ -490,9 +492,11 @@ func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder
 		}
 		dependentLayout := []storage.KeyColumn{{ColumnID: model.ColumnID(dependent + 1), Type: layouts[dependent].Type, Children: layouts[dependent].Children}}
 		entries := make([]dependencyEntry, rows)
-		var keyBytes uint64
 		for row := range rows {
-			tuple := values[row*len(layouts):(row+1)*len(layouts)]
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			tuple := values[row*len(layouts) : (row+1)*len(layouts)]
 			determinantValues := make([]model.Value, 0, len(determinants))
 			for _, dimension := range determinants {
 				determinantValues = append(determinantValues, tuple[dimension])
@@ -504,7 +508,7 @@ func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder
 			if err := working.add(uint64(cap(determinantKey)), 1); err != nil {
 				return nil, err
 			}
-			keyBytes += uint64(cap(determinantKey))
+			currentKeyBytes += uint64(cap(determinantKey))
 			dependentKey, err := encoder.EncodePrefix(ctx, dependentLayout, tuple[dependent:dependent+1], min(o.MaxKeyBytes, working.limit-working.used))
 			if err != nil {
 				return nil, err
@@ -512,7 +516,7 @@ func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder
 			if err := working.add(uint64(cap(dependentKey)), 1); err != nil {
 				return nil, err
 			}
-			keyBytes += uint64(cap(dependentKey))
+			currentKeyBytes += uint64(cap(dependentKey))
 			entries[row] = dependencyEntry{determinant: determinantKey, dependent: dependentKey}
 		}
 		slices.SortFunc(entries, func(left, right dependencyEntry) int {
@@ -537,7 +541,8 @@ func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder
 			consistent += max(maximum, run)
 			start = end
 		}
-		working.used -= keyBytes
+		working.used -= currentKeyBytes
+		currentKeyBytes = 0
 		degree := 1.0
 		if rows != 0 {
 			degree = float64(consistent) / float64(rows)
@@ -548,7 +553,7 @@ func buildFunctionalDependencies(ctx context.Context, encoder storage.KeyEncoder
 	return dependencies, ctx.Err()
 }
 
-func buildMCVList(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, entries []tupleEntry, groups []sampleGroup, rows, target int, maxKeyBytes uint64) (*MCVList, error) {
+func buildMCVList(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, entries []tupleEntry, groups []sampleGroup, rows, target int, maxKeyBytes uint64, working *meter) (*MCVList, error) {
 	ordered := slices.Clone(groups)
 	slices.SortFunc(ordered, func(left, right sampleGroup) int {
 		if order := cmp.Compare(right.count, left.count); order != 0 {
@@ -558,6 +563,46 @@ func buildMCVList(ctx context.Context, encoder storage.KeyEncoder, values []mode
 	})
 	ordered = ordered[:min(target, len(ordered))]
 	list := &MCVList{Types: slices.Clone(layouts), Items: make([]MCVItem, len(ordered))}
+	if len(ordered) == 0 {
+		return list, ctx.Err()
+	}
+	var tempBytes uint64
+	defer func() { working.used -= tempBytes }()
+	mapSliceBytes := uint64(len(layouts)) * uint64(unsafe.Sizeof(map[string]int(nil)))
+	if err := working.add(mapSliceBytes, 1); err != nil {
+		return nil, err
+	}
+	tempBytes += mapSliceBytes
+	dimensionCounts := make([]map[string]int, len(layouts))
+	keyLayout := make([]storage.KeyColumn, 1)
+	singleValue := make([]model.Value, 1)
+	for dimension, layout := range layouts {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		keyLayout[0] = storage.KeyColumn{ColumnID: model.ColumnID(dimension + 1), Type: layout.Type, Children: layout.Children}
+		counts := make(map[string]int)
+		for candidate := range rows {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			singleValue[0] = values[candidate*len(layouts)+dimension]
+			otherKey, err := encoder.EncodePrefix(ctx, keyLayout, singleValue, min(maxKeyBytes, working.limit-working.used))
+			if err != nil {
+				return nil, err
+			}
+			key := string(otherKey)
+			if _, exists := counts[key]; !exists {
+				entryBytes := uint64(len(key)) + uint64(unsafe.Sizeof(key)) + uint64(unsafe.Sizeof(int(0)))
+				if err := working.add(entryBytes, 1); err != nil {
+					return nil, err
+				}
+				tempBytes += entryBytes
+			}
+			counts[key]++
+		}
+		dimensionCounts[dimension] = counts
+	}
 	for index, group := range ordered {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -571,22 +616,13 @@ func buildMCVList(ctx context.Context, encoder storage.KeyEncoder, values []mode
 		for dimension, layout := range layouts {
 			value := values[row*len(layouts)+dimension]
 			item.Nulls[dimension] = value.IsNull
-			keyLayout := []storage.KeyColumn{{ColumnID: model.ColumnID(dimension + 1), Type: layout.Type, Children: layout.Children}}
-			valueKey, err := encoder.EncodePrefix(ctx, keyLayout, []model.Value{value}, maxKeyBytes)
+			keyLayout[0] = storage.KeyColumn{ColumnID: model.ColumnID(dimension + 1), Type: layout.Type, Children: layout.Children}
+			singleValue[0] = value
+			valueKey, err := encoder.EncodePrefix(ctx, keyLayout, singleValue, min(maxKeyBytes, working.limit-working.used))
 			if err != nil {
 				return nil, err
 			}
-			marginal := 0
-			for candidate := range rows {
-				other := values[candidate*len(layouts)+dimension]
-				otherKey, err := encoder.EncodePrefix(ctx, keyLayout, []model.Value{other}, maxKeyBytes)
-				if err != nil {
-					return nil, err
-				}
-				if bytes.Equal(valueKey, otherKey) {
-					marginal++
-				}
-			}
+			marginal := dimensionCounts[dimension][string(valueKey)]
 			item.BaseFrequency *= float64(marginal) / float64(max(1, rows))
 			owned, _, err := model.CopyValue(ctx, value, maxKeyBytes)
 			if err != nil {
@@ -598,8 +634,7 @@ func buildMCVList(ctx context.Context, encoder storage.KeyEncoder, values []mode
 	return list, ctx.Err()
 }
 
-
-func expressionStatisticRecords(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, operators [][2]model.OperatorID, first, rows int, order []int, mostCommon, histogramBins int, o AnalyzeOptions, working, output *meter) (model.Value, error) {
+func expressionStatisticRecords(ctx context.Context, encoder storage.KeyEncoder, values []model.Value, layouts []model.TypeLayout, operators [][2]model.OperatorID, first, rows int, live uint64, order []int, mostCommon, histogramBins int, o AnalyzeOptions, working, output *meter) (model.Value, error) {
 	records := make([]model.Value, len(operators))
 	expressionReservoir := reservoir{values: values, rows: rows, columns: len(layouts), ordinals: make([]uint64, rows)}
 	for row := range rows {
@@ -609,7 +644,7 @@ func expressionStatisticRecords(ctx context.Context, encoder storage.KeyEncoder,
 	groups := make([]sampleGroup, rows)
 	for index, operator := range operators {
 		column := Column{ID: model.ColumnID(index + 1), Layout: layouts[first+index]}
-		if err := summarize(ctx, encoder, &expressionReservoir, first+index, order, scratch, groups, &column, uint64(rows), mostCommon, histogramBins, o, working, output); err != nil {
+		if err := summarize(ctx, encoder, &expressionReservoir, first+index, order, scratch, groups, &column, live, mostCommon, histogramBins, o, working, output); err != nil {
 			return model.Value{}, err
 		}
 		records[index] = expressionStatisticRecord(column, index, operator)
@@ -704,4 +739,3 @@ func validateExpressionStatisticRecords(value model.Value, limits Limits) error 
 	}
 	return nil
 }
-

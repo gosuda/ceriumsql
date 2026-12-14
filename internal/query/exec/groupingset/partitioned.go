@@ -6,12 +6,12 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/zeebo/xxh3"
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
+	"github.com/zeebo/xxh3"
 )
 
 type partitionedCursor struct{ cursor }
@@ -104,6 +104,7 @@ func newPartitioned(ctx context.Context, input aggregate.PartitionedInput, parti
 		if input != nil {
 			err = errors.Join(err, input.Close())
 		}
+		err = errors.Join(err, closeDirectEvaluators(options.Aggregate))
 		return nil, err
 	}
 	claim, err := options.Aggregate.Query.Allocator(runtime.WorkMemory).Reserve(plan.owned)
@@ -111,6 +112,7 @@ func newPartitioned(ctx context.Context, input aggregate.PartitionedInput, parti
 		if input != nil {
 			err = errors.Join(err, input.Close())
 		}
+		err = errors.Join(err, closeDirectEvaluators(options.Aggregate))
 		return nil, err
 	}
 	c := &partitionedCursor{cursor: cursor{input: input, options: options, claim: claim}}
@@ -126,6 +128,7 @@ func newPartitioned(ctx context.Context, input aggregate.PartitionedInput, parti
 // CheckPartitionedSupport validates every remapped aggregate pass without
 // consuming input or opening the replay spool. Temporary claims are released.
 func CheckPartitionedSupport(ctx context.Context, partitioning aggregate.Partitioning, options Options) error {
+	options.Aggregate.OwnDirectEvaluators = false
 	c, err := newPartitioned(ctx, nil, partitioning, options)
 	if err != nil {
 		return err
@@ -133,13 +136,15 @@ func CheckPartitionedSupport(ctx context.Context, partitioning aggregate.Partiti
 	return c.Close()
 }
 
-// NewPartitioned owns input on every outcome and freezes it once. Every set
-// must retain every distribution key; repeated sets remain separate passes.
-// Query and Encoder are borrowed. Next and Close must be serialized, and output
-// batches and Partition remain valid until the next Next or Close.
+// NewPartitioned owns input on every outcome and freezes it once. When
+// OwnDirectEvaluators is set on Aggregate, it likewise takes evaluator
+// ownership on every outcome. Every set must retain every distribution key;
+// repeated sets remain separate passes. Query and Encoder are borrowed. Next
+// and Close must be serialized, and output batches and Partition remain valid
+// until the next Next or Close.
 func NewPartitioned(ctx context.Context, input aggregate.PartitionedInput, partitioning aggregate.Partitioning, options Options) (aggregate.PartitionedCursor, error) {
 	if input == nil {
-		return nil, runtime.ErrInvalidConfig
+		return nil, errors.Join(runtime.ErrInvalidConfig, closeDirectEvaluators(options.Aggregate))
 	}
 	c, err := newPartitioned(ctx, input, partitioning, options)
 	if err != nil {

@@ -382,7 +382,7 @@ func TestResourceLimitsRejectWholeOperation(t *testing.T) {
 			if got != nil || !errors.Is(err, routing.ErrLimit) {
 				t.Fatalf("limited route = %+v, %v", got, err)
 			}
-			if test.name != "morsels" {
+			if test.name != "morsels" && test.name != "spans" {
 				constructed, err := routing.NewTable(t.Context(), spec(), encoder(t), limits)
 				if constructed != nil || !errors.Is(err, routing.ErrLimit) {
 					t.Fatalf("limited construction = %+v, %v", constructed, err)
@@ -414,5 +414,35 @@ func TestMalformedRequestedBoundsNeverSilentlyOmitPartitions(t *testing.T) {
 	got, err := router.Route(t.Context(), []storage.KeySpan{{Lower: storage.KeyBound{Values: []model.Value{cycle}}, Upper: full().Upper}}, routing.DefaultLimits())
 	if got != nil || !errors.Is(err, routing.ErrLimit) {
 		t.Fatalf("cyclic value = %+v, %v", got, err)
+	}
+}
+
+func TestPartitionsAndMorselsRespectIndependentLimitsAboveMaxSpans(t *testing.T) {
+	specification := spec()
+	limits := routing.DefaultLimits()
+	limits.MaxSpans = 2
+	limits.MaxPartitions = 3
+	limits.MaxMorsels = 3
+
+	router, err := routing.NewTable(t.Context(), specification, encoder(t), limits)
+	if err != nil {
+		t.Fatalf("NewTable with 3 partitions and MaxSpans=2 failed: %v", err)
+	}
+	got, err := router.Route(t.Context(), []storage.KeySpan{full()}, limits)
+	if err != nil {
+		t.Fatalf("Route producing 3 morsels with MaxSpans=2 failed: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("Route morsels = %d, want 3", len(got))
+	}
+
+	limits.MaxPartitions = 2
+	if constructed, err := routing.NewTable(t.Context(), specification, encoder(t), limits); constructed != nil || !errors.Is(err, routing.ErrLimit) {
+		t.Fatalf("NewTable exceeding MaxPartitions = %v, %v; want nil, ErrLimit", constructed, err)
+	}
+	limits.MaxPartitions = 3
+	limits.MaxMorsels = 2
+	if morsels, err := router.Route(t.Context(), []storage.KeySpan{full()}, limits); morsels != nil || !errors.Is(err, routing.ErrLimit) {
+		t.Fatalf("Route exceeding MaxMorsels = %v, %v; want nil, ErrLimit", morsels, err)
 	}
 }

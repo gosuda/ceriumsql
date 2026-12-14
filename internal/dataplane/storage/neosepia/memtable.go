@@ -192,6 +192,17 @@ func (m *memtable) empty() bool {
 	return m == nil || len(m.commits) == 0
 }
 
+func (m *memtable) nodeBytes() uint64 {
+	if m == nil {
+		return 0
+	}
+	var total uint64
+	for _, state := range m.targets {
+		total = saturatingAddU64(total, state.entries.NodeBytes())
+	}
+	return total
+}
+
 func (m *memtable) shouldFlush(limits Limits) bool {
 	return m.shouldFlushThreshold(memtableMaxBytes(limits))
 }
@@ -827,6 +838,58 @@ func encodeMemEntriesBlock(ctx context.Context, layout storage.ObjectLayout, ent
 	return mb, nil
 }
 
+type preparedMemtableFlush struct {
+	runs             *preparedRuns
+	admission        *runAdmission
+	isPartial        bool
+	remainingCommits []memCommitRecord
+	nextTargets      map[objectGeneration]*memTargetState
+	nextBytes        uint64
+	nextMuts         uint64
+}
+
+func (f *preparedMemtableFlush) Close() error {
+	if f == nil {
+		return nil
+	}
+	var err error
+	if f.admission != nil {
+		err = errors.Join(err, f.admission.Close())
+		f.admission = nil
+	}
+	if f.runs != nil {
+		err = errors.Join(err, f.runs.Close())
+		f.runs = nil
+	}
+	return err
+}
+
+func (f *preparedMemtableFlush) commit(ctx context.Context, m *memtable) error {
+	if f == nil {
+		return nil
+	}
+	if err := f.admission.publish(ctx); err != nil {
+		return err
+	}
+	f.admission = nil
+	f.runs.detach()
+	f.runs = nil
+	if !f.isPartial {
+		m.reset()
+		return nil
+	}
+	m.targets = f.nextTargets
+	m.commits = f.remainingCommits
+	m.firstPos = f.remainingCommits[0].decision.Position
+	m.firstCommitTS = f.remainingCommits[0].decision.CommitTS
+	m.lastPos = f.remainingCommits[len(f.remainingCommits)-1].decision.Position
+	m.lastCommitTS = f.remainingCommits[len(f.remainingCommits)-1].decision.CommitTS
+	m.totalBytes = f.nextBytes
+	m.totalMuts = f.nextMuts
+	m.cachedSnap = nil
+	return nil
+}
+
 // flushToRuns writes commits [firstPos .. maxPos] from the memtable into
 // coalesced NSSST004 PAX SST files and a run manifest (NSRUNS01 if single
 // commit, NSRUNS02 if multiple), admits them into runs, and trims the memtable.
@@ -836,20 +899,104 @@ func (m *memtable) flushToRuns(ctx context.Context, runsRoot *os.Root, set *runS
 	return m.flushToRunsWithLimits(ctx, runsRoot, set, prepLimits, limits.PublicationBytes, memtableNodeBudget(limits), maxPos)
 }
 
-func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root, set *runSet, prepLimits runPreparationLimits, publicationBytes, nodeBudget, maxPos uint64) (err error) {
+func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root, set *runSet, prepLimits runPreparationLimits, publicationBytes, nodeBudget, maxPos uint64) error {
 	if m.empty() {
 		return nil
 	}
-	if maxPos == 0 || maxPos > m.lastPos {
-		maxPos = m.lastPos
+	prepared, err := prepareMemtableFlush(ctx, m.snapshot(), runsRoot, set, prepLimits, publicationBytes, nodeBudget, maxPos)
+	if err != nil || prepared == nil {
+		return err
 	}
-	if maxPos < m.firstPos {
-		return nil
+	if err := prepared.commit(ctx, m); err != nil {
+		return errors.Join(err, prepared.Close())
 	}
-	flushCount := int(maxPos - m.firstPos + 1)
-	flushedCommits := m.commits[:flushCount]
+	return nil
+}
+
+// prepareMemtableFlush performs all CPU/disk I/O and runSet admission for a
+// memtable flush against an immutable memtableSnapshot without mutating the
+// active memtable. For partial flushes, retained suffix trees are built before
+// writing SSTs or admitting into runSet so budget errors fail cleanly without
+// partial publication.
+func prepareMemtableFlush(ctx context.Context, snap *memtableSnapshot, runsRoot *os.Root, set *runSet, prepLimits runPreparationLimits, publicationBytes, nodeBudget, maxPos uint64) (_ *preparedMemtableFlush, err error) {
+	if snap == nil || len(snap.commits) == 0 {
+		return nil, nil
+	}
+	if maxPos == 0 || maxPos > snap.lastPos {
+		maxPos = snap.lastPos
+	}
+	if maxPos < snap.firstPos {
+		return nil, nil
+	}
+	flushCount := int(maxPos - snap.firstPos + 1)
+	flushedCommits := snap.commits[:flushCount]
 	maxCommitTS := flushedCommits[len(flushedCommits)-1].decision.CommitTS
-	isPartial := flushCount < len(m.commits)
+	isPartial := flushCount < len(snap.commits)
+
+	var remainingCommits []memCommitRecord
+	var nextTargets map[objectGeneration]*memTargetState
+	var nextBytes, nextMuts uint64
+	if isPartial {
+		// Build the retained suffix [maxPos+1 .. lastPos] BEFORE writing SSTs
+		// or admitting into runSet so ordered.ErrBudget never leaves duplicate
+		// positions in both runSet and memtable.
+		remainingCommits = slices.Clone(snap.commits[flushCount:])
+		nextTargets = make(map[objectGeneration]*memTargetState)
+		if nodeBudget == 0 {
+			nodeBudget = defaultMemtableNodeBudget
+		}
+		var keptNodeBytes uint64
+		for tk, state := range snap.targets {
+			var kept *memTargetState
+			cur := state.entries.First(false)
+			for {
+				if err := ctx.Err(); err != nil {
+					cur.Close()
+					return nil, err
+				}
+				k, e, ok := cur.Next()
+				if !ok {
+					break
+				}
+				if e.commitTS <= maxCommitTS {
+					continue
+				}
+				if kept == nil {
+					kept = &memTargetState{layouts: make(map[uint64]storage.ObjectLayout)}
+				}
+				if layout, ok := state.layouts[e.target.DescriptorVersion]; ok {
+					kept.layouts[e.target.DescriptorVersion] = layout
+				}
+				prevNodeBytes := kept.entries.NodeBytes()
+				if keptNodeBytes >= nodeBudget {
+					cur.Close()
+					return nil, ordered.ErrBudget
+				}
+				t, _, err := kept.entries.Set(k, e, nodeBudget-keptNodeBytes)
+				if err != nil {
+					cur.Close()
+					return nil, err
+				}
+				kept.entries = t
+				if nextNodeBytes := t.NodeBytes(); nextNodeBytes >= prevNodeBytes {
+					keptNodeBytes = saturatingAddU64(keptNodeBytes, nextNodeBytes-prevNodeBytes)
+				} else {
+					keptNodeBytes -= prevNodeBytes - nextNodeBytes
+				}
+				if e.op == storage.MutationDeleteRange {
+					kept.ranges = append(kept.ranges, e)
+				}
+				kept.bytes += e.bytes
+				kept.rows++
+				nextBytes += e.bytes
+				nextMuts++
+			}
+			cur.Close()
+			if kept != nil {
+				nextTargets[tk] = kept
+			}
+		}
+	}
 
 	prepared := &preparedRuns{root: runsRoot, metadataBytes: uint64(unsafe.Sizeof(preparedRuns{}))}
 	defer func() {
@@ -858,8 +1005,8 @@ func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root,
 		}
 	}()
 
-	targetKeys := make([]objectGeneration, 0, len(m.targets))
-	for k := range m.targets {
+	targetKeys := make([]objectGeneration, 0, len(snap.targets))
+	for k := range snap.targets {
 		targetKeys = append(targetKeys, k)
 	}
 	slices.SortFunc(targetKeys, func(a, b objectGeneration) int {
@@ -871,10 +1018,10 @@ func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root,
 
 	scratch := make([]byte, 32<<10)
 	for _, tk := range targetKeys {
-		state := m.targets[tk]
+		state := snap.targets[tk]
 		blocks, err := buildMemTargetBlocks(ctx, state, maxCommitTS, prepLimits.File.Block)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if len(blocks) == 0 {
 			continue
@@ -941,27 +1088,27 @@ func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root,
 		for _, mb := range blocks {
 			if writer == nil {
 				if err := openNext(); err != nil {
-					return err
+					return nil, err
 				}
 			}
 			appendErr := writer.AppendWithBlobs(ctx, mb.data, mb.blobs)
 			if errors.Is(appendErr, columnar.ErrBatchBudget) && sstRows > 0 {
 				if err := finishCurrent(); err != nil {
-					return err
+					return nil, err
 				}
 				if err := openNext(); err != nil {
-					return err
+					return nil, err
 				}
 				appendErr = writer.AppendWithBlobs(ctx, mb.data, mb.blobs)
 			}
 			if appendErr != nil {
 				_ = file.Close()
-				return appendErr
+				return nil, appendErr
 			}
 			sstRows += uint64(mb.rows)
 		}
 		if err := finishCurrent(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -974,99 +1121,38 @@ func (m *memtable) flushToRunsWithLimits(ctx context.Context, runsRoot *os.Root,
 	var admission *runAdmission
 	if len(decisions) == 1 {
 		if err := prepared.persistManifest(ctx, decisions[0], prepLimits.MetadataBytes); err != nil {
-			return err
+			return nil, err
 		}
 		if err := syncCommitDirectory(runsRoot); err != nil {
-			return err
+			return nil, err
 		}
 		admission, err = set.admitDecision(ctx, runsRoot, decisions[0], prepared.files, prepLimits.File, publicationBytes)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	} else {
 		coalesced, err := makeCoalescedDecision(decisions)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := prepared.persistCoalescedManifest(ctx, coalesced, prepLimits.MetadataBytes); err != nil {
-			return err
+			return nil, err
 		}
 		if err := syncCommitDirectory(runsRoot); err != nil {
-			return err
+			return nil, err
 		}
 		admission, err = set.admitCoalescedDecision(ctx, runsRoot, coalesced, commitTSs, prepared.files, prepLimits.File, publicationBytes)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
-	if err := admission.publish(ctx); err != nil {
-		return errors.Join(err, admission.Close())
-	}
-	prepared.detach()
-
-	if !isPartial {
-		m.reset()
-		return nil
-	}
-	// Trim flushed prefix [firstPos .. maxPos] and retain suffix [maxPos+1 .. lastPos].
-	remainingCommits := slices.Clone(m.commits[flushCount:])
-	nextTargets := make(map[objectGeneration]*memTargetState)
-	if nodeBudget == 0 {
-		nodeBudget = defaultMemtableNodeBudget
-	}
-	var keptNodeBytes uint64
-	var nextBytes, nextMuts uint64
-	for tk, state := range m.targets {
-		var kept *memTargetState
-		cur := state.entries.First(false)
-		for {
-			k, e, ok := cur.Next()
-			if !ok {
-				break
-			}
-			if e.commitTS <= maxCommitTS {
-				continue
-			}
-			if kept == nil {
-				kept = &memTargetState{layouts: make(map[uint64]storage.ObjectLayout)}
-			}
-			if layout, ok := state.layouts[e.target.DescriptorVersion]; ok {
-				kept.layouts[e.target.DescriptorVersion] = layout
-			}
-			prevNodeBytes := kept.entries.NodeBytes()
-			if keptNodeBytes >= nodeBudget {
-				return ordered.ErrBudget
-			}
-			t, _, err := kept.entries.Set(k, e, nodeBudget-keptNodeBytes)
-			if err != nil {
-				return err
-			}
-			kept.entries = t
-			if nextNodeBytes := t.NodeBytes(); nextNodeBytes >= prevNodeBytes {
-				keptNodeBytes = saturatingAddU64(keptNodeBytes, nextNodeBytes-prevNodeBytes)
-			} else {
-				keptNodeBytes -= prevNodeBytes - nextNodeBytes
-			}
-			if e.op == storage.MutationDeleteRange {
-				kept.ranges = append(kept.ranges, e)
-			}
-			kept.bytes += e.bytes
-			kept.rows++
-			nextBytes += e.bytes
-			nextMuts++
-		}
-		if kept != nil {
-			nextTargets[tk] = kept
-		}
-	}
-	m.targets = nextTargets
-	m.commits = remainingCommits
-	m.firstPos = remainingCommits[0].decision.Position
-	m.firstCommitTS = remainingCommits[0].decision.CommitTS
-	m.lastPos = remainingCommits[len(remainingCommits)-1].decision.Position
-	m.lastCommitTS = remainingCommits[len(remainingCommits)-1].decision.CommitTS
-	m.totalBytes = nextBytes
-	m.totalMuts = nextMuts
-	m.cachedSnap = nil
-	return nil
+	return &preparedMemtableFlush{
+		runs:             prepared,
+		admission:        admission,
+		isPartial:        isPartial,
+		remainingCommits: remainingCommits,
+		nextTargets:      nextTargets,
+		nextBytes:        nextBytes,
+		nextMuts:         nextMuts,
+	}, nil
 }

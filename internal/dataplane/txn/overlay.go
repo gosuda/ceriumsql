@@ -111,11 +111,16 @@ func newTransactionOverlay(memoryLimit, spillLimit uint64, log *mutationLog) (*O
 			indexLimit:  memoryLimit,
 		}, nil
 	}
+	// Cap the in-RAM B-tree nodes, cloned keys, and range tombstones by
+	// memoryLimit rather than spillLimit so a spilled transaction stays bounded
+	// to its RAM allowance (inline payloads share up to memoryLimit/2, leaving
+	// the remainder for spilled key/range index metadata).
+	_ = spillLimit
 	return &Overlay{
 		overhead:    overhead,
 		limit:       memoryLimit,
 		inlineLimit: memoryLimit / 2,
-		indexLimit:  max(memoryLimit, spillLimit),
+		indexLimit:  memoryLimit,
 		log:         log,
 	}, nil
 }

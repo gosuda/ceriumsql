@@ -218,22 +218,23 @@ func TestStringAggregateDistinctIncludesNullDelimiterInTuple(t *testing.T) {
 func TestStringAggregatePreservesRowDelimitersThroughGroupSpill(t *testing.T) {
 	q, dir := query(t, false, 32<<20)
 	layouts := []model.TypeLayout{int8, text, text}
+	const groupCount = 80
 	var rows [][]model.Value
 	for _, item := range []struct{ value, delimiter string }{{"α", "ignored"}, {"β", "/"}, {"", "!"}, {"終", "::"}} {
-		for id := range 12 {
+		for id := range groupCount {
 			rows = append(rows, []model.Value{model.Int64Val(int64(id)), model.StringVal(item.value), model.StringVal(item.delimiter)})
 		}
 	}
 	o := options(t, q, layouts, []model.TypeLayout{int8, text}, []int{0}, []aggregate.Call{{Function: 3538, Arguments: []int{1, 2}}})
 	o.GroupBytes = 32 << 10
 	got, err := drain(t, open(t, newSource(t, layouts, rows), o))
-	if err != nil || len(got) != 12 {
+	if err != nil || len(got) != groupCount {
 		t.Fatalf("spilled string groups=%v error=%v", got, err)
 	}
 	seen := make(map[int64]bool)
 	for _, row := range got {
 		id := row[0].IntVal
-		if id < 0 || id >= 12 || seen[id] || row[1].IsNull || row[1].StrVal != "α/β!::終" {
+		if id < 0 || id >= groupCount || seen[id] || row[1].IsNull || row[1].StrVal != "α/β!::終" {
 			t.Fatalf("spilled group=%v, want unique id and α/β!::終", row)
 		}
 		seen[id] = true
@@ -252,7 +253,7 @@ func TestStringAggregateSpillCloseAndCancellationReleaseResources(t *testing.T) 
 			defer cancel()
 			layouts := []model.TypeLayout{int8, text, text}
 			var rows [][]model.Value
-			for id := range 40 {
+			for id := range 80 {
 				rows = append(rows, []model.Value{model.Int64Val(int64(id)), model.StringVal("owned"), model.NullVal(model.TypeString)})
 			}
 			s := newSource(t, layouts, rows)

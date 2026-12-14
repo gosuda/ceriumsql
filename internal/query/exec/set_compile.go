@@ -17,6 +17,9 @@ func (c *invocation) setOperation(id physical.NodeID, node physical.NodeSpec, la
 	options.Layouts = layouts
 	options.BatchRows = c.portal.env.Limits.BatchRows
 	options.BatchBytes = c.portal.env.Limits.BatchBytes
+	if options.MaxLargeRecordBytes == 0 {
+		options.MaxLargeRecordBytes = c.portal.env.Spool.MaxLargeRecordBytes
+	}
 	options.DistinctColumns = nil
 	options.OrderedInput = nil
 	graph, _ := c.plan.Graph(node.Logical.Graph)

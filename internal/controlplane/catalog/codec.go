@@ -95,17 +95,19 @@ func EncodeDescriptor(ctx context.Context, d *model.Descriptor, limits Limits) (
 	if err != nil {
 		return nil, err
 	}
-	if err := preflight(ctx, data, limits); err != nil {
-		return nil, err
+	if uint64(len(data)) > limits.MaxEncodedBytes {
+		return nil, model.ErrDescriptorLimit
 	}
 	return data, nil
 }
 
 type preflightLevel struct {
-	object bool
-	key    bool
-	count  int
-	names  map[string]struct{}
+	object   bool
+	key      bool
+	count    int
+	smallLen int
+	small    [8]string
+	names    map[string]struct{}
 }
 
 func (level *preflightLevel) accept(token json.Token, maxItems int) error {
@@ -117,10 +119,28 @@ func (level *preflightLevel) accept(token json.Token, maxItems int) error {
 		if !ok {
 			return ErrCorruptCatalog
 		}
-		if _, exists := level.names[key]; exists {
-			return ErrCorruptCatalog
+		if level.names != nil {
+			if _, exists := level.names[key]; exists {
+				return ErrCorruptCatalog
+			}
+			level.names[key] = struct{}{}
+		} else {
+			for i := range level.smallLen {
+				if level.small[i] == key {
+					return ErrCorruptCatalog
+				}
+			}
+			if level.smallLen < len(level.small) {
+				level.small[level.smallLen] = key
+				level.smallLen++
+			} else {
+				level.names = make(map[string]struct{}, len(level.small)*2)
+				for i := range level.smallLen {
+					level.names[level.small[i]] = struct{}{}
+				}
+				level.names[key] = struct{}{}
+			}
 		}
-		level.names[key] = struct{}{}
 		level.key = false
 		return nil
 	}
@@ -145,9 +165,6 @@ func advancePreflightStack(stack []preflightLevel, token json.Token, maxDepth in
 			return nil, model.ErrDescriptorLimit
 		}
 		entry := preflightLevel{object: delim == '{', key: delim == '{'}
-		if entry.object {
-			entry.names = make(map[string]struct{})
-		}
 		return append(stack, entry), nil
 	case '}', ']':
 		if len(stack) == 0 {
@@ -169,7 +186,8 @@ func preflight(ctx context.Context, data []byte, limits Limits) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	maxDepth := 2*limits.Descriptor.MaxDepth + 8
-	stack := make([]preflightLevel, 0, maxDepth)
+	stack := make([]preflightLevel, 0, min(maxDepth, 32))
+	maxTokens := max(uint64(1), limits.MaxEncodedBytes/4)
 	var tokens uint64
 	for {
 		if err := ctx.Err(); err != nil {
@@ -183,7 +201,7 @@ func preflight(ctx context.Context, data []byte, limits Limits) error {
 			return err
 		}
 		tokens++
-		if tokens > limits.Descriptor.MaxBytes/512 {
+		if tokens > maxTokens {
 			return model.ErrDescriptorLimit
 		}
 		if len(stack) > 0 {

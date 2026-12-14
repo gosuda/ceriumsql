@@ -3,9 +3,9 @@ package builtin
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"math"
 	"slices"
-	"strings"
 	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -475,8 +475,16 @@ func (codec *binaryTypeCodec) rangeWire(ctx context.Context, datum rangeDatum, b
 	if datum.empty {
 		return codec.binaryResult(ctx, []byte{rangeEmptyFlag}, budget)
 	}
-	if datum.lower.infinite { flags |= rangeLowerInfiniteFlag } else if datum.lower.inclusive { flags |= rangeLowerInclusiveFlag }
-	if datum.upper.infinite { flags |= rangeUpperInfiniteFlag } else if datum.upper.inclusive { flags |= rangeUpperInclusiveFlag }
+	if datum.lower.infinite {
+		flags |= rangeLowerInfiniteFlag
+	} else if datum.lower.inclusive {
+		flags |= rangeLowerInclusiveFlag
+	}
+	if datum.upper.infinite {
+		flags |= rangeUpperInfiniteFlag
+	} else if datum.upper.inclusive {
+		flags |= rangeUpperInclusiveFlag
+	}
 	output := []byte{flags}
 	for _, bound := range []rangeBound{datum.lower, datum.upper} {
 		if bound.infinite {
@@ -513,11 +521,17 @@ func (codec *binaryTypeCodec) decodeRangeFamily(ctx context.Context, data []byte
 	}
 	reader := binaryValueReader{data: data}
 	count, err := reader.int32()
-	if err != nil || count < 0 {
+	if err != nil || count < 0 || int64(count) > int64(reader.remaining())/4 {
 		return model.Value{}, sqlError("22P03", "invalid binary multirange count")
+	}
+	if uint64(count) > uint64(int(^uint(0)>>1)) || uint64(count) > budget.MemoryBytes/uint64(unsafe.Sizeof(rangeDatum{})) {
+		return model.Value{}, sqlError("54000", "binary multirange exceeds invocation memory budget")
 	}
 	values := make([]rangeDatum, int(count))
 	for i := range values {
+		if err := ctx.Err(); err != nil {
+			return model.Value{}, err
+		}
 		payload, null, err := reader.field()
 		if err != nil || null {
 			return model.Value{}, sqlError("22P03", "invalid binary multirange component")
@@ -592,35 +606,56 @@ func (codec *binaryTypeCodec) binaryResult(ctx context.Context, data []byte, bud
 func (codec *binaryTypeCodec) decodePrimitive(ctx context.Context, data []byte, budget CallBudget) (model.Value, error) {
 	id := codec.layout.Type.ID
 	widthError := func(width int) error {
-		if len(data) != width { return sqlError("22P03", "incorrect binary data length") }
+		if len(data) != width {
+			return sqlError("22P03", "incorrect binary data length")
+		}
 		return nil
 	}
 	switch {
 	case id == 16:
-		if err := widthError(1); err != nil || data[0] > 1 { if err != nil { return model.Value{}, err }; return model.Value{}, sqlError("22P03", "invalid binary boolean") }
+		if err := widthError(1); err != nil || data[0] > 1 {
+			if err != nil {
+				return model.Value{}, err
+			}
+			return model.Value{}, sqlError("22P03", "invalid binary boolean")
+		}
 		return model.BoolVal(data[0] != 0), nil
 	case id == 21:
-		if err := widthError(2); err != nil { return model.Value{}, err }
+		if err := widthError(2); err != nil {
+			return model.Value{}, err
+		}
 		return model.Int64Val(int64(int16(binary.BigEndian.Uint16(data)))), nil
 	case id == 23:
-		if err := widthError(4); err != nil { return model.Value{}, err }
+		if err := widthError(4); err != nil {
+			return model.Value{}, err
+		}
 		return model.Int64Val(int64(int32(binary.BigEndian.Uint32(data)))), nil
 	case id == 20 || id == 790:
-		if err := widthError(8); err != nil { return model.Value{}, err }
+		if err := widthError(8); err != nil {
+			return model.Value{}, err
+		}
 		return model.Int64Val(int64(binary.BigEndian.Uint64(data))), nil
 	case IsOIDType(id) || id == 28 || id == 29:
-		if err := widthError(4); err != nil { return model.Value{}, err }
+		if err := widthError(4); err != nil {
+			return model.Value{}, err
+		}
 		return model.Int64Val(int64(binary.BigEndian.Uint32(data))), nil
 	case id == 700:
-		if err := widthError(4); err != nil { return model.Value{}, err }
+		if err := widthError(4); err != nil {
+			return model.Value{}, err
+		}
 		return model.Float64Val(float64(math.Float32frombits(binary.BigEndian.Uint32(data)))), nil
 	case id == 701:
-		if err := widthError(8); err != nil { return model.Value{}, err }
+		if err := widthError(8); err != nil {
+			return model.Value{}, err
+		}
 		return model.Float64Val(math.Float64frombits(binary.BigEndian.Uint64(data))), nil
 	case id == 17:
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 18:
-		if err := widthError(1); err != nil { return model.Value{}, err }
+		if err := widthError(1); err != nil {
+			return model.Value{}, err
+		}
 		return model.StringVal(string(data)), nil
 	case id == 19:
 		call := compileNameIO(Signature{ID: 38})
@@ -636,56 +671,92 @@ func (codec *binaryTypeCodec) decodePrimitive(ctx context.Context, data []byte, 
 		}
 		return ownedText(ctx, budget.OutputBytes, text)
 	case id == 1082:
-		if err := widthError(4); err != nil { return model.Value{}, err }
-		return model.Value{Type: model.TypeTimestamp, IntVal: int64(int32(binary.BigEndian.Uint32(data)))}, nil
+		if err := widthError(4); err != nil {
+			return model.Value{}, err
+		}
+		value := int64(int32(binary.BigEndian.Uint32(data)))
+		if finiteDate(value) && !validDate(value) {
+			return model.Value{}, sqlError("22008", "date out of range")
+		}
+		return model.Value{Type: model.TypeTimestamp, IntVal: value}, nil
 	case id == 1083 || id == 1114 || id == 1184:
-		if err := widthError(8); err != nil { return model.Value{}, err }
+		if err := widthError(8); err != nil {
+			return model.Value{}, err
+		}
 		value := int64(binary.BigEndian.Uint64(data))
 		if id == 1083 && (value < 0 || value > intervalMicrosPerDay) {
 			return model.Value{}, sqlError("22008", "time out of range")
 		}
+		if (id == 1114 || id == 1184) && finiteTimestamp(value) && !validTimestamp(value) {
+			return model.Value{}, sqlError("22008", "timestamp out of range")
+		}
 		return model.Value{Type: model.TypeTimestamp, IntVal: value}, nil
 	case id == 1266:
-		if err := widthError(12); err != nil { return model.Value{}, err }
-		if _, _, err := DecodeTimetz(data); err != nil { return model.Value{}, err }
+		if err := widthError(12); err != nil {
+			return model.Value{}, err
+		}
+		if _, _, err := DecodeTimetz(data); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 1186:
-		if err := widthError(16); err != nil { return model.Value{}, err }
+		if err := widthError(16); err != nil {
+			return model.Value{}, err
+		}
 		return model.Value{Type: model.TypeInterval, IntervalVal: model.Interval{Microseconds: int64(binary.BigEndian.Uint64(data)), Days: int32(binary.BigEndian.Uint32(data[8:])), Months: int32(binary.BigEndian.Uint32(data[12:]))}}, nil
 	case id == 1700:
 		return decodeNumericWire(ctx, data, codec.layout.Type.Modifier, budget)
 	case id == 2950:
-		if err := widthError(16); err != nil { return model.Value{}, err }
+		if err := widthError(16); err != nil {
+			return model.Value{}, err
+		}
 		return model.Value{Type: model.TypeUUID, StrVal: formatUUID(*(*[16]byte)(data))}, nil
 	case id == 114:
 		return jsonTextInput(ctx, []model.Value{model.StringVal(string(data))}, budget)
 	case id == 3802:
-		if len(data) == 0 || data[0] != 1 { return model.Value{}, sqlError("22P03", "unsupported jsonb binary version") }
+		if len(data) == 0 || data[0] != 1 {
+			return model.Value{}, sqlError("22P03", "unsupported jsonb binary version")
+		}
 		return jsonbInput(ctx, []model.Value{model.StringVal(string(data[1:]))}, budget)
 	case id == 600 || id == 601 || id == 602 || id == 603 || id == 604 || id == 628 || id == 718:
-		if err := ValidateGeometryValue(ctx, id, data); err != nil { return model.Value{}, err }
+		if err := ValidateGeometryValue(ctx, id, data); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 650 || id == 869:
 		return decodeNetworkWire(ctx, data, id == 650, budget)
 	case id == 829 || id == 774:
-		width := 6; if id == 774 { width = 8 }
-		if err := widthError(width); err != nil { return model.Value{}, err }
+		width := 6
+		if id == 774 {
+			width = 8
+		}
+		if err := widthError(width); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 1560 || id == 1562:
 		bits, err := decodeBitString(data)
-		if err != nil { return model.Value{}, err }
+		if err != nil {
+			return model.Value{}, err
+		}
 		if codec.layout.Type.Modifier >= 0 && (id == 1560 && bits.bitLen != int(codec.layout.Type.Modifier) || id == 1562 && bits.bitLen > int(codec.layout.Type.Modifier)) {
 			return model.Value{}, sqlError("22001", "bit string length exceeds type modifier")
 		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 3614:
-		if _, err := decodeTSVector(ctx, data); err != nil { return model.Value{}, err }
+		if _, err := decodeTSVector(ctx, data); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 3615:
-		if _, _, err := decodeTSQuery(ctx, data); err != nil { return model.Value{}, err }
+		if _, _, err := decodeTSQuery(ctx, data); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	case id == 4072:
-		if _, err := DecodeJSONPathBinary(ctx, data, uint64(len(data))); err != nil { return model.Value{}, err }
+		if _, err := DecodeJSONPathBinary(ctx, data, budget.MemoryBytes); err != nil {
+			return model.Value{}, err
+		}
 		return model.BytesVal(slices.Clone(data)), nil
 	default:
 		return model.Value{}, sqlError("42804", "type binary receive is not implemented")
@@ -699,7 +770,9 @@ type binaryValueReader struct {
 
 func (reader *binaryValueReader) remaining() int { return len(reader.data) - reader.offset }
 func (reader *binaryValueReader) uint32() (uint32, error) {
-	if reader.remaining() < 4 { return 0, sqlError("22P03", "truncated binary value") }
+	if reader.remaining() < 4 {
+		return 0, sqlError("22P03", "truncated binary value")
+	}
 	value := binary.BigEndian.Uint32(reader.data[reader.offset:])
 	reader.offset += 4
 	return value, nil
@@ -710,10 +783,16 @@ func (reader *binaryValueReader) int32() (int32, error) {
 }
 func (reader *binaryValueReader) field() ([]byte, bool, error) {
 	size, err := reader.int32()
-	if err != nil { return nil, false, err }
-	if size == -1 { return nil, true, nil }
-	if size < 0 || int64(size) > int64(reader.remaining()) { return nil, false, sqlError("22P03", "invalid binary field length") }
-	value := reader.data[reader.offset:reader.offset+int(size)]
+	if err != nil {
+		return nil, false, err
+	}
+	if size == -1 {
+		return nil, true, nil
+	}
+	if size < 0 || int64(size) > int64(reader.remaining()) {
+		return nil, false, sqlError("22P03", "invalid binary field length")
+	}
+	value := reader.data[reader.offset : reader.offset+int(size)]
 	reader.offset += int(size)
 	return value, false, nil
 }
@@ -728,12 +807,19 @@ func decodeNetworkWire(ctx context.Context, data []byte, cidr bool, budget CallB
 	internal := make([]byte, len(data)-2)
 	internal[0], internal[1] = data[0], data[1]
 	copy(internal[2:], data[4:])
-	if _, err := decodeNetwork(internal, cidr); err != nil { return model.Value{}, err }
-	if uint64(len(internal)) > budget.MemoryBytes || int64(len(internal)) > budget.OutputBytes { return model.Value{}, sqlError("54000", "binary value exceeds invocation budget") }
+	if _, err := decodeNetwork(internal, cidr); err != nil {
+		return model.Value{}, err
+	}
+	if uint64(len(internal)) > budget.MemoryBytes || int64(len(internal)) > budget.OutputBytes {
+		return model.Value{}, sqlError("54000", "binary value exceeds invocation budget")
+	}
 	return model.BytesVal(internal), ctx.Err()
 }
 
-func decodeNumericWire(ctx context.Context, data []byte, modifier int32, budget CallBudget) (model.Value, error) {
+func decodeNumericWire(ctx context.Context, data []byte, modifier int32, budget CallBudget) (result model.Value, err error) {
+	if err := ctx.Err(); err != nil {
+		return model.Value{}, err
+	}
 	if len(data) < 8 || len(data)%2 != 0 {
 		return model.Value{}, sqlError("22P03", "invalid binary numeric value")
 	}
@@ -757,56 +843,137 @@ func decodeNumericWire(ctx context.Context, data []byte, modifier int32, budget 
 		return model.Value{}, sqlError("22P03", "invalid binary numeric sign")
 	}
 	if special != numericFinite {
-		if ndigits != 0 || weight != 0 || scale != 0 { return model.Value{}, sqlError("22P03", "invalid binary numeric special value") }
+		if ndigits != 0 || weight != 0 || scale != 0 {
+			return model.Value{}, sqlError("22P03", "invalid binary numeric special value")
+		}
 		return numericValue(ctx, decimal{special: special}, budget.OutputBytes)
+	}
+	groupsBytes := uint64(ndigits) * 2
+	if groupsBytes > budget.MemoryBytes {
+		return model.Value{}, sqlError("54000", "binary numeric exceeds invocation memory budget")
 	}
 	groups := make([]uint16, ndigits)
 	for i := range groups {
+		if i&1023 == 0 {
+			if err := ctx.Err(); err != nil {
+				return model.Value{}, err
+			}
+		}
 		groups[i] = binary.BigEndian.Uint16(data[8+2*i:])
-		if groups[i] > 9999 { return model.Value{}, sqlError("22P03", "invalid binary numeric digit") }
+		if groups[i] > 9999 {
+			return model.Value{}, sqlError("22P03", "invalid binary numeric digit")
+		}
 	}
-	integerGroups := max(weight+1, 0)
+	start := 0
+	for start < len(groups) && groups[start] == 0 {
+		start++
+		weight--
+	}
+	groups = groups[start:]
+	for len(groups) > 0 && groups[len(groups)-1] == 0 {
+		groups = groups[:len(groups)-1]
+	}
+	integerGroups := 0
 	fractionGroups := (scale + 3) / 4
-	var text strings.Builder
-	if sign == 0x4000 { text.WriteByte('-') }
+	totalFracGroups := fractionGroups
+	if len(groups) > 0 {
+		integerGroups = max(weight+1, 0)
+		lastWeight := weight - (len(groups) - 1)
+		if lastWeight < 0 {
+			actualFracGroups := -lastWeight
+			if actualFracGroups*4-3 > numericMaxScale {
+				return model.Value{}, numericOverflow()
+			}
+			totalFracGroups = max(fractionGroups, actualFracGroups)
+		}
+	}
+	estimatedBytes := uint64(1) + uint64(max(integerGroups, 1))*4 + 1 + uint64(totalFracGroups)*4
+	if groupsBytes+estimatedBytes > budget.MemoryBytes {
+		return model.Value{}, sqlError("54000", "binary numeric exceeds invocation memory budget")
+	}
+	if estimatedBytes > uint64(numericInputBytes) {
+		return model.Value{}, numericResourceError()
+	}
+	buf := make([]byte, 0, int(estimatedBytes))
+	if sign == 0x4000 {
+		buf = append(buf, '-')
+	}
 	if integerGroups == 0 {
-		text.WriteByte('0')
+		buf = append(buf, '0')
 	} else {
 		for group := 0; group < integerGroups; group++ {
+			if group&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return model.Value{}, err
+				}
+			}
 			value := uint16(0)
-			index := group
-			if index < len(groups) { value = groups[index] }
-			if group == 0 { text.WriteString(formatBase10000(value, false)) } else { text.WriteString(formatBase10000(value, true)) }
+			if group < len(groups) {
+				value = groups[group]
+			}
+			buf = appendBase10000(buf, value, group != 0)
 		}
 	}
-	if scale > 0 {
-		text.WriteByte('.')
-		for group := 0; group < fractionGroups; group++ {
-			index := integerGroups + group
-			if weight < -1 { index += weight + 1 }
+	if totalFracGroups > 0 {
+		buf = append(buf, '.')
+		fracStart := len(buf)
+		for group := 0; group < totalFracGroups; group++ {
+			if group&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return model.Value{}, err
+				}
+			}
 			value := uint16(0)
-			if index >= 0 && index < len(groups) { value = groups[index] }
-			text.WriteString(formatBase10000(value, true))
+			if len(groups) > 0 {
+				index := weight + 1 + group
+				if index >= 0 && index < len(groups) {
+					value = groups[index]
+				}
+			}
+			buf = appendBase10000(buf, value, true)
 		}
-		result := text.String()
-		result = result[:len(result)-(fractionGroups*4-scale)]
-		text.Reset(); text.WriteString(result)
+		for len(buf)-fracStart > scale && buf[len(buf)-1] == '0' {
+			buf = buf[:len(buf)-1]
+		}
+		fracLen := len(buf) - fracStart
+		if fracLen == 0 {
+			buf = buf[:fracStart-1]
+		} else if fracLen > numericMaxScale {
+			return model.Value{}, numericOverflow()
+		}
 	}
-	workspace, err := budget.NewWorkspace(ctx)
-	if err != nil { return model.Value{}, err }
-	defer workspace.Close()
-	value, err := parseNumeric(ctx, workspace, text.String())
-	if err != nil { return model.Value{}, err }
+	workBudget, err := budget.After(groupsBytes + uint64(len(buf)))
+	if err != nil {
+		return model.Value{}, err
+	}
+	workspace, err := workBudget.NewWorkspace(ctx)
+	if err != nil {
+		return model.Value{}, numericAllocationError(err)
+	}
+	defer func() { err = numericAllocationError(errors.Join(err, workspace.Close())) }()
+	value, err := parseNumeric(ctx, workspace, string(buf))
+	if err != nil {
+		return model.Value{}, numericAllocationError(err)
+	}
 	value, err = numericTypmod(ctx, workspace, value, int64(modifier))
-	if err != nil { return model.Value{}, err }
+	if err != nil {
+		return model.Value{}, numericAllocationError(err)
+	}
 	return numericValue(ctx, value, budget.OutputBytes)
 }
 
-func formatBase10000(value uint16, padded bool) string {
+func appendBase10000(dst []byte, value uint16, padded bool) []byte {
 	var buffer [4]byte
-	for i := 3; i >= 0; i-- { buffer[i] = byte(value%10) + '0'; value /= 10 }
-	if padded { return string(buffer[:]) }
+	for i := 3; i >= 0; i-- {
+		buffer[i] = byte(value%10) + '0'
+		value /= 10
+	}
+	if padded {
+		return append(dst, buffer[:]...)
+	}
 	start := 0
-	for start < 3 && buffer[start] == '0' { start++ }
-	return string(buffer[start:])
+	for start < 3 && buffer[start] == '0' {
+		start++
+	}
+	return append(dst, buffer[start:]...)
 }

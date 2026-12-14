@@ -21,7 +21,7 @@ type Runtime struct {
 	Relations  model.RelationRuntime
 	Settings   model.SettingsRuntime
 	TextSearch model.TextSearchRuntime
-	Advisory  model.AdvisoryLockRuntime
+	Advisory   model.AdvisoryLockRuntime
 	Native     model.NativeScalarRuntime
 }
 
@@ -188,7 +188,7 @@ func (writer *Writer) callBudget() builtin.CallBudget {
 }
 
 func (writer *Writer) encodeStrings(ctx context.Context, fields []string, nulls []bool) ([]byte, error) {
-	output := make([]byte, 0, min(int(writer.maximum), 256))
+	output := make([]byte, 0, int(min(writer.maximum, 256)))
 	for i, field := range fields {
 		if i != 0 {
 			output = append(output, writer.plan.options.Delimiter)
@@ -212,7 +212,9 @@ func (writer *Writer) encodeStrings(ctx context.Context, fields []string, nulls 
 			return nil, sqlError("54000", "COPY output record exceeds limit")
 		}
 		if i&1023 == 0 {
-			if err := ctx.Err(); err != nil { return nil, err }
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 		}
 	}
 	output = append(output, '\n')
@@ -223,13 +225,20 @@ func appendTextField(output []byte, field string, delimiter byte) []byte {
 	for i := range len(field) {
 		value := field[i]
 		switch value {
-		case '\b': output = append(output, '\\', 'b')
-		case '\f': output = append(output, '\\', 'f')
-		case '\n': output = append(output, '\\', 'n')
-		case '\r': output = append(output, '\\', 'r')
-		case '\t': output = append(output, '\\', 't')
-		case '\v': output = append(output, '\\', 'v')
-		case '\\': output = append(output, '\\', '\\')
+		case '\b':
+			output = append(output, '\\', 'b')
+		case '\f':
+			output = append(output, '\\', 'f')
+		case '\n':
+			output = append(output, '\\', 'n')
+		case '\r':
+			output = append(output, '\\', 'r')
+		case '\t':
+			output = append(output, '\\', 't')
+		case '\v':
+			output = append(output, '\\', 'v')
+		case '\\':
+			output = append(output, '\\', '\\')
 		default:
 			if value == delimiter {
 				output = append(output, '\\', value)
@@ -240,7 +249,6 @@ func appendTextField(output []byte, field string, delimiter byte) []byte {
 	}
 	return output
 }
-
 
 func (writer *Writer) appendCSVField(output []byte, field string, null bool, column int) []byte {
 	if null {
@@ -271,7 +279,7 @@ func (writer *Writer) writeBinaryRow(ctx context.Context, values []model.Value) 
 	if writer.maximum < 2 {
 		return sqlError("54000", "COPY binary record exceeds limit")
 	}
-	output := make([]byte, 0, min(int(writer.maximum), 256))
+	output := make([]byte, 0, int(min(writer.maximum, 256)))
 	output = binary.BigEndian.AppendUint16(output, uint16(len(values)))
 	for i, value := range values {
 		if uint64(len(output))+4 > writer.maximum {
@@ -305,12 +313,20 @@ func writeAll(ctx context.Context, target io.Writer, data []byte) error {
 		return sqlError("22023", "COPY writer is missing")
 	}
 	for len(data) != 0 {
-		if err := ctx.Err(); err != nil { return err }
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		written, err := target.Write(data)
-		if written < 0 || written > len(data) { return io.ErrShortWrite }
+		if written < 0 || written > len(data) {
+			return io.ErrShortWrite
+		}
 		data = data[written:]
-		if err != nil { return err }
-		if written == 0 { return io.ErrShortWrite }
+		if err != nil {
+			return err
+		}
+		if written == 0 {
+			return io.ErrShortWrite
+		}
 	}
 	return nil
 }

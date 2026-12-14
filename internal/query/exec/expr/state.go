@@ -200,6 +200,9 @@ type evaluation struct {
 }
 
 func (e *evaluation) charge(n uint64) error {
+	if n == 0 {
+		return nil
+	}
 	if n > e.state.stateBytes-e.used {
 		return ErrLimit
 	}
@@ -305,13 +308,6 @@ func (s *State) evaluate(ctx context.Context, input *columnar.Batch, parameters 
 		}
 	}
 	e := evaluation{ctx: ctx, state: s, input: input, parameters: parameters, mode: mode}
-	if s.options.WorkAllocator != nil {
-		var err error
-		s.work, err = s.options.WorkAllocator.Reserve(0)
-		if err != nil {
-			return nil, err
-		}
-	}
 	if err := e.allocate(input.Rows()); err != nil {
 		return nil, err
 	}
@@ -334,15 +330,42 @@ func (e *evaluation) allocate(rows int) error {
 	p := s.program
 	maxArgs := s.maxArgs
 	maskDepth := s.maskDepth
-	base := uint64(len(p.registers))*uint64(unsafe.Sizeof(laneRegister{})) + uint64(maxArgs)*(uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof((*columnar.Vector)(nil))))
+	total := uint64(len(p.registers))*uint64(unsafe.Sizeof(laneRegister{})) + uint64(maxArgs)*(uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof((*columnar.Vector)(nil))))
 	if len(p.subqueries) != 0 {
 		// One synchronous consumer frame is live while the body owns its result.
-		base += 3 * (uint64(unsafe.Sizeof(compiledSubquery{})) + uint64(unsafe.Sizeof(model.Value{})) + uint64(unsafe.Sizeof(error(nil))) + 32)
+		total += 3 * (uint64(unsafe.Sizeof(compiledSubquery{})) + uint64(unsafe.Sizeof(model.Value{})) + uint64(unsafe.Sizeof(error(nil))) + 32)
 	}
-	base += uint64(maskDepth) * (uint64(rows)*uint64(unsafe.Sizeof(int(0))) + uint64(unsafe.Sizeof([]int{})))
-	if err := e.charge(base); err != nil {
-		return err
+	maskBytes := uint64(rows)*uint64(unsafe.Sizeof(int(0))) + uint64(unsafe.Sizeof([]int{}))
+	if total > s.stateBytes || uint64(maskDepth) > (s.stateBytes-total)/maskBytes {
+		return ErrLimit
 	}
+	total += uint64(maskDepth) * maskBytes
+	nulls := (uint64(rows) + 7) / 8
+	for _, r := range p.registers {
+		width := uint64(8)
+		if !fixed(r.layout.Type.Storage) {
+			width = uint64(unsafe.Sizeof(model.Value{}))
+		}
+		rem := s.stateBytes - total
+		if nulls > rem || uint64(rows) > (rem-nulls)/width {
+			return ErrLimit
+		}
+		total += uint64(rows)*width + nulls
+		if r.once {
+			if nulls > s.stateBytes-total {
+				return ErrLimit
+			}
+			total += nulls
+		}
+	}
+	if s.options.WorkAllocator != nil {
+		var err error
+		s.work, err = s.options.WorkAllocator.Reserve(total)
+		if err != nil {
+			return err
+		}
+	}
+	e.used = total
 	if len(s.args) < maxArgs {
 		s.args = make([]model.Value, maxArgs)
 	} else {
@@ -378,21 +401,7 @@ func (e *evaluation) allocate(rows int) error {
 	}
 	for i, r := range p.registers {
 		dst := &s.registers[i]
-		nulls := (uint64(rows) + 7) / 8
-		width := uint64(8)
-		if !fixed(r.layout.Type.Storage) {
-			width = uint64(unsafe.Sizeof(model.Value{}))
-		}
-		if uint64(rows) > (e.remaining()-min(e.remaining(), nulls))/width {
-			return ErrLimit
-		}
-		if err := e.charge(uint64(rows)*width + nulls); err != nil {
-			return err
-		}
 		if r.once {
-			if err := e.charge(nulls); err != nil {
-				return err
-			}
 			if cap(dst.computed) < int(nulls) {
 				dst.computed = make([]byte, int(nulls))
 			} else {

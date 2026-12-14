@@ -6,11 +6,11 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/zeebo/xxh3"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"github.com/zeebo/xxh3"
 )
 
 // PartitionedInput tags every nonempty batch with its zero-based partition.
@@ -235,7 +235,7 @@ func NewPartitioned(ctx context.Context, left, right PartitionedInput, partition
 	if err != nil {
 		return nil, errors.Join(err, closePartitionedInputs(left, right))
 	}
-	c := &partitionedCursor{cursor: cursor{left: left, right: right, options: options, claim: claim, metadata: work.metadata, hashBytes: work.hash}}
+	c := &partitionedCursor{cursor: cursor{left: left, right: right, options: options, claim: claim, metadata: work.metadata, hashBytes: work.hash, replayBudget: work.hash + work.metadata + options.MaxRecordBytes*9 + 8192}}
 	c.ctx, c.cancel = context.WithCancel(ctx)
 	c.stopQuery = context.AfterFunc(options.Query.Context(), c.cancel)
 	if err = c.check(ctx); err == nil {

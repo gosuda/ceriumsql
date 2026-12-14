@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"hash"
 	"io"
@@ -68,14 +69,14 @@ func (s *IndexSet) ValidateIndex(ctx context.Context, reader storage.SnapshotRea
 	if err := memory.charge(1, uint64(unsafe.Sizeof(indexValidator{}))); err != nil {
 		return result, err
 	}
-	if err := memory.charge(uint64(len(p.baseColumns)+len(p.layout.Columns)), uint64(unsafe.Sizeof(model.ColumnID(0)))); err != nil {
+	if err := memory.charge(uint64(len(p.baseStoredColumns)+len(p.layout.Columns)), uint64(unsafe.Sizeof(model.ColumnID(0)))); err != nil {
 		return result, err
 	}
-	columns := max(len(p.baseColumns), len(p.layout.Columns))
+	columns := max(len(p.baseStoredColumns), len(p.layout.Columns))
 	if err := memory.charge(uint64(columns), uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof(columnar.Vector{}))); err != nil {
 		return result, err
 	}
-	if err := memory.charge(uint64(len(p.baseKeyColumns)), uint64(unsafe.Sizeof(model.Value{}))); err != nil {
+	if err := memory.charge(uint64(len(p.baseStoredKeyColumns)), uint64(unsafe.Sizeof(model.Value{}))); err != nil {
 		return result, err
 	}
 	metadata := p.metadataBytes()
@@ -97,14 +98,14 @@ func (s *IndexSet) ValidateIndex(ctx context.Context, reader storage.SnapshotRea
 	v := indexValidator{
 		reader: reader, base: s.target, plan: *p, limits: limits,
 		metadataBytes: metadata, entryBytes: entryBytes,
-		baseIDs:  make([]model.ColumnID, len(p.baseColumns)),
+		baseIDs:  make([]model.ColumnID, len(p.baseStoredColumns)),
 		indexIDs: make([]model.ColumnID, len(p.layout.Columns)),
 		values:   make([]model.Value, columns),
-		baseKeys: make([]model.Value, len(p.baseKeyColumns)),
+		baseKeys: make([]model.Value, len(p.baseStoredKeyColumns)),
 		hasher:   indexValidationHasher{Hash: sha256.New()},
 	}
 	v.plan.limits.EntryBytes = entryBytes
-	for i, column := range p.baseColumns {
+	for i, column := range p.baseStoredColumns {
 		v.baseIDs[i] = column.ID
 	}
 	for i, column := range p.layout.Columns {
@@ -119,7 +120,23 @@ func (s *IndexSet) ValidateIndex(ctx context.Context, reader storage.SnapshotRea
 	if v.expected != v.result.IndexRows {
 		return result, errIndexValidationCorrupt
 	}
+	if v.plan.IsGIN() && v.baseMultiset != v.indexMultiset {
+		return result, errIndexValidationCorrupt
+	}
 	return v.result, ctx.Err()
+}
+
+type multisetDigest struct {
+	sum [4]uint64
+	xor [4]uint64
+}
+
+func (m *multisetDigest) add(h [32]byte) {
+	for i := range 4 {
+		word := binary.LittleEndian.Uint64(h[i*8 : (i+1)*8])
+		m.sum[i] += word
+		m.xor[i] ^= word
+	}
 }
 
 type indexValidator struct {
@@ -135,12 +152,14 @@ type indexValidator struct {
 	fence                     [16]byte
 	result                    IndexValidationResult
 	expected                  uint64
+	baseMultiset              multisetDigest
+	indexMultiset             multisetDigest
 }
 
 func (v *indexValidator) scan(ctx context.Context, base bool) (err error) {
 	layout, keys, ids, target := v.plan.layout.Columns, v.plan.keyLayout, v.indexIDs, v.plan.target
 	if base {
-		layout, keys, ids, target = v.plan.baseColumns, v.plan.baseKeyLayout, v.baseIDs, v.base
+		layout, keys, ids, target = v.plan.baseStoredColumns, v.plan.baseKeyLayout, v.baseIDs, v.base
 	}
 	request := storage.PushdownRequest{
 		Target: target, Layout: layout, KeyLayout: keys, ColumnIDs: ids,
@@ -175,6 +194,8 @@ func (v *indexValidator) scan(ctx context.Context, base bool) (err error) {
 	defer clear(v.values)
 	defer clear(v.baseKeys)
 	var previous []byte
+	var prevPrefix []byte
+	checkPrefixUniqueness := !base && !v.plan.IsGIN() && ((v.plan.isUnique() && (v.plan.disambiguated || v.plan.deferred)) || v.plan.pendingKind == model.ConstraintExclude)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -216,6 +237,25 @@ func (v *indexValidator) scan(ctx context.Context, base bool) (err error) {
 			} else {
 				v.result.IndexRows++
 				err = v.checkIndex(ctx, &row)
+				if err == nil && checkPrefixUniqueness {
+					participates := true
+					for _, value := range row.Values[:len(v.plan.keys)] {
+						if value.IsNull && !v.plan.nullsNotDistinct {
+							participates = false
+							break
+						}
+					}
+					if participates {
+						prefix, prefixErr := v.plan.encoder.EncodePrefix(ctx, v.plan.keyLayout[:len(v.plan.keys)], row.Values[:len(v.plan.keys)], v.entryBytes)
+						if prefixErr != nil {
+							err = prefixErr
+						} else if prevPrefix != nil && bytes.Equal(prevPrefix, prefix) {
+							err = errIndexUniqueViolation
+						} else {
+							prevPrefix = prefix
+						}
+					}
+				}
 			}
 			if err != nil {
 				key := row.Key
@@ -285,7 +325,7 @@ func (v *indexValidator) scanRow(ctx context.Context, batch *columnar.Batch, ord
 	}
 	keyValues := row.Values[:len(keys)]
 	if base {
-		for i, column := range v.plan.baseKeyColumns {
+		for i, column := range v.plan.baseStoredKeyColumns {
 			v.baseKeys[i] = row.Values[column]
 		}
 		keyValues = v.baseKeys
@@ -345,13 +385,14 @@ func (v *indexValidator) checkBase(ctx context.Context, row *model.Row) error {
 			return err
 		}
 		for _, entry := range entries {
-			stored, err := v.pointRow(ctx, v.plan.target, entry.Key, v.indexIDs, v.plan.layout.Columns)
+			if len(entry.Values) != len(v.indexIDs) || !slices.Equal(entry.ColumnIDs, v.indexIDs) {
+				return errIndexValidationCorrupt
+			}
+			sum, err := v.entryDigest(ctx, entry.Key, entry.Values)
 			if err != nil {
 				return err
 			}
-			if err := v.compare(ctx, &stored, entry); err != nil {
-				return err
-			}
+			v.baseMultiset.add(sum)
 			v.expected++
 		}
 		return nil
@@ -359,6 +400,13 @@ func (v *indexValidator) checkBase(ctx context.Context, row *model.Row) error {
 	entry, err := v.plan.Entry(ctx, row)
 	if err != nil || entry == nil {
 		return err
+	}
+	if v.plan.pendingKind == model.ConstraintPrimaryKey {
+		for _, value := range entry.Values[:len(v.plan.keys)] {
+			if value.IsNull {
+				return &model.Error{Code: "23502", Message: "null value violates primary key constraint " + v.plan.pendingName}
+			}
+		}
 	}
 	stored, err := v.pointRow(ctx, v.plan.target, entry.Key, v.indexIDs, v.plan.layout.Columns)
 	if err != nil {
@@ -376,21 +424,27 @@ func (v *indexValidator) checkIndex(ctx context.Context, row *model.Row) error {
 	if owner.Type != model.TypeBytes || owner.IsNull || len(owner.BytesVal) == 0 {
 		return errIndexOwnerCorrupt
 	}
-	base, err := v.pointRow(ctx, v.base, owner.BytesVal, v.baseIDs, v.plan.baseColumns)
-	if err != nil {
-		return err
-	}
 	if v.plan.IsGIN() {
-		entries, err := v.plan.Entries(ctx, &base)
+		if len(row.Values) != 3 || row.Values[1].Type != model.TypeBytes || row.Values[1].IsNull || !bytes.Equal(row.Values[1].BytesVal, owner.BytesVal) {
+			return errIndexOwnerCorrupt
+		}
+		sum, err := v.entryDigest(ctx, row.Key, row.Values)
 		if err != nil {
 			return err
 		}
-		for _, entry := range entries {
-			if bytes.Equal(entry.Key, row.Key) {
-				return v.compare(ctx, row, entry)
+		v.indexMultiset.add(sum)
+		return nil
+	}
+	if v.plan.pendingKind == model.ConstraintPrimaryKey {
+		for _, value := range row.Values[:len(v.plan.keys)] {
+			if value.IsNull {
+				return &model.Error{Code: "23502", Message: "null value violates primary key constraint " + v.plan.pendingName}
 			}
 		}
-		return errIndexValidationCorrupt
+	}
+	base, err := v.pointRow(ctx, v.base, owner.BytesVal, v.baseIDs, v.plan.baseStoredColumns)
+	if err != nil {
+		return err
 	}
 	entry, err := v.plan.Entry(ctx, &base)
 	if err != nil {
@@ -400,6 +454,27 @@ func (v *indexValidator) checkIndex(ctx context.Context, row *model.Row) error {
 		return errIndexValidationCorrupt
 	}
 	return v.compare(ctx, row, entry)
+}
+
+func (v *indexValidator) entryDigest(ctx context.Context, key []byte, values []model.Value) ([32]byte, error) {
+	v.hasher.Reset()
+	v.hasher.remaining = 2*v.entryBytes + 8
+	var keyLen [8]byte
+	binary.LittleEndian.PutUint64(keyLen[:], uint64(len(key)))
+	if _, err := v.hasher.Write(keyLen[:]); err != nil {
+		return [32]byte{}, err
+	}
+	if _, err := v.hasher.Write(key); err != nil {
+		return [32]byte{}, err
+	}
+	for _, value := range values {
+		if err := storage.EncodeValue(ctx, &v.hasher, value, v.hasher.remaining); err != nil {
+			return [32]byte{}, err
+		}
+	}
+	var result [32]byte
+	v.hasher.Sum(result[:0])
+	return result, ctx.Err()
 }
 
 func (v *indexValidator) compare(ctx context.Context, stored *model.Row, entry *IndexEntry) error {

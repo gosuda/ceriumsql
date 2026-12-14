@@ -6,6 +6,8 @@ import (
 	"fmt"
 	goruntime "runtime"
 	"sync"
+
+	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
 type PoolConfig struct {
@@ -61,7 +63,7 @@ func NewPool(config PoolConfig) (*Pool, error) {
 			defer p.workers.Done()
 			for task := range p.queue {
 				p.slots <- struct{}{}
-				task.execute()
+				task.execute(true)
 			}
 		}()
 	}
@@ -262,15 +264,28 @@ func (g *Group) Run(ctx context.Context, task Task) error {
 	}
 	stop := context.AfterFunc(ctx, func() { next.future.Cancel(context.Cause(ctx)) })
 	defer stop()
-	next.execute()
+	next.execute(false)
 	return next.future.err
 }
 
-func (j *job) execute() {
+func panicError(recovered any) error {
+	return &model.Error{
+		Code:    "XX000",
+		Message: fmt.Sprintf("internal worker panic: %v", recovered),
+		Cause:   ErrClosed,
+	}
+}
+
+func (j *job) execute(recoverPanics bool) {
 	var err error
 	completed := false
 	cleaned := false
 	defer func() {
+		if recoverPanics {
+			if r := recover(); r != nil {
+				err = errors.Join(err, panicError(r))
+			}
+		}
 		if !completed && err == nil {
 			err = ErrClosed
 		}
@@ -290,9 +305,18 @@ func (j *job) execute() {
 		g.pending.Done()
 	}()
 	defer func() {
+		if recoverPanics {
+			if r := recover(); r != nil {
+				err = errors.Join(err, panicError(r))
+			}
+		}
 		if !cleaned {
 			cleaned = true
-			err = j.task.cleanup(ErrClosed)
+			base := err
+			if base == nil {
+				base = ErrClosed
+			}
+			err = j.task.cleanup(base)
 		}
 	}()
 	err = context.Cause(j.ctx)

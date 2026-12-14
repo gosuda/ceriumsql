@@ -64,50 +64,97 @@ func (s *IndexJobScheduler) Cancel(ctx context.Context, id JobID) (Job, error) {
 	if err := s.lock(operation); err != nil {
 		return Job{}, err
 	}
-	defer s.unlock()
-	if err := s.checkExecution(); err != nil {
+	s.mu.Lock()
+	if err := s.executionError(); err != nil {
+		s.mu.Unlock()
+		s.unlock()
 		return Job{}, err
 	}
+	s.cancels.Add(1)
+	s.mu.Unlock()
+	defer s.cancels.Done()
+
 	if _, _, err := s.options.Runner.Protections.Oldest(); err != nil {
+		s.unlock()
 		return Job{}, err
 	}
 	if slot := s.find(id); slot != nil {
-		if !slot.running {
-			return Job{}, indexSchedulerError(id, slot.retainedErr)
+		if !slot.running && slot.canceling == 0 {
+			err := indexSchedulerError(id, slot.retainedErr)
+			s.unlock()
+			return Job{}, err
 		}
 		slot.cancelRequested = true
-		job, err := slot.runner.Cancel(operation)
+		slot.canceling++
+		runner := slot.runner
+		s.unlock()
+
+		job, err := runner.Cancel(operation)
+
+		s.gate <- struct{}{}
+		slot.canceling--
 		if !indexSchedulerCancellation(err) && !indexSchedulerTerminal(err, job) {
-			slot.cancelErr = err
+			slot.cancelErr = errors.Join(slot.cancelErr, err)
 		}
+		if !slot.running && slot.canceling == 0 && slot.pendingFinish {
+			slot.pendingFinish = false
+			finalErr := errors.Join(slot.pendingErr, slot.cancelErr)
+			s.finish(slot, finalErr)
+			s.notify()
+		}
+		s.unlock()
 		return job, err
 	}
 	job, err := s.journalJob(operation, id)
 	if err != nil {
+		s.unlock()
 		return job, err
 	}
 	if job.Terminal() {
+		s.unlock()
 		return job, indexRunnerTerminalError(job)
 	}
 	if len(s.slots) == s.options.MaxRunning {
+		s.unlock()
 		return job, ErrJobLimit
 	}
 	if s.occupied(id, job.TableID) {
+		s.unlock()
 		return job, ErrJobConflict
 	}
-	runner, err := NewIndexJobRunner(operation, id, s.options.Runner)
+	if err := operation.Err(); err != nil {
+		s.unlock()
+		return job, err
+	}
+	runner, err := NewIndexJobRunner(s.life, id, s.options.Runner)
 	if err != nil {
+		s.unlock()
 		return job, indexSchedulerError(id, err)
 	}
-	slot := &indexSchedulerJob{id: id, table: job.TableID, runner: runner}
+	slot := &indexSchedulerJob{id: id, table: job.TableID, runner: runner, cancelRequested: true, canceling: 1}
 	s.slots = append(s.slots, slot)
+	s.unlock()
+
 	job, err = runner.Cancel(operation)
+
+	s.gate <- struct{}{}
+	slot.canceling--
 	failure := err
 	if indexSchedulerCancellation(failure) || indexSchedulerTerminal(failure, job) {
 		failure = nil
 	}
-	finishErr := s.finish(slot, failure)
-	if failure != nil {
+	if slot.canceling > 0 {
+		slot.pendingFinish = true
+		slot.pendingErr = errors.Join(slot.pendingErr, failure)
+		s.unlock()
+		return job, err
+	}
+	combinedFailure := errors.Join(failure, slot.pendingErr, slot.cancelErr)
+	slot.pendingFinish = false
+	finishErr := s.finish(slot, combinedFailure)
+	s.notify()
+	s.unlock()
+	if combinedFailure != nil {
 		return job, finishErr
 	}
 	return job, errors.Join(err, finishErr)
@@ -126,7 +173,7 @@ func (s *IndexJobScheduler) Resolve(ctx context.Context, id JobID) (Job, error) 
 	if slot == nil {
 		return s.journalJob(ctx, id)
 	}
-	if slot.running {
+	if slot.running || slot.canceling > 0 {
 		return Job{}, indexSchedulerError(id, errIndexSchedulerJobRunning)
 	}
 	job, err := slot.runner.Resolve(ctx)

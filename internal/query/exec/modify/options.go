@@ -387,7 +387,7 @@ func (c *cursor) configure(ctx context.Context) error {
 			c.visibleLayouts = append(c.visibleLayouts, owned)
 		}
 	}
-	if len(c.visibleColumns) != len(c.tableLayouts) {
+	if len(c.visibleColumns) != len(c.tableLayouts) || o.Partitions != nil {
 		c.oldImage = make([]model.Value, len(c.visibleColumns))
 		c.newImage = make([]model.Value, len(c.visibleColumns))
 	}
@@ -648,9 +648,12 @@ func (c *cursor) configure(ctx context.Context) error {
 	}
 	c.input = &limitedInput{input: c.input, maximum: o.MaxRows}
 	if physicalMutationTarget(o.TargetKind) && o.Merge == nil && o.Operation != storage.MutationInsert {
-		keys := make([]externalsort.Key, len(o.OldKeyColumns))
+		keys := make([]externalsort.Key, 0, len(o.OldKeyColumns)+1)
 		for i, column := range o.OldKeyColumns {
-			keys[i] = externalsort.Key{Column: column, Descending: o.KeyLayout[i].Descending, NullsFirst: o.KeyLayout[i].NullsFirst}
+			keys = append(keys, externalsort.Key{Column: column, Descending: o.KeyLayout[i].Descending, NullsFirst: o.KeyLayout[i].NullsFirst})
+		}
+		if o.SourceObjectColumn != 0 {
+			keys = append(keys, externalsort.Key{Column: int(o.SourceObjectColumn) - 1})
 		}
 		input := c.input
 		c.input = nil

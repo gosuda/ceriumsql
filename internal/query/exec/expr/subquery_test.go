@@ -3,6 +3,7 @@ package expr_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -202,7 +203,7 @@ func TestQuantifiedLeftEffectsFollowStreamDemand(t *testing.T) {
 				}
 			}
 			signature, err := f.b.AddSignature(t.Context(), ir.SignatureSpec{
-				Signature: ir.Signature{Operator: equality, Result: f.layouts[16], Strict: true, Nullable: true},
+				Signature:  ir.Signature{Operator: equality, Result: f.layouts[16], Strict: true, Nullable: true},
 				Parameters: []ir.LayoutID{f.layouts[20], f.layouts[20]},
 			})
 			if err != nil {
@@ -241,13 +242,123 @@ func TestQuantifiedLeftEffectsFollowStreamDemand(t *testing.T) {
 			if err := s.EvalBorrowedRow(t.Context(), &input, nil, out[:], mode); err != nil {
 				t.Fatal(err)
 			}
-			wantCalls := int64(2)
+			wantCalls := int64(1)
 			if empty {
 				wantCalls = 0
 			}
-			if calls != wantCalls || out[0].IsNull || (out[0].IntVal != 0) != !empty {
+			if calls != wantCalls || out[0].IsNull || out[0].IntVal != 0 {
 				t.Fatalf("empty=%v calls=%d result=%v", empty, calls, out[0])
 			}
 		}
+	}
+}
+
+func TestQuantifiedVolatileLeftEvaluatesOnceAcrossRows(t *testing.T) {
+	for _, mode := range []expr.Mode{expr.Direct, expr.ScalarCalls} {
+		f := newFixture(t)
+		scalar := scalarSubquery(t, f, f.layouts[20], model.TypeInt64)
+		body := f.nodes[scalar].Relation
+		left := f.function(900001, 20, false, ir.Effects{Volatility: ir.Volatile})
+		var equality model.OperatorID
+		for operator := range builtin.OperatorsNamed("=") {
+			if operator.Left == 20 && operator.Right == 20 {
+				equality = operator.ID
+				break
+			}
+		}
+		signature, err := f.b.AddSignature(t.Context(), ir.SignatureSpec{
+			Signature:  ir.Signature{Operator: equality, Result: f.layouts[16], Strict: true, Nullable: true},
+			Parameters: []ir.LayoutID{f.layouts[20], f.layouts[20]},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		node := ir.Scalar{Kind: ir.Subquery, Scope: f.scope, SubqueryKind: ir.AnySubquery, Relation: body, Layout: f.layouts[16], Nullable: true, Effects: f.nodes[left].Effects}
+		root, err := f.b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: node, Operands: []ir.ScalarID{left}, Comparisons: []ir.SignatureID{signature}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.nodes[root] = node
+		options := f.options()
+		options.Subqueries = []expr.Subquery{{Scalar: root, ID: 1}}
+		calls := int64(0)
+		options.Functions = resolverFunc(func(expr.Function) (expr.ScalarCall, error) {
+			return func(context.Context, []model.Value, builtin.CallBudget) (model.Value, error) {
+				calls++
+				return model.Int64Val(calls), nil
+			}, nil
+		})
+		p := compile(t, f.graph(), []ir.ScalarID{root}, options)
+		visited := 0
+		s := captureState(t, p, expr.StateOptions{Subqueries: quantifiedRuntimeFunc(func(_ context.Context, _ expr.SubqueryID, _ []model.Value, visit func(model.Value) (bool, error)) error {
+			for _, candidate := range []int64{2, 1, 3} {
+				visited++
+				more, err := visit(model.Int64Val(candidate))
+				if err != nil || !more {
+					return err
+				}
+			}
+			return nil
+		})})
+		input := batch(1)
+		var out [1]model.Value
+		if err := s.EvalBorrowedRow(t.Context(), &input, nil, out[:], mode); err != nil {
+			t.Fatal(err)
+		}
+		if calls != 1 || visited != 2 || out[0].IsNull || out[0].IntVal != 1 {
+			t.Fatalf("calls=%d visited=%d result=%v, want calls=1 visited=2 true", calls, visited, out[0])
+		}
+	}
+}
+
+func TestCompareSubqueryRowClampsMaxStateBytes(t *testing.T) {
+	f := newFixture(t)
+	textSlot, err := f.b.AddSlot(t.Context(), ir.SlotInfo{Scope: f.scope, Layout: f.layouts[25], Nullable: true, Object: 1, Column: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	textInput := f.add(ir.Scalar{Kind: ir.Slot, Layout: f.layouts[25], Slot: textSlot, Nullable: true}, nil, model.Value{})
+	scalar := scalarSubquery(t, f, f.layouts[25], model.TypeString)
+	body := f.nodes[scalar].Relation
+	left := f.function(900002, 25, false, ir.Effects{Volatility: ir.Volatile})
+	var equality model.OperatorID
+	for operator := range builtin.OperatorsNamed("=") {
+		if operator.Left == 25 && operator.Right == 25 {
+			equality = operator.ID
+			break
+		}
+	}
+	signature, err := f.b.AddSignature(t.Context(), ir.SignatureSpec{
+		Signature:  ir.Signature{Operator: equality, Result: f.layouts[16], Strict: true, Nullable: true},
+		Parameters: []ir.LayoutID{f.layouts[25], f.layouts[25]},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	node := ir.Scalar{Kind: ir.Subquery, Scope: f.scope, SubqueryKind: ir.AnySubquery, Relation: body, Layout: f.layouts[16], Nullable: true, Effects: f.nodes[left].Effects}
+	root, err := f.b.AddScalar(t.Context(), ir.ScalarSpec{Scalar: node, Operands: []ir.ScalarID{left}, Comparisons: []ir.SignatureID{signature}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.nodes[root] = node
+	options := f.options()
+	options.Inputs = []expr.Input{{Slot: textSlot, Column: 0}}
+	options.Subqueries = []expr.Subquery{{Scalar: root, ID: 1}}
+	options.Limits.MaxStateBytes = 16 << 10
+	options.Functions = resolverFunc(func(expr.Function) (expr.ScalarCall, error) {
+		return func(context.Context, []model.Value, builtin.CallBudget) (model.Value, error) {
+			return model.StringVal(strings.Repeat("x", 8<<10)), nil
+		}, nil
+	})
+	p := compile(t, f.graph(), []ir.ScalarID{textInput, root}, options)
+	s := captureState(t, p, expr.StateOptions{Subqueries: quantifiedRuntimeFunc(func(_ context.Context, _ expr.SubqueryID, _ []model.Value, visit func(model.Value) (bool, error)) error {
+		_, err := visit(model.StringVal("a"))
+		return err
+	})})
+	textPayload := make([]byte, 10<<10)
+	input := columnar.Batch{Length: 1, Columns: []columnar.Vector{{Type: model.Type{ID: 25, Storage: model.TypeString}, Length: 1, Data: textPayload, Ranges: []columnar.Range{{Length: uint32(len(textPayload))}}}}}
+	var out [2]model.Value
+	if err := s.EvalBorrowedRow(t.Context(), &input, nil, out[:], expr.Direct); !errors.Is(err, expr.ErrLimit) {
+		t.Fatalf("unclamped comparison left state = %v, want ErrLimit", err)
 	}
 }

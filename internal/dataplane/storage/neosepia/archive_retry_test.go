@@ -68,10 +68,19 @@ func TestWALRetirementRetriesFailedArchiveHook(t *testing.T) {
 	if _, err := backend.ApplyMutations(t.Context(), batch); !errors.Is(err, archiveFailure) || !errors.Is(err, storage.ErrCommitIndeterminate) {
 		t.Fatalf("ApplyMutations error = %v, want indeterminate archive failure", err)
 	}
+	beforeResolve := calls.Load()
+	if _, err := backend.ResolveCommit(t.Context(), batch.TxID); !errors.Is(err, archiveFailure) || !errors.Is(err, storage.ErrCommitIndeterminate) {
+		t.Fatalf("ResolveCommit while archive hook unavailable = %v, want indeterminate archive failure", err)
+	}
+	if calls.Load() <= beforeResolve {
+		t.Fatal("ResolveCommit did not retry the failed archive hook")
+	}
+	available.Store(true)
 	resolution, err := backend.ResolveCommit(t.Context(), batch.TxID)
 	if err != nil || resolution.State != storage.CommitCommitted {
-		t.Fatalf("ResolveCommit = %+v, %v", resolution, err)
+		t.Fatalf("ResolveCommit after archive hook recovery = %+v, %v", resolution, err)
 	}
+	available.Store(false)
 	walPath := filepath.Join(fixture.config.Directory, "commits", "00000000000000000001.wal")
 	before := calls.Load()
 	if err := backend.Collect(t.Context(), storage.GCRequest{Boundary: 20}); !errors.Is(err, archiveFailure) {

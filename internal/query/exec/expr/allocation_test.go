@@ -3,6 +3,7 @@ package expr_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -180,5 +181,99 @@ func TestRetainDetachesQueryScratchWithoutMutatingPublishedChildren(t *testing.T
 	copied := value(t, &out, 0, 0)
 	if len(copied.ArrayVal) != 2 || copied.ArrayVal[0].IntVal != 7 || !copied.ArrayVal[1].IsNull {
 		t.Fatalf("retained children changed: %+v", copied)
+	}
+}
+
+type resizeCountingAllocator struct {
+	columnar.Allocator
+	resizes *int
+}
+
+func (a resizeCountingAllocator) Reserve(bytes uint64) (columnar.Allocation, error) {
+	claim, err := a.Allocator.Reserve(bytes)
+	if err != nil {
+		return nil, err
+	}
+	return &resizeCountingAllocation{Allocation: claim, resizes: a.resizes}, nil
+}
+
+type resizeCountingAllocation struct {
+	columnar.Allocation
+	resizes *int
+}
+
+func (a *resizeCountingAllocation) Resize(bytes uint64) error {
+	*a.resizes++
+	return a.Allocation.Resize(bytes)
+}
+
+func TestEvalInputAvoidsPerRowWorkResizeChurn(t *testing.T) {
+	const rowCount = 64
+	for _, tc := range []struct {
+		name       string
+		typ        model.Type
+		maxResizes int
+	}{
+		{"bytea_borrowed", model.Type{ID: 17, Storage: model.TypeBytes}, 0},
+		{"text_batched", model.Type{ID: 25, Storage: model.TypeString}, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := allocationQuery(t)
+			f := newFixture(t)
+			layoutID, err := f.b.AddLayout(t.Context(), model.TypeLayout{Type: tc.typ})
+			if err != nil {
+				t.Fatal(err)
+			}
+			slot, err := f.b.AddSlot(t.Context(), ir.SlotInfo{Scope: f.scope, Layout: layoutID, Nullable: true, Object: 1, Column: 2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			root := f.add(ir.Scalar{Kind: ir.Slot, Layout: layoutID, Slot: slot, Nullable: true}, nil, model.Value{})
+			options := f.options()
+			options.Inputs = []expr.Input{{Slot: slot, Column: 0}}
+			p := compile(t, f.graph(), []ir.ScalarID{root}, options)
+
+			resizes := 0
+			s, err := expr.NewState(p, expr.StateOptions{
+				WorkAllocator:   resizeCountingAllocator{Allocator: q.Allocator(runtime.WorkMemory), resizes: &resizes},
+				OutputAllocator: q.Allocator(runtime.OutputMemory),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+
+			b, err := columnar.NewBuilder([]model.TypeLayout{{Type: tc.typ}}, columnar.BuilderOptions{MaxRows: rowCount, MaxBytes: 1 << 20})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer b.Close()
+			payload := strings.Repeat("a", 32)
+			for range rowCount {
+				val := model.StringVal(payload)
+				if tc.typ.Storage == model.TypeBytes {
+					val = model.BytesVal([]byte(payload))
+				}
+				if err := b.Append(t.Context(), []model.Value{val}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var input, out columnar.Batch
+			if err := b.Publish(&input); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Eval(t.Context(), &input, nil, &out, expr.Direct); err != nil {
+				t.Fatal(err)
+			}
+			if out.Rows() != rowCount {
+				t.Fatalf("rows=%d want %d", out.Rows(), rowCount)
+			}
+			if resizes > tc.maxResizes {
+				t.Fatalf("Resize calls = %d, want <= %d", resizes, tc.maxResizes)
+			}
+			if usage := q.Usage().Work; usage.Live != 0 || usage.Reservations != 0 {
+				t.Fatalf("work claims leaked: %+v", usage)
+			}
+		})
 	}
 }

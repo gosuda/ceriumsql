@@ -82,6 +82,9 @@ func (c *invocation) partitionSort(node physical.NodeSpec, slots []physical.Slot
 	options := env.Sort
 	options.Query, options.Encoder = env.Query, env.Keys
 	options.BatchRows, options.BatchBytes = env.Limits.BatchRows, env.Limits.BatchBytes
+	if options.MaxLargeRecordBytes == 0 {
+		options.MaxLargeRecordBytes = env.Spool.MaxLargeRecordBytes
+	}
 	options.Layouts = make([]model.TypeLayout, len(layouts)+1)
 	options.Layouts[0] = model.TypeLayout{Type: model.Type{ID: 20, Storage: model.TypeInt64}}
 	copy(options.Layouts[1:], layouts)

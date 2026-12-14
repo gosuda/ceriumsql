@@ -210,6 +210,8 @@ func (cursor *mvccCursor) advanceHead(ctx context.Context) error {
 	version, err := head.source.Next(ctx)
 	if err != nil {
 		if err == errBlockZonePruned {
+			cursor.advance = true
+			head.version = versionRow{}
 			return errBlockZonePruned
 		}
 		head.version = versionRow{}

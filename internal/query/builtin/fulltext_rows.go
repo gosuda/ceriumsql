@@ -212,7 +212,7 @@ func prepareTSVectorRows(ctx context.Context, data []byte) ([][]model.Value, err
 		return nil, err
 	}
 	rows := make([][]model.Value, len(vector))
-	const letters = "DABC"
+	const letters = "DCBA"
 	for i, lexeme := range vector {
 		positions := make([]model.Value, len(lexeme.positions))
 		weights := make([]model.Value, len(lexeme.positions))

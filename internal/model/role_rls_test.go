@@ -21,22 +21,48 @@ func roleSpec(name string, meta model.RoleMetadata) model.DescriptorSpec {
 
 func TestRoleDescriptorValidationCopyAndSuccessor(t *testing.T) {
 	members := []string{"readers", "writers"}
-	spec := roleSpec("alice", model.RoleMetadata{Superuser: false, BypassRLS: true, MemberOf: members})
+	memberships := []model.RoleMembership{
+		{Role: "readers", Grantor: "postgres", InheritOption: true, SetOption: true},
+		{Role: "writers", Grantor: "", AdminOption: true, InheritOption: true, SetOption: true},
+	}
+	spec := roleSpec("alice", model.RoleMetadata{
+		Superuser:   false,
+		BypassRLS:   true,
+		MemberOf:    members,
+		Memberships: memberships,
+	})
 	desc, err := model.NewDescriptor(t.Context(), spec, descriptorLimits())
 	if err != nil {
 		t.Fatalf("NewDescriptor(role): %v", err)
 	}
-	// Mutate caller slice to verify deep copy isolation.
+	// Mutate caller slices to verify deep copy isolation.
 	members[0] = "mutated"
+	memberships[0].Role = "tampered"
+	memberships[0].Grantor = "tampered"
 	got, ok := desc.Role()
 	if !ok || got.Superuser || !got.BypassRLS || !slices.Equal(got.MemberOf, []string{"readers", "writers"}) {
 		t.Fatalf("Role() = %+v, ok=%v; want BypassRLS=true MemberOf=[readers writers]", got, ok)
 	}
+	if len(got.Memberships) != 2 || got.Memberships[0].Role != "readers" || got.Memberships[0].Grantor != "postgres" {
+		t.Fatalf("Role().Memberships aliased caller: %+v", got.Memberships)
+	}
+	// Mutate Spec() copy to verify immutable descriptor isolation.
+	copiedSpec, err := desc.Spec(t.Context())
+	if err != nil {
+		t.Fatalf("Spec(role): %v", err)
+	}
+	copiedSpec.Role.Memberships[0].Role = "mutated_from_spec"
+	gotAfterSpec, _ := desc.Role()
+	if gotAfterSpec.Memberships[0].Role != "readers" {
+		t.Fatalf("Spec().Role.Memberships aliased descriptor: %+v", gotAfterSpec.Memberships)
+	}
 
-	next, err := desc.WithRole(model.RoleMetadata{Superuser: true, BypassRLS: true, MemberOf: []string{"admins"}})
+	nextMemberships := []model.RoleMembership{{Role: "admins", Grantor: "postgres", AdminOption: true}}
+	next, err := desc.WithRole(model.RoleMetadata{Superuser: true, BypassRLS: true, MemberOf: []string{"admins"}, Memberships: nextMemberships})
 	if err != nil {
 		t.Fatalf("WithRole: %v", err)
 	}
+	nextMemberships[0].Role = "mutated_after_withrole"
 	if err := desc.ValidateSuccessor(t.Context(), next); err != nil {
 		t.Fatalf("ValidateSuccessor(role): %v", err)
 	}
@@ -44,7 +70,7 @@ func TestRoleDescriptorValidationCopyAndSuccessor(t *testing.T) {
 		t.Fatalf("next.Version() = %d, want 2", next.Version())
 	}
 	nextRole, ok := next.Role()
-	if !ok || !nextRole.Superuser || !slices.Equal(nextRole.MemberOf, []string{"admins"}) {
+	if !ok || !nextRole.Superuser || !slices.Equal(nextRole.MemberOf, []string{"admins"}) || len(nextRole.Memberships) != 1 || nextRole.Memberships[0].Role != "admins" {
 		t.Fatalf("next.Role() = %+v, ok=%v", nextRole, ok)
 	}
 
@@ -62,6 +88,22 @@ func TestRoleDescriptorValidationCopyAndSuccessor(t *testing.T) {
 		{"uppercase_member", func(s *model.DescriptorSpec) { s.Role.MemberOf = []string{"Admins"} }},
 		{"duplicate_member", func(s *model.DescriptorSpec) { s.Role.MemberOf = []string{"admins", "admins"} }},
 		{"self_membership", func(s *model.DescriptorSpec) { s.Role.MemberOf = []string{"alice"} }},
+		{"empty_membership_role", func(s *model.DescriptorSpec) { s.Role.Memberships = []model.RoleMembership{{Role: ""}} }},
+		{"uppercase_membership_role", func(s *model.DescriptorSpec) { s.Role.Memberships = []model.RoleMembership{{Role: "Admins"}} }},
+		{"nul_membership_role", func(s *model.DescriptorSpec) { s.Role.Memberships = []model.RoleMembership{{Role: "ad\x00min"}} }},
+		{"self_membership_edge", func(s *model.DescriptorSpec) { s.Role.Memberships = []model.RoleMembership{{Role: "alice"}} }},
+		{"uppercase_membership_grantor", func(s *model.DescriptorSpec) {
+			s.Role.Memberships = []model.RoleMembership{{Role: "admins", Grantor: "Postgres"}}
+		}},
+		{"nul_membership_grantor", func(s *model.DescriptorSpec) {
+			s.Role.Memberships = []model.RoleMembership{{Role: "admins", Grantor: "pg\x00"}}
+		}},
+		{"duplicate_membership_edge", func(s *model.DescriptorSpec) {
+			s.Role.Memberships = []model.RoleMembership{
+				{Role: "admins", Grantor: "postgres"},
+				{Role: "admins", Grantor: "postgres", AdminOption: true},
+			}
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bad := roleSpec("alice", model.RoleMetadata{MemberOf: []string{"readers"}})

@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -136,6 +137,7 @@ type Transaction struct {
 	life                                      context.Context
 	cancel                                    context.CancelCauseFunc
 	stopCleanup                               func() bool
+	disarmEnter                               func()
 	cleanupDone                               chan struct{}
 	owner                                     *lockOwner
 	resolver                                  MutationResolver
@@ -249,15 +251,23 @@ func (transaction *Transaction) enter(ctx context.Context) (context.Context, fun
 	operation, cancel := context.WithCancelCause(ctx)
 	joined := make(chan struct{})
 	stop := context.AfterFunc(transaction.life, func() { cancel(context.Cause(transaction.life)); close(joined) })
+	var disarmOnce sync.Once
+	disarm := func() {
+		disarmOnce.Do(func() {
+			if stop() {
+				close(joined)
+			}
+			<-joined
+		})
+	}
+	transaction.disarmEnter = disarm
 	token := &transactionToken{transaction: transaction}
 	token.active.Store(true)
 	operation = context.WithValue(operation, transactionTokenKey{}, token)
 	return operation, func() {
 		token.active.Store(false)
-		if stop() {
-			close(joined)
-		}
-		<-joined
+		transaction.disarmEnter = nil
+		disarm()
 		cancel(context.Canceled)
 		<-transaction.gate
 	}, false, nil
@@ -338,6 +348,10 @@ func (transaction *Transaction) cleanupLocked() error {
 	if transaction.State() == Aborting {
 		transaction.setState(Aborted)
 	}
+	if transaction.disarmEnter != nil {
+		transaction.disarmEnter()
+	}
+	stoppedCleanup := transaction.stopCleanup != nil && transaction.stopCleanup()
 	if transaction.owner != nil {
 		err = errors.Join(err, transaction.manager.locks.release(transaction.owner))
 		transaction.owner = nil
@@ -348,12 +362,12 @@ func (transaction *Transaction) cleanupLocked() error {
 		transaction.manager.transactionCloseError = errors.Join(transaction.manager.transactionCloseError, err)
 	}
 	transaction.manager.mu.Unlock()
-	if transaction.stopCleanup != nil && transaction.stopCleanup() {
+	transaction.cancel(context.Canceled)
+	transaction.terminalError = errors.Join(transaction.terminalError, err)
+	if stoppedCleanup {
 		close(transaction.cleanupDone)
 		transaction.manager.transactionCleanups.Done()
 	}
-	transaction.cancel(context.Canceled)
-	transaction.terminalError = errors.Join(transaction.terminalError, err)
 	return err
 }
 
@@ -380,17 +394,25 @@ func (transaction *Transaction) Rollback(ctx context.Context) error {
 	if transaction.State() == Indeterminate {
 		return storage.ErrCommitIndeterminate
 	}
-	if transaction.state.CompareAndSwap(uint32(Active), uint32(Aborting)) {
-		transaction.publications.owner.Decide(model.PublicationAborted)
-		transaction.cancel(context.Canceled)
+	select {
+	case transaction.gate <- struct{}{}:
+		if transaction.state.CompareAndSwap(uint32(Active), uint32(Aborting)) {
+			transaction.publications.owner.Decide(model.PublicationAborted)
+		}
+	default:
+		if transaction.state.CompareAndSwap(uint32(Active), uint32(Aborting)) {
+			transaction.publications.owner.Decide(model.PublicationAborted)
+			transaction.cancel(context.Canceled)
+		}
+		select {
+		case transaction.gate <- struct{}{}:
+		case <-ctx.Done():
+			return transactionError(ctx.Err())
+		}
 	}
-	_, finish, _, err := transaction.enter(ctx)
-	if err != nil {
-		return err
-	}
-	err = transaction.abortLocked(false)
+	err := transaction.abortLocked(false)
 	terminal := transaction.State() == Aborted || transaction.State() == Committed
-	finish()
+	<-transaction.gate
 	if terminal {
 		<-transaction.cleanupDone
 	}

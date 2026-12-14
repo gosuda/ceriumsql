@@ -20,16 +20,42 @@ var ErrDecodeBudget = errors.New("mutation decoding exceeds allocation budget")
 // bytes; floats retain every IEEE bit, including signed zero and NaN payloads.
 // One encoder is reused for the batch; no per-value hashing buffers are built.
 type mutationEncoder struct {
-	writer io.Writer
-	buffer [4096]byte
-	used   int
-	size   uint64
-	err    error
+	writer   io.Writer
+	buffer   [16384]byte
+	used     int
+	size     uint64
+	err      error
+	trackMut bool
+	mutStart int
+	mutCRC   uint32
+}
+
+func (e *mutationEncoder) beginMutationCRC() {
+	e.trackMut = true
+	e.mutStart = e.used
+	e.mutCRC = 0
+}
+
+func (e *mutationEncoder) finishMutationCRC() uint32 {
+	if e.trackMut {
+		if e.used > e.mutStart {
+			e.mutCRC = crc32.Update(e.mutCRC, crc32.IEEETable, e.buffer[e.mutStart:e.used])
+		}
+		e.trackMut = false
+		e.mutStart = 0
+	}
+	return e.mutCRC
 }
 
 func (e *mutationEncoder) flush() {
 	if e.err != nil || e.used == 0 {
 		return
+	}
+	if e.trackMut {
+		if e.used > e.mutStart {
+			e.mutCRC = crc32.Update(e.mutCRC, crc32.IEEETable, e.buffer[e.mutStart:e.used])
+		}
+		e.mutStart = 0
 	}
 	n, err := e.writer.Write(e.buffer[:e.used])
 	if err == nil && n != e.used {

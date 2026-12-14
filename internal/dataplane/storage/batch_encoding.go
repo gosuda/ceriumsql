@@ -45,6 +45,24 @@ func (b MutationBatch) Identity(ctx context.Context) ([32]byte, error) {
 	return identity, nil
 }
 
+// ValidateAndEncode validates the normalized batch, invokes inspect (if non-nil)
+// for each mutation with its canonical encoded size, verifies ChecksumCRC,
+// streams the canonical bytes to dst (if non-nil), and returns the SHA-256
+// identity in a single streaming pass.
+func (b MutationBatch) ValidateAndEncode(ctx context.Context, dst io.Writer, inspect func(Mutation, uint64) error) ([32]byte, error) {
+	digest := sha256.New()
+	checksum, err := b.encode(ctx, true, digest, dst, inspect)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	if checksum != b.ChecksumCRC {
+		return [32]byte{}, ErrChecksumMismatch
+	}
+	var identity [32]byte
+	digest.Sum(identity[:0])
+	return identity, nil
+}
+
 func (b MutationBatch) Count() uint64 {
 	if b.Sequence != nil {
 		return b.Sequence.Count()
@@ -66,10 +84,10 @@ func (b MutationBatch) OpenMutations(ctx context.Context) (MutationCursor, error
 }
 
 func (b MutationBatch) checksum(ctx context.Context, normalized bool, digest hash.Hash) (result uint32, err error) {
-	return b.encode(ctx, normalized, digest, nil)
+	return b.encode(ctx, normalized, digest, nil, nil)
 }
 
-func (b MutationBatch) encode(ctx context.Context, normalized bool, digest hash.Hash, destination io.Writer) (result uint32, err error) {
+func (b MutationBatch) encode(ctx context.Context, normalized bool, digest hash.Hash, destination io.Writer, inspect func(Mutation, uint64) error) (result uint32, err error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -134,17 +152,28 @@ func (b MutationBatch) encode(ctx context.Context, normalized bool, digest hash.
 		if sizeErr != nil {
 			return 0, sizeErr
 		}
+		if inspect != nil {
+			if err := inspect(m, size); err != nil {
+				return 0, err
+			}
+		}
 		e.number(size, 8)
-		e.flush()
-		h.mutation = 0
+		if m.ChecksumCRC != 0 {
+			e.beginMutationCRC()
+		}
 		e.mutation(m)
-		e.flush()
 		if e.err != nil {
 			return 0, e.err
 		}
-		if m.ChecksumCRC != 0 && h.mutation != m.ChecksumCRC {
-			return 0, ErrChecksumMismatch
+		if m.ChecksumCRC != 0 {
+			if e.finishMutationCRC() != m.ChecksumCRC {
+				return 0, ErrChecksumMismatch
+			}
 		}
+	}
+	e.flush()
+	if e.err != nil {
+		return 0, e.err
 	}
 	_, err = cursor.Next(ctx)
 	if err != io.EOF {
@@ -159,7 +188,6 @@ func (b MutationBatch) encode(ctx context.Context, normalized bool, digest hash.
 type checksumWriter struct {
 	ctx         context.Context
 	batch       uint32
-	mutation    uint32
 	digest      hash.Hash
 	destination io.Writer
 }
@@ -178,7 +206,6 @@ func (w *checksumWriter) Write(data []byte) (int, error) {
 		}
 	}
 	w.batch = crc32.Update(w.batch, crc32.IEEETable, data)
-	w.mutation = crc32.Update(w.mutation, crc32.IEEETable, data)
 	if w.digest != nil {
 		if _, err := w.digest.Write(data); err != nil {
 			return 0, err

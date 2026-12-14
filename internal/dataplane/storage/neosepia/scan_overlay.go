@@ -33,21 +33,140 @@ func (cursor *paxScanCursor) loadOwn(ctx context.Context, mutation *storage.Muta
 	for i, slot := range cursor.ownSlots {
 		position, ok := slices.BinarySearch(mutation.ColumnIDs, cursor.ownIDs[i])
 		if !ok {
+			clear(cursor.ownValues)
 			return storage.ErrUnnormalizedBatch
 		}
 		value := mutation.Values[position]
 		if value.IsNull && !cursor.spec.Layout[slot].Nullable {
+			clear(cursor.ownValues)
 			return storage.ErrUnnormalizedBatch
 		}
 		cursor.ownValues[i] = value
 	}
+	return cursor.appendOwnValues(ctx)
+}
+
+// loadMem materializes a committed memtable row directly into the scan cursor's
+// reusable columnar builder, applying schema-evolution defaults when the row
+// predates the current DescriptorVersion.
+func (cursor *paxScanCursor) loadMem(ctx context.Context, entry *memEntry) error {
+	if err := validateScanTarget(cursor.spec.Target, entry.target); err != nil {
+		return err
+	}
+	if len(entry.columnIDs) != len(entry.values) {
+		return storage.ErrCorruptStorage
+	}
+	if cursor.own == nil {
+		if err := cursor.initializeOwn(); err != nil {
+			return err
+		}
+	}
+	for i, slot := range cursor.ownSlots {
+		position, ok := slices.BinarySearch(entry.columnIDs, cursor.ownIDs[i])
+		var value model.Value
+		if ok {
+			value = entry.values[position]
+		} else {
+			if entry.target.DescriptorVersion == cursor.spec.Target.DescriptorVersion {
+				clear(cursor.ownValues)
+				return storage.ErrCorruptStorage
+			}
+			layout := cursor.spec.Layout[slot]
+			if layout.HasMissingValue {
+				value = layout.MissingValue
+			} else if layout.Nullable {
+				value = model.NullVal(layout.Type.Storage)
+			} else {
+				clear(cursor.ownValues)
+				return storage.ErrCorruptStorage
+			}
+		}
+		if value.IsNull && !cursor.spec.Layout[slot].Nullable {
+			clear(cursor.ownValues)
+			return storage.ErrCorruptStorage
+		}
+		cursor.ownValues[i] = value
+	}
+	return cursor.appendOwnValues(ctx)
+}
+
+func (cursor *paxScanCursor) appendOwnValues(ctx context.Context) error {
 	cursor.ownBatch.Reset()
 	err := cursor.own.Append(ctx, cursor.ownValues)
+	if errors.Is(err, columnar.ErrBatchBudget) && cursor.own.Rows() == 0 {
+		if resetErr := cursor.recreateOwn(); resetErr == nil {
+			err = cursor.own.Append(ctx, cursor.ownValues)
+		} else {
+			err = errors.Join(err, resetErr)
+		}
+	}
 	clear(cursor.ownValues)
 	if err != nil {
-		return errors.Join(err, cursor.own.Publish(&cursor.ownBatch))
+		if cursor.own != nil {
+			return errors.Join(err, cursor.own.Publish(&cursor.ownBatch))
+		}
+		return err
 	}
 	return cursor.own.Publish(&cursor.ownBatch)
+}
+
+func (cursor *paxScanCursor) ownBudget() uint64 {
+	budget := cursor.spec.OverlayBlockBytes
+	if cursor.spec.Overlay == nil && budget < cursor.spec.MaxBytes {
+		budget = cursor.spec.MaxBytes
+	}
+	return budget
+}
+
+func ownFixedOverhead(count int) uint64 {
+	return uint64(unsafe.Sizeof(columnar.Builder{})) + uint64(count)*(uint64(unsafe.Sizeof(model.TypeLayout{}))+uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(int(0)))+uint64(unsafe.Sizeof(model.ColumnID(0))))
+}
+
+func (cursor *paxScanCursor) newOwnBuilder(layouts []model.TypeLayout) (*columnar.Builder, columnar.Batch, error) {
+	count := len(layouts)
+	budget := cursor.ownBudget()
+	fixed := ownFixedOverhead(count)
+	if fixed > budget {
+		return nil, columnar.Batch{}, columnar.ErrBatchBudget
+	}
+	builder, err := columnar.NewBuilder(layouts, columnar.BuilderOptions{MaxRows: cursor.spec.MaxRows, MaxBytes: budget - fixed})
+	if err != nil {
+		return nil, columnar.Batch{}, err
+	}
+	batch := columnar.Batch{Columns: make([]columnar.Vector, count)}
+	if err := builder.Publish(&batch); err != nil {
+		return nil, columnar.Batch{}, errors.Join(err, builder.Close())
+	}
+	return builder, batch, nil
+}
+
+// recreateOwn rebuilds only the columnar builder and batch after an empty-builder
+// ErrBatchBudget so populated cursor.ownValues, cursor.ownIDs, and cursor.ownSlots
+// remain intact for the retry Append.
+func (cursor *paxScanCursor) recreateOwn() error {
+	if cursor.own != nil {
+		err := cursor.own.Close()
+		cursor.own = nil
+		if err != nil {
+			return err
+		}
+	}
+	count := len(cursor.ownSlots)
+	if ownFixedOverhead(count) > cursor.ownBudget() {
+		return columnar.ErrBatchBudget
+	}
+	layouts := make([]model.TypeLayout, count)
+	for i, slot := range cursor.ownSlots {
+		column := cursor.spec.Layout[slot]
+		layouts[i] = model.TypeLayout{Type: column.Type, Children: column.Children}
+	}
+	builder, batch, err := cursor.newOwnBuilder(layouts)
+	if err != nil {
+		return err
+	}
+	cursor.own = builder
+	cursor.ownBatch = batch
+	return nil
 }
 
 func (cursor *paxScanCursor) initializeOwn() error {
@@ -61,8 +180,7 @@ func (cursor *paxScanCursor) initializeOwn() error {
 			count++
 		}
 	}
-	fixed := uint64(unsafe.Sizeof(columnar.Builder{})) + uint64(count)*(uint64(unsafe.Sizeof(model.TypeLayout{}))+uint64(unsafe.Sizeof(model.Value{}))+uint64(unsafe.Sizeof(columnar.Vector{}))+uint64(unsafe.Sizeof(int(0)))+uint64(unsafe.Sizeof(model.ColumnID(0))))
-	if fixed > cursor.spec.OverlayBlockBytes {
+	if ownFixedOverhead(count) > cursor.ownBudget() {
 		return columnar.ErrBatchBudget
 	}
 	layouts := make([]model.TypeLayout, count)
@@ -78,13 +196,9 @@ func (cursor *paxScanCursor) initializeOwn() error {
 		slots[next] = slot
 		next++
 	}
-	builder, err := columnar.NewBuilder(layouts, columnar.BuilderOptions{MaxRows: cursor.spec.MaxRows, MaxBytes: cursor.spec.OverlayBlockBytes - fixed})
+	builder, batch, err := cursor.newOwnBuilder(layouts)
 	if err != nil {
 		return err
-	}
-	batch := columnar.Batch{Columns: make([]columnar.Vector, count)}
-	if err := builder.Publish(&batch); err != nil {
-		return errors.Join(err, builder.Close())
 	}
 	cursor.own = builder
 	cursor.ownBatch = batch

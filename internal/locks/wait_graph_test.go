@@ -61,3 +61,30 @@ func TestWaitGraphDiamondDAGLinearTime(t *testing.T) {
 		t.Fatalf("retained wait graph state: waits=%d edges=%d bytes=%d", len(graph.waits), graph.edges, graph.usedBytes)
 	}
 }
+
+func TestWaitGraphVisitedStaysBoundedUnderChurn(t *testing.T) {
+	limits := DefaultWaitGraphLimits()
+	limits.MaxOwners = 16
+	graph, err := NewWaitGraph(limits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Pin one long-lived waiter so len(graph.waits) never reaches 0.
+	if err := graph.BeginWait(1, []WaitOwner{2}); err != nil {
+		t.Fatal(err)
+	}
+	// Churn 500 transient waiters and non-waiting leaf blockers.
+	for i := WaitOwner(100); i < 600; i++ {
+		if err := graph.BeginWait(i, []WaitOwner{i + 10000}); err != nil {
+			t.Fatalf("BeginWait(%d): %v", i, err)
+		}
+		graph.EndWait(i)
+	}
+	graph.mu.Lock()
+	visitedLen := len(graph.visited)
+	graph.mu.Unlock()
+	if visitedLen > 64 {
+		t.Fatalf("graph.visited leaked transient owners: len=%d, want <= 64", visitedLen)
+	}
+	graph.EndWait(1)
+}

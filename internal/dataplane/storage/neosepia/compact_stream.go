@@ -65,7 +65,7 @@ func appendRetainedBlocksWithBlobs(ctx context.Context, source *mvccCursor, limi
 	if uint64(limits.MaxRows) >= limits.MaxDecodedBytes/4 {
 		return 0, columnar.ErrBatchBudget
 	}
-	coalescer = newPAXBlockCoalescer(limits, limits.MaxDecodedBytes/2)
+	coalescer = newPAXBlockCoalescer(limits, limits.MaxDecodedBytes)
 	emit := func(target storage.ObjectRef, data []byte, blobs []toastBlob, count uint64, _ model.Timestamp) error {
 		if err := appendBlock(ctx, target, data, blobs, count); err != nil {
 			return err

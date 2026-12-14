@@ -616,6 +616,11 @@ func CreateIncrementalBackup(ctx context.Context, source Checkpointer, request s
 	if err != nil {
 		return result, err
 	}
+	if baseEnv.Encrypted {
+		if cipher == nil || !cipher.matchesFingerprintHex(baseEnv.KeyFingerprint) {
+			return result, ErrInvalidEncryptionKey
+		}
+	}
 	if err := inspectBackupSubset(ctx, baseRoot, baseEnv.ChangedFiles); err != nil {
 		return result, err
 	}

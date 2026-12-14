@@ -164,7 +164,7 @@ Supports Simple & Extended Query (`Parse`/`Bind`/`Describe`/`Execute`/`PortalSus
 - **In-Process `LISTEN` / `NOTIFY`**: Transactional `LISTEN`, `NOTIFY`, `UNLISTEN` (including savepoint rollback suppression and commit-only fanout), `pg_notify()`, `pg_listening_channels()`, Go-native `Catalog.Subscribe(...)`, `pgx.Conn.WaitForNotification`, and `pgwire` `'A'` push frames.
 - **Auto-`ANALYZE` & Observability**: Background Auto-`ANALYZE` triggered by per-table mutation thresholds (`MaintenanceConfig`), `EXPLAIN (ANALYZE, BUFFERS)` (TEXT/JSON/YAML/XML), `OpenOptions.Observer` / `OnSlowQuery`, and live `Catalog.Metrics(ctx)`.
 - **Encrypted & Incremental Backups, WAL Archiving & PITR**: Online hot backups (`Catalog.Backup`), incremental backup chains (`CreateIncrementalBackup` / `RestoreIncremental`), continuous WAL archiving (`OpenOptions.WALArchiveDir` / `EnableWALArchive`), Point-in-Time Recovery (`RestorePITR` / `RestorePITRFromChain`), and optional pure-Go AES-256-GCM at-rest & backup encryption (`OpenOptions.EncryptionKey` / `BackupOptions.EncryptionKey`).
-- **Safe Regex (RE2)**: Regular expression operators use Go's RE2 engine (linear-time evaluation; backreferences and lookarounds are rejected).
+- **ReDoS-Bounded PostgreSQL Regex**: Supports PostgreSQL ARE/ERE/BRE regular expressions (including captures, backreferences, and lookarounds) with an RE2 linear-time fast path for RE2-safe boolean predicates, state-deduplicated NFA evaluation, bounded compiled-pattern caching, and strict work/memory caps (`54000`) plus context cancellation.
 
 ---
 
@@ -177,7 +177,7 @@ SuperSQL omits cluster-wide and heap-specific PostgreSQL features; every exclude
 - **No host filesystem / C extensions / XML**: `pg_read_file`, server-side `COPY FROM '/path'` or `PROGRAM`, C extensions, untrusted languages, and XML functions are excluded.
 - **Supported index access methods**: Primary storage uses PAX v2 SSTables with Bloom filters and zone maps; secondary indexes support ordered **B-tree** runs and **GIN** inverted posting lists (`GiST`, `SP-GiST`, `BRIN`, and `Hash` are excluded with `0A000`).
 - **Catalog lock serialization across uncommitted DDL**: Statements in transaction blocks and writes acquire shared locks on catalog collections until transaction end, so uncommitted DDL or an idle open transaction can block concurrent DDL in another session. Autocommit reads run as snapshot reads without waiting. Bound wait times with `SET lock_timeout` (`55P03`), `SET statement_timeout` (`57014`), `SET idle_in_transaction_session_timeout` (`25P03`), or Go context deadlines.
-- **RE2 regex & `%TYPE` superset**: Regular expressions use RE2 rather than Tcl ARE; PL/pgSQL `%TYPE` in routine signatures is supported as a superset of upstream `libpg_query`.
+- **Bounded regex budgets & `%TYPE` superset**: Regular expressions enforce strict work, depth, and live-state memory caps (`54000`) alongside an RE2 fast path for RE2-safe boolean matches; PL/pgSQL `%TYPE` in routine signatures is supported as a superset of upstream `libpg_query`.
 
 ---
 

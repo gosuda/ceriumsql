@@ -206,7 +206,14 @@ func (c *invocation) ginCollectCandidates(ctx context.Context, spec physical.Sca
 				acc = postings
 				accBytes = tokBytes
 			} else {
+				step := 0
 				for pk := range acc {
+					if step&4095 == 0 {
+						if err := ctx.Err(); err != nil {
+							return nil, claim, err
+						}
+					}
+					step++
 					if _, ok := postings[pk]; !ok {
 						delete(acc, pk)
 						entryBytes := uint64(len(pk)) + ginPostingEntryOverhead
@@ -215,6 +222,7 @@ func (c *invocation) ginCollectCandidates(ctx context.Context, spec physical.Sca
 						}
 					}
 				}
+				postings = nil
 				if len(acc) == 0 {
 					claim.Release()
 					return nil, nil, nil
@@ -228,12 +236,38 @@ func (c *invocation) ginCollectCandidates(ctx context.Context, spec physical.Sca
 				acc = postings
 				accBytes = tokBytes
 			} else {
+				var addedBytes uint64
+				step := 0
 				for pk := range postings {
+					if step&4095 == 0 {
+						if err := ctx.Err(); err != nil {
+							return nil, claim, err
+						}
+					}
+					step++
+					if _, exists := acc[pk]; !exists {
+						addedBytes += uint64(len(pk)) + ginPostingEntryOverhead
+					}
+				}
+				if addedBytes > 0 {
+					if err := claim.Resize(accBytes + tokBytes + addedBytes); err != nil {
+						return nil, claim, err
+					}
+				}
+				step = 0
+				for pk := range postings {
+					if step&4095 == 0 {
+						if err := ctx.Err(); err != nil {
+							return nil, claim, err
+						}
+					}
+					step++
 					if _, exists := acc[pk]; !exists {
 						acc[pk] = struct{}{}
 						accBytes += uint64(len(pk)) + ginPostingEntryOverhead
 					}
 				}
+				postings = nil
 				if err := claim.Resize(accBytes); err != nil {
 					return nil, claim, err
 				}
@@ -245,15 +279,55 @@ func (c *invocation) ginCollectCandidates(ctx context.Context, spec physical.Sca
 		return nil, nil, nil
 	}
 	var outBytes uint64
-	out := make([][]byte, 0, len(acc))
+	step := 0
 	for pk := range acc {
-		out = append(out, []byte(pk))
+		if step&4095 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, claim, err
+			}
+		}
+		step++
 		outBytes += uint64(len(pk)) + 24
 	}
+	if err := claim.Resize(accBytes + outBytes); err != nil {
+		return nil, claim, err
+	}
+	out := make([][]byte, 0, len(acc))
+	step = 0
+	for pk := range acc {
+		if step&4095 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, claim, err
+			}
+		}
+		step++
+		out = append(out, []byte(pk))
+	}
+	acc = nil
 	if err := claim.Resize(outBytes); err != nil {
 		return nil, claim, err
 	}
-	slices.SortFunc(out, bytes.Compare)
+	if err := ctx.Err(); err != nil {
+		return nil, claim, err
+	}
+	var sortErr error
+	sortSteps := 0
+	slices.SortFunc(out, func(a, b []byte) int {
+		if sortErr != nil {
+			return 0
+		}
+		if sortSteps&4095 == 0 {
+			if err := ctx.Err(); err != nil {
+				sortErr = err
+				return 0
+			}
+		}
+		sortSteps++
+		return bytes.Compare(a, b)
+	})
+	if sortErr != nil {
+		return nil, claim, sortErr
+	}
 	return out, claim, nil
 }
 
@@ -340,6 +414,8 @@ type ginScanCursor struct {
 	candidates [][]byte
 	claim      columnar.Allocation
 	next       int
+	pendingRow []model.Value
+	hasPending bool
 	output     *columnar.Builder
 	closed     bool
 	closeErr   error
@@ -350,7 +426,7 @@ func (g *ginScanCursor) Next(ctx context.Context, out *columnar.Batch) error {
 	if g.closed {
 		return io.EOF
 	}
-	if g.next >= len(g.candidates) {
+	if g.next >= len(g.candidates) && !g.hasPending {
 		if g.output != nil {
 			err := g.output.Close()
 			g.output = nil
@@ -376,9 +452,17 @@ func (g *ginScanCursor) Next(ctx context.Context, out *columnar.Batch) error {
 		ColumnIDs: g.baseColIDs,
 		Layout:    g.baseLayout,
 	}
-	for g.next < len(g.candidates) && g.output.Rows() < limit {
+	for (g.hasPending || g.next < len(g.candidates)) && g.output.Rows() < limit {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		if g.hasPending {
+			if err := g.output.Append(ctx, g.pendingRow); err != nil {
+				return err
+			}
+			g.pendingRow = nil
+			g.hasPending = false
+			continue
 		}
 		req.Key = g.candidates[g.next]
 		g.next++
@@ -399,6 +483,11 @@ func (g *ginScanCursor) Next(ctx context.Context, out *columnar.Batch) error {
 			rowValues[i] = row.Values[srcIdx]
 		}
 		if err := g.output.Append(ctx, rowValues); err != nil {
+			if errors.Is(err, columnar.ErrBatchBudget) && g.output.Rows() > 0 {
+				g.pendingRow = slices.Clone(rowValues)
+				g.hasPending = true
+				break
+			}
 			return err
 		}
 	}
@@ -414,6 +503,8 @@ func (g *ginScanCursor) Close() error {
 	}
 	g.closed = true
 	g.candidates = nil
+	g.pendingRow = nil
+	g.hasPending = false
 	if g.claim != nil {
 		g.claim.Release()
 		g.claim = nil

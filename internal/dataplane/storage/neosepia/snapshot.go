@@ -141,12 +141,13 @@ func (reader *snapshotReader) Get(ctx context.Context, request storage.ReadReque
 }
 
 func (reader *snapshotReader) VectorizedScan(ctx context.Context, plan storage.PushdownPlan) (storage.BatchCursor, error) {
-	reader.mu.Lock()
-	defer reader.mu.Unlock()
+	reader.mu.RLock()
 	if reader.closed {
+		reader.mu.RUnlock()
 		return nil, storage.ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
+		reader.mu.RUnlock()
 		return nil, err
 	}
 	var bound *boundScan
@@ -157,17 +158,49 @@ func (reader *snapshotReader) VectorizedScan(ctx context.Context, plan storage.P
 		}
 	}
 	if bound == nil {
+		reader.mu.RUnlock()
 		return nil, storage.ErrInvalidScanPlan
 	}
-	digest, err := storage.HashPushdownPlan(ctx, plan, reader.limits.PlanBytes)
+	retained, err := reader.pin.retain(ctx)
 	if err != nil {
-		return nil, errors.Join(storage.ErrInvalidScanPlan, err)
+		reader.mu.RUnlock()
+		return nil, err
 	}
-	if digest != bound.digest {
-		return nil, storage.ErrInvalidScanPlan
+	spec := bound.spec
+	var retainedOverlay storage.OverlayView
+	if spec.Overlay != nil {
+		retainedOverlay, err = spec.Overlay.Retain()
+		if err != nil {
+			reader.mu.RUnlock()
+			return nil, errors.Join(err, retained.Close())
+		}
+		spec.Overlay = retainedOverlay
 	}
+	expectedDigest := bound.digest
+	mem := reader.mem
+	timestamp := reader.spec.Timestamp
 	limits := reader.limits
-	cursor, err := reader.pin.scanWithMem(ctx, reader.mem, reader.spec.Timestamp, plan.Request.Direction, bound.spec, pinnedScanLimits{
+	bound.active.Add(1)
+	reader.mu.RUnlock()
+
+	if retainedOverlay != nil {
+		defer func() { _ = retainedOverlay.Close() }()
+	}
+	releaseOnErr := true
+	defer func() {
+		if releaseOnErr {
+			bound.active.Add(-1)
+		}
+	}()
+
+	digest, err := storage.HashPushdownPlan(ctx, plan, limits.PlanBytes)
+	if err != nil {
+		return nil, errors.Join(storage.ErrInvalidScanPlan, err, retained.Close())
+	}
+	if digest != expectedDigest {
+		return nil, errors.Join(storage.ErrInvalidScanPlan, retained.Close())
+	}
+	cursor, err := scanWithMemRetained(ctx, retained, mem, timestamp, plan.Request.Direction, spec, pinnedScanLimits{
 		SourceBytes: limits.SourceBytes, BlockBytes: limits.BlockBytes,
 		Merge:   mergeLimits{MaxBytes: limits.MergeBytes, MaxKeyBytes: limits.KeyBytes},
 		Reverse: mergeLimits{MaxBytes: limits.MergeBytes, MaxKeyBytes: limits.KeyBytes},
@@ -175,7 +208,7 @@ func (reader *snapshotReader) VectorizedScan(ctx context.Context, plan storage.P
 	if err != nil {
 		return nil, err
 	}
-	bound.active.Add(1)
+	releaseOnErr = false
 	cursor.bound = bound
 	return cursor, nil
 }

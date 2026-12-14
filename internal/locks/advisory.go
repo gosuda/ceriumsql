@@ -12,31 +12,31 @@ import (
 )
 
 var (
-	ErrAdvisoryLockTimeout = &model.Error{Code: "55P03", Message: "canceling statement due to lock timeout", Cause: context.DeadlineExceeded}
+	ErrAdvisoryLockTimeout     = &model.Error{Code: "55P03", Message: "canceling statement due to lock timeout", Cause: context.DeadlineExceeded}
 	ErrAdvisoryLockUnavailable = &model.Error{Code: "55P03", Message: "could not obtain advisory lock"}
-	errAdvisoryConfig = errors.New("invalid advisory lock manager limits")
-	errAdvisoryOwner = errors.New("invalid advisory lock owner")
-	errAdvisoryRequest = errors.New("invalid advisory lock request")
-	errAdvisorySavepoint = errors.New("invalid advisory lock savepoint")
-	errAdvisorySessionClosed = errors.New("advisory lock session closed")
-	errAdvisoryKeyCapacity = &model.Error{Code: "53200", Message: "advisory lock key limit exceeded"}
-	errAdvisoryOwnerCapacity = &model.Error{Code: "53300", Message: "advisory lock owner limit exceeded"}
-	errAdvisoryWaiterCapacity = &model.Error{Code: "53200", Message: "advisory lock waiter limit exceeded"}
-	errAdvisoryHoldCapacity = &model.Error{Code: "53200", Message: "advisory lock acquisition limit exceeded"}
-	errAdvisoryByteCapacity = &model.Error{Code: "53200", Message: "advisory lock memory limit exceeded"}
+	errAdvisoryConfig          = errors.New("invalid advisory lock manager limits")
+	errAdvisoryOwner           = errors.New("invalid advisory lock owner")
+	errAdvisoryRequest         = errors.New("invalid advisory lock request")
+	errAdvisorySavepoint       = errors.New("invalid advisory lock savepoint")
+	errAdvisorySessionClosed   = errors.New("advisory lock session closed")
+	errAdvisoryKeyCapacity     = &model.Error{Code: "53200", Message: "advisory lock key limit exceeded"}
+	errAdvisoryOwnerCapacity   = &model.Error{Code: "53300", Message: "advisory lock owner limit exceeded"}
+	errAdvisoryWaiterCapacity  = &model.Error{Code: "53200", Message: "advisory lock waiter limit exceeded"}
+	errAdvisoryHoldCapacity    = &model.Error{Code: "53200", Message: "advisory lock acquisition limit exceeded"}
+	errAdvisoryByteCapacity    = &model.Error{Code: "53200", Message: "advisory lock memory limit exceeded"}
 )
 
 type AdvisoryLockScope = model.AdvisoryLockScope
 
 const (
-	ScopeSession = model.AdvisorySessionScope
+	ScopeSession     = model.AdvisorySessionScope
 	ScopeTransaction = model.AdvisoryTransactionScope
 )
 
 type AdvisoryLockMode = model.AdvisoryLockMode
 
 const (
-	AdvisoryShared = model.AdvisoryShared
+	AdvisoryShared    = model.AdvisoryShared
 	AdvisoryExclusive = model.AdvisoryExclusive
 )
 
@@ -74,8 +74,9 @@ func (counts *advisoryCounts) exclusive() bool {
 }
 
 type advisoryLockItem struct {
-	holders map[uint64]*advisoryCounts
-	changed chan struct{}
+	holders          map[uint64]*advisoryCounts
+	exclusiveWaiters map[uint64]int
+	changed          chan struct{}
 }
 
 type advisoryAcquisition struct {
@@ -83,6 +84,7 @@ type advisoryAcquisition struct {
 	mode     AdvisoryLockMode
 	ordinal  uint64
 	previous *advisoryAcquisition
+	active   bool
 }
 
 type advisoryTransaction struct {
@@ -99,8 +101,10 @@ type advisoryOwnerState struct {
 }
 
 type AdvisorySavepoint struct {
-	owner    AdvisoryOwner
-	ordinal  uint64
+	manager *AdvisoryLockManager
+	owner   AdvisoryOwner
+	ordinal uint64
+	anchor  *advisoryAcquisition
 }
 
 type AdvisoryLockManager struct {
@@ -114,11 +118,11 @@ type AdvisoryLockManager struct {
 }
 
 const (
-	advisoryOwnerBytes       = uint64(unsafe.Sizeof(advisoryOwnerState{})) + 128
-	advisoryItemBytes        = uint64(unsafe.Sizeof(advisoryLockItem{})) + 96
-	advisoryHolderBytes      = uint64(unsafe.Sizeof(advisoryCounts{})) + 64
-	advisoryTransactionBytes = uint64(unsafe.Sizeof(advisoryTransaction{})) + 64
-	advisoryAcquisitionBytes = uint64(unsafe.Sizeof(advisoryAcquisition{}))
+	advisoryOwnerBytes              = uint64(unsafe.Sizeof(advisoryOwnerState{})) + 128
+	advisoryItemBytes               = uint64(unsafe.Sizeof(advisoryLockItem{})) + 96
+	advisoryHolderBytes             = uint64(unsafe.Sizeof(advisoryCounts{})) + 64
+	advisoryTransactionBytes        = uint64(unsafe.Sizeof(advisoryTransaction{})) + 64
+	advisoryAcquisitionBytes        = uint64(unsafe.Sizeof(advisoryAcquisition{}))
 	advisoryWaiterBytes      uint64 = 64
 )
 
@@ -184,7 +188,25 @@ func (manager *AdvisoryLockManager) acquire(ctx context.Context, owner AdvisoryO
 	}()
 	state := manager.owners[owner.SessionID]
 	waiting := false
+	acquired := false
+	var exclusiveWaitItem *advisoryLockItem
 	defer func() {
+		if exclusiveWaitItem != nil {
+			if count := exclusiveWaitItem.exclusiveWaiters[owner.SessionID]; count <= 1 {
+				delete(exclusiveWaitItem.exclusiveWaiters, owner.SessionID)
+			} else {
+				exclusiveWaitItem.exclusiveWaiters[owner.SessionID] = count - 1
+			}
+			if len(exclusiveWaitItem.exclusiveWaiters) == 0 {
+				exclusiveWaitItem.exclusiveWaiters = nil
+			}
+			if manager.locks[key] == exclusiveWaitItem {
+				if !acquired {
+					manager.notifyKey(key)
+				}
+				manager.removeItemIfEmpty(key, exclusiveWaitItem)
+			}
+		}
 		if waiting {
 			manager.releaseWaiter(owner.SessionID, state)
 		}
@@ -211,6 +233,7 @@ func (manager *AdvisoryLockManager) acquire(ctx context.Context, owner AdvisoryO
 			if err := manager.grant(owner, key, mode, scope, state, item); err != nil {
 				return false, err
 			}
+			acquired = true
 			return true, nil
 		}
 		if !wait {
@@ -226,6 +249,13 @@ func (manager *AdvisoryLockManager) acquire(ctx context.Context, owner AdvisoryO
 		}
 		if err := manager.limits.WaitGraph.BeginWait(WaitOwner(owner.SessionID), blockers); err != nil {
 			return false, err
+		}
+		if mode == AdvisoryExclusive && exclusiveWaitItem == nil {
+			if item.exclusiveWaiters == nil {
+				item.exclusiveWaiters = make(map[uint64]int)
+			}
+			item.exclusiveWaiters[owner.SessionID]++
+			exclusiveWaitItem = item
 		}
 		if waitContext == nil {
 			if timeout, configured := LockTimeout(ctx); configured && timeout > 0 {
@@ -272,6 +302,18 @@ func (manager *AdvisoryLockManager) conflictingOwners(dst []WaitOwner, item *adv
 		}
 		if mode == AdvisoryExclusive || holder.exclusive() {
 			dst = append(dst, WaitOwner(holderID))
+		}
+	}
+	if mode == AdvisoryShared && len(item.exclusiveWaiters) > 0 {
+		// Prevent writer starvation: new shared acquirers defer to waiting
+		// exclusive acquirers unless this session already holds a lock on key
+		// (reentrant acquisition must not deadlock against waiters blocked on us).
+		if self := item.holders[sessionID]; self == nil || self.empty() {
+			for waiterID := range item.exclusiveWaiters {
+				if waiterID != sessionID {
+					dst = append(dst, WaitOwner(waiterID))
+				}
+			}
 		}
 	}
 	return dst
@@ -376,7 +418,7 @@ func (manager *AdvisoryLockManager) grant(owner AdvisoryOwner, key AdvisoryKey, 
 			state.transactions[owner.TransactionID] = transaction
 		}
 		transaction.sequence++
-		transaction.head = &advisoryAcquisition{key: key, mode: mode, ordinal: transaction.sequence, previous: transaction.head}
+		transaction.head = &advisoryAcquisition{key: key, mode: mode, ordinal: transaction.sequence, previous: transaction.head, active: true}
 		if mode == AdvisoryExclusive {
 			holder.xactExclusive++
 		} else {
@@ -409,9 +451,12 @@ func (manager *AdvisoryLockManager) Unlock(owner AdvisoryOwner, key AdvisoryKey,
 	if *count == 0 {
 		return false
 	}
+	wasExclusive := holder.exclusive()
 	*count--
 	manager.holds--
-	manager.notifyKey(key)
+	if holder.empty() || (wasExclusive && !holder.exclusive()) {
+		manager.notifyKey(key)
+	}
 	manager.removeHolderIfEmpty(owner.SessionID, key, state, holder)
 	manager.removeOwnerIfEmpty(owner.SessionID, state)
 	return true
@@ -423,17 +468,21 @@ func (manager *AdvisoryLockManager) TransactionSavepoint(owner AdvisoryOwner) (A
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	mark := AdvisorySavepoint{owner: owner}
+	mark := AdvisorySavepoint{manager: manager, owner: owner}
 	if state := manager.owners[owner.SessionID]; state != nil {
-		if transaction := state.transactions[owner.TransactionID]; transaction != nil {
-			mark.ordinal = transaction.sequence
+		if transaction := state.transactions[owner.TransactionID]; transaction != nil && transaction.head != nil {
+			mark.ordinal = transaction.head.ordinal
+			mark.anchor = transaction.head
 		}
 	}
 	return mark, nil
 }
 
 func (manager *AdvisoryLockManager) RollbackTransactionLocks(owner AdvisoryOwner, mark AdvisorySavepoint) error {
-	if !validAdvisoryOwner(owner, ScopeTransaction) || mark.owner != owner {
+	if !validAdvisoryOwner(owner, ScopeTransaction) || mark.manager != manager || mark.owner != owner {
+		return errAdvisorySavepoint
+	}
+	if (mark.ordinal == 0) != (mark.anchor == nil) {
 		return errAdvisorySavepoint
 	}
 	manager.mu.Lock()
@@ -452,11 +501,18 @@ func (manager *AdvisoryLockManager) RollbackTransactionLocks(owner AdvisoryOwner
 		}
 		return nil
 	}
-	if mark.ordinal > transaction.sequence {
-		return errAdvisorySavepoint
+	if mark.ordinal != 0 {
+		if !mark.anchor.active || mark.anchor.ordinal != mark.ordinal || transaction.head == nil || mark.ordinal > transaction.head.ordinal {
+			return errAdvisorySavepoint
+		}
 	}
 	for transaction.head != nil && transaction.head.ordinal > mark.ordinal {
 		manager.popTransactionAcquisition(owner.SessionID, state, transaction)
+	}
+	if transaction.head == nil && mark.ordinal == 0 {
+		delete(state.transactions, owner.TransactionID)
+		manager.usedBytes -= advisoryTransactionBytes
+		manager.removeOwnerIfEmpty(owner.SessionID, state)
 	}
 	return nil
 }
@@ -487,6 +543,7 @@ func (manager *AdvisoryLockManager) popTransactionAcquisition(sessionID uint64, 
 	acquisition := transaction.head
 	transaction.head = acquisition.previous
 	holder := state.held[acquisition.key]
+	wasExclusive := holder.exclusive()
 	if acquisition.mode == AdvisoryExclusive {
 		holder.xactExclusive--
 	} else {
@@ -494,7 +551,9 @@ func (manager *AdvisoryLockManager) popTransactionAcquisition(sessionID uint64, 
 	}
 	manager.holds--
 	manager.usedBytes -= advisoryAcquisitionBytes
-	manager.notifyKey(acquisition.key)
+	if holder.empty() || (wasExclusive && !holder.exclusive()) {
+		manager.notifyKey(acquisition.key)
+	}
 	manager.removeHolderIfEmpty(sessionID, acquisition.key, state, holder)
 	*acquisition = advisoryAcquisition{}
 }
@@ -526,11 +585,14 @@ func (manager *AdvisoryLockManager) releaseSession(sessionID uint64, closeSessio
 		}
 	}
 	for key, holder := range state.held {
+		wasExclusive := holder.exclusive()
 		count := holder.sessionShared + holder.sessionExclusive
 		if count != 0 {
 			holder.sessionShared, holder.sessionExclusive = 0, 0
 			manager.holds -= count
-			manager.notifyKey(key)
+			if holder.empty() || (wasExclusive && !holder.exclusive()) {
+				manager.notifyKey(key)
+			}
 		}
 		manager.removeHolderIfEmpty(sessionID, key, state, holder)
 	}
@@ -545,16 +607,21 @@ func (manager *AdvisoryLockManager) removeHolderIfEmpty(sessionID uint64, key Ad
 	item := manager.locks[key]
 	if item != nil {
 		delete(item.holders, sessionID)
-		if len(item.holders) == 0 {
-			if item.changed != nil {
-				close(item.changed)
-				item.changed = nil
-			}
-			delete(manager.locks, key)
-			manager.usedBytes -= advisoryItemBytes
-		}
+		manager.removeItemIfEmpty(key, item)
 	}
 	manager.usedBytes -= advisoryHolderBytes
+}
+
+func (manager *AdvisoryLockManager) removeItemIfEmpty(key AdvisoryKey, item *advisoryLockItem) {
+	if item == nil || len(item.holders) != 0 || len(item.exclusiveWaiters) != 0 {
+		return
+	}
+	if item.changed != nil {
+		close(item.changed)
+		item.changed = nil
+	}
+	delete(manager.locks, key)
+	manager.usedBytes -= advisoryItemBytes
 }
 
 func (manager *AdvisoryLockManager) removeOwnerIfEmpty(sessionID uint64, state *advisoryOwnerState) {

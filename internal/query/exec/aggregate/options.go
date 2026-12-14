@@ -49,9 +49,9 @@ type Call struct {
 // OutputLayouts contains grouping columns followed by aggregate results.
 // OrderedGroups promises contiguous not-distinct grouping keys. Without that
 // promise, hash partitions are consumed completely before their results appear.
-// All byte limits are positive. MaxPartitions bounds deferred passes (and sort
-// runs), not simultaneously open partitions. At most two aggregation partitions
-// are live; DISTINCT and ORDER BY additionally need sort files and readers.
+// All byte limits are positive. MaxPartitions bounds hash spill fanout/depth
+// (and sort runs). DISTINCT and ORDER BY additionally need sort files and
+// readers.
 // DirectEvaluator is borrowed and serialized. Evaluate results are borrowed
 // until its next call; aggregate finalization consumes them synchronously.
 // If OwnDirectEvaluators is set, New takes ownership on every outcome.
@@ -151,6 +151,61 @@ type compiledCall struct {
 	rangePlan       *rangeAggregatePlan
 	scalar          *scalarAggregatePlan
 	user            *userAggregatePlan
+	reservedBytes   uint64
+}
+
+func fixedWidthStorage(s model.DataType) bool {
+	switch s {
+	case model.TypeBoolean, model.TypeInt64, model.TypeFloat64, model.TypeInterval:
+		return true
+	default:
+		return false
+	}
+}
+
+func (call compiledCall) stateReserveBytes(maxRecord uint64) uint64 {
+	switch {
+	case call.op == jsonAggregate:
+		// jsonStateBytes <= Sizeof(jsonAggregateState{}) + cap(buffer)(<=M) + entry/index(<=4M).
+		return uint64(unsafe.Sizeof(jsonAggregateState{})) + maxRecord*5
+	case call.op == rangeUnionAggregate:
+		return uint64(unsafe.Sizeof(rangeAggregateState{})) + maxRecord*6
+	case call.op == rangeIntersectAggregate:
+		return maxRecord
+	case call.op.arrayAggregation():
+		return maxRecord * 8
+	case call.op == stringAggregate:
+		return maxRecord
+	case call.scalar != nil && !fixedWidthStorage(call.output.Storage):
+		// bit_and/bit_or/bit_xor on bit/varbit retains up to MaxRecordBytes.
+		return maxRecord
+	case call.op.statistical() && call.output.ID == 1700:
+		return numericStatisticsBytes(maxRecord)
+	case call.op == sum || call.op == average:
+		if call.output.ID == 1700 || (call.arity != 0 && call.inputs[0].ID == 1700) {
+			return maxRecord
+		}
+		return 0
+	case call.op == minimum || call.op == maximum:
+		if fixedWidthStorage(call.output.Storage) {
+			return 32
+		}
+		return maxRecord * 2
+	case call.op == anyValue:
+		if fixedWidthStorage(call.output.Storage) {
+			return 0
+		}
+		return maxRecord
+	case call.op == userDefinedAggregate:
+		if fixedWidthStorage(call.user.transitionStorage) {
+			return call.user.initialBytes
+		}
+		return max(call.user.initialBytes, maxRecord)
+	default:
+		// count, bool_*, int bit_*, float/paired statistics, ordered-set (uses
+		// its own admitted spool), fixed-width sum/avg: zero dynamic growth.
+		return 0
+	}
 }
 
 type UnsupportedError struct {
@@ -219,7 +274,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		// aggregate additionally retains its resolved support plan for the scan.
 		base += uint64(len(call.Arguments))*uint64(unsafe.Sizeof(int(0))+unsafe.Sizeof(model.Type{})) + 256
 	}
-	base += uint64(maxArity+maxDirect) * uint64(unsafe.Sizeof(model.Value{}))
+	base += uint64(maxArity*2+maxDirect) * uint64(unsafe.Sizeof(model.Value{}))
 	for _, call := range o.Calls {
 		if isJSONAggregate(call.Function) {
 			base += 4096
@@ -342,15 +397,23 @@ func (c *cursor) configure(ctx context.Context) error {
 		}
 		c.calls[i] = compiled
 		c.hasDistinct = c.hasDistinct || call.Distinct
-		// A zero-argument aggregate such as count(*) has no input type to compare.
-		if compiled.arity != 0 {
-			c.hasNumeric = c.hasNumeric || compiled.op.numericArithmetic() && (compiled.output.ID == 1700 || compiled.inputs[0].ID == 1700)
-		}
+		// Resolve numeric arithmetic and typmod coercion callables whenever
+		// numeric arithmetic is needed or a non-any_value/non-ordered-set call
+		// returns a typmod-constrained NUMERIC (including 0-argument UDAs).
+		needsNumeric := !compiled.op.orderedSet() && compiled.op != anyValue &&
+			((compiled.output.ID == 1700 && compiled.output.Modifier >= 4) ||
+				(compiled.op.numericArithmetic() && (compiled.output.ID == 1700 || compiled.arity != 0 && compiled.inputs[0].ID == 1700)))
+		c.hasNumeric = c.hasNumeric || needsNumeric
 	}
 	o.Calls = nil
 	o.Builtin = builtin.ResolveOptions{}
 	c.perGroup = 256 + o.MaxRecordBytes*9 + uint64(len(c.calls))*uint64(unsafe.Sizeof(transition{})) + uint64(len(o.GroupColumns))*uint64(unsafe.Sizeof(model.Value{}))
-	for _, call := range c.calls {
+	c.groupFixedBytes = uint64(unsafe.Sizeof(group{})) + 64 + uint64(unsafe.Sizeof((*group)(nil))) +
+		uint64(len(o.GroupColumns))*uint64(unsafe.Sizeof(model.Value{})) +
+		uint64(len(c.calls))*uint64(unsafe.Sizeof(transition{}))
+	c.groupReserveBytes = 0
+	for i := range c.calls {
+		call := &c.calls[i]
 		// Scalar float8 continuous percentiles retain only a count and an
 		// inline result. Their input rows use the separately admitted spool.
 		// Other calls keep the two-record state/output allowance, including
@@ -376,6 +439,7 @@ func (c *cursor) configure(ctx context.Context) error {
 		}
 		if call.op.pairedMoments() {
 			c.perGroup += uint64(unsafe.Sizeof(pairedMoments{}))
+			c.groupFixedBytes += uint64(unsafe.Sizeof(pairedMoments{}))
 		}
 		if call.op.statistical() && call.output.ID == 1700 {
 			extra := numericStatisticsBytes(o.MaxRecordBytes)
@@ -384,11 +448,13 @@ func (c *cursor) configure(ctx context.Context) error {
 			}
 			c.perGroup += extra
 		}
+		call.reservedBytes = call.stateReserveBytes(o.MaxRecordBytes)
+		c.groupReserveBytes += call.reservedBytes
 	}
 	if c.perGroup > o.GroupBytes {
 		return resource("aggregate group exceeds group workspace", nil)
 	}
-	c.maxGroups = int(o.GroupBytes / c.perGroup)
+	c.maxSpillDepth = o.MaxPartitions - 1
 	c.metadata = base + 4096
 	// Numeric kernels cap coefficients at 32768 digits; their temporary big.Int
 	// operands and decimal formatting are admitted independently of result bytes.
@@ -436,7 +502,7 @@ func (c *cursor) configure(ctx context.Context) error {
 	// Per-row scratch is allocated once for the widest call in the plan.
 	c.arguments = make([]model.Value, maxArity)
 	c.directValues = make([]model.Value, maxDirect)
-	c.keyValues = make([]model.Value, max(len(c.groupKey)+2, maxOrder))
+	c.keyValues = make([]model.Value, max(len(c.groupKey)+maxArity, maxOrder))
 	c.output = make([]model.Value, len(outputs))
 	c.row = make([]model.Value, len(c.layouts)+len(c.calls)+extraColumns)
 	if c.hasNumeric {
@@ -531,9 +597,6 @@ func compileCall(ctx context.Context, call Call, outputLayout model.TypeLayout, 
 	unsupported := func(reason string) (compiledCall, error) {
 		return result, &UnsupportedError{Function: call.Function, Reason: reason}
 	}
-	if len(call.DirectLayouts) != 0 || call.DirectEvaluator != nil {
-		return unsupported("direct arguments")
-	}
 	sig, ok := builtin.LookupSignature(call.Function)
 	if !ok || sig.Kind != 'a' {
 		// A SQL-defined aggregate has no pinned signature; its declaration is
@@ -542,6 +605,9 @@ func compileCall(ctx context.Context, call Call, outputLayout model.TypeLayout, 
 			return compileUserAggregate(ctx, call.Function, call, outputLayout, layouts, options)
 		}
 		return unsupported("not a pinned aggregate signature")
+	}
+	if len(call.DirectLayouts) != 0 || call.DirectEvaluator != nil {
+		return unsupported("direct arguments")
 	}
 	arrayExtrema := call.Function == 2050 || call.Function == 2051
 	recordExtrema := call.Function == 6373 || call.Function == 6374

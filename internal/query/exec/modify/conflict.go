@@ -101,26 +101,58 @@ func (c *cursor) configureConflict(ctx context.Context, table *model.TableMetada
 	if err != nil {
 		return err
 	}
-	keyLayouts := make([]model.TypeLayout, len(c.keyColumns))
+	keyLayouts := make([]model.TypeLayout, len(c.keyColumns), len(c.keyColumns)+1)
 	for i, column := range c.keyColumns {
 		keyLayouts[i] = c.tableLayouts[column]
 	}
+	if o.Partitions != nil {
+		keyLayouts = append(keyLayouts, model.TypeLayout{Type: model.Type{ID: 20, Modifier: -1, Storage: model.TypeInt64}})
+	}
+	c.targetKeyValues = make([]model.Value, len(keyLayouts))
 	c.mutatedTargets, err = distinctset.New(ctx, distinctset.Options{Query: o.Query, Encoder: o.Encoder, Layouts: keyLayouts, MemoryBytes: o.WorkBytes / 16, WorkBytes: o.WorkBytes / 2, MaxKeyBytes: o.MaxRecordBytes, MaxKeys: o.MaxRows * 2, MaxLevels: 64})
 	return err
 }
 
-func (c *cursor) hasConflictIdentity(ctx context.Context, row []model.Value) (bool, error) {
-	for i, column := range c.keyColumns {
-		c.keyValues[i] = row[column]
+func (c *cursor) fillConflictIdentity(route *partitionChild, row []model.Value) ([]model.Value, error) {
+	columns := c.keyColumns
+	if route != nil {
+		columns = route.primaryKeyColumns
 	}
-	return c.mutatedTargets.Contains(ctx, c.keyValues)
+	if len(columns) != len(c.keyColumns) {
+		return nil, storage.ErrInvalidLayout
+	}
+	for i, column := range columns {
+		if column < 0 || column >= len(row) {
+			return nil, storage.ErrInvalidLayout
+		}
+		c.targetKeyValues[i] = row[column]
+	}
+	if c.options.Partitions != nil {
+		object := c.descriptor.ID()
+		if route != nil {
+			object = route.descriptor.ID()
+		}
+		c.targetKeyValues[len(columns)] = model.Int64Val(int64(object))
+	}
+	return c.targetKeyValues, nil
 }
 
-func (c *cursor) recordConflictIdentity(ctx context.Context, row []model.Value) error {
-	for i, column := range c.keyColumns {
-		c.keyValues[i] = row[column]
+func (c *cursor) hasConflictIdentity(ctx context.Context, route *partitionChild, row []model.Value) (bool, error) {
+	keyValues, err := c.fillConflictIdentity(route, row)
+	if err != nil {
+		return false, err
 	}
-	inserted, err := c.mutatedTargets.Insert(ctx, c.keyValues)
+	defer clear(c.targetKeyValues)
+	return c.mutatedTargets.Contains(ctx, keyValues)
+}
+
+func (c *cursor) recordConflictIdentity(ctx context.Context, route *partitionChild, row []model.Value) error {
+	keyValues, err := c.fillConflictIdentity(route, row)
+	if err != nil {
+		return err
+	}
+	defer clear(c.targetKeyValues)
+	inserted, err := c.mutatedTargets.Insert(ctx, keyValues)
 	if err != nil {
 		return err
 	}
@@ -311,6 +343,22 @@ func (c *cursor) insert(ctx context.Context, frozen []model.Value, assignment *e
 		if err != nil {
 			return false, err
 		}
+		if route != nil {
+			rootRow := make([]model.Value, len(o.Partitions.rootColumns))
+			projected, projErr := o.Partitions.Project(route, proposed.Values, rootRow)
+			if projErr != nil {
+				clear(rootRow)
+				return false, projErr
+			}
+			selected, routeErr := o.Partitions.Route(ctx, projected, partitionExpressions(*o))
+			clear(rootRow)
+			if routeErr != nil {
+				return false, routeErr
+			}
+			if selected != route {
+				return false, logicalpartition.ErrNoPartition
+			}
+		}
 	}
 	if c.rlsInsertCheck != nil {
 		if err := c.checkRLS(ctx, c.rlsInsertCheck, route, proposed.Values, false); err != nil {
@@ -330,7 +378,7 @@ func (c *cursor) insert(ctx context.Context, frozen []model.Value, assignment *e
 			return c.updateConflict(ctx, frozen, route, owner, &proposed)
 		}
 		if o.Conflict.Action == ir.ConflictUpdate {
-			if err := c.recordConflictIdentity(ctx, proposed.Values); err != nil {
+			if err := c.recordConflictIdentity(ctx, route, proposed.Values); err != nil {
 				return false, err
 			}
 		}
@@ -350,22 +398,38 @@ func (c *cursor) updateConflict(ctx context.Context, frozen []model.Value, sourc
 			return false, err
 		}
 	}
-	oldValues := c.visibleRow(old.Values, c.oldImage)
-	proposedValues := c.visibleRow(proposed.Values, c.newImage)
+	var oldValues, proposedValues []model.Value
+	defer clear(c.oldImage)
+	defer clear(c.newImage)
 	if len(c.viewMutationSteps) != 0 {
-		projectedOld, _, err := c.projectViewRow(ctx, old, false, true, 0)
+		viewOld, err := c.partitionViewRow(source, old, 0)
 		if err != nil {
 			return false, err
 		}
-		projectedProposed, _, err := c.projectViewRow(ctx, proposed, false, true, 1)
+		defer clear(c.partitionViewValues[0])
+		viewProposed, err := c.partitionViewRow(source, proposed, 1)
+		if err != nil {
+			return false, err
+		}
+		defer clear(c.partitionViewValues[1])
+		projectedOld, _, err := c.projectViewRow(ctx, viewOld, false, true, 0)
+		if err != nil {
+			return false, err
+		}
+		projectedProposed, _, err := c.projectViewRow(ctx, viewProposed, false, true, 1)
 		if err != nil {
 			return false, err
 		}
 		oldValues, proposedValues = projectedOld.Values, projectedProposed.Values
+	} else {
+		columns := c.visibleColumns
+		if source != nil {
+			columns = source.visibleColumns
+		}
+		oldValues = c.visibleRow(old.Values, c.oldImage, columns)
+		proposedValues = c.visibleRow(proposed.Values, c.newImage, columns)
 	}
 	images := []model.Value{{Type: model.TypeComposite, ArrayVal: oldValues}, {Type: model.TypeComposite, ArrayVal: proposedValues}}
-	defer clear(c.oldImage)
-	defer clear(c.newImage)
 	// Action programs see live OLD and sealed EXCLUDED, not the source snapshot.
 	sourceInput := c.assignmentInput
 	c.assignmentInput = c.conflictInput
@@ -376,7 +440,7 @@ func (c *cursor) updateConflict(ctx context.Context, frozen []model.Value, sourc
 			return false, err
 		}
 	}
-	seen, err := c.hasConflictIdentity(ctx, old.Values)
+	seen, err := c.hasConflictIdentity(ctx, source, old.Values)
 	if err != nil {
 		return false, err
 	}
@@ -393,7 +457,7 @@ func (c *cursor) updateConflict(ctx context.Context, frozen []model.Value, sourc
 		}
 		return false, err
 	}
-	if err := c.recordConflictIdentity(ctx, old.Values); err != nil {
+	if err := c.recordConflictIdentity(ctx, source, old.Values); err != nil {
 		return false, err
 	}
 	return true, nil

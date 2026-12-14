@@ -20,7 +20,7 @@ func compileTextCase(signature Signature, options ResolveOptions) scalarKernel {
 		collation = options.DefaultCollation
 	}
 	caseConversion := signature.ID == 870 || signature.ID == 871 || signature.ID == 872
-	indeterminate := caseConversion && collation != 950 && collation != 951
+	indeterminate := caseConversion && !IsSupportedCollation(collation, effectiveCollationResolver(options))
 	return func(ctx context.Context, args []model.Value, callBudget CallBudget) (model.Value, error) {
 		budget := callBudget.OutputBytes
 		if indeterminate {

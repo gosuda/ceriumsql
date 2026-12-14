@@ -148,70 +148,73 @@ func (v *Vector) validate(depth int) error {
 		return fmt.Errorf("%w: storage type %d", ErrInvalidVector, v.Type.Storage)
 	}
 	if v.Encoding == Constant && v.Length > 0 && v.IsNull(0) {
-		return nil
-	}
-	switch v.Type.Storage {
-	case model.TypeInt64, model.TypeTimestamp, model.TypeBoolean:
-		if len(v.Int64) < payloadRows {
+		if v.Type.Storage == model.TypeArray && len(v.Children) != 1 {
 			return ErrInvalidVector
 		}
-		if v.Type.Storage == model.TypeBoolean {
+	} else {
+		switch v.Type.Storage {
+		case model.TypeInt64, model.TypeTimestamp, model.TypeBoolean:
+			if len(v.Int64) < payloadRows {
+				return ErrInvalidVector
+			}
+			if v.Type.Storage == model.TypeBoolean {
+				for row := range v.Length {
+					if v.IsNull(row) {
+						continue
+					}
+					value := v.Int64[v.ValueIndex(row)]
+					if value != 0 && value != 1 {
+						return ErrInvalidVector
+					}
+				}
+			}
+		case model.TypeFloat64:
+			if len(v.Float64) < payloadRows {
+				return ErrInvalidVector
+			}
+		case model.TypeBytes, model.TypeString, model.TypeJSONB, model.TypeUUID, model.TypeNumeric:
+			if err := v.validateRanges(v.Ranges, payloadRows, len(v.Data)); err != nil {
+				return err
+			}
+		case model.TypeVectorF32:
+			if err := v.validateRanges(v.Ranges, payloadRows, len(v.Float32)); err != nil {
+				return err
+			}
+		case model.TypeInterval:
+			if len(v.Intervals) < payloadRows {
+				return ErrInvalidVector
+			}
+		case model.TypeArray:
+			if len(v.Children) != 1 {
+				return ErrInvalidVector
+			}
+			if err := v.validateRanges(v.Ranges, payloadRows, v.Children[0].Length); err != nil {
+				return err
+			}
+			if err := v.validateRanges(v.ShapeRanges, payloadRows, len(v.Dimensions)); err != nil {
+				return err
+			}
 			for row := range v.Length {
 				if v.IsNull(row) {
 					continue
 				}
-				value := v.Int64[v.ValueIndex(row)]
-				if value != 0 && value != 1 {
+				index := v.ValueIndex(row)
+				shape := v.ShapeRanges[index]
+				end := uint64(shape.Offset) + uint64(shape.Length)
+				dimensions := v.Dimensions[shape.Offset:end]
+				if err := model.ValidateArrayShape(dimensions, uint64(v.Ranges[index].Length)); err != nil {
+					return errors.Join(ErrInvalidVector, err)
+				}
+			}
+		case model.TypeComposite:
+			for i := range v.Children {
+				if v.Children[i].Length < payloadRows {
 					return ErrInvalidVector
 				}
 			}
+		default:
+			return fmt.Errorf("%w: storage type %d", ErrInvalidVector, v.Type.Storage)
 		}
-	case model.TypeFloat64:
-		if len(v.Float64) < payloadRows {
-			return ErrInvalidVector
-		}
-	case model.TypeBytes, model.TypeString, model.TypeJSONB, model.TypeUUID, model.TypeNumeric:
-		if err := v.validateRanges(v.Ranges, payloadRows, len(v.Data)); err != nil {
-			return err
-		}
-	case model.TypeVectorF32:
-		if err := v.validateRanges(v.Ranges, payloadRows, len(v.Float32)); err != nil {
-			return err
-		}
-	case model.TypeInterval:
-		if len(v.Intervals) < payloadRows {
-			return ErrInvalidVector
-		}
-	case model.TypeArray:
-		if len(v.Children) != 1 {
-			return ErrInvalidVector
-		}
-		if err := v.validateRanges(v.Ranges, payloadRows, v.Children[0].Length); err != nil {
-			return err
-		}
-		if err := v.validateRanges(v.ShapeRanges, payloadRows, len(v.Dimensions)); err != nil {
-			return err
-		}
-		for row := range v.Length {
-			if v.IsNull(row) {
-				continue
-			}
-			index := v.ValueIndex(row)
-			shape := v.ShapeRanges[index]
-			end := uint64(shape.Offset) + uint64(shape.Length)
-			dimensions := v.Dimensions[shape.Offset:end]
-			if err := model.ValidateArrayShape(dimensions, uint64(v.Ranges[index].Length)); err != nil {
-				return errors.Join(ErrInvalidVector, err)
-			}
-		}
-	case model.TypeComposite:
-		for i := range v.Children {
-			if v.Children[i].Length < payloadRows {
-				return ErrInvalidVector
-			}
-		}
-	default:
-		return fmt.Errorf("%w: storage type %d", ErrInvalidVector, v.Type.Storage)
 	}
 	for i := range v.Children {
 		if err := v.Children[i].validate(depth + 1); err != nil {

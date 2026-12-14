@@ -124,7 +124,7 @@ func (p *IndexPolicyProvider) ValidateConstraintWithIndexes(ctx context.Context,
 			}
 		}
 		policySpec.Table = &policyTable
-		policyDescriptor, policyErr := model.NewDescriptor(ctx, policySpec, model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: int(p.limits.MetadataBytes), MaxDepth: 64})
+		policyDescriptor, policyErr := model.NewDescriptor(ctx, policySpec, model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: metadataMaxItems(p.limits.MetadataBytes), MaxDepth: 64})
 		if policyErr != nil {
 			return policyErr
 		}
@@ -134,7 +134,7 @@ func (p *IndexPolicyProvider) ValidateConstraintWithIndexes(ctx context.Context,
 		}
 	}
 	execution := relationalExecution{transaction: transaction, deferral: immediateConstraintDeferral{}, set: relations, maxBytes: p.limits.EntryBytes}
-	return scanRelationalRows(ctx, transaction, &local, encoder, p.limits.EntryBytes, func(row *model.Row) error {
+	return scanRelationalRows(ctx, transaction, &local, encoder, p.limits.EntryBytes, false, func(row *model.Row) error {
 		switch constraint.Kind {
 		case model.ConstraintCheck, model.ConstraintNotNull:
 			return normalizer.ValidateRow(ctx, row)

@@ -113,3 +113,70 @@ func TestHubCloseUnblocksWaiters(t *testing.T) {
 		t.Fatal("expected error from post-close SubscribeGo.Wait")
 	}
 }
+
+func TestSubscriptionRingBufferZeroingShrinkAndFIFO(t *testing.T) {
+	hub := NewHub(128)
+	sub := hub.SubscribeGo("ch")
+	defer sub.Close()
+
+	// Fill past shrinkQueueThreshold and overflow to exercise wrap-around + drop-oldest.
+	for i := range 200 {
+		hub.Publish(uint64(i), []PendingNotification{{Channel: "ch", Payload: string(rune('a' + i%26))}})
+	}
+	// Pop half, checking FIFO order starting at 200-128 = 72.
+	for i := range 64 {
+		n, ok := sub.Pop()
+		if !ok {
+			t.Fatalf("Pop %d returned false", i)
+		}
+		if n.SenderPID != uint64(72+i) {
+			t.Fatalf("Pop %d SenderPID = %d, want %d", i, n.SenderPID, 72+i)
+		}
+	}
+	// Verify popped slots were zeroed.
+	sub.mu.Lock()
+	for idx := range sub.queue {
+		inRange := false
+		for j := range sub.count {
+			if (sub.head+j)%len(sub.queue) == idx {
+				inRange = true
+				break
+			}
+		}
+		if !inRange && (sub.queue[idx].Channel != "" || sub.queue[idx].Payload != "") {
+			sub.mu.Unlock()
+			t.Fatalf("popped slot %d retained payload %+v", idx, sub.queue[idx])
+		}
+	}
+	sub.mu.Unlock()
+
+	// Drain remaining 64 items and verify backing array shrank to nil.
+	rest := sub.Drain()
+	if len(rest) != 64 || rest[0].SenderPID != 136 || rest[63].SenderPID != 199 {
+		t.Fatalf("Drain len=%d, want 64 items 136..199: %+v", len(rest), rest)
+	}
+	sub.mu.Lock()
+	if sub.queue != nil || sub.head != 0 || sub.count != 0 {
+		sub.mu.Unlock()
+		t.Fatalf("after drain: queue=%v head=%d count=%d, want nil/0/0", len(sub.queue), sub.head, sub.count)
+	}
+	sub.mu.Unlock()
+}
+
+func TestStaleSubscriptionCloseDoesNotKillReplacement(t *testing.T) {
+	hub := NewHub(16)
+	stale := hub.Listen(7, "orders")
+	hub.CloseSession(7)
+
+	fresh := hub.Listen(7, "orders")
+	defer fresh.Close()
+
+	// Closing stale handle must not unsubscribe or close fresh handle.
+	stale.Close()
+
+	hub.Publish(1, []PendingNotification{{Channel: "orders", Payload: "alive"}})
+	got := fresh.Drain()
+	if len(got) != 1 || got[0].Payload != "alive" {
+		t.Fatalf("fresh subscription got %+v, want [alive]", got)
+	}
+}

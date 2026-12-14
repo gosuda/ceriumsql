@@ -89,7 +89,6 @@ func (plan *sourcePlan) Open(ctx context.Context, arguments []model.Value, optio
 	return iterator, ctx.Err()
 }
 
-
 type sourceIterator struct {
 	plan        *sourcePlan
 	input       *bufio.Reader
@@ -110,7 +109,7 @@ type sourceIterator struct {
 
 type copyField struct {
 	text, source string
-	quoted      bool
+	quoted       bool
 }
 
 func (iterator *sourceIterator) Next(ctx context.Context) ([]model.Value, bool, error) {
@@ -304,7 +303,7 @@ func (iterator *sourceIterator) readRecord(ctx context.Context) ([]copyField, bo
 }
 
 func (iterator *sourceIterator) readLine(ctx context.Context) ([]byte, bool, error) {
-	line := make([]byte, 0, min(int(iterator.maximum), 256))
+	line := make([]byte, 0, int(min(iterator.maximum, 256)))
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
@@ -335,7 +334,9 @@ func decodeTextField(ctx context.Context, raw []byte, maximum uint64) (string, e
 	output := make([]byte, 0, len(raw))
 	for i := 0; i < len(raw); i++ {
 		if i&4095 == 0 {
-			if err := ctx.Err(); err != nil { return "", err }
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
 		}
 		if raw[i] != '\\' {
 			output = append(output, raw[i])
@@ -346,41 +347,63 @@ func decodeTextField(ctx context.Context, raw []byte, maximum uint64) (string, e
 			return "", sqlError("22P04", "COPY text row ends with a backslash")
 		}
 		switch raw[i] {
-		case 'b': output = append(output, '\b')
-		case 'f': output = append(output, '\f')
-		case 'n': output = append(output, '\n')
-		case 'r': output = append(output, '\r')
-		case 't': output = append(output, '\t')
-		case 'v': output = append(output, '\v')
+		case 'b':
+			output = append(output, '\b')
+		case 'f':
+			output = append(output, '\f')
+		case 'n':
+			output = append(output, '\n')
+		case 'r':
+			output = append(output, '\r')
+		case 't':
+			output = append(output, '\t')
+		case 'v':
+			output = append(output, '\v')
 		case 'x':
 			value, digits := byte(0), 0
 			for i+1 < len(raw) && digits < 2 {
-				digit, ok := hexDigit(raw[i+1]); if !ok { break }
-				i++; digits++; value = value*16 + digit
+				digit, ok := hexDigit(raw[i+1])
+				if !ok {
+					break
+				}
+				i++
+				digits++
+				value = value*16 + digit
 			}
-			if digits == 0 { output = append(output, 'x') } else { output = append(output, value) }
+			if digits == 0 {
+				output = append(output, 'x')
+			} else {
+				output = append(output, value)
+			}
 		default:
 			if raw[i] >= '0' && raw[i] <= '7' {
-				value := raw[i]-'0'
+				value := raw[i] - '0'
 				for digits := 1; i+1 < len(raw) && digits < 3 && raw[i+1] >= '0' && raw[i+1] <= '7'; digits++ {
-					i++; value = value*8 + raw[i]-'0'
+					i++
+					value = value*8 + raw[i] - '0'
 				}
 				output = append(output, value)
 			} else {
 				output = append(output, raw[i])
 			}
 		}
-		if uint64(len(output)) > maximum { return "", sqlError("54000", "COPY field byte limit exceeded") }
+		if uint64(len(output)) > maximum {
+			return "", sqlError("54000", "COPY field byte limit exceeded")
+		}
 	}
 	return string(output), nil
 }
 
 func hexDigit(value byte) (byte, bool) {
 	switch {
-	case value >= '0' && value <= '9': return value-'0', true
-	case value >= 'a' && value <= 'f': return value-'a'+10, true
-	case value >= 'A' && value <= 'F': return value-'A'+10, true
-	default: return 0, false
+	case value >= '0' && value <= '9':
+		return value - '0', true
+	case value >= 'a' && value <= 'f':
+		return value - 'a' + 10, true
+	case value >= 'A' && value <= 'F':
+		return value - 'A' + 10, true
+	default:
+		return 0, false
 	}
 }
 
@@ -391,12 +414,20 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 	quoted, inQuote, afterQuote, any := false, false, false, false
 	var recordBytes uint64
 	for {
-		if err := ctx.Err(); err != nil { return nil, false, false, err }
+		if err := ctx.Err(); err != nil {
+			return nil, false, false, err
+		}
 		value, err := iterator.input.ReadByte()
 		if err != nil {
-			if err != io.EOF { return nil, false, false, err }
-			if !any && len(field) == 0 && len(fields) == 0 { return nil, false, false, nil }
-			if inQuote { return nil, false, false, sqlError("22P04", "unterminated CSV quoted field") }
+			if err != io.EOF {
+				return nil, false, false, err
+			}
+			if !any && len(field) == 0 && len(fields) == 0 {
+				return nil, false, false, nil
+			}
+			if inQuote {
+				return nil, false, false, sqlError("22P04", "unterminated CSV quoted field")
+			}
 			fields = append(fields, copyField{text: string(field), source: string(field), quoted: quoted})
 			return fields, true, false, nil
 		}
@@ -408,6 +439,9 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 		if inQuote {
 			if value == options.Quote && options.Escape == options.Quote {
 				next, readErr := iterator.input.Peek(1)
+				if readErr != nil && readErr != io.EOF {
+					return nil, false, false, readErr
+				}
 				if readErr == nil && next[0] == options.Quote {
 					_, _ = iterator.input.ReadByte()
 					recordBytes++
@@ -422,7 +456,12 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 			}
 			if value == options.Escape {
 				next, readErr := iterator.input.ReadByte()
-				if readErr != nil { return nil, false, false, sqlError("22P04", "unterminated CSV escape") }
+				if readErr != nil {
+					if readErr != io.EOF {
+						return nil, false, false, readErr
+					}
+					return nil, false, false, sqlError("22P04", "unterminated CSV escape")
+				}
 				recordBytes++
 				if recordBytes > iterator.maximum {
 					return nil, false, false, sqlError("54000", "COPY record byte limit exceeded")
@@ -439,7 +478,9 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 				continue
 			}
 			field = append(field, value)
-			if uint64(len(field)) > iterator.maximum { return nil, false, false, sqlError("54000", "COPY record byte limit exceeded") }
+			if uint64(len(field)) > iterator.maximum {
+				return nil, false, false, sqlError("54000", "COPY record byte limit exceeded")
+			}
 			continue
 		}
 		if afterQuote && value != options.Delimiter && value != '\n' && value != '\r' {
@@ -456,7 +497,12 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 		}
 		if value == '\r' {
 			next, readErr := iterator.input.Peek(1)
-			if readErr == nil && next[0] == '\n' { _, _ = iterator.input.ReadByte() }
+			if readErr != nil && readErr != io.EOF {
+				return nil, false, false, readErr
+			}
+			if readErr == nil && next[0] == '\n' {
+				_, _ = iterator.input.ReadByte()
+			}
 			value = '\n'
 		}
 		if value == '\n' {
@@ -467,21 +513,29 @@ func (iterator *sourceIterator) readCSVRecord(ctx context.Context) ([]copyField,
 			return fields, true, false, nil
 		}
 		field = append(field, value)
-		if uint64(len(field)) > iterator.maximum { return nil, false, false, sqlError("54000", "COPY record byte limit exceeded") }
+		if uint64(len(field)) > iterator.maximum {
+			return nil, false, false, sqlError("54000", "COPY record byte limit exceeded")
+		}
 	}
 }
 
 func (iterator *sourceIterator) binaryHeader(ctx context.Context) error {
 	var header [19]byte
-	if err := readFullContext(ctx, iterator.input, header[:]); err != nil { return err }
+	if err := readFullContext(ctx, iterator.input, header[:]); err != nil {
+		return err
+	}
 	if !slices.Equal(header[:11], binarySignature[:]) || binary.BigEndian.Uint32(header[11:]) != 0 {
 		return sqlError("22P04", "invalid COPY binary header")
 	}
 	extension := uint64(binary.BigEndian.Uint32(header[15:]))
-	if extension > iterator.maximum || extension > uint64(int(^uint(0)>>1)) { return sqlError("54000", "COPY binary header extension exceeds limit") }
+	if extension > iterator.maximum || extension > uint64(int(^uint(0)>>1)) {
+		return sqlError("54000", "COPY binary header extension exceeds limit")
+	}
 	if extension != 0 {
 		buffer := make([]byte, extension)
-		if err := readFullContext(ctx, iterator.input, buffer); err != nil { return err }
+		if err := readFullContext(ctx, iterator.input, buffer); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -489,13 +543,17 @@ func (iterator *sourceIterator) binaryHeader(ctx context.Context) error {
 func (iterator *sourceIterator) binaryRow(ctx context.Context) (bool, error) {
 	var countBytes [2]byte
 	if err := readFullContext(ctx, iterator.input, countBytes[:]); err != nil {
-		if err == io.EOF { return false, sqlError("22P04", "COPY binary trailer is missing") }
+		if err == io.EOF {
+			return false, sqlError("22P04", "COPY binary trailer is missing")
+		}
 		return false, err
 	}
 	count := int16(binary.BigEndian.Uint16(countBytes[:]))
 	if count == -1 {
 		if _, err := iterator.input.ReadByte(); err != nil {
-			if err == io.EOF { return false, nil }
+			if err == io.EOF {
+				return false, nil
+			}
 			return false, err
 		}
 		return false, sqlError("22P04", "trailing data after COPY binary trailer")
@@ -510,7 +568,9 @@ func (iterator *sourceIterator) binaryRow(ctx context.Context) (bool, error) {
 	}
 	for i, column := range iterator.plan.plan.columns {
 		var sizeBytes [4]byte
-		if err := readFullContext(ctx, iterator.input, sizeBytes[:]); err != nil { return false, err }
+		if err := readFullContext(ctx, iterator.input, sizeBytes[:]); err != nil {
+			return false, err
+		}
 		size := int32(binary.BigEndian.Uint32(sizeBytes[:]))
 		rowBytes += 4
 		if size == -1 {
@@ -522,10 +582,14 @@ func (iterator *sourceIterator) binaryRow(ctx context.Context) (bool, error) {
 			return false, sqlError("54000", "COPY binary record exceeds limit")
 		}
 		payload := make([]byte, int(size))
-		if err := readFullContext(ctx, iterator.input, payload); err != nil { return false, err }
+		if err := readFullContext(ctx, iterator.input, payload); err != nil {
+			return false, err
+		}
 		rowBytes += uint64(size)
 		value, err := iterator.plan.codecs[i].binary.Input(ctx, []model.Value{model.BytesVal(payload)}, iterator.callBudget())
-		if err != nil { return false, &conversionError{column: column.Name, err: err} }
+		if err != nil {
+			return false, &conversionError{column: column.Name, err: err}
+		}
 		iterator.row[i] = value
 		iterator.row[len(iterator.plan.plan.columns)+i] = model.BoolVal(false)
 	}
@@ -535,7 +599,9 @@ func (iterator *sourceIterator) binaryRow(ctx context.Context) (bool, error) {
 func readFullContext(ctx context.Context, reader io.Reader, buffer []byte) error {
 	read := false
 	for len(buffer) != 0 {
-		if err := ctx.Err(); err != nil { return err }
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		count, err := reader.Read(buffer)
 		if count != 0 {
 			read = true
@@ -550,7 +616,9 @@ func readFullContext(ctx context.Context, reader io.Reader, buffer []byte) error
 			}
 			return err
 		}
-		if count == 0 { return io.ErrNoProgress }
+		if count == 0 {
+			return io.ErrNoProgress
+		}
 	}
 	return nil
 }

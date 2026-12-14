@@ -3,7 +3,9 @@ package schema
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
+	"sync"
 	"unsafe"
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
@@ -11,6 +13,137 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
+
+func metadataMaxItems(metadataBytes uint64) int {
+	return int(min(metadataBytes, uint64(math.MaxInt)))
+}
+
+const defaultPolicyCacheEntries = 256
+
+type policyCacheKey struct {
+	live    bool
+	fixed   model.Timestamp
+	version uint64
+	tableID model.ObjectID
+}
+
+type normalizerCacheKey struct {
+	live    bool
+	fixed   model.Timestamp
+	version uint64
+	target  storage.ObjectRef
+}
+
+type indexPolicyCache struct {
+	mu          sync.RWMutex
+	liveVersion uint64
+	policies    map[policyCacheKey]IndexWritePolicy
+	policyRing  []policyCacheKey
+	policyPos   int
+	normalizers map[normalizerCacheKey]*txn.RowNormalizer
+	normRing    []normalizerCacheKey
+	normPos     int
+}
+
+func isDependencyCheckedView(view any) bool {
+	_, ok := view.(interface {
+		ProvisionalBinding(uint64) (*model.ProvisionalBinding, error)
+	})
+	return ok
+}
+
+func policyIdentityKey(identity txn.CatalogReadIdentity) (live bool, fixed model.Timestamp, version uint64, ok bool) {
+	if identity.Overlay != 0 || identity.OverlayOwner != (model.TxnID{}) || identity.SnapshotOverlay != 0 {
+		return false, 0, 0, false
+	}
+	if identity.Live {
+		return true, 0, identity.Version, true
+	}
+	if identity.Fixed > 0 {
+		return false, identity.Fixed, 0, true
+	}
+	return false, 0, 0, false
+}
+
+func (c *indexPolicyCache) lookupPolicy(key policyCacheKey) (IndexWritePolicy, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.policies == nil {
+		return IndexWritePolicy{}, false
+	}
+	v, ok := c.policies[key]
+	return v, ok
+}
+
+func (c *indexPolicyCache) storePolicy(key policyCacheKey, value IndexWritePolicy) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if key.live && key.version > c.liveVersion {
+		c.liveVersion = key.version
+		clear(c.policies)
+		c.policyRing = c.policyRing[:0]
+		c.policyPos = 0
+		clear(c.normalizers)
+		c.normRing = c.normRing[:0]
+		c.normPos = 0
+	}
+	if c.policies == nil {
+		c.policies = make(map[policyCacheKey]IndexWritePolicy, 32)
+	}
+	if _, exists := c.policies[key]; exists {
+		c.policies[key] = value
+		return
+	}
+	if len(c.policyRing) < defaultPolicyCacheEntries {
+		c.policyRing = append(c.policyRing, key)
+	} else {
+		evict := c.policyRing[c.policyPos]
+		delete(c.policies, evict)
+		c.policyRing[c.policyPos] = key
+		c.policyPos = (c.policyPos + 1) % defaultPolicyCacheEntries
+	}
+	c.policies[key] = value
+}
+
+func (c *indexPolicyCache) lookupNormalizer(key normalizerCacheKey) (*txn.RowNormalizer, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.normalizers == nil {
+		return nil, false
+	}
+	v, ok := c.normalizers[key]
+	return v, ok
+}
+
+func (c *indexPolicyCache) storeNormalizer(key normalizerCacheKey, value *txn.RowNormalizer) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if key.live && key.version > c.liveVersion {
+		c.liveVersion = key.version
+		clear(c.policies)
+		c.policyRing = c.policyRing[:0]
+		c.policyPos = 0
+		clear(c.normalizers)
+		c.normRing = c.normRing[:0]
+		c.normPos = 0
+	}
+	if c.normalizers == nil {
+		c.normalizers = make(map[normalizerCacheKey]*txn.RowNormalizer, 32)
+	}
+	if _, exists := c.normalizers[key]; exists {
+		c.normalizers[key] = value
+		return
+	}
+	if len(c.normRing) < defaultPolicyCacheEntries {
+		c.normRing = append(c.normRing, key)
+	} else {
+		evict := c.normRing[c.normPos]
+		delete(c.normalizers, evict)
+		c.normRing[c.normPos] = key
+		c.normPos = (c.normPos + 1) % defaultPolicyCacheEntries
+	}
+	c.normalizers[key] = value
+}
 
 var (
 	errIndexPolicyOptions  = &model.Error{Code: "22023", Message: "invalid index policy provider options", Cause: storage.ErrInvalidLayout}
@@ -61,18 +194,19 @@ type IndexPolicyOptions struct {
 // metadata and retain no read view; bound programs obey IndexExpressions ownership.
 // Callers must hold schema intents while using the returned mutation resolver.
 type IndexPolicyProvider struct {
-	catalog     *catalog.Store
-	views       catalog.CurrentReadViews
-	jobs        *JobStore
-	encoders    KeyEncoderFactory
-	expressions IndexExpressionFactory
-	columns     ColumnExpressionFactory
-	generations GenerationExpressionFactory
-	limits      IndexLimits
+	catalog         *catalog.Store
+	views           catalog.CurrentReadViews
+	jobs            *JobStore
+	encoders        KeyEncoderFactory
+	expressions     IndexExpressionFactory
+	columns         ColumnExpressionFactory
+	generations     GenerationExpressionFactory
+	limits          IndexLimits
 	current         *catalog.CurrentDescriptors
 	base            txn.MutationResolver
 	internal        [4]storage.ObjectRef
 	relationalGraph relationalGraphCache
+	policyCache     indexPolicyCache
 }
 
 func NewIndexPolicyProvider(ctx context.Context, options IndexPolicyOptions) (*IndexPolicyProvider, error) {
@@ -208,7 +342,7 @@ func (p *IndexPolicyProvider) GenerationPlan(ctx context.Context, snapshot *cata
 }
 
 func (p *IndexPolicyProvider) Policy(ctx context.Context, job Job) (IndexWritePolicy, error) {
-	return p.policy(ctx, job.TableID, storage.ObjectRef{}, &job, nil)
+	return p.policyWithView(ctx, nil, job.TableID, storage.ObjectRef{}, &job, nil)
 }
 
 // TablePolicy prepares foreground maintenance for exactly the bound table
@@ -218,10 +352,24 @@ func (p *IndexPolicyProvider) TablePolicy(ctx context.Context, target storage.Ob
 	if err := target.Validate(); err != nil {
 		return IndexWritePolicy{}, err
 	}
-	return p.policy(ctx, target.ObjectID, target, nil, nil)
+	return p.policyWithView(ctx, nil, target.ObjectID, target, nil, nil)
 }
 
-func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID, expected storage.ObjectRef, job *Job, intent *model.Descriptor) (policy IndexWritePolicy, err error) {
+// TablePolicyFromView prepares foreground maintenance using the caller-owned
+// view without certifying a new CurrentReadView fence. If view is nil, it falls
+// back to TablePolicy (reusing any ReadView attached via catalog.WithReadView).
+func (p *IndexPolicyProvider) TablePolicyFromView(ctx context.Context, view txn.ReadView, target storage.ObjectRef) (IndexWritePolicy, error) {
+	if err := target.Validate(); err != nil {
+		return IndexWritePolicy{}, err
+	}
+	return p.policyWithView(ctx, view, target.ObjectID, target, nil, nil)
+}
+
+func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID, expected storage.ObjectRef, job *Job, intent *model.Descriptor) (IndexWritePolicy, error) {
+	return p.policyWithView(ctx, nil, tableID, expected, job, intent)
+}
+
+func (p *IndexPolicyProvider) policyWithView(ctx context.Context, borrowed txn.ReadView, tableID model.ObjectID, expected storage.ObjectRef, job *Job, intent *model.Descriptor) (policy IndexWritePolicy, err error) {
 	if err := ctx.Err(); err != nil {
 		return IndexWritePolicy{}, err
 	}
@@ -241,15 +389,27 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 			return IndexWritePolicy{}, errIndexPolicyOptions
 		}
 	}
-	view, err := p.views.CurrentReadView(ctx)
-	if mutationPolicyNil(view) {
-		if err != nil {
-			return IndexWritePolicy{}, err
+	if mutationPolicyNil(borrowed) {
+		borrowed = catalog.ReadViewFromContext(ctx)
+	}
+	var view txn.ReadView
+	ownsView := false
+	if !mutationPolicyNil(borrowed) {
+		view = borrowed
+	} else {
+		view, err = p.views.CurrentReadView(ctx)
+		if mutationPolicyNil(view) {
+			if err != nil {
+				return IndexWritePolicy{}, err
+			}
+			return IndexWritePolicy{}, storage.ErrSnapshotNotClosed
 		}
-		return IndexWritePolicy{}, storage.ErrSnapshotNotClosed
+		ownsView = true
 	}
 	defer func() {
-		err = errors.Join(err, view.Close())
+		if ownsView {
+			err = errors.Join(err, view.Close())
+		}
 		if err != nil {
 			policy = IndexWritePolicy{}
 		}
@@ -262,10 +422,6 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		return IndexWritePolicy{}, err
 	}
 	defer func() { err = errors.Join(err, snapshot.Close()) }()
-	encoder, err := p.keyEncoder(ctx, snapshot)
-	if err != nil {
-		return IndexWritePolicy{}, err
-	}
 	if job == nil {
 		active, activeErr := p.jobs.Active(ctx, view, tableID)
 		if activeErr == nil {
@@ -273,6 +429,24 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		} else if !indexRowAbsent(activeErr) {
 			return IndexWritePolicy{}, activeErr
 		}
+	}
+	var cacheKey policyCacheKey
+	canCache := false
+	if job == nil && intent == nil && !isDependencyCheckedView(view) {
+		if live, fixed, version, ok := policyIdentityKey(snapshot.CatalogIdentity()); ok {
+			cacheKey = policyCacheKey{live: live, fixed: fixed, version: version, tableID: tableID}
+			canCache = true
+			if cached, hit := p.policyCache.lookupPolicy(cacheKey); hit {
+				if expected.ObjectID != 0 && cached.Table != expected {
+					return IndexWritePolicy{}, errMutationDescriptorChanged
+				}
+				return cached, nil
+			}
+		}
+	}
+	encoder, err := p.keyEncoder(ctx, snapshot)
+	if err != nil {
+		return IndexWritePolicy{}, err
 	}
 	var expectedState model.SchemaState
 	if job != nil && job.Kind == AddIndexJob {
@@ -291,6 +465,17 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 			return IndexWritePolicy{}, errIndexPolicyOptions
 		}
 	}
+	var columnExpressions ColumnExpressions
+	if p.columns != nil {
+		columnExpressions, err = p.columns(ctx, snapshot)
+		if err != nil {
+			return IndexWritePolicy{}, err
+		}
+		if mutationPolicyNil(columnExpressions) {
+			return IndexWritePolicy{}, errColumnExpressions
+		}
+	}
+	planExpressions := combineIndexAndColumnExpressions(expressions, columnExpressions)
 	table, err := snapshot.Descriptor(ctx, tableID)
 	if err != nil {
 		return IndexWritePolicy{}, err
@@ -304,11 +489,11 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		return IndexWritePolicy{}, errMutationDescriptorChanged
 	}
 	if intent != nil {
-		if _, err := NewIndexPlan(ctx, table.Descriptor, intent, encoder, expressions, p.limits); err != nil {
+		if _, err := NewIndexPlan(ctx, table.Descriptor, intent, encoder, planExpressions, p.limits); err != nil {
 			return IndexWritePolicy{}, err
 		}
 	}
-	descriptorLimits := model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: int(p.limits.MetadataBytes), MaxDepth: 64}
+	descriptorLimits := model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: metadataMaxItems(p.limits.MetadataBytes), MaxDepth: 64}
 	spec, err := table.Descriptor.SpecWithin(ctx, descriptorLimits)
 	if err != nil {
 		return IndexWritePolicy{}, indexPlanLimitError(err)
@@ -372,7 +557,7 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		}
 		limits := p.limits
 		limits.MetadataBytes = budget.remaining
-		plan, err := NewIndexPlan(ctx, table.Descriptor, index.Descriptor, encoder, expressions, limits)
+		plan, err := NewIndexPlan(ctx, table.Descriptor, index.Descriptor, encoder, planExpressions, limits)
 		if err != nil {
 			return IndexWritePolicy{}, err
 		}
@@ -385,16 +570,10 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 	if err != nil {
 		return IndexWritePolicy{}, err
 	}
-	rowPolicy, err := p.tableNormalizer(ctx, snapshot, table.Descriptor)
+	rowPolicy, err := NewTablePolicy(ctx, TablePolicyOptions{Descriptor: table.Descriptor, Encoder: encoder, Expressions: columnExpressions, MetadataBytes: p.limits.MetadataBytes, RowBytes: p.limits.EntryBytes, MaxColumns: p.limits.MaxColumns})
 	if err != nil {
 		return IndexWritePolicy{}, err
 	}
-	base := tablePolicyBinding{target: current, normalizer: rowPolicy, fallback: p.base}
-	checked, err := NewCheckedMutationResolver(p.current, indexes.WithBaseResolver(base), p.internal[:], len(p.internal))
-	if err != nil {
-		return IndexWritePolicy{}, err
-	}
-	var resolver txn.MutationResolver = checked
 	var generation *GenerationPlan
 	if job != nil && job.Kind == RewriteGenerationJob && (job.State == JobWriteOnly || job.State == JobBackfilling || job.State == JobValidating) {
 		definition, err := p.jobs.Definition(ctx, view, *job)
@@ -407,14 +586,7 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 			if err != nil {
 				return IndexWritePolicy{}, err
 			}
-		} else if p.columns != nil {
-			columnExpressions, columnErr := p.columns(ctx, snapshot)
-			if columnErr != nil {
-				return IndexWritePolicy{}, columnErr
-			}
-			if mutationPolicyNil(columnExpressions) {
-				return IndexWritePolicy{}, errIndexPolicyOptions
-			}
+		} else if !mutationPolicyNil(columnExpressions) {
 			generationExpressions = generationColumnsOnly{ColumnExpressions: columnExpressions}
 		}
 		if mutationPolicyNil(generationExpressions) {
@@ -428,19 +600,13 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		if err != nil {
 			return IndexWritePolicy{}, err
 		}
-		resolver = generation.WithBaseResolver(checked)
 	}
-	sets, relationalErr := loadRelationalIndexSetsWithCache(ctx, snapshot, &p.relationalGraph, indexes, encoder, expressions, p.limits)
+	sets, relationalErr := loadRelationalIndexSetsWithCache(ctx, snapshot, &p.relationalGraph, indexes, encoder, planExpressions, p.limits)
 	if relationalErr != nil {
 		return IndexWritePolicy{}, relationalErr
 	}
 	var composed txn.MutationResolver = p.base
-	first := 0
-	if job != nil {
-		composed = resolver
-		first = 1
-	}
-	for _, set := range sets[first:] {
+	for _, set := range sets {
 		rows := rowPolicy
 		if set.target.ObjectID != indexes.target.ObjectID {
 			rows, relationalErr = p.tableNormalizer(ctx, snapshot, set.table)
@@ -450,12 +616,19 @@ func (p *IndexPolicyProvider) policy(ctx context.Context, tableID model.ObjectID
 		}
 		composed = set.WithBaseResolver(tablePolicyBinding{target: set.target, normalizer: rows, fallback: composed})
 	}
-	checked, relationalErr = NewCheckedMutationResolver(p.current, composed, p.internal[:], len(p.internal))
+	checked, relationalErr := NewCheckedMutationResolver(p.current, composed, p.internal[:], len(p.internal))
 	if relationalErr != nil {
 		return IndexWritePolicy{}, relationalErr
 	}
-	resolver = checked
-	return IndexWritePolicy{Table: indexes.target, Rows: rowPolicy, Indexes: indexes, Generation: generation, Keys: encoder, Resolver: resolver}, nil
+	var resolver txn.MutationResolver = checked
+	if generation != nil {
+		resolver = generation.WithBaseResolver(checked)
+	}
+	result := IndexWritePolicy{Table: indexes.target, Rows: rowPolicy, Indexes: indexes, Generation: generation, Keys: encoder, Resolver: resolver}
+	if canCache {
+		p.policyCache.storePolicy(cacheKey, result)
+	}
+	return result, nil
 }
 
 func indexJobPolicyState(state JobState) (model.SchemaState, error) {

@@ -74,6 +74,7 @@ func (c *cursor) advanceStringAggregate(ctx context.Context, state *transition, 
 		return err
 	}
 	state.value = model.BytesVal(buffer)
+	state.bytes = uint64(cap(buffer))
 	state.count++
 	return nil
 }

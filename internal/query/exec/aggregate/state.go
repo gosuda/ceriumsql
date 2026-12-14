@@ -26,6 +26,7 @@ type transition struct {
 	interval   builtin.IntervalAggregate
 	json       *jsonAggregateState
 	ranges     *rangeAggregateState
+	bytes      uint64
 }
 
 type group struct {
@@ -33,13 +34,19 @@ type group struct {
 	values     []model.Value
 	states     []transition
 	orderedSet *rowstore.Spool
+	bytes      uint64
 }
 
 func numeric(text string) model.Value { return model.Value{Type: model.TypeNumeric, StrVal: text} }
 func overflow() error                 { return &model.Error{Code: "22003", Message: "aggregate value out of range"} }
 
 func (c *cursor) newGroup(ctx context.Context, key []byte, row []model.Value) (*group, error) {
-	g := &group{key: string(key), values: make([]model.Value, len(c.options.GroupColumns)), states: make([]transition, len(c.calls))}
+	g := &group{
+		key:    string(key),
+		values: make([]model.Value, len(c.options.GroupColumns)),
+		states: make([]transition, len(c.calls)),
+		bytes:  c.groupFixedBytes + uint64(len(key)),
+	}
 	remaining := c.options.MaxRecordBytes * 8
 	for i, column := range c.options.GroupColumns {
 		value, used, err := model.CopyValue(ctx, row[column], remaining)
@@ -47,16 +54,18 @@ func (c *cursor) newGroup(ctx context.Context, key []byte, row []model.Value) (*
 			return nil, err
 		}
 		g.values[i], remaining = value, remaining-used
+		g.bytes += used
 	}
 	for i, call := range c.calls {
 		switch {
-		case call.op == userDefinedAggregate && call.user.hasInitial:
-			// A declared INITCOND starts every group's state, so the first row is
-			// combined with it rather than replacing it.
+		case call.op == userDefinedAggregate:
+			// Always initialize from the declared transition state — a cloned
+			// INITCOND or a NULL of the declared STYPE storage.
 			g.states[i] = call.user.initialTransition()
 		default:
 			g.states[i].value = model.NullVal(call.output.Storage)
 		}
+		g.bytes += max(g.states[i].bytes, call.reservedBytes)
 		if call.op.pairedMoments() {
 			g.states[i].paired = new(pairedMoments)
 		}
@@ -93,8 +102,16 @@ func (c *cursor) accumulate(ctx context.Context, g *group, row []model.Value) er
 			continue
 		}
 		state := &g.states[i]
+		oldBytes := max(state.bytes, call.reservedBytes)
 		if err := c.advance(ctx, call, state, arguments); err != nil {
 			return err
+		}
+		newBytes := max(state.bytes, call.reservedBytes)
+		if newBytes != oldBytes {
+			c.adjustGroupBytes(g, oldBytes, newBytes)
+			if err := c.ensureGroupClaim(); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -167,11 +184,12 @@ func (c *cursor) advance(ctx context.Context, call compiledCall, state *transiti
 		if !state.value.IsNull {
 			return nil
 		}
-		owned, _, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
+		owned, used, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
 		if err != nil {
 			return err
 		}
 		state.value = owned
+		state.bytes = used
 		return nil
 	}
 	if call.op.statistical() && call.output.ID == 1700 {
@@ -203,11 +221,12 @@ func (c *cursor) advance(ctx context.Context, call compiledCall, state *transiti
 	}
 	if call.op == minimum || call.op == maximum {
 		if state.value.IsNull {
-			owned, _, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
+			owned, used, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
 			if err != nil {
 				return err
 			}
 			state.value = owned
+			state.bytes = used
 			return nil
 		}
 		if state.key == nil {
@@ -216,6 +235,7 @@ func (c *cursor) advance(ctx context.Context, call compiledCall, state *transiti
 				return err
 			}
 			state.key = key
+			state.bytes += uint64(len(key))
 		}
 		key, err := c.options.Encoder.EncodePrefix(ctx, call.key, []model.Value{value}, c.options.MaxRecordBytes)
 		if err != nil {
@@ -225,11 +245,12 @@ func (c *cursor) advance(ctx context.Context, call compiledCall, state *transiti
 		newMinimum := call.op == minimum && comparison < 0
 		newMaximum := call.op == maximum && comparison > 0
 		if newMinimum || newMaximum {
-			owned, _, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
+			owned, used, err := model.CopyValue(ctx, value, c.options.MaxRecordBytes)
 			if err != nil {
 				return err
 			}
 			state.value, state.key = owned, key
+			state.bytes = used + uint64(len(key))
 		}
 		return nil
 	}
@@ -246,6 +267,7 @@ func (c *cursor) advance(ctx context.Context, call compiledCall, state *transiti
 			return err
 		}
 		state.value = result
+		state.bytes = uint64(len(result.StrVal))
 		return nil
 	}
 	if call.output.ID == 20 {

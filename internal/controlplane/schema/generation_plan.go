@@ -44,6 +44,8 @@ type GenerationPlan struct {
 	sourceTable        *model.Descriptor
 	targetTable        *model.Descriptor
 	sourceColumns      []storage.ColumnLayout
+	sourceAllCount     int
+	sourceStoredIndex  []int
 	sourceKeys         []storage.KeyColumn
 	targetColumns      []generationColumn
 	targetLayout       []storage.ColumnLayout
@@ -108,19 +110,28 @@ func NewGenerationPlan(ctx context.Context, definition JobDefinition, encoder st
 		}
 		return 0
 	})
-	sourceColumns := slices.DeleteFunc(slices.Clone(sourceSpec.Table.Columns), func(column model.ColumnDescriptor) bool {
-		return column.Generated != nil && !column.GeneratedStored
-	})
+	sourceAllColumns := sourceSpec.Table.Columns
+	sourceColumns := make([]model.ColumnDescriptor, 0, len(sourceAllColumns))
+	sourceStoredIndex := make([]int, 0, len(sourceAllColumns))
+	for i, column := range sourceAllColumns {
+		if column.Generated != nil && !column.GeneratedStored {
+			continue
+		}
+		sourceColumns = append(sourceColumns, column)
+		sourceStoredIndex = append(sourceStoredIndex, i)
+	}
 	targetColumns := targetSpec.Table.Columns
-	if len(sourceColumns) > limits.MaxColumns || len(targetColumns) > limits.MaxColumns {
+	if len(sourceAllColumns) > limits.MaxColumns || len(targetColumns) > limits.MaxColumns {
 		return nil, ErrJobLimit
 	}
 	plan := &GenerationPlan{
 		source: sourceTarget, target: targetTarget, sourceTable: definition.SourceTable,
 		targetTable: definition.TargetTable, encoder: encoder, rowBytes: limits.EntryBytes,
-		sourceColumns: make([]storage.ColumnLayout, len(sourceColumns)),
-		targetColumns: make([]generationColumn, len(targetColumns)),
-		targetLayout:  make([]storage.ColumnLayout, len(targetColumns)),
+		sourceColumns:     make([]storage.ColumnLayout, len(sourceColumns)),
+		sourceAllCount:    len(sourceAllColumns),
+		sourceStoredIndex: sourceStoredIndex,
+		targetColumns:     make([]generationColumn, len(targetColumns)),
+		targetLayout:      make([]storage.ColumnLayout, len(targetColumns)),
 	}
 	for i, column := range sourceColumns {
 		if column.State != model.StatePublic || column.ID == 0 || i > 0 && sourceColumns[i-1].ID == column.ID {
@@ -135,6 +146,8 @@ func NewGenerationPlan(ctx context.Context, definition JobDefinition, encoder st
 	for _, transform := range definition.Transforms {
 		transforms[transform.Column] = transform.Expression
 	}
+	// Pass 1: populate all targetLayout and targetColumns metadata before
+	// compiling generated expressions that may reference higher-ID columns.
 	for i, column := range targetColumns {
 		if column.State != model.StatePublic || column.ID == 0 || i > 0 && targetColumns[i-1].ID == column.ID {
 			return nil, errJobDefinition
@@ -149,6 +162,9 @@ func NewGenerationPlan(ctx context.Context, definition JobDefinition, encoder st
 		if position < len(sourceColumns) && sourceColumns[position].ID == column.ID {
 			plan.targetColumns[i].source = position
 		}
+	}
+	// Pass 2: compile transform and generated expressions against the complete layouts.
+	for i, column := range targetColumns {
 		transform := transforms[column.ID]
 		if transform != nil {
 			if mutationPolicyNil(expressions) {
@@ -244,8 +260,9 @@ func NewGenerationPlan(ctx context.Context, definition JobDefinition, encoder st
 		}
 	}
 	indexPlans := make([]*IndexPlan, len(targetIndexes))
+	planIndexExpressions := combineIndexAndColumnExpressions(indexExpressions, expressions)
 	for i, descriptor := range targetIndexes {
-		indexPlans[i], err = NewIndexPlan(ctx, indexTable, descriptor, encoder, indexExpressions, limits)
+		indexPlans[i], err = NewIndexPlan(ctx, indexTable, descriptor, encoder, planIndexExpressions, limits)
 		if err != nil {
 			return nil, err
 		}
@@ -350,7 +367,19 @@ func (p *GenerationPlan) transformWithRuntime(ctx context.Context, source *model
 	if source == nil {
 		return nil, nil
 	}
-	if source.Deleted || len(source.Values) != len(p.sourceColumns) {
+	if source.Deleted {
+		return nil, storage.ErrInvalidLayout
+	}
+	sourceValues := source.Values
+	switch len(source.Values) {
+	case len(p.sourceColumns):
+	case p.sourceAllCount:
+		projected := make([]model.Value, len(p.sourceStoredIndex))
+		for i, idx := range p.sourceStoredIndex {
+			projected[i] = source.Values[idx]
+		}
+		sourceValues = projected
+	default:
 		return nil, storage.ErrInvalidLayout
 	}
 	remaining := p.rowBytes
@@ -364,9 +393,9 @@ func (p *GenerationPlan) transformWithRuntime(ctx context.Context, source *model
 		var err error
 		switch {
 		case column.transform != nil:
-			value, err = column.transform.Evaluate(ctx, source.Values, runtime)
+			value, err = column.transform.Evaluate(ctx, sourceValues, runtime)
 		case column.source >= 0:
-			value, _, err = model.CopyValue(ctx, source.Values[column.source], remaining)
+			value, _, err = model.CopyValue(ctx, sourceValues[column.source], remaining)
 		case column.declaration.ConstantDefault != nil:
 			value, _, err = model.CopyValue(ctx, *column.declaration.ConstantDefault, remaining)
 		case column.declaration.Nullable:

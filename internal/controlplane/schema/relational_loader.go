@@ -18,22 +18,28 @@ type relationalCandidate struct {
 	spec       model.DescriptorSpec
 }
 
+const relationalGraphCacheSlots = 32
+
 // relationalGraphCache caches the undirected enforced-FK connected components
-// for one CatalogReadIdentity so DML on tables with no incoming or outgoing
-// foreign keys pays an O(1) lookup instead of scanning the catalog.
+// across up to relationalGraphCacheSlots distinct CatalogReadIdentity entries
+// so concurrent transactions with distinct snapshots or overlays do not thrash
+// a single slot while DML on FK-free tables pays an O(1) lookup.
 type relationalGraphCache struct {
-	mu         sync.RWMutex
-	valid      bool
-	identity   txn.CatalogReadIdentity
-	components map[model.ObjectID][]model.ObjectID
+	mu          sync.RWMutex
+	liveVersion uint64
+	entries     map[txn.CatalogReadIdentity]map[model.ObjectID][]model.ObjectID
+	ring        []txn.CatalogReadIdentity
+	pos         int
 }
 
 func (c *relationalGraphCache) component(ctx context.Context, snapshot *catalog.CatalogSnapshot, identity txn.CatalogReadIdentity, tableID model.ObjectID) ([]model.ObjectID, error) {
 	c.mu.RLock()
-	if c.valid && c.identity == identity {
-		others := c.components[tableID]
-		c.mu.RUnlock()
-		return others, ctx.Err()
+	if c.entries != nil {
+		if components, ok := c.entries[identity]; ok {
+			others := components[tableID]
+			c.mu.RUnlock()
+			return others, ctx.Err()
+		}
 	}
 	c.mu.RUnlock()
 	components, err := scanRelationalComponents(ctx, snapshot)
@@ -41,9 +47,26 @@ func (c *relationalGraphCache) component(ctx context.Context, snapshot *catalog.
 		return nil, err
 	}
 	c.mu.Lock()
-	c.identity = identity
-	c.components = components
-	c.valid = true
+	if identity.Live && identity.Overlay == 0 && identity.OverlayOwner == (model.TxnID{}) && identity.SnapshotOverlay == 0 && identity.Version > c.liveVersion {
+		c.liveVersion = identity.Version
+		clear(c.entries)
+		c.ring = c.ring[:0]
+		c.pos = 0
+	}
+	if c.entries == nil {
+		c.entries = make(map[txn.CatalogReadIdentity]map[model.ObjectID][]model.ObjectID, 8)
+	}
+	if _, exists := c.entries[identity]; !exists {
+		if len(c.ring) < relationalGraphCacheSlots {
+			c.ring = append(c.ring, identity)
+		} else {
+			evict := c.ring[c.pos]
+			delete(c.entries, evict)
+			c.ring[c.pos] = identity
+			c.pos = (c.pos + 1) % relationalGraphCacheSlots
+		}
+	}
+	c.entries[identity] = components
 	others := components[tableID]
 	c.mu.Unlock()
 	return others, ctx.Err()
@@ -288,7 +311,7 @@ func loadRelationalIndexSetsWithCache(ctx context.Context, snapshot *catalog.Cat
 	}
 	seedSpec, _, err := seed.table.SpecWithinBytes(ctx, model.DescriptorLimits{
 		MaxBytes: limits.MetadataBytes,
-		MaxItems: max(limits.MaxColumns, len(seed.indexes)),
+		MaxItems: metadataMaxItems(limits.MetadataBytes),
 		MaxDepth: 64,
 	})
 	if err != nil || seedSpec.Table == nil {

@@ -130,7 +130,19 @@ func (c *cursor) openMerge(ctx context.Context, runs []run) (_ *merger, err erro
 func (h *mergeHead) next(ctx context.Context) error {
 	position, row, err := h.reader.NextRow(ctx)
 	if err != nil {
-		return errors.Join(rowstore.ErrCorrupt, err)
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		if errors.Is(err, rowstore.ErrCorrupt) {
+			return err
+		}
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, rowstore.ErrPosition) {
+			return errors.Join(rowstore.ErrCorrupt, err)
+		}
+		return err
 	}
 	if position >= h.end || row[1].IsNull || row[1].IntVal < 0 || row[0].IsNull {
 		return rowstore.ErrCorrupt

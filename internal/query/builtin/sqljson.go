@@ -459,7 +459,7 @@ func (plan *SQLJSONPlan) path(ctx context.Context, values []model.Value, budget 
 		format, encoding := SQLJSONInputFormat(values[base+1].IntVal), SQLJSONEncoding(values[base+2].IntVal)
 		value, layout := values[base+3], plan.arguments[base+3]
 		if format != SQLJSONDefaultInput {
-			text, decodeErr := decodeSQLJSONDocument(value, layout, format, encoding)
+			text, decodeErr := decodeSQLJSONDocument(ctx, value, layout, format, encoding, budget.MemoryBytes)
 			if decodeErr != nil {
 				return plan.pathError(decodeErr, status, targetNull)
 			}
@@ -665,7 +665,6 @@ func (plan *SQLJSONPlan) convertBoolean(ctx context.Context, value bool, budget 
 	return plan.convertScalarText(ctx, "false", budget)
 }
 
-
 func (plan *SQLJSONPlan) pathError(err error, status func(int64, model.Value) model.Value, null model.Value) (model.Value, error) {
 	if plan.spec.CaptureError && suppressibleSQLJSONError(err) {
 		return status(2, null), nil
@@ -703,13 +702,13 @@ func (plan *SQLJSONPlan) pathPlan(ctx context.Context, value model.Value, layout
 
 func (plan *SQLJSONPlan) documentText(ctx context.Context, value model.Value, layout model.TypeLayout, budget CallBudget) (string, error) {
 	if plan.spec.InputFormat != SQLJSONDefaultInput || layout.Type.Storage == model.TypeJSONB || layout.Type.Storage == model.TypeString || layout.Type.Storage == model.TypeBytes {
-		return decodeSQLJSONDocument(value, layout, plan.spec.InputFormat, plan.spec.InputEncoding)
+		return decodeSQLJSONDocument(ctx, value, layout, plan.spec.InputFormat, plan.spec.InputEncoding, budget.MemoryBytes)
 	}
 	encoded, err := plan.encoders[0].EncodeValue(ctx, value, JSONCompact, budget)
 	return encoded.StrVal, err
 }
 
-func decodeSQLJSONDocument(value model.Value, layout model.TypeLayout, format SQLJSONInputFormat, encoding SQLJSONEncoding) (string, error) {
+func decodeSQLJSONDocument(ctx context.Context, value model.Value, layout model.TypeLayout, format SQLJSONInputFormat, encoding SQLJSONEncoding, memoryLimit uint64) (string, error) {
 	if value.IsNull {
 		return "", nil
 	}
@@ -725,11 +724,17 @@ func decodeSQLJSONDocument(value model.Value, layout model.TypeLayout, format SQ
 	if layout.Type.Storage != model.TypeBytes || format == SQLJSONDefaultInput {
 		return "", sqlError("42804", "SQL/JSON document input is not character, bytea, json, or jsonb")
 	}
-	return decodeSQLJSONBytes(value.BytesVal, encoding)
+	return decodeSQLJSONBytes(ctx, value.BytesVal, encoding, memoryLimit)
 }
 
-func decodeSQLJSONBytes(input []byte, encoding SQLJSONEncoding) (string, error) {
+func decodeSQLJSONBytes(ctx context.Context, input []byte, encoding SQLJSONEncoding, memoryLimit uint64) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if encoding == SQLJSONDefaultEncoding || encoding == SQLJSONUTF8 {
+		if uint64(len(input)) > memoryLimit {
+			return "", sqlError("54000", "SQL/JSON input exceeds budget")
+		}
 		if !utf8.Valid(input) {
 			return "", sqlError("22021", "invalid UTF-8 SQL/JSON input")
 		}
@@ -756,10 +761,22 @@ func decodeSQLJSONBytes(input []byte, encoding SQLJSONEncoding) (string, error) 
 		order = binary.LittleEndian
 	}
 	var output strings.Builder
-	output.Grow(len(input))
+	if uint64(len(input)) <= memoryLimit {
+		output.Grow(len(input))
+	} else {
+		output.Grow(int(min(memoryLimit, uint64(64<<10))))
+	}
 	if encoding == SQLJSONUTF16 {
+		steps := 0
 		for offset := 0; offset < len(input); offset += 2 {
+			if steps&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return "", err
+				}
+			}
+			steps++
 			unit := order.Uint16(input[offset:])
+			var decoded rune
 			switch {
 			case unit >= 0xd800 && unit <= 0xdbff:
 				if offset+4 > len(input) {
@@ -769,19 +786,35 @@ func decodeSQLJSONBytes(input []byte, encoding SQLJSONEncoding) (string, error) 
 				if low < 0xdc00 || low > 0xdfff {
 					return "", sqlError("22021", "invalid UTF-16 SQL/JSON input")
 				}
-				output.WriteRune(utf16.DecodeRune(rune(unit), rune(low)))
+				decoded = utf16.DecodeRune(rune(unit), rune(low))
 				offset += 2
 			case unit >= 0xdc00 && unit <= 0xdfff:
 				return "", sqlError("22021", "invalid UTF-16 SQL/JSON input")
 			default:
-				output.WriteRune(rune(unit))
+				decoded = rune(unit)
 			}
+			runeBytes := uint64(utf8.RuneLen(decoded))
+			if runeBytes > memoryLimit || uint64(output.Len()) > memoryLimit-runeBytes {
+				return "", sqlError("54000", "SQL/JSON input exceeds budget")
+			}
+			output.WriteRune(decoded)
 		}
 	} else {
+		steps := 0
 		for offset := 0; offset < len(input); offset += 4 {
+			if steps&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return "", err
+				}
+			}
+			steps++
 			value := rune(order.Uint32(input[offset:]))
 			if !utf8.ValidRune(value) {
 				return "", sqlError("22021", "invalid UTF-32 SQL/JSON input")
+			}
+			runeBytes := uint64(utf8.RuneLen(value))
+			if runeBytes > memoryLimit || uint64(output.Len()) > memoryLimit-runeBytes {
+				return "", sqlError("54000", "SQL/JSON input exceeds budget")
 			}
 			output.WriteRune(value)
 		}
@@ -811,6 +844,12 @@ func (plan *SQLJSONPlan) convertItem(ctx context.Context, item jsonPathItem, bud
 
 func (plan *SQLJSONPlan) convertScalarText(ctx context.Context, text string, budget CallBudget) (model.Value, error) {
 	if plan.target.Type.ID == 17 {
+		if err := ctx.Err(); err != nil {
+			return model.Value{}, err
+		}
+		if int64(len(text)) > budget.OutputBytes || uint64(len(text)) > budget.MemoryBytes {
+			return model.Value{}, sqlError("54000", "SQL/JSON output exceeds budget")
+		}
 		return model.BytesVal([]byte(text)), nil
 	}
 	if plan.input.count == 0 {
@@ -861,38 +900,93 @@ func (plan *SQLJSONPlan) convertText(ctx context.Context, text string, budget Ca
 		}
 		return model.Value{Type: model.TypeJSONB, StrVal: canonical}, nil
 	case 17:
-		encoded, err := encodeSQLJSONBytes(text, plan.spec.OutputEncoding, budget.OutputBytes)
+		encoded, err := encodeSQLJSONBytes(ctx, text, plan.spec.OutputEncoding, budget.OutputBytes, budget.MemoryBytes)
 		return model.BytesVal(encoded), err
 	}
 	return plan.convertScalarText(ctx, text, budget)
 }
 
-func encodeSQLJSONBytes(text string, encoding SQLJSONEncoding, limit int64) ([]byte, error) {
+func encodeSQLJSONBytes(ctx context.Context, text string, encoding SQLJSONEncoding, outputLimit int64, memoryLimit uint64) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if outputLimit < 0 {
+		return nil, sqlError("54000", "SQL/JSON output exceeds budget")
+	}
+	effectiveLimit := min(uint64(outputLimit), memoryLimit)
 	if encoding == SQLJSONDefaultEncoding || encoding == SQLJSONUTF8 {
-		if int64(len(text)) > limit {
+		if uint64(len(text)) > effectiveLimit {
 			return nil, sqlError("54000", "SQL/JSON output exceeds budget")
 		}
 		return []byte(text), nil
 	}
-	var output []byte
 	if encoding == SQLJSONUTF16 {
-		units := utf16.Encode([]rune(text))
-		if int64(len(units)) > limit/2 {
+		var byteLen uint64
+		steps := 0
+		for _, r := range text {
+			if steps&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
+			steps++
+			add := uint64(2)
+			if r >= 0x10000 {
+				add = 4
+			}
+			if add > effectiveLimit || byteLen > effectiveLimit-add {
+				return nil, sqlError("54000", "SQL/JSON output exceeds budget")
+			}
+			byteLen += add
+		}
+		output := make([]byte, int(byteLen))
+		offset := 0
+		steps = 0
+		for _, r := range text {
+			if steps&1023 == 0 {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
+			steps++
+			if r >= 0x10000 {
+				r1, r2 := utf16.EncodeRune(r)
+				binary.BigEndian.PutUint16(output[offset:], uint16(r1))
+				binary.BigEndian.PutUint16(output[offset+2:], uint16(r2))
+				offset += 4
+			} else {
+				binary.BigEndian.PutUint16(output[offset:], uint16(r))
+				offset += 2
+			}
+		}
+		return output, nil
+	}
+	var byteLen uint64
+	steps := 0
+	for range text {
+		if steps&1023 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		steps++
+		if 4 > effectiveLimit || byteLen > effectiveLimit-4 {
 			return nil, sqlError("54000", "SQL/JSON output exceeds budget")
 		}
-		output = make([]byte, len(units)*2)
-		for i, unit := range units {
-			binary.BigEndian.PutUint16(output[i*2:], unit)
+		byteLen += 4
+	}
+	output := make([]byte, int(byteLen))
+	offset := 0
+	steps = 0
+	for _, value := range text {
+		if steps&1023 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 		}
-	} else {
-		runes := []rune(text)
-		if int64(len(runes)) > limit/4 {
-			return nil, sqlError("54000", "SQL/JSON output exceeds budget")
-		}
-		output = make([]byte, len(runes)*4)
-		for i, value := range runes {
-			binary.BigEndian.PutUint32(output[i*4:], uint32(value))
-		}
+		steps++
+		binary.BigEndian.PutUint32(output[offset:], uint32(value))
+		offset += 4
 	}
 	return output, nil
 }
@@ -911,15 +1005,29 @@ func validateUniqueJSONKeys(ctx context.Context, text string, budget uint64) err
 }
 
 func inspectUniqueJSONKeys(ctx context.Context, text string, budget uint64) (jsonbShape, error) {
-	keys := make([]map[string]struct{}, jsonTextMaxDepth)
-	used := uint64(len(keys)) * uint64(unsafe.Sizeof(map[string]struct{}{}))
+	var keys []map[string]struct{}
+	used := uint64(0)
 	return walkJSONB(ctx, text, func(kind jsonTextKind, token string, key bool, depth int) error {
 		if kind == 0 {
 			return nil
 		}
 		if kind == jsonTextObject && !key {
-			if depth+1 >= len(keys) {
+			if depth+1 >= jsonTextMaxDepth {
 				return sqlError("54001", "JSON nesting limit exceeded")
+			}
+			if depth+1 >= len(keys) {
+				nextLen := max(len(keys)*2, depth+2)
+				if nextLen > jsonTextMaxDepth {
+					nextLen = jsonTextMaxDepth
+				}
+				addCost := uint64(nextLen-len(keys)) * uint64(unsafe.Sizeof(map[string]struct{}{}))
+				if used > budget || addCost > budget-used {
+					return sqlError("54000", "SQL/JSON unique-key check exceeds budget")
+				}
+				used += addCost
+				grown := make([]map[string]struct{}, nextLen)
+				copy(grown, keys)
+				keys = grown
 			}
 			keys[depth+1] = make(map[string]struct{})
 			return nil
@@ -944,4 +1052,3 @@ func inspectUniqueJSONKeys(ctx context.Context, text string, budget uint64) (jso
 		return nil
 	})
 }
-

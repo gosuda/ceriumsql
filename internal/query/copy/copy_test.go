@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -205,5 +206,49 @@ func TestTextAndCSVWritersProtectDataThatLooksLikeMarkers(t *testing.T) {
 	}
 	if string(encoded) != "\"left,right\nnext\"\n" {
 		t.Fatalf("quoted CSV field = %q", encoded)
+	}
+}
+
+type copyTestCSVEscapeErrorReader struct{ sent bool }
+
+func (r *copyTestCSVEscapeErrorReader) Read(buffer []byte) (int, error) {
+	if !r.sent {
+		r.sent = true
+		return copy(buffer, "\"abc\\"), nil
+	}
+	return 0, errCopyTestRead
+}
+
+func TestCopyMaxRecordBytesOverflowAndCSVEscapeIOError(t *testing.T) {
+	columns := []Column{{Name: "v", Layout: copyTestText, Nullable: true}}
+	plan, err := NewPlan(From, columns, Options{Format: Text, Delimiter: '\t', Null: `\N`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewSource(t.Context(), plan, &Streams{Reader: bytes.NewBufferString("hello\n"), MaxRecordBytes: math.MaxUint64}, builtin.ResolveOptions{}, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	iterator, err := source.Open(t.Context(), nil, builtin.RowSourceOptions{MaxRowBytes: math.MaxUint64, MaxMemoryBytes: 1 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer iterator.Close()
+	if row := copyTestNext(t, iterator); row[0].StrVal != "hello" {
+		t.Fatalf("row = %#v", row)
+	}
+
+	textPlan, err := NewPlan(To, columns, Options{Format: Text, Delimiter: '\t', Null: `\N`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := (&Writer{plan: textPlan, maximum: math.MaxUint64}).encodeStrings(t.Context(), []string{"hello"}, []bool{false})
+	if err != nil || string(encoded) != "hello\n" {
+		t.Fatalf("encodeStrings overflow: %q err=%v", encoded, err)
+	}
+
+	csvIter := copyTestSource(t, &copyTestCSVEscapeErrorReader{}, columns, Options{Format: CSV, Delimiter: ',', Null: "", Quote: '"', Escape: '\\'}, nil)
+	if _, _, err := csvIter.Next(t.Context()); !errors.Is(err, errCopyTestRead) {
+		t.Fatalf("CSV escape I/O error = %v, want %v", err, errCopyTestRead)
 	}
 }

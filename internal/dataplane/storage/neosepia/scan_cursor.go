@@ -258,22 +258,31 @@ func (cursor *paxScanCursor) collect(ctx context.Context, maximum int) error {
 			}
 			continue
 		}
-		if row.own != nil {
+		if row.own != nil || row.mem != nil {
 			if cursor.lease != nil {
 				cursor.pending = row
 				cursor.hasPending = true
 				break
 			}
-			if err := cursor.loadOwn(ctx, row.own); err != nil {
-				if errors.Is(err, columnar.ErrBatchBudget) && cursor.ownBatch.Length != 0 {
+			var loadErr error
+			var unitKey []byte
+			if row.own != nil {
+				loadErr = cursor.loadOwn(ctx, row.own)
+				unitKey = row.own.Key
+			} else {
+				loadErr = cursor.loadMem(ctx, row.mem)
+				unitKey = row.mem.key
+			}
+			if loadErr != nil {
+				if errors.Is(loadErr, columnar.ErrBatchBudget) && cursor.ownBatch.Length != 0 {
 					cursor.pending = row
 					cursor.hasPending = true
 					break
 				}
-				return err
+				return loadErr
 			}
 			cursor.lanes = append(cursor.lanes, uint32(cursor.ownBatch.Length-1))
-			cursor.ownUnits = append(cursor.ownUnits, samplingUnit(cursor.spec.Target, row.own.Key))
+			cursor.ownUnits = append(cursor.ownUnits, samplingUnit(cursor.spec.Target, unitKey))
 			continue
 		}
 		if err := validateScanTarget(cursor.spec.Target, row.lease.block.Target()); err != nil {

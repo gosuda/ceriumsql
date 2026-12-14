@@ -94,10 +94,14 @@ func (c *cursor) configureMerge(ctx context.Context) error {
 			return err
 		}
 	}
-	layouts := make([]model.TypeLayout, len(c.keyColumns))
+	layouts := make([]model.TypeLayout, len(c.keyColumns), len(c.keyColumns)+1)
 	for i, column := range c.keyColumns {
 		layouts[i] = c.tableLayouts[column]
 	}
+	if o.SourceObjectColumn != 0 {
+		layouts = append(layouts, o.InputLayouts[o.SourceObjectColumn-1])
+	}
+	c.targetKeyValues = make([]model.Value, len(layouts))
 	var err error
 	c.mutatedTargets, err = distinctset.New(ctx, distinctset.Options{Query: o.Query, Encoder: o.Encoder, Layouts: layouts, MemoryBytes: o.WorkBytes / 16, WorkBytes: o.WorkBytes / 2, MaxKeyBytes: o.MaxRecordBytes, MaxKeys: o.MaxRows, MaxLevels: 64})
 	return err
@@ -173,9 +177,13 @@ func (c *cursor) merge(ctx context.Context, frozen []model.Value) (bool, error) 
 		}
 		operation := storage.MutationUpdate
 		for j, column := range c.keyColumns {
-			c.keyValues[j] = frozen[width+column]
+			c.targetKeyValues[j] = frozen[width+column]
 		}
-		inserted, err := c.mutatedTargets.Insert(ctx, c.keyValues)
+		if c.options.SourceObjectColumn != 0 {
+			c.targetKeyValues[len(c.keyColumns)] = frozen[int(c.options.SourceObjectColumn)-1]
+		}
+		inserted, err := c.mutatedTargets.Insert(ctx, c.targetKeyValues)
+		clear(c.targetKeyValues)
 		if err != nil {
 			return false, err
 		}

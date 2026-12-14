@@ -28,9 +28,9 @@ SuperSQL targets **PostgreSQL 18.4** (`server_version_num = 180004`) as its SQL 
 - Unlike PostgreSQL SSI (which can abort with `40001` at commit time on read-write cycles), SuperSQL uses pessimistic row/key-span locks + a shared $O(V + E)$ `WaitGraph` (deadlocks abort with `40P01`).
 - Uncommitted DDL or an open transaction holding catalog shared locks can serialize concurrent DDL in another session. Autocommit reads run lock-free against a snapshot. Use `SET lock_timeout`, `SET statement_timeout`, or `SET idle_in_transaction_session_timeout` to bound waits.
 
-### RE2 Regular Expressions
-- All regex operators (`~`, `~*`, `!~`, `!~*`, `regexp_match`, `regexp_replace`, `regexp_split_to_table`, etc.) run on Go's **RE2** engine to guarantee linear-time evaluation and prevent ReDoS attacks.
-- Backreferences (`\1`) and lookahead/lookbehind assertions (`(?=...)`, `(?<=...)`) are not supported by RE2 and return a regex syntax error (`2201B`).
+### Regular Expressions & ReDoS Resource Bounds
+- Regex operators and functions (`~`, `~*`, `!~`, `!~*`, `regexp_like`, `regexp_match`, `regexp_replace`, `regexp_split_to_table`, etc.) implement PostgreSQL ARE/ERE/BRE/quote syntax, including leftmost-longest/non-greedy matching, backreferences (`\1`), and lookahead/lookbehind assertions (`(?=...)`, `(?<=...)`).
+- To protect against catastrophic backtracking (ReDoS), RE2-safe boolean match predicates (`~`, `~*`, `!~`, `!~*`, `regexp_like`) are routed through Go's linear-time **RE2** engine, and full ARE/NFA execution uses state deduplication, a bounded compiled-regex cache, a strict constant work-step cap, cumulative live-state memory tracking across frames, and `context.Context` cancellation—failing cleanly with SQLSTATE `54000` if resource bounds are exceeded.
 
 ### Background Maintenance Replaces `VACUUM` / `CLUSTER`
 - NeoSepia is a columnar PAX v2 LSM engine (`activeTier` / `inactiveTier`), not a PostgreSQL heap.

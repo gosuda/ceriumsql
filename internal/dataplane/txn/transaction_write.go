@@ -88,11 +88,15 @@ func (transaction *Transaction) cacheTarget(ctx context.Context, target storage.
 	if err := memory.add(2, uint64(unsafe.Sizeof(transactionTarget{}))); err != nil {
 		return transactionTarget{}, errTransactionBudget
 	}
-	if err := memory.add(uint64(len(normalizer.columns)), uint64(unsafe.Sizeof(storage.ColumnLayout{}))); err != nil {
+	physical := normalizer.physicalColumnCount()
+	if err := memory.add(uint64(physical), uint64(unsafe.Sizeof(storage.ColumnLayout{}))); err != nil {
 		return transactionTarget{}, errTransactionBudget
 	}
-	layout := storage.ObjectLayout{Target: target, Columns: make([]storage.ColumnLayout, len(normalizer.columns))}
-	for i, rule := range normalizer.columns {
+	layout := storage.ObjectLayout{Target: target, Columns: make([]storage.ColumnLayout, 0, physical)}
+	for _, rule := range normalizer.columns {
+		if rule.Virtual {
+			continue
+		}
 		column := rule.Layout
 		owned, used, err := model.CopyTypeLayout(ctx, model.TypeLayout{Type: column.Type, Children: column.Children}, memory.limit-memory.used)
 		if err != nil {
@@ -108,7 +112,7 @@ func (transaction *Transaction) cacheTarget(ctx context.Context, target storage.
 			memory.used += used
 			column.MissingValue = value
 		}
-		layout.Columns[i] = column
+		layout.Columns = append(layout.Columns, column)
 	}
 	cached := transactionTarget{normalizer: normalizer, layout: layout, bytes: memory.used}
 	transaction.metadataUsed += cached.bytes
@@ -261,9 +265,15 @@ func (transaction *Transaction) applyOne(ctx context.Context, borrowed storage.M
 	normalizer.maxBytes = min(normalizer.maxBytes, budget)
 	normalized, err := normalizer.normalizeOwned(ctx, mutation, previous)
 	if err != nil {
+		if observedPreviousError(mutation, previous, err) {
+			transaction.manager.locks.retainShare(transaction.owner, request)
+		}
 		return err
 	}
 	if err := transaction.validateMutationKey(ctx, target.normalizer, normalized, budget); err != nil {
+		if mutation.Op == storage.MutationUpdate {
+			transaction.manager.locks.retainShare(transaction.owner, request)
+		}
 		return err
 	}
 	if normalized.Op == storage.MutationUpsert {
@@ -272,6 +282,23 @@ func (transaction *Transaction) applyOne(ctx context.Context, borrowed storage.M
 		}
 	}
 	return transaction.stageNormalized(ctx, normalized)
+}
+
+func observedPreviousError(mutation storage.Mutation, previous *model.Row, err error) bool {
+	if err == nil || mutation.Op == storage.MutationDeleteRange || mutation.Op == storage.MutationDelete {
+		return false
+	}
+	if mutation.Op == storage.MutationUpdate {
+		return true
+	}
+	if mutation.Op == storage.MutationInsert && previous != nil {
+		var me *model.Error
+		return errors.As(err, &me) && me.Code == "23505"
+	}
+	if mutation.Op == storage.MutationUpsert && previous != nil {
+		return true
+	}
+	return false
 }
 
 func (transaction *Transaction) stageNormalized(ctx context.Context, normalized storage.Mutation) error {

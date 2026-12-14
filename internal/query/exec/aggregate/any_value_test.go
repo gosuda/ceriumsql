@@ -232,9 +232,10 @@ func TestAnyValueNestedGroupsSurviveSpill(t *testing.T) {
 	q, dir := query(t, false, 32<<20)
 	array := model.TypeLayout{Type: model.Type{ID: 1009, Storage: model.TypeArray}, Children: []model.TypeLayout{text}}
 	layouts := []model.TypeLayout{int8, array}
+	const groupCount = 80
 	var rows [][]model.Value
 	for round := range 3 {
-		for id := range 12 {
+		for id := range groupCount {
 			value := model.Value{Type: model.TypeArray, Dimensions: []model.ArrayDimension{{Length: 1, LowerBound: -1}}, ArrayVal: []model.Value{model.StringVal("first")}}
 			if round == 0 {
 				value = model.NullVal(model.TypeArray)
@@ -247,13 +248,13 @@ func TestAnyValueNestedGroupsSurviveSpill(t *testing.T) {
 	o := options(t, q, layouts, layouts, []int{0}, []aggregate.Call{{Function: 6291, Arguments: []int{1}}})
 	o.GroupBytes = 32 << 10
 	got, err := drain(t, open(t, newSource(t, layouts, rows), o))
-	if err != nil || len(got) != 12 {
+	if err != nil || len(got) != groupCount {
 		t.Fatalf("spilled nested groups=%v, error=%v", got, err)
 	}
 	seen := make(map[int64]bool)
 	for _, row := range got {
 		id, value := row[0].IntVal, row[1]
-		invalidGroup := id < 0 || id >= 12 || seen[id]
+		invalidGroup := id < 0 || id >= groupCount || seen[id]
 		invalidShape := value.IsNull || len(value.ArrayVal) != 1 || len(value.Dimensions) != 1
 		if invalidGroup || invalidShape {
 			t.Fatalf("spilled group shape=%v", row)
@@ -291,7 +292,7 @@ func TestAnyValueSpillCloseAndCancellationReleaseResources(t *testing.T) {
 			defer cancel()
 			layouts := []model.TypeLayout{int8, bytea}
 			var rows [][]model.Value
-			for id := range 40 {
+			for id := range 80 {
 				rows = append(rows, []model.Value{model.Int64Val(int64(id)), model.BytesVal([]byte{0, 255})})
 			}
 			s := newSource(t, layouts, rows)

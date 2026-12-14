@@ -2,6 +2,7 @@ package aggregate
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"unsafe"
 
@@ -24,13 +25,32 @@ type jsonAggregateEntry struct {
 	skip  bool
 }
 
+const (
+	jsonIndexHeaderBytes = uint64(64)
+	jsonIndexEntryBytes  = uint64(unsafe.Sizeof("")+unsafe.Sizeof(int(0))) * 2
+)
+
 type jsonAggregateState struct {
 	buffer     []byte
 	entries    []jsonAggregateEntry
+	index      map[string]int
 	entryBytes uint64
+	indexBytes uint64
+	dirty      bool
 	duplicate  bool
 	emitted    bool
 	framing    int
+}
+
+func jsonStateBytes(s *jsonAggregateState) uint64 {
+	if s == nil {
+		return 0
+	}
+	return uint64(unsafe.Sizeof(jsonAggregateState{})) +
+		uint64(cap(s.buffer)) +
+		s.entryBytes +
+		uint64(cap(s.entries))*uint64(unsafe.Sizeof(jsonAggregateEntry{})) +
+		s.indexBytes
 }
 
 func isJSONAggregate(id model.FunctionID) bool {
@@ -106,19 +126,14 @@ func (c *cursor) appendJSON(ctx context.Context, state *jsonAggregateState, part
 }
 
 func (c *cursor) jsonEntry(ctx context.Context, state *jsonAggregateState, key string) (int, bool, error) {
-	lo, hi := 0, len(state.entries)
-	for lo < hi {
-		if err := c.check(ctx); err != nil {
-			return 0, false, err
-		}
-		mid := int(uint(lo+hi) >> 1)
-		if state.entries[mid].key < key {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
+	if err := c.check(ctx); err != nil {
+		return 0, false, err
 	}
-	return lo, lo < len(state.entries) && state.entries[lo].key == key, nil
+	if state.index == nil {
+		return 0, false, nil
+	}
+	index, found := state.index[key]
+	return index, found, nil
 }
 
 func (c *cursor) putJSONEntry(ctx context.Context, state *jsonAggregateState, index int, found bool, entry jsonAggregateEntry) error {
@@ -127,47 +142,47 @@ func (c *cursor) putJSONEntry(ctx context.Context, state *jsonAggregateState, in
 		payload -= uint64(len(state.entries[index].key) + len(state.entries[index].value))
 	}
 	capacity := cap(state.entries)
-	if !found && len(state.entries) == capacity {
-		capacity = max(1, capacity*2)
+	count := len(state.entries)
+	if !found {
+		count++
+		if len(state.entries) == capacity {
+			capacity = max(1, capacity*2)
+		}
 	}
+	entrySliceBytes := uint64(capacity) * uint64(unsafe.Sizeof(jsonAggregateEntry{}))
+	indexBytes := jsonIndexHeaderBytes + uint64(count)*jsonIndexEntryBytes
 	limit := c.options.MaxRecordBytes * 4
-	if payload > limit || uint64(capacity)*uint64(unsafe.Sizeof(jsonAggregateEntry{})) > limit-payload {
+	if payload > limit || entrySliceBytes > limit-payload || indexBytes > limit-payload-entrySliceBytes {
 		return resource("JSON aggregate keys exceed state byte limit", model.ErrValueBudget)
 	}
 	if err := c.check(ctx); err != nil {
 		return err
 	}
 	if !found {
-		if err := c.insertJSONEntrySlot(ctx, state, index, capacity); err != nil {
-			return err
-		}
-	}
-	state.entries[index], state.entryBytes = entry, payload
-	return nil
-}
-
-func (c *cursor) insertJSONEntrySlot(ctx context.Context, state *jsonAggregateState, index, capacity int) error {
-	const chunk = 256
-	if capacity != cap(state.entries) {
-		next := make([]jsonAggregateEntry, len(state.entries), capacity)
-		for start := 0; start < len(state.entries); start += chunk {
-			if err := c.check(ctx); err != nil {
-				return err
+		if capacity != cap(state.entries) {
+			const chunk = 256
+			next := make([]jsonAggregateEntry, len(state.entries), capacity)
+			for start := 0; start < len(state.entries); start += chunk {
+				if err := c.check(ctx); err != nil {
+					return err
+				}
+				end := min(start+chunk, len(state.entries))
+				copy(next[start:end], state.entries[start:end])
 			}
-			end := min(start+chunk, len(state.entries))
-			copy(next[start:end], state.entries[start:end])
+			state.entries = next
 		}
-		state.entries = next
-	}
-	state.entries = state.entries[:len(state.entries)+1]
-	for end := len(state.entries) - 1; end > index; {
-		if err := c.check(ctx); err != nil {
-			return err
+		if state.index == nil {
+			state.index = make(map[string]int)
 		}
-		start := max(index, end-chunk)
-		copy(state.entries[start+1:end+1], state.entries[start:end])
-		end = start
+		index = len(state.entries)
+		state.entries = append(state.entries, entry)
+		state.index[entry.key] = index
+		state.dirty = true
+	} else {
+		state.entries[index] = entry
 	}
+	state.entryBytes = payload
+	state.indexBytes = indexBytes
 	return nil
 }
 
@@ -181,6 +196,7 @@ func (c *cursor) advanceJSONAggregate(ctx context.Context, call compiledCall, tr
 		transition.json = &jsonAggregateState{framing: framing}
 	}
 	s := transition.json
+	defer func() { transition.bytes = jsonStateBytes(s) }()
 	transition.count++
 	valueIndex := 0
 	if p.object {
@@ -277,6 +293,20 @@ func (c *cursor) finishJSONAggregate(ctx context.Context, call compiledCall, tra
 	}
 	body := s.buffer
 	if p.binary && p.object {
+		if s.dirty && len(s.entries) > 1 {
+			if err := c.check(ctx); err != nil {
+				return model.Value{}, err
+			}
+			slices.SortFunc(s.entries, func(a, b jsonAggregateEntry) int {
+				return strings.Compare(a.key, b.key)
+			})
+			if s.index != nil {
+				for i := range s.entries {
+					s.index[s.entries[i].key] = i
+				}
+			}
+			s.dirty = false
+		}
 		assembled := jsonAggregateState{framing: 2}
 		for _, entry := range s.entries {
 			if err := c.check(ctx); err != nil {
@@ -327,6 +357,7 @@ func (g *group) clearJSON() {
 	for i := range g.states {
 		if state := g.states[i].json; state != nil {
 			clear(state.entries)
+			clear(state.index)
 			*state = jsonAggregateState{}
 			g.states[i].json = nil
 		}

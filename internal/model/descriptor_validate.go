@@ -462,6 +462,24 @@ func validateRoleMetadata(name string, role *RoleMetadata) error {
 		}
 		seen[member] = struct{}{}
 	}
+	type membershipKey struct {
+		role    string
+		grantor string
+	}
+	seenMemberships := make(map[membershipKey]struct{}, len(role.Memberships))
+	for _, m := range role.Memberships {
+		if m.Role == "" || !validDescriptorText(m.Role) || m.Role != strings.ToLower(m.Role) || m.Role == name {
+			return ErrInvalidDescriptor
+		}
+		if m.Grantor != "" && (!validDescriptorText(m.Grantor) || m.Grantor != strings.ToLower(m.Grantor)) {
+			return ErrInvalidDescriptor
+		}
+		key := membershipKey{role: m.Role, grantor: m.Grantor}
+		if _, dup := seenMemberships[key]; dup {
+			return ErrInvalidDescriptor
+		}
+		seenMemberships[key] = struct{}{}
+	}
 	return nil
 }
 

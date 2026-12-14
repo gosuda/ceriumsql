@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"io"
 	"math"
 	"os"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/ordered"
 )
 
 const batchEncodeFixedOverhead = uint64(4 + 16 + 8 + 16 + 32 + 32 + 8 + 8)
@@ -62,45 +62,46 @@ func checkValueCopyBudget(ctx context.Context, value model.Value, maxBytes uint6
 	return checker.check(ctx, value, 0)
 }
 
-func validateMemtableBatchBudget(ctx context.Context, batch storage.MutationBatch, limits Limits) (err error) {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if batchEncodeFixedOverhead > limits.WALBytes {
-		return columnar.ErrBatchBudget
-	}
-	for _, layout := range batch.Layouts {
-		for _, col := range layout.Columns {
-			if col.HasMissingValue {
-				if err := checkValueCopyBudget(ctx, col.MissingValue, limits.RowBytes); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	cursor, err := batch.OpenMutations(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, cursor.Close()) }()
+const maxPreEncodedWALBytes = uint64(256 << 10)
 
+type boundedWALCaptureWriter struct {
+	buf      []byte
+	limit    uint64
+	written  uint64
+	overflow bool
+}
+
+func (w *boundedWALCaptureWriter) Write(p []byte) (int, error) {
+	w.written += uint64(len(p))
+	if !w.overflow {
+		if uint64(len(w.buf))+uint64(len(p)) > w.limit {
+			w.overflow = true
+			w.buf = nil
+		} else {
+			w.buf = append(w.buf, p...)
+		}
+	}
+	return len(p), nil
+}
+
+// prepareValidatedMemtableBatch fuses normalized batch validation, ChecksumCRC
+// verification, SHA-256 identity hashing, mutation/WAL/row budget enforcement,
+// and bounded WAL payload capture into a single streaming pass over batch.
+func prepareValidatedMemtableBatch(ctx context.Context, batch storage.MutationBatch, limits Limits) (validatedMutationBatch, error) {
+	if err := ctx.Err(); err != nil {
+		return validatedMutationBatch{}, err
+	}
+	capture := boundedWALCaptureWriter{limit: min(limits.WALBytes, maxPreEncodedWALBytes)}
 	totalBytes := batchEncodeFixedOverhead
-	for {
-		mut, nextErr := cursor.Next(ctx)
-		if nextErr == io.EOF {
-			return nil
+	checkedHeaderBudget := false
+	identity, err := batch.ValidateAndEncode(ctx, &capture, func(mut storage.Mutation, mutSize uint64) error {
+		if !checkedHeaderBudget {
+			if batchEncodeFixedOverhead > limits.WALBytes {
+				return columnar.ErrBatchBudget
+			}
+			checkedHeaderBudget = true
 		}
-		if nextErr != nil {
-			return nextErr
-		}
-		mutSize, sizeErr := storage.EncodedMutationSize(mut)
-		if sizeErr != nil {
-			return sizeErr
-		}
-		if mutSize > limits.MutationBytes {
-			return columnar.ErrBatchBudget
-		}
-		if mutSize > math.MaxUint64-8 {
+		if mutSize > limits.MutationBytes || mutSize > math.MaxUint64-8 {
 			return columnar.ErrBatchBudget
 		}
 		framedSize := mutSize + 8
@@ -116,7 +117,28 @@ func validateMemtableBatchBudget(ctx context.Context, batch storage.MutationBatc
 				}
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return validatedMutationBatch{}, err
 	}
+	if capture.written > limits.WALBytes {
+		return validatedMutationBatch{}, columnar.ErrBatchBudget
+	}
+	for _, layout := range batch.Layouts {
+		for _, col := range layout.Columns {
+			if col.HasMissingValue {
+				if err := checkValueCopyBudget(ctx, col.MissingValue, limits.RowBytes); err != nil {
+					return validatedMutationBatch{}, err
+				}
+			}
+		}
+	}
+	var encoded []byte
+	if !capture.overflow {
+		encoded = capture.buf
+	}
+	return validatedMutationBatch{batch: batch, identity: identity, encoded: encoded}, nil
 }
 
 func (backend *Backend) ApplyMutations(ctx context.Context, batch storage.MutationBatch) (storage.ApplyResult, error) {
@@ -126,12 +148,9 @@ func (backend *Backend) ApplyMutations(ctx context.Context, batch storage.Mutati
 	if !memtableEnabled(limits) {
 		return backend.applyMutationDirect(ctx, batch)
 	}
-	// Pre-validate batch outside locks so concurrent callers hash in parallel.
-	validated, err := validateMutationBatch(ctx, batch)
+	// Pre-validate, enforce budgets, hash, and pre-encode outside locks in one pass.
+	validated, err := prepareValidatedMemtableBatch(ctx, batch, limits)
 	if err != nil {
-		return storage.ApplyResult{}, err
-	}
-	if err := validateMemtableBatchBudget(ctx, batch, limits); err != nil {
 		return storage.ApplyResult{}, err
 	}
 	return backend.applyMutationGrouped(ctx, batch, validated)
@@ -139,10 +158,11 @@ func (backend *Backend) ApplyMutations(ctx context.Context, batch storage.Mutati
 
 func (backend *Backend) applyMutationGrouped(ctx context.Context, batch storage.MutationBatch, validated validatedMutationBatch) (storage.ApplyResult, error) {
 	req := &groupCommitReq{
-		ctx:       ctx,
-		batch:     batch,
-		validated: validated,
-		done:      make(chan struct{}),
+		ctx:          ctx,
+		batch:        batch,
+		validated:    validated,
+		done:         make(chan struct{}),
+		becomeLeader: make(chan struct{}, 1),
 	}
 	backend.groupMu.Lock()
 	backend.groupQueue = append(backend.groupQueue, req)
@@ -153,14 +173,25 @@ func (backend *Backend) applyMutationGrouped(ctx context.Context, batch storage.
 	backend.groupMu.Unlock()
 
 	if isLeader {
-		backend.runGroupCommitLeader()
+		backend.runGroupCommitLeaderOnce()
 		return req.result, req.err
 	}
 	select {
 	case <-req.done:
 		return req.result, req.err
+	case <-req.becomeLeader:
+		if err := ctx.Err(); err != nil {
+			backend.relinquishPromotedLeader(req)
+			return storage.ApplyResult{}, err
+		}
+		backend.runGroupCommitLeaderOnce()
+		return req.result, req.err
 	case <-ctx.Done():
 		backend.groupMu.Lock()
+		if req.promoted {
+			backend.relinquishPromotedLeaderLocked(req)
+			return storage.ApplyResult{}, ctx.Err()
+		}
 		for i, queued := range backend.groupQueue {
 			if queued == req {
 				backend.groupQueue = append(backend.groupQueue[:i], backend.groupQueue[i+1:]...)
@@ -175,25 +206,180 @@ func (backend *Backend) applyMutationGrouped(ctx context.Context, batch storage.
 	}
 }
 
-func (backend *Backend) runGroupCommitLeader() {
-	for {
-		backend.groupMu.Lock()
-		if len(backend.groupQueue) == 0 {
-			backend.groupActive = false
-			backend.groupMu.Unlock()
-			return
-		}
-		n := min(len(backend.groupQueue), maxGroupCommitBatch)
-		group := make([]*groupCommitReq, n)
-		copy(group, backend.groupQueue[:n])
-		copy(backend.groupQueue, backend.groupQueue[n:])
-		clear(backend.groupQueue[len(backend.groupQueue)-n:])
-		backend.groupQueue = backend.groupQueue[:len(backend.groupQueue)-n]
-		backend.groupMu.Unlock()
+func (backend *Backend) relinquishPromotedLeader(req *groupCommitReq) {
+	backend.groupMu.Lock()
+	backend.relinquishPromotedLeaderLocked(req)
+}
 
-		backend.processCommitGroup(group)
-		for _, req := range group {
-			close(req.done)
+// relinquishPromotedLeaderLocked removes a promoted leader whose context was
+// cancelled before claiming a batch and hands leadership to the next waiter.
+// Caller holds backend.groupMu; this method unlocks backend.groupMu.
+func (backend *Backend) relinquishPromotedLeaderLocked(req *groupCommitReq) {
+	for i, queued := range backend.groupQueue {
+		if queued == req {
+			backend.groupQueue = append(backend.groupQueue[:i], backend.groupQueue[i+1:]...)
+			break
+		}
+	}
+	var next *groupCommitReq
+	if len(backend.groupQueue) > 0 {
+		next = backend.groupQueue[0]
+		next.promoted = true
+	} else {
+		backend.groupActive = false
+	}
+	backend.groupMu.Unlock()
+	if next != nil {
+		next.becomeLeader <- struct{}{}
+	}
+}
+
+// runGroupCommitLeaderOnce processes a single bounded batch (containing the
+// leader's own request at groupQueue[0]) and immediately hands leadership to
+// the next queued waiter so the committing leader returns alongside its peers.
+func (backend *Backend) runGroupCommitLeaderOnce() {
+	backend.groupMu.Lock()
+	if len(backend.groupQueue) == 0 {
+		backend.groupActive = false
+		backend.groupMu.Unlock()
+		return
+	}
+	n := min(len(backend.groupQueue), maxGroupCommitBatch)
+	group := make([]*groupCommitReq, n)
+	copy(group, backend.groupQueue[:n])
+	copy(backend.groupQueue, backend.groupQueue[n:])
+	clear(backend.groupQueue[len(backend.groupQueue)-n:])
+	backend.groupQueue = backend.groupQueue[:len(backend.groupQueue)-n]
+	backend.groupMu.Unlock()
+
+	backend.processCommitGroup(group)
+	for _, req := range group {
+		close(req.done)
+	}
+
+	backend.groupMu.Lock()
+	if len(backend.groupQueue) > 0 {
+		next := backend.groupQueue[0]
+		next.promoted = true
+		backend.groupMu.Unlock()
+		next.becomeLeader <- struct{}{}
+		return
+	}
+	backend.groupActive = false
+	backend.groupMu.Unlock()
+}
+
+// needsPreWALMemtableFlush reports whether the memtable should be flushed to
+// SSTs before writing WAL segments so staging will not hit ordered.ErrBudget
+// or exceed the hard memtable ceiling after WAL publication.
+func (backend *Backend) needsPreWALMemtableFlush(incomingMuts, nodeBudget uint64) bool {
+	if backend.memtable.empty() {
+		return false
+	}
+	if backend.flushErr != nil && backend.memtable.totalBytes >= memtableHardMaxBytes(backend.limits) {
+		return true
+	}
+	if nodeBudget == 0 {
+		return false
+	}
+	usedNodes := backend.memtable.nodeBytes()
+	if usedNodes >= nodeBudget-nodeBudget/4 {
+		return true
+	}
+	// Conservative per-mutation estimate including AVL path-copy headroom.
+	est := saturatingMulU64(incomingMuts, 256)
+	return est >= nodeBudget-usedNodes
+}
+
+// pruneTransactionsLocked proactively evicts the oldest contiguous prefix of
+// backend.transactions when its AVL node footprint crosses 75% of IdentityBytes
+// (or cannot fit minFreeBytes), keeping prunedPosition + transactions.Len() ==
+// frontier.LogPosition intact so sustained writes never exhaust IdentityBytes.
+// Caller holds backend.commitMu and backend.mu.
+func (backend *Backend) pruneTransactionsLocked(ctx context.Context, minFreeBytes uint64) error {
+	limit := backend.limits.IdentityBytes
+	if limit == 0 || backend.transactions.Len() <= 1 || backend.pending != nil || backend.metadataUncertain {
+		return nil
+	}
+	used := backend.transactions.NodeBytes()
+	highWater := limit - limit/4
+	needsPrune := used >= highWater
+	if !needsPrune && minFreeBytes > 0 && (used >= limit || limit-used < minFreeBytes) {
+		needsPrune = true
+	}
+	if !needsPrune {
+		return nil
+	}
+	entries := make([]baseTransaction, 0, int(backend.transactions.Len()))
+	cursor := backend.transactions.First(false)
+	for {
+		if err := ctx.Err(); err != nil {
+			cursor.Close()
+			return err
+		}
+		id, rec, ok := cursor.Next()
+		if !ok {
+			break
+		}
+		entries = append(entries, baseTransaction{id: id, record: rec})
+	}
+	cursor.Close()
+	slices.SortFunc(entries, func(a, b baseTransaction) int {
+		if a.record.Result.LogPosition < b.record.Result.LogPosition {
+			return -1
+		}
+		if a.record.Result.LogPosition > b.record.Result.LogPosition {
+			return 1
+		}
+		return a.id.Compare(b.id)
+	})
+	targetKeep := min(len(entries)/2, int(maxRetainedBaseTransactions(limit)))
+	if targetKeep < 1 {
+		targetKeep = 1
+	}
+	targetBytes := limit / 2
+	if minFreeBytes >= limit {
+		targetBytes = 0
+		targetKeep = 1
+	} else if minFreeBytes > 0 {
+		targetBytes = min(targetBytes, limit-minFreeBytes)
+	}
+	for {
+		keepFrom := len(entries) - targetKeep
+		if keepFrom <= 0 {
+			return nil
+		}
+		var rebuilt ordered.Tree[recoveryTxnID, transactionRecord]
+		var buildErr error
+		for _, entry := range entries[keepFrom:] {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			var rem uint64
+			if limit > rebuilt.NodeBytes() {
+				rem = limit - rebuilt.NodeBytes()
+			}
+			rebuilt, _, buildErr = rebuilt.Set(entry.id, entry.record, rem)
+			if buildErr != nil {
+				break
+			}
+		}
+		if buildErr == nil && (rebuilt.NodeBytes() <= targetBytes || targetKeep <= 1) {
+			evicted := entries[keepFrom-1]
+			backend.transactions = rebuilt
+			backend.prunedPosition = evicted.record.Result.LogPosition
+			backend.prunedCommitTS = evicted.record.Result.CommitTS
+			return nil
+		}
+		if buildErr != nil && !errors.Is(buildErr, ordered.ErrBudget) {
+			return buildErr
+		}
+		if targetKeep <= 1 {
+			return nil
+		}
+		targetKeep /= 2
+		if targetKeep < 1 {
+			targetKeep = 1
 		}
 	}
 }
@@ -220,189 +406,267 @@ func (backend *Backend) processCommitGroup(group []*groupCommitReq) {
 		})
 	}
 
-	backend.mu.Lock()
-	if backend.closed {
-		backend.mu.Unlock()
-		for _, req := range group {
-			req.err = storage.ErrClosed
-		}
-		return
-	}
-	staged := make([]stagedGroupCommit, 0, len(group))
-	stagedByTxID := make(map[recoveryTxnID]int, len(group))
-	stagingTxns := backend.transactions
-	nextPos := backend.frontier.LogPosition
-	minTS := backend.closedTimestamp()
-	activeLeap := backend.state.Scales[len(backend.state.Scales)-1].Scale.LeapHistoryID
-
-	for _, req := range group {
-		if err := req.ctx.Err(); err != nil {
-			req.err = err
-			continue
-		}
-		id := recoveryTxnID(req.batch.TxID)
-		if previous, found := backend.transactions.Get(id); found {
-			if previous.Identity != req.validated.identity {
-				req.err = storage.ErrTxnIDReused
-			} else {
-				req.result = previous.Result
-			}
-			continue
-		}
-		if idx, inGroup := stagedByTxID[id]; inGroup {
-			if staged[idx].decision.Identity != req.validated.identity {
-				req.err = storage.ErrTxnIDReused
-			} else {
-				staged[idx].duplicates = append(staged[idx].duplicates, req)
-			}
-			continue
-		}
-		if backend.pending != nil {
-			if backend.pendingTxnIDMismatch(req.batch.TxID, req.validated.identity) {
-				req.err = storage.ErrTxnIDReused
-			} else {
-				req.err = storage.ErrCommitIndeterminate
-			}
-			continue
-		}
-		if backend.metadataUncertain {
-			req.err = storage.ErrCommitIndeterminate
-			continue
-		}
-		if req.batch.CommitTS <= minTS || nextPos == math.MaxUint64 {
-			req.err = storage.ErrInvalidMutation
-			continue
-		}
-		if req.batch.Epoch.LeapHistory != activeLeap || req.batch.Epoch.Assurance == ([16]byte{}) || req.batch.Epoch.Config == ([32]byte{}) {
-			req.err = clock.ErrClockEpochChanged
-			continue
-		}
-		position := nextPos + 1
-		result := storage.ApplyResult{
-			AppliedCount: req.batch.Count(),
-			CommitTS:     req.batch.CommitTS,
-			ChecksumCRC:  req.batch.ChecksumCRC,
-			LogPosition:  position,
-		}
-		updatedTxns, _, err := stagingTxns.Set(id, transactionRecord{Identity: req.validated.identity, Result: result}, backend.limits.IdentityBytes-stagingTxns.NodeBytes())
-		if err != nil {
-			req.err = err
-			continue
-		}
-		stagingTxns = updatedTxns
-		nextPos = position
-		minTS = req.batch.CommitTS
-		stagedByTxID[id] = len(staged)
-		staged = append(staged, stagedGroupCommit{
-			req:      req,
-			position: position,
-			decision: runDecision{
-				Position:      position,
-				TxID:          req.batch.TxID,
-				CommitTS:      req.batch.CommitTS,
-				Identity:      req.validated.identity,
-				MutationCount: req.batch.Count(),
-			},
-			result:       result,
-			transactions: stagingTxns,
-		})
-	}
-	if len(staged) == 0 {
-		backend.mu.Unlock()
-		return
-	}
-	if backend.flushErr != nil && backend.memtable.totalBytes >= memtableHardMaxBytes(backend.limits) {
-		if err := backend.flushMemtableLocked(context.Background(), 0); err != nil {
+	remaining := group
+	for len(remaining) > 0 {
+		backend.mu.Lock()
+		if backend.closed {
 			backend.mu.Unlock()
-			for i := range staged {
-				staged[i].setError(err)
+			for _, req := range remaining {
+				req.err = storage.ErrClosed
 			}
 			return
 		}
-	}
-	commitsRoot := backend.directory.commits
-	walBytes := backend.limits.WALBytes
-	rowBytes := backend.limits.RowBytes
-	nodeBudget := memtableNodeBudget(backend.limits)
-	dbCipher := backend.cipher
-	archiver := backend.archiver
-	backend.mu.Unlock()
+		nextPos := backend.frontier.LogPosition
+		minTS := backend.closedTimestamp()
+		activeLeap := backend.state.Scales[len(backend.state.Scales)-1].Scale.LeapHistoryID
 
-	// Write & fsync all staged WAL segments with ONE single directory sync!
-	linked, walErr := writeCommitGroupWithCipher(context.Background(), commitsRoot, staged, walBytes, dbCipher)
-	if walErr == nil && archiver != nil {
-		for _, item := range staged {
-			if archErr := archiver.archiveCommit(context.Background(), commitsRoot, item.position, item.result.CommitTS); archErr != nil {
-				walErr = errors.Join(storage.ErrCommitIndeterminate, archErr)
+		// Pass 1: resolve cancellations, already-committed retries/reuses, and
+		// indeterminate states BEFORE any proactive pruning so retried or reused
+		// TxIDs in this group are never evicted prior to lookup.
+		candidates := make([]*groupCommitReq, 0, len(remaining))
+		hasStageable := false
+		for _, req := range remaining {
+			if err := req.ctx.Err(); err != nil {
+				req.err = err
+				continue
+			}
+			id := recoveryTxnID(req.batch.TxID)
+			if previous, found := backend.transactions.Get(id); found {
+				if previous.Identity != req.validated.identity {
+					req.err = storage.ErrTxnIDReused
+				} else {
+					req.result = previous.Result
+				}
+				continue
+			}
+			if backend.pending != nil {
+				if backend.pendingTxnIDMismatch(req.batch.TxID, req.validated.identity) {
+					req.err = storage.ErrTxnIDReused
+				} else {
+					req.err = storage.ErrCommitIndeterminate
+				}
+				continue
+			}
+			if backend.metadataUncertain {
+				req.err = storage.ErrCommitIndeterminate
+				continue
+			}
+			if req.batch.CommitTS > minTS && nextPos < math.MaxUint64 &&
+				req.batch.Epoch.LeapHistory == activeLeap &&
+				req.batch.Epoch.Assurance != ([16]byte{}) &&
+				req.batch.Epoch.Config != ([32]byte{}) {
+				hasStageable = true
+			}
+			candidates = append(candidates, req)
+		}
+		if len(candidates) == 0 {
+			backend.mu.Unlock()
+			return
+		}
+		if hasStageable {
+			_ = backend.pruneTransactionsLocked(context.Background(), min(uint64(len(candidates))*256, backend.limits.IdentityBytes/2))
+		}
+
+		staged := make([]stagedGroupCommit, 0, len(candidates))
+		stagedByTxID := make(map[recoveryTxnID]int, len(candidates))
+		stagingTxns := backend.transactions
+		var stagedMuts uint64
+		var deferred []*groupCommitReq
+
+		for idxReq, req := range candidates {
+			id := recoveryTxnID(req.batch.TxID)
+			if idx, inGroup := stagedByTxID[id]; inGroup {
+				if staged[idx].decision.Identity != req.validated.identity {
+					req.err = storage.ErrTxnIDReused
+				} else {
+					staged[idx].duplicates = append(staged[idx].duplicates, req)
+				}
+				continue
+			}
+			if req.batch.CommitTS <= minTS || nextPos == math.MaxUint64 {
+				req.err = storage.ErrInvalidMutation
+				continue
+			}
+			if req.batch.Epoch.LeapHistory != activeLeap || req.batch.Epoch.Assurance == ([16]byte{}) || req.batch.Epoch.Config == ([32]byte{}) {
+				req.err = clock.ErrClockEpochChanged
+				continue
+			}
+			position := nextPos + 1
+			result := storage.ApplyResult{
+				AppliedCount: req.batch.Count(),
+				CommitTS:     req.batch.CommitTS,
+				ChecksumCRC:  req.batch.ChecksumCRC,
+				LogPosition:  position,
+			}
+			var rem uint64
+			if backend.limits.IdentityBytes > stagingTxns.NodeBytes() {
+				rem = backend.limits.IdentityBytes - stagingTxns.NodeBytes()
+			}
+			updatedTxns, _, err := stagingTxns.Set(id, transactionRecord{Identity: req.validated.identity, Result: result}, rem)
+			if errors.Is(err, ordered.ErrBudget) {
+				if len(staged) > 0 {
+					// Commit the staged prefix first, then prune and continue
+					// with the remaining subset of this already-dequeued group.
+					deferred = candidates[idxReq:]
+					break
+				}
+				if backend.transactions.Len() > 1 {
+					prevBytes := backend.transactions.NodeBytes()
+					_ = backend.pruneTransactionsLocked(context.Background(), backend.limits.IdentityBytes)
+					if backend.transactions.NodeBytes() < prevBytes {
+						stagingTxns = backend.transactions
+						rem = 0
+						if backend.limits.IdentityBytes > stagingTxns.NodeBytes() {
+							rem = backend.limits.IdentityBytes - stagingTxns.NodeBytes()
+						}
+						updatedTxns, _, err = stagingTxns.Set(id, transactionRecord{Identity: req.validated.identity, Result: result}, rem)
+					}
+				}
+			}
+			if err != nil {
+				req.err = err
+				continue
+			}
+			stagingTxns = updatedTxns
+			nextPos = position
+			minTS = req.batch.CommitTS
+			stagedMuts = saturatingAddU64(stagedMuts, req.batch.Count())
+			stagedByTxID[id] = len(staged)
+			staged = append(staged, stagedGroupCommit{
+				req:      req,
+				position: position,
+				decision: runDecision{
+					Position:      position,
+					TxID:          req.batch.TxID,
+					CommitTS:      req.batch.CommitTS,
+					Identity:      req.validated.identity,
+					MutationCount: req.batch.Count(),
+				},
+				result:       result,
+				transactions: stagingTxns,
+			})
+		}
+		if len(staged) == 0 {
+			backend.mu.Unlock()
+			return
+		}
+		nodeBudget := memtableNodeBudget(backend.limits)
+		if backend.needsPreWALMemtableFlush(stagedMuts, nodeBudget) {
+			if err := backend.flushMemtableReleasingMu(context.Background(), 0); err != nil {
+				backend.mu.Unlock()
+				for i := range staged {
+					staged[i].setError(err)
+				}
+				for _, req := range deferred {
+					req.err = err
+				}
+				return
+			}
+			if backend.closed {
+				backend.mu.Unlock()
+				for i := range staged {
+					staged[i].setError(storage.ErrClosed)
+				}
+				for _, req := range deferred {
+					req.err = storage.ErrClosed
+				}
+				return
+			}
+		}
+		commitsRoot := backend.directory.commits
+		walBytes := backend.limits.WALBytes
+		rowBytes := backend.limits.RowBytes
+		dbCipher := backend.cipher
+		archiver := backend.archiver
+		backend.mu.Unlock()
+
+		// Write & fsync all staged WAL segments with ONE single directory sync!
+		linked, walErr := writeCommitGroupWithCipher(context.Background(), commitsRoot, staged, walBytes, dbCipher)
+		if walErr == nil && archiver != nil {
+			for _, item := range staged {
+				if archErr := archiver.archiveCommit(context.Background(), commitsRoot, item.position, item.result.CommitTS); archErr != nil {
+					walErr = errors.Join(storage.ErrCommitIndeterminate, archErr)
+					break
+				}
+			}
+		}
+
+		backend.mu.Lock()
+
+		if walErr != nil {
+			if linked == 0 && !errors.Is(walErr, storage.ErrCommitIndeterminate) {
+				backend.mu.Unlock()
+				for i := range staged {
+					staged[i].setError(walErr)
+				}
+				for _, req := range deferred {
+					req.err = walErr
+				}
+				return
+			}
+			// One or more segments may have been linked on disk. Record ONLY the
+			// prefix whose publication was attempted, each with its own cumulative
+			// transaction tree snapshot (never attaching unlinked siblings), and
+			// mark metadata uncertain until ResolveCommit reconciles disk state.
+			uncertain := min(linked+1, len(staged))
+			backend.pending = buildPendingChain(staged[:uncertain])
+			if linked > 0 {
+				backend.metadataUncertain = true
+			}
+			backend.mu.Unlock()
+			indetErr := errors.Join(storage.ErrCommitIndeterminate, walErr)
+			for i := range staged {
+				staged[i].setError(indetErr)
+			}
+			remaining = deferred
+			continue
+		}
+
+		// Stage every durably WAL-committed batch into the in-memory memtable.
+		stageFailed := false
+		for i := range staged {
+			item := &staged[i]
+			err := backend.memtable.stageBatchWithBudget(context.Background(), item.decision, item.req.batch.Epoch, item.req.batch, rowBytes, nodeBudget)
+			if errors.Is(err, ordered.ErrBudget) && !backend.memtable.empty() {
+				if flushErr := backend.flushMemtableReleasingMu(context.Background(), 0); flushErr == nil {
+					err = backend.memtable.stageBatchWithBudget(context.Background(), item.decision, item.req.batch.Epoch, item.req.batch, rowBytes, nodeBudget)
+				} else {
+					err = errors.Join(err, flushErr)
+				}
+			}
+			if err != nil {
+				// WAL segments staged[i:] are already durable on disk; record them
+				// as pending and mark metadata uncertain so no subsequent commit
+				// can reuse their LogPosition and ResolveCommit can recover them.
+				backend.pending = buildPendingChain(staged[i:])
+				backend.metadataUncertain = true
+				backend.mu.Unlock()
+				indetErr := errors.Join(storage.ErrCommitIndeterminate, err)
+				for j := i; j < len(staged); j++ {
+					staged[j].setError(indetErr)
+				}
+				stageFailed = true
 				break
 			}
+			backend.transactions = item.transactions
+			backend.frontier = recoveredPosition{LogPosition: item.result.LogPosition, CommitTS: item.result.CommitTS}
+			backend.publishedEpoch = item.req.batch.Epoch
+			item.setResult(item.result)
 		}
-	}
+		if stageFailed {
+			remaining = deferred
+			continue
+		}
 
-	backend.mu.Lock()
-	defer backend.mu.Unlock()
+		shouldFlush := backend.memtable.shouldFlush(backend.limits) && !backend.closed
+		backend.mu.Unlock()
 
-	if walErr != nil {
-		if linked == 0 && !errors.Is(walErr, storage.ErrCommitIndeterminate) {
-			for i := range staged {
-				staged[i].setError(walErr)
-			}
-			return
+		if shouldFlush {
+			// Data is already durable in WAL and visible in memtable; flush with
+			// backend.mu released so concurrent readers are never stalled.
+			_ = backend.flushMemtable(context.Background(), 0)
 		}
-		// One or more segments may have been linked on disk. Record ONLY the
-		// prefix whose publication was attempted, each with its own cumulative
-		// transaction tree snapshot (never attaching unlinked siblings), and
-		// mark metadata uncertain until ResolveCommit reconciles disk state.
-		uncertain := min(linked+1, len(staged))
-		backend.pending = buildPendingChain(staged[:uncertain])
-		if linked > 0 {
-			backend.metadataUncertain = true
-		}
-		indetErr := errors.Join(storage.ErrCommitIndeterminate, walErr)
-		for i := range staged {
-			staged[i].setError(indetErr)
-		}
-		return
-	}
-
-	// Stage every durably WAL-committed batch into the in-memory memtable.
-	for i := range staged {
-		item := &staged[i]
-		if err := backend.memtable.stageBatchWithBudget(context.Background(), item.decision, item.req.batch.Epoch, item.req.batch, rowBytes, nodeBudget); err != nil {
-			// WAL segments staged[i:] are already durable on disk; record them
-			// as pending and mark metadata uncertain so no subsequent commit
-			// can reuse their LogPosition and ResolveCommit can recover them.
-			backend.pending = buildPendingChain(staged[i:])
-			backend.metadataUncertain = true
-			indetErr := errors.Join(storage.ErrCommitIndeterminate, err)
-			for j := i; j < len(staged); j++ {
-				staged[j].setError(indetErr)
-			}
-			return
-		}
-		id := recoveryTxnID(item.req.batch.TxID)
-		updated, _, setErr := backend.transactions.Set(id, transactionRecord{Identity: item.decision.Identity, Result: item.result}, backend.limits.IdentityBytes-backend.transactions.NodeBytes())
-		if setErr != nil {
-			backend.pending = buildPendingChain(staged[i:])
-			backend.metadataUncertain = true
-			indetErr := errors.Join(storage.ErrCommitIndeterminate, setErr)
-			for j := i; j < len(staged); j++ {
-				staged[j].setError(indetErr)
-			}
-			return
-		}
-		backend.transactions = updated
-		backend.frontier = recoveredPosition{LogPosition: item.result.LogPosition, CommitTS: item.result.CommitTS}
-		backend.publishedEpoch = item.req.batch.Epoch
-		item.setResult(item.result)
-	}
-
-	if backend.memtable.shouldFlush(backend.limits) {
-		if err := backend.flushMemtableLocked(context.Background(), 0); err != nil {
-			// Data is already durable in WAL and visible in memtable; keep memtable
-			// intact so a subsequent flush/compaction can retry cleanly.
-			_ = err
-		}
+		remaining = deferred
 	}
 }
 
@@ -441,17 +705,43 @@ func (backend *Backend) commitOneMemtable(ctx context.Context, batch storage.Mut
 		backend.mu.Unlock()
 		return storage.ApplyResult{}, clock.ErrClockEpochChanged
 	}
+	if err := backend.pruneTransactionsLocked(ctx, 256); err != nil {
+		backend.mu.Unlock()
+		return storage.ApplyResult{}, err
+	}
 	position := backend.frontier.LogPosition + 1
 	result := storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: batch.CommitTS, ChecksumCRC: batch.ChecksumCRC, LogPosition: position}
-	transactions, _, err := backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, backend.limits.IdentityBytes-backend.transactions.NodeBytes())
+	var rem uint64
+	if backend.limits.IdentityBytes > backend.transactions.NodeBytes() {
+		rem = backend.limits.IdentityBytes - backend.transactions.NodeBytes()
+	}
+	transactions, _, err := backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, rem)
+	if errors.Is(err, ordered.ErrBudget) && backend.transactions.Len() > 1 {
+		prevBytes := backend.transactions.NodeBytes()
+		if pruneErr := backend.pruneTransactionsLocked(ctx, backend.limits.IdentityBytes); pruneErr != nil {
+			backend.mu.Unlock()
+			return storage.ApplyResult{}, pruneErr
+		}
+		if backend.transactions.NodeBytes() < prevBytes {
+			rem = 0
+			if backend.limits.IdentityBytes > backend.transactions.NodeBytes() {
+				rem = backend.limits.IdentityBytes - backend.transactions.NodeBytes()
+			}
+			transactions, _, err = backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, rem)
+		}
+	}
 	if err != nil {
 		backend.mu.Unlock()
 		return storage.ApplyResult{}, err
 	}
-	if backend.flushErr != nil && backend.memtable.totalBytes >= memtableHardMaxBytes(backend.limits) {
-		if err := backend.flushMemtableLocked(ctx, 0); err != nil {
+	if backend.needsPreWALMemtableFlush(batch.Count(), memtableNodeBudget(backend.limits)) {
+		if err := backend.flushMemtableReleasingMu(ctx, 0); err != nil {
 			backend.mu.Unlock()
 			return storage.ApplyResult{}, err
+		}
+		if backend.closed {
+			backend.mu.Unlock()
+			return storage.ApplyResult{}, storage.ErrClosed
 		}
 	}
 	decision := runDecision{Position: position, TxID: batch.TxID, CommitTS: batch.CommitTS, Identity: validated.identity, MutationCount: batch.Count()}
@@ -495,7 +785,16 @@ func (backend *Backend) publishMemtableCommit(ctx context.Context, result storag
 			return err
 		}
 	}
-	if err := backend.memtable.stageBatchWithBudget(ctx, pending.decision, pending.epoch, batch, backend.limits.RowBytes, memtableNodeBudget(backend.limits)); err != nil {
+	nodeBudget := memtableNodeBudget(backend.limits)
+	err := backend.memtable.stageBatchWithBudget(ctx, pending.decision, pending.epoch, batch, backend.limits.RowBytes, nodeBudget)
+	if errors.Is(err, ordered.ErrBudget) && !backend.memtable.empty() {
+		if flushErr := backend.flushMemtableReleasingMu(context.WithoutCancel(ctx), 0); flushErr == nil {
+			err = backend.memtable.stageBatchWithBudget(ctx, pending.decision, pending.epoch, batch, backend.limits.RowBytes, nodeBudget)
+		} else {
+			err = errors.Join(err, flushErr)
+		}
+	}
+	if err != nil {
 		backend.metadataUncertain = true
 		return err
 	}
@@ -503,8 +802,8 @@ func (backend *Backend) publishMemtableCommit(ctx context.Context, result storag
 	backend.publishedEpoch = pending.epoch
 	backend.transactions = pending.transactions
 	backend.pending = pending.next
-	if backend.memtable.shouldFlush(backend.limits) {
-		_ = backend.flushMemtableLocked(context.WithoutCancel(ctx), 0)
+	if backend.memtable.shouldFlush(backend.limits) && !backend.closed {
+		_ = backend.flushMemtableReleasingMu(context.WithoutCancel(ctx), 0)
 	}
 	if backend.commitFault != nil {
 		return backend.commitFault(commitReaderPublished)
@@ -594,9 +893,31 @@ func (backend *Backend) applyMutationDirect(ctx context.Context, batch storage.M
 		backend.mu.Unlock()
 		return storage.ApplyResult{}, clock.ErrClockEpochChanged
 	}
+	if err := backend.pruneTransactionsLocked(ctx, 256); err != nil {
+		backend.mu.Unlock()
+		return storage.ApplyResult{}, err
+	}
 	position := backend.frontier.LogPosition + 1
 	result := storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: batch.CommitTS, ChecksumCRC: batch.ChecksumCRC, LogPosition: position}
-	transactions, _, err := backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, backend.limits.IdentityBytes-backend.transactions.NodeBytes())
+	var rem uint64
+	if backend.limits.IdentityBytes > backend.transactions.NodeBytes() {
+		rem = backend.limits.IdentityBytes - backend.transactions.NodeBytes()
+	}
+	transactions, _, err := backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, rem)
+	if errors.Is(err, ordered.ErrBudget) && backend.transactions.Len() > 1 {
+		prevBytes := backend.transactions.NodeBytes()
+		if pruneErr := backend.pruneTransactionsLocked(ctx, backend.limits.IdentityBytes); pruneErr != nil {
+			backend.mu.Unlock()
+			return storage.ApplyResult{}, pruneErr
+		}
+		if backend.transactions.NodeBytes() < prevBytes {
+			rem = 0
+			if backend.limits.IdentityBytes > backend.transactions.NodeBytes() {
+				rem = backend.limits.IdentityBytes - backend.transactions.NodeBytes()
+			}
+			transactions, _, err = backend.transactions.Set(id, transactionRecord{Identity: validated.identity, Result: result}, rem)
+		}
+	}
 	if err != nil {
 		backend.mu.Unlock()
 		return storage.ApplyResult{}, err
@@ -651,6 +972,31 @@ func (backend *Backend) publishCommit(ctx context.Context, result storage.ApplyR
 	// Admission is consumed; finish decision bookkeeping before exposing a fault.
 	if backend.commitFault != nil {
 		return backend.commitFault(commitReaderPublished)
+	}
+	return nil
+}
+
+// archiveCommitReleasingMu invokes the WAL archiver with backend.mu released
+// (while backend.commitMu stays held) so concurrent readers are never stalled
+// and WALArchiveHook callbacks inspecting backend state cannot deadlock.
+// backend.mu is always held on return.
+func (backend *Backend) archiveCommitReleasingMu(ctx context.Context, position uint64, commitTS model.Timestamp) error {
+	archiver := backend.archiver
+	if archiver == nil {
+		return nil
+	}
+	commitsRoot := backend.directory.commits
+	backend.mu.Unlock()
+	var archErr error
+	func() {
+		defer backend.mu.Lock()
+		archErr = archiver.archiveCommit(ctx, commitsRoot, position, commitTS)
+	}()
+	if archErr != nil {
+		return errors.Join(storage.ErrCommitIndeterminate, archErr)
+	}
+	if backend.closed {
+		return storage.ErrClosed
 	}
 	return nil
 }
@@ -712,6 +1058,10 @@ func (backend *Backend) ResolveCommit(ctx context.Context, id model.TxnID) (stor
 				_ = record.Close()
 				return storage.CommitResolution{}, err
 			}
+			if err := backend.archiveCommitReleasingMu(ctx, head.decision.Position, head.decision.CommitTS); err != nil {
+				_ = record.Close()
+				return storage.CommitResolution{}, err
+			}
 			pubErr := backend.publishMemtableCommit(ctx, record.Result, record.Batch)
 			closeErr := record.Close()
 			if err := errors.Join(pubErr, closeErr); err != nil {
@@ -737,6 +1087,9 @@ func (backend *Backend) ResolveCommit(ctx context.Context, id model.TxnID) (stor
 		}
 		backend.pending = nil
 	case storage.CommitCommitted:
+		if err := backend.archiveCommitReleasingMu(ctx, backend.pending.decision.Position, backend.pending.decision.CommitTS); err != nil {
+			return storage.CommitResolution{}, err
+		}
 		if err := backend.publishCommit(ctx, resolution.Result); err != nil {
 			return resolution, err
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	logicalpartition "github.com/gosuda/supersql-alpha/internal/query/partition"
 )
 
 var errTriggerSkipped = errors.New("row skipped by BEFORE trigger")
@@ -84,6 +85,7 @@ type cursor struct {
 	returnReader             *rowstore.Reader
 	row                      []model.Value
 	keyValues                []model.Value
+	targetKeyValues          []model.Value
 	returnValues             []model.Value
 	lastKey                  []byte
 	lastObject               model.ObjectID
@@ -282,7 +284,7 @@ func (c *cursor) freeze(ctx context.Context) error {
 					return storage.ErrInvalidLayout
 				}
 				if source != nil {
-					if _, err := c.options.Partitions.Project(source, old.Values, c.row[inputWidth:inputWidth+len(c.tableLayouts)]); err != nil {
+					if _, err := c.options.Partitions.ProjectToInput(source, old.Values, c.row[inputWidth:inputWidth+len(c.tableLayouts)]); err != nil {
 						return err
 					}
 					if c.options.Partitions.sourceImage {
@@ -484,9 +486,6 @@ func (c *cursor) applyAssigned(ctx context.Context, frozen []model.Value, operat
 		return c.finishPartitionMutation(ctx, frozen, operation, source, old, oldKey, nil)
 	}
 	previous := model.Row{Key: oldKey, Values: old}
-	if source != nil && o.Partitions.router != nil {
-		descriptor = c.descriptor
-	}
 	mappedColumns, updateAssigned := columnIDs, assigned
 	if source != nil {
 		mappedColumns, err = o.Partitions.mapColumns(source, columnIDs)
@@ -555,9 +554,23 @@ func (c *cursor) applyAssigned(ctx context.Context, frozen []model.Value, operat
 			return err
 		}
 	}
-	if o.Conflict != nil && o.Conflict.Action == ir.ConflictUpdate && !bytes.Equal(oldKey, current.Key) {
-		if err := c.recordConflictIdentity(ctx, current.Values); err != nil {
-			return err
+	if source != nil && o.Partitions.router != nil {
+		rootRow := make([]model.Value, len(o.Partitions.rootColumns))
+		projected, projErr := o.Partitions.Project(source, current.Values, rootRow)
+		if projErr != nil {
+			clear(rootRow)
+			return projErr
+		}
+		destination, routeErr := o.Partitions.Route(ctx, projected, partitionExpressions(*o))
+		clear(rootRow)
+		if routeErr != nil {
+			return routeErr
+		}
+		if o.PartitionTarget != 0 && !o.Partitions.contains(destination, o.PartitionTarget) {
+			return &model.Error{Code: "23514", Message: "new row violates partition constraint", Table: c.descriptor.Name().Name}
+		}
+		if destination != source {
+			return c.movePartitionRow(ctx, frozen, source, destination, &previous, &current)
 		}
 	}
 	if operation == storage.MutationUpdate && c.rlsUpdateCheck != nil {
@@ -565,21 +578,9 @@ func (c *cursor) applyAssigned(ctx context.Context, frozen []model.Value, operat
 			return err
 		}
 	}
-	if source != nil && o.Partitions.router != nil {
-		rootRow := make([]model.Value, len(o.Partitions.rootColumns))
-		projected, projErr := o.Partitions.Project(source, current.Values, rootRow)
-		if projErr != nil {
-			return projErr
-		}
-		destination, routeErr := o.Partitions.Route(ctx, projected, partitionExpressions(*o))
-		if routeErr != nil {
-			return routeErr
-		}
-		if o.PartitionTarget != 0 && !o.Partitions.contains(destination, o.PartitionTarget) {
-			return &model.Error{Code: "23514", Message: "new row violates partition constraint", Table: o.Descriptor.Name().Name}
-		}
-		if destination != source {
-			return c.movePartitionRow(ctx, frozen, source, destination, &previous, &current)
+	if o.Conflict != nil && o.Conflict.Action == ir.ConflictUpdate && !bytes.Equal(oldKey, current.Key) {
+		if err := c.recordConflictIdentity(ctx, source, current.Values); err != nil {
+			return err
 		}
 	}
 	if err := o.Transaction.ApplyPreparedUpdate(ctx, candidate); err != nil {
@@ -593,15 +594,18 @@ func (c *cursor) checkRLS(ctx context.Context, state *expr.State, route *partiti
 		return nil
 	}
 	source := row
+	var buf []model.Value
 	if route != nil && c.options.Partitions != nil {
-		buf := make([]model.Value, len(c.tableLayouts))
-		projected, err := c.options.Partitions.Project(route, row, buf)
+		buf = make([]model.Value, len(c.tableLayouts))
+		projected, err := c.options.Partitions.ProjectToInput(route, row, buf)
 		if err != nil {
+			clear(buf)
 			return err
 		}
 		source = projected
 	}
-	visible := c.visibleRow(source, c.newImage)
+	defer clear(buf)
+	visible := c.visibleRow(source, c.newImage, c.visibleColumns)
 	defer clear(c.newImage)
 	c.rlsCheckInput.Reset()
 	if err := c.rlsCheckInput.Append(ctx, []model.Value{{Type: model.TypeComposite, ArrayVal: visible}}); err != nil {
@@ -638,6 +642,7 @@ func (c *cursor) checkRLS(ctx context.Context, state *expr.State, route *partiti
 func (c *cursor) movePartitionRow(ctx context.Context, frozen []model.Value, source, destination *partitionChild, previous, proposed *model.Row) (err error) {
 	o := &c.options
 	rootRow := make([]model.Value, len(o.Partitions.rootColumns))
+	defer clear(rootRow)
 	projected, err := o.Partitions.Project(source, proposed.Values, rootRow)
 	if err != nil {
 		return err
@@ -654,6 +659,29 @@ func (c *cursor) movePartitionRow(ctx context.Context, frozen []model.Value, sou
 		return err
 	}
 	defer clear(current.Values)
+	if _, err := o.Partitions.Project(destination, current.Values, rootRow); err != nil {
+		return err
+	}
+	routed, routeErr := o.Partitions.Route(ctx, rootRow, partitionExpressions(*o))
+	if routeErr != nil {
+		return routeErr
+	}
+	if routed != destination {
+		return logicalpartition.ErrNoPartition
+	}
+	if o.PartitionTarget != 0 && !o.Partitions.contains(routed, o.PartitionTarget) {
+		return &model.Error{Code: "23514", Message: "new row violates partition constraint", Table: c.descriptor.Name().Name}
+	}
+	if c.rlsUpdateCheck != nil {
+		if err := c.checkRLS(ctx, c.rlsUpdateCheck, destination, current.Values, false); err != nil {
+			return err
+		}
+	}
+	if o.Conflict != nil && o.Conflict.Action == ir.ConflictUpdate {
+		if err := c.recordConflictIdentity(ctx, destination, current.Values); err != nil {
+			return err
+		}
+	}
 	if err := o.Transaction.ApplyMutations(ctx, []storage.Mutation{{Op: storage.MutationDelete, Target: source.target, Key: previous.Key}}); err != nil {
 		return err
 	}
@@ -757,10 +785,10 @@ func (c *cursor) finishPartitionMutation(ctx context.Context, frozen []model.Val
 	if route == nil {
 		return c.finishMutation(ctx, frozen, operation, old, oldKey, current)
 	}
-	descriptor, target, expansion, visible := c.descriptor, c.target, c.options.Expansion, c.visibleColumns
-	c.descriptor, c.target, c.options.Expansion, c.visibleColumns = route.descriptor, route.target, route.expansion, route.visibleColumns
+	descriptor, target, expansion := c.descriptor, c.target, c.options.Expansion
+	c.descriptor, c.target, c.options.Expansion = route.descriptor, route.target, route.expansion
 	err := c.finishMutationWithView(ctx, frozen, operation, old, oldKey, current, old, current, route, route)
-	c.descriptor, c.target, c.options.Expansion, c.visibleColumns = descriptor, target, expansion, visible
+	c.descriptor, c.target, c.options.Expansion = descriptor, target, expansion
 	return err
 }
 
@@ -787,13 +815,38 @@ func (c *cursor) finishMutationWithView(ctx context.Context, frozen []model.Valu
 	}
 	if o.Triggers != nil {
 		var previous *model.Row
+		var triggerPrevBuf []model.Value
 		if operation != storage.MutationInsert {
 			previous = &model.Row{Key: oldKey, Values: old}
+			if viewOldRoute != nil && viewOldRoute.descriptor != c.descriptor && o.Partitions != nil {
+				triggerPrevBuf = make([]model.Value, len(c.tableLayouts))
+				projected, err := o.Partitions.ProjectToInput(viewOldRoute, old, triggerPrevBuf)
+				if err != nil {
+					clear(triggerPrevBuf)
+					return err
+				}
+				previous = &model.Row{Key: oldKey, Values: projected}
+			}
+		}
+		triggerCurrent := current
+		var triggerCurBuf []model.Value
+		if current != nil && viewCurrentRoute != nil && viewCurrentRoute.descriptor != c.descriptor && o.Partitions != nil {
+			triggerCurBuf = make([]model.Value, len(c.tableLayouts))
+			projected, err := o.Partitions.ProjectToInput(viewCurrentRoute, current.Values, triggerCurBuf)
+			if err != nil {
+				clear(triggerPrevBuf)
+				clear(triggerCurBuf)
+				return err
+			}
+			triggerCurrent = &model.Row{Key: current.Key, Values: projected}
 		}
 		trigPrev, _, _ := stripSystemIdentity(c.descriptor, previous)
-		trigCur, _, _ := stripSystemIdentity(c.descriptor, current)
-		if err := o.Triggers.AfterRow(ctx, c.descriptor, triggerEvent(operation), trigPrev, trigCur, c.rowPayloadBytes()); err != nil {
-			return err
+		trigCur, _, _ := stripSystemIdentity(c.descriptor, triggerCurrent)
+		triggerErr := o.Triggers.AfterRow(ctx, c.descriptor, triggerEvent(operation), trigPrev, trigCur, c.rowPayloadBytes())
+		clear(triggerPrevBuf)
+		clear(triggerCurBuf)
+		if triggerErr != nil {
+			return triggerErr
 		}
 	}
 	if viewOldRoute != nil && operation != storage.MutationInsert {
@@ -850,16 +903,28 @@ func (c *cursor) finishMutationWithView(ctx context.Context, frozen []model.Valu
 	defer clear(c.newImage)
 	images[0], images[1] = model.NullVal(model.TypeComposite), model.NullVal(model.TypeComposite)
 	if operation != storage.MutationInsert {
-		values := c.visibleRow(old, c.oldImage)
+		var values []model.Value
 		if projectedOld != nil {
 			values = projectedOld.Values
+		} else {
+			columns := c.visibleColumns
+			if viewOldRoute != nil {
+				columns = viewOldRoute.visibleColumns
+			}
+			values = c.visibleRow(old, c.oldImage, columns)
 		}
 		images[0] = model.Value{Type: model.TypeComposite, ArrayVal: values}
 	}
 	if current != nil {
-		values := c.visibleRow(current.Values, c.newImage)
+		var values []model.Value
 		if projectedCurrent != nil {
 			values = projectedCurrent.Values
+		} else {
+			columns := c.visibleColumns
+			if viewCurrentRoute != nil {
+				columns = viewCurrentRoute.visibleColumns
+			}
+			values = c.visibleRow(current.Values, c.newImage, columns)
 		}
 		images[1] = model.Value{Type: model.TypeComposite, ArrayVal: values}
 	}
@@ -920,14 +985,23 @@ func (c *cursor) finishMutationWithView(ctx context.Context, frozen []model.Valu
 	return err
 }
 
-func (c *cursor) visibleRow(values, scratch []model.Value) []model.Value {
-	if len(c.visibleColumns) == len(c.tableLayouts) {
-		return values
+func (c *cursor) visibleRow(values, scratch []model.Value, columns []int) []model.Value {
+	if len(values) == len(columns) {
+		identity := true
+		for i, column := range columns {
+			if column != i {
+				identity = false
+				break
+			}
+		}
+		if identity {
+			return values
+		}
 	}
-	for i, column := range c.visibleColumns {
+	for i, column := range columns {
 		scratch[i] = values[column]
 	}
-	return scratch
+	return scratch[:len(columns)]
 }
 
 func (c *cursor) releaseInput() error {
@@ -1301,7 +1375,7 @@ func (c *cursor) Close() error {
 		c.expansionClaim.Release()
 		c.expansionClaim = nil
 	}
-	c.row, c.keyValues, c.pending, c.lastKey = nil, nil, nil, nil
+	c.row, c.keyValues, c.targetKeyValues, c.pending, c.lastKey = nil, nil, nil, nil, nil
 	c.returnValues = nil
 	c.columnIDs, c.generatedColumns, c.tableLayouts, c.returnLayouts = nil, nil, nil, nil
 	c.visibleColumns, c.visibleLayouts, c.oldImage, c.newImage = nil, nil, nil, nil

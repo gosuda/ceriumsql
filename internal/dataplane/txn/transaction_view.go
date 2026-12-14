@@ -210,6 +210,9 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 	if err := request.Validate(operation); err != nil {
 		return storage.PushdownPlan{}, err
 	}
+	if len(request.EncodedSpans) != 0 {
+		return storage.PushdownPlan{}, storage.ErrInvalidScanPlan
+	}
 	if view.transaction.mode == ReadWrite {
 		declared := false
 		eligible := false
@@ -231,7 +234,7 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 			request.EncodedSpans = spans
 		} else {
 			for _, span := range request.Spans {
-				encoded, _, err := encodeDependencySpan(operation, view.transaction.encoder, request.Target, request.KeyLayout, span, view.transaction.viewSpace.remaining(view.used))
+				encoded, _, err := encodeDependencySpan(operation, view.transaction.encoder, request.Target, request.KeyLayout, span, view.transaction.viewSpace.available())
 				if err != nil {
 					return storage.PushdownPlan{}, err
 				}
@@ -266,7 +269,7 @@ func (view *transactionView) PlanScan(ctx context.Context, request storage.Pushd
 	if err != nil {
 		view.transaction.viewSpace.release(charged)
 		if isMissingKeyImplementation(err) && len(request.Spans) != 0 && len(request.EncodedSpans) == 0 && view.transaction.encoder != nil {
-			encodedSpans, encErr := view.encodeDeclaredSpans(operation, request, view.transaction.viewSpace.remaining(view.used))
+			encodedSpans, encErr := view.encodeDeclaredSpans(operation, request, view.transaction.viewSpace.available())
 			if encErr != nil {
 				return storage.PushdownPlan{}, transactionError(encErr)
 			}
@@ -330,6 +333,9 @@ func (view *transactionView) NegotiateScan(ctx context.Context, request storage.
 	}
 	if err := request.Validate(operation); err != nil {
 		return storage.PushdownPlan{}, err
+	}
+	if len(request.EncodedSpans) != 0 {
+		return storage.PushdownPlan{}, storage.ErrInvalidScanPlan
 	}
 	available := view.transaction.viewSpace.available()
 	owned, _, err := storage.CopyPushdownRequest(operation, request, available/3)
@@ -395,7 +401,7 @@ func (view *transactionView) encodeDeclaredSpans(ctx context.Context, request st
 
 func (view *transactionView) admittedEncodedSpans(ctx context.Context, request storage.PushdownRequest) ([]storage.EncodedKeySpan, error) {
 	unit := uint64(unsafe.Sizeof(storage.EncodedKeySpan{}))
-	available := view.transaction.viewSpace.remaining(view.used)
+	available := view.transaction.viewSpace.available()
 	headerBudget := available / 2
 	maxParts := int(min(headerBudget/unit, uint64(^uint(0)>>1)))
 	if maxParts == 0 && len(request.Spans) != 0 {

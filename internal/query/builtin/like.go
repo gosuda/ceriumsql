@@ -24,7 +24,7 @@ func compileLike(signature Signature, options ResolveOptions) scalarKernel {
 	if collation == 100 {
 		collation = options.DefaultCollation
 	}
-	indeterminate := text && collation != 950 && collation != 951
+	indeterminate := text && !IsSupportedCollation(collation, effectiveCollationResolver(options))
 	return func(ctx context.Context, args []model.Value, callBudget CallBudget) (model.Value, error) {
 		if indeterminate {
 			return model.Value{}, sqlError("42P22", "LIKE requires a resolved C or POSIX collation")

@@ -29,13 +29,14 @@ type relationalSet struct {
 }
 
 type relationalTable struct {
-	descriptor *model.Descriptor
-	table      *model.TableMetadata
-	schemaName string
-	target     storage.ObjectRef
-	layout     []storage.ColumnLayout
-	keyLayout  []storage.KeyColumn
-	indexes    *IndexSet
+	descriptor          *model.Descriptor
+	table               *model.TableMetadata
+	schemaName          string
+	target              storage.ObjectRef
+	layout              []storage.ColumnLayout
+	keyLayout           []storage.KeyColumn
+	indexes             *IndexSet
+	systemIdentityIndex int
 }
 
 // LinkRelationalConstraints freezes a complete FK-connected set before any set
@@ -65,7 +66,7 @@ func LinkRelationalConstraints(ctx context.Context, sets []*IndexSet, encoder st
 			return errRelationalPolicy
 		}
 		seen[set.target.ObjectID] = struct{}{}
-		spec, specBytes, err := set.table.SpecWithinBytes(ctx, model.DescriptorLimits{MaxBytes: maxBytes - fixed, MaxItems: max(set.limits.MaxColumns, len(set.indexes)), MaxDepth: 64})
+		spec, specBytes, err := set.table.SpecWithinBytes(ctx, model.DescriptorLimits{MaxBytes: maxBytes - fixed, MaxItems: metadataMaxItems(maxBytes - fixed), MaxDepth: 64})
 		if err != nil || spec.Table == nil || specBytes > maxBytes-fixed {
 			return errors.Join(errRelationalPolicy, err)
 		}
@@ -125,7 +126,7 @@ func LinkRelationalConstraints(ctx context.Context, sets []*IndexSet, encoder st
 }
 
 func newRelationalTable(ctx context.Context, set *IndexSet, table *model.TableMetadata, maxBytes uint64) (relationalTable, uint64, error) {
-	result := relationalTable{descriptor: set.table, table: table, schemaName: set.schemaName, target: set.target, indexes: set}
+	result := relationalTable{descriptor: set.table, table: table, schemaName: set.schemaName, target: set.target, indexes: set, systemIdentityIndex: -1}
 	used := uint64(len(table.Columns))*uint64(unsafe.Sizeof(storage.ColumnLayout{})) + uint64(len(table.PrimaryKey))*uint64(unsafe.Sizeof(storage.KeyColumn{}))
 	if used > maxBytes {
 		return relationalTable{}, 0, errRelationalLimit
@@ -133,6 +134,9 @@ func newRelationalTable(ctx context.Context, set *IndexSet, table *model.TableMe
 	for _, column := range table.Columns {
 		switch column.State {
 		case model.StatePublic, model.StateWriteOnly:
+			if column.SystemIdentity {
+				result.systemIdentityIndex = len(result.layout)
+			}
 			result.layout = append(result.layout, storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable})
 		case model.StateDeleteOnly, model.StateDropWriteOnly, model.StateDropDeleteOnly:
 		default:
@@ -200,7 +204,7 @@ func (s *IndexSet) ExpandRelational(ctx context.Context, transaction txn.Constra
 		return errRelationalPolicy
 	}
 	if s.relations == nil {
-		spec, err := s.table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: max(s.limits.MaxColumns, len(s.indexes)), MaxDepth: 64})
+		spec, err := s.table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: metadataMaxItems(s.limits.MetadataBytes), MaxDepth: 64})
 		if err != nil {
 			return err
 		}
@@ -241,7 +245,7 @@ func (s *IndexSet) ExpandDeleteRange(ctx context.Context, transaction txn.Constr
 			err = triggers.FinishStatement(ctx, s.table, model.TriggerDelete)
 		}()
 	}
-	spec, specErr := s.table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: s.limits.MaxColumns, MaxDepth: 64})
+	spec, specErr := s.table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: metadataMaxItems(s.limits.MetadataBytes), MaxDepth: 64})
 	if specErr != nil || spec.Table == nil {
 		return errors.Join(errRelationalPolicy, specErr)
 	}
@@ -249,12 +253,14 @@ func (s *IndexSet) ExpandDeleteRange(ctx context.Context, transaction txn.Constr
 	if err != nil {
 		return err
 	}
-	return scanRelationalRows(ctx, transaction, &table, encoder, maxBytes, func(previous *model.Row) error {
+	return scanRelationalRows(ctx, transaction, &table, encoder, maxBytes, true, func(previous *model.Row) error {
 		if bytes.Compare(previous.Key, mutation.Key) < 0 || bytes.Compare(previous.Key, mutation.EndKey) >= 0 {
 			return nil
 		}
+		var trigPrev *model.Row
 		if triggers != nil {
-			_, proceed, triggerErr := triggers.BeforeRow(ctx, s.table, model.TriggerDelete, previous, nil, maxBytes)
+			trigPrev, _, _ = stripRelationalSystemIdentity(&table, previous)
+			_, proceed, triggerErr := triggers.BeforeRow(ctx, s.table, model.TriggerDelete, trigPrev, nil, maxBytes)
 			if triggerErr != nil {
 				return triggerErr
 			}
@@ -273,7 +279,7 @@ func (s *IndexSet) ExpandDeleteRange(ctx context.Context, transaction txn.Constr
 			return expandErr
 		}
 		if triggers != nil {
-			return triggers.AfterRow(ctx, s.table, model.TriggerDelete, previous, nil, maxBytes)
+			return triggers.AfterRow(ctx, s.table, model.TriggerDelete, trigPrev, nil, maxBytes)
 		}
 		return nil
 	})
@@ -517,19 +523,34 @@ func encodedValuesEqual(ctx context.Context, encoder storage.KeyEncoder, layout 
 	return bytes.Equal(leftKey, rightKey), ctx.Err()
 }
 
+func encodeRelationalKey(ctx context.Context, encoder storage.KeyEncoder, layout []storage.KeyColumn, values []model.Value, maxBytes uint64) ([]byte, error) {
+	if encoder == nil || len(layout) == 0 || len(values) != len(layout) {
+		return nil, errRelationalPolicy
+	}
+	return encoder.EncodePrefix(ctx, layout, values, maxBytes)
+}
+
 func (e *relationalExecution) hasReferencingRow(ctx context.Context, child *relationalTable, constraint model.ConstraintDescriptor, values []model.Value) (bool, error) {
+	parentLayout := parentIndexLayoutForSet(e.set, constraint)
+	wantKey, err := encodeRelationalKey(ctx, e.set.encoder, parentLayout, values, e.maxBytes/2)
+	if err != nil {
+		return false, err
+	}
 	found := false
-	err := scanRelationalRows(ctx, e.transaction, child, e.set.encoder, e.maxBytes, func(row *model.Row) error {
+	err = scanRelationalRows(ctx, e.transaction, child, e.set.encoder, e.maxBytes, false, func(row *model.Row) error {
 		candidate, nulls, err := child.values(constraint.Columns, row)
 		if err != nil || nulls != 0 {
 			return err
 		}
-		equal, err := encodedValuesEqual(ctx, e.set.encoder, parentIndexLayoutForSet(e.set, constraint), candidate, values, e.maxBytes)
-		if err == nil && equal {
+		candidateKey, err := encodeRelationalKey(ctx, e.set.encoder, parentLayout, candidate, e.maxBytes/2)
+		if err != nil {
+			return err
+		}
+		if bytes.Equal(candidateKey, wantKey) {
 			found = true
 			return errStopRelationalScan
 		}
-		return err
+		return ctx.Err()
 	})
 	if errors.Is(err, errStopRelationalScan) {
 		return true, nil
@@ -578,13 +599,18 @@ func (e *relationalExecution) applyAction(ctx context.Context, child *relational
 			}
 		}()
 	}
-	err = scanRelationalRows(ctx, e.transaction, child, e.set.encoder, e.maxBytes, func(row *model.Row) error {
+	parentLayout := parentIndexLayoutForSet(e.set, constraint)
+	wantKey, err := encodeRelationalKey(ctx, e.set.encoder, parentLayout, oldValues, e.maxBytes/2)
+	if err != nil {
+		return err
+	}
+	err = scanRelationalRows(ctx, e.transaction, child, e.set.encoder, e.maxBytes, true, func(row *model.Row) error {
 		candidate, nulls, valueErr := child.values(constraint.Columns, row)
 		if valueErr != nil || nulls != 0 {
 			return valueErr
 		}
-		equal, valueErr := encodedValuesEqual(ctx, e.set.encoder, parentIndexLayoutForSet(e.set, constraint), candidate, oldValues, e.maxBytes)
-		if valueErr != nil || !equal {
+		candidateKey, valueErr := encodeRelationalKey(ctx, e.set.encoder, parentLayout, candidate, e.maxBytes/2)
+		if valueErr != nil || !bytes.Equal(candidateKey, wantKey) {
 			return valueErr
 		}
 		visit := relationalVisit{object: child.target.ObjectID, event: event, key: string(row.Key)}
@@ -622,9 +648,33 @@ func (e *relationalExecution) applyAction(ctx context.Context, child *relational
 	return err
 }
 
+func stripRelationalSystemIdentity(table *relationalTable, row *model.Row) (*model.Row, int, model.Value) {
+	if table == nil || row == nil || table.systemIdentityIndex < 0 || table.systemIdentityIndex >= len(row.Values) {
+		return row, -1, model.Value{}
+	}
+	sysIdx := table.systemIdentityIndex
+	projected := make([]model.Value, 0, len(row.Values)-1)
+	projected = append(projected, row.Values[:sysIdx]...)
+	projected = append(projected, row.Values[sysIdx+1:]...)
+	return &model.Row{Key: row.Key, Values: projected}, sysIdx, row.Values[sysIdx]
+}
+
+func restoreRelationalSystemIdentity(row *model.Row, sysIdx int, sysVal model.Value) *model.Row {
+	if row == nil || sysIdx < 0 || sysIdx > len(row.Values) {
+		return row
+	}
+	restored := make([]model.Value, 0, len(row.Values)+1)
+	restored = append(restored, row.Values[:sysIdx]...)
+	restored = append(restored, sysVal)
+	restored = append(restored, row.Values[sysIdx:]...)
+	return &model.Row{Key: row.Key, Values: restored}
+}
+
 func (e *relationalExecution) deleteCascadeRow(ctx context.Context, child *relationalTable, old *model.Row, depth int) error {
+	var trigOld *model.Row
 	if e.triggers != nil {
-		_, proceed, err := e.triggers.BeforeRow(ctx, child.descriptor, model.TriggerDelete, old, nil, e.maxBytes)
+		trigOld, _, _ = stripRelationalSystemIdentity(child, old)
+		_, proceed, err := e.triggers.BeforeRow(ctx, child.descriptor, model.TriggerDelete, trigOld, nil, e.maxBytes)
 		if err != nil || !proceed {
 			return err
 		}
@@ -639,12 +689,12 @@ func (e *relationalExecution) deleteCascadeRow(ctx context.Context, child *relat
 		return err
 	}
 	if e.triggers != nil {
-		return e.triggers.AfterRow(ctx, child.descriptor, model.TriggerDelete, old, nil, e.maxBytes)
+		return e.triggers.AfterRow(ctx, child.descriptor, model.TriggerDelete, trigOld, nil, e.maxBytes)
 	}
 	return ctx.Err()
 }
 
-func (e *relationalExecution) updateCascadeRow(ctx context.Context, child *relationalTable, old *model.Row, columns []model.ColumnID, values []model.Value, depth int) error {
+func (e *relationalExecution) updateCascadeRow(ctx context.Context, child *relationalTable, old *model.Row, columns []model.ColumnID, values []model.Value, depth int) (err error) {
 	candidate, err := e.transaction.PrepareUpdate(ctx, txn.UpdatePreparation{Target: child.target, Previous: old, ColumnIDs: columns, Values: values, Allocator: e.allocator, MaxBytes: e.maxBytes, Expressions: e.runtime})
 	if err != nil {
 		return err
@@ -654,14 +704,20 @@ func (e *relationalExecution) updateCascadeRow(ctx context.Context, child *relat
 	if err = errors.Join(err, closeErr); err != nil {
 		return err
 	}
+	var trigOld *model.Row
 	if e.triggers != nil {
-		triggered, proceed, triggerErr := e.triggers.BeforeRow(ctx, child.descriptor, model.TriggerUpdate, old, &proposed, e.maxBytes)
+		trigOld, _, _ = stripRelationalSystemIdentity(child, old)
+		trigProposed, sysIdx, sysVal := stripRelationalSystemIdentity(child, &proposed)
+		triggered, proceed, triggerErr := e.triggers.BeforeRow(ctx, child.descriptor, model.TriggerUpdate, trigOld, trigProposed, e.maxBytes)
 		if triggerErr != nil || !proceed {
 			return triggerErr
 		}
 		if triggered != nil {
-			proposed = *triggered
+			proposed = *restoreRelationalSystemIdentity(triggered, sysIdx, sysVal)
 		}
+	}
+	if len(proposed.Values) != len(child.layout) {
+		return errRelationalPolicy
 	}
 	assignColumns := make([]model.ColumnID, 0, len(child.layout))
 	assignValues := make([]model.Value, 0, len(child.layout))
@@ -677,7 +733,7 @@ func (e *relationalExecution) updateCascadeRow(ctx context.Context, child *relat
 	if err != nil {
 		return err
 	}
-	defer candidate.Close()
+	defer func() { err = errors.Join(err, candidate.Close()) }()
 	current, _, err := candidate.CopyRow(ctx, e.maxBytes)
 	if err != nil {
 		return err
@@ -692,12 +748,15 @@ func (e *relationalExecution) updateCascadeRow(ctx context.Context, child *relat
 		return err
 	}
 	if e.triggers != nil {
-		return e.triggers.AfterRow(ctx, child.descriptor, model.TriggerUpdate, old, &current, e.maxBytes)
+		trigCurrent, _, _ := stripRelationalSystemIdentity(child, &current)
+		return e.triggers.AfterRow(ctx, child.descriptor, model.TriggerUpdate, trigOld, trigCurrent, e.maxBytes)
 	}
 	return ctx.Err()
 }
 
-func scanRelationalRows(ctx context.Context, transaction txn.ConstraintTransaction, table *relationalTable, encoder storage.KeyEncoder, maxBytes uint64, visit func(*model.Row) error) (err error) {
+const relationalScanBatchRows = 64
+
+func scanRelationalRows(ctx context.Context, transaction txn.ConstraintTransaction, table *relationalTable, encoder storage.KeyEncoder, maxBytes uint64, refresh bool, visit func(*model.Row) error) (err error) {
 	span := storage.KeySpan{Lower: storage.KeyBound{Unbounded: true}, Upper: storage.KeyBound{Unbounded: true}}
 	dependency := txn.ReadDependency{Target: table.target, KeyLayout: table.keyLayout, Spans: []storage.KeySpan{span}}
 	view, err := transaction.ReadView(ctx, []txn.ReadDependency{dependency})
@@ -718,60 +777,80 @@ func scanRelationalRows(ctx context.Context, transaction txn.ConstraintTransacti
 		return err
 	}
 	cursor, err := view.VectorizedScan(ctx, plan)
+	if cursor != nil {
+		defer func() { err = errors.Join(err, cursor.Close()) }()
+	}
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, cursor.Close()) }()
-	batch := columnar.Batch{MaxRows: 1}
+	if cursor == nil {
+		return storage.ErrInvalidScanPlan
+	}
+	keyPositions := make([]int, len(table.keyLayout))
+	for i, key := range table.keyLayout {
+		position := table.position(key.ColumnID)
+		if position < 0 {
+			return errRelationalPolicy
+		}
+		keyPositions[i] = position
+	}
+	batch := columnar.Batch{MaxRows: relationalScanBatchRows}
+	defer batch.Reset()
 	keyValues := make([]model.Value, len(table.keyLayout))
 	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		batch.Reset()
-		batch.MaxRows = 1
+		batch.MaxRows = relationalScanBatchRows
 		if err := cursor.Next(ctx, &batch); err != nil {
 			if err == io.EOF {
 				return nil
 			}
 			return err
 		}
-		if err := batch.Validate(max(batch.Length, 1)); err != nil {
+		if err := batch.Validate(max(batch.Length, relationalScanBatchRows)); err != nil {
 			return err
 		}
-		if batch.Rows() > 1 || len(batch.Columns) != len(table.layout) {
+		if batch.Rows() > relationalScanBatchRows || len(batch.Columns) != len(table.layout) {
 			return columnar.ErrInvalidBatch
 		}
-		if batch.Rows() == 0 {
-			continue
-		}
-		row := model.Row{Values: make([]model.Value, len(table.layout))}
-		remaining := maxBytes
-		for i := range table.layout {
-			value, used, err := columnar.CopyValue(ctx, &batch.Columns[i], batch.Lane(0), remaining)
+		for lane := range batch.Rows() {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			rowLane := batch.Lane(lane)
+			row := model.Row{Values: make([]model.Value, len(table.layout))}
+			remaining := maxBytes
+			for i := range table.layout {
+				value, used, err := columnar.CopyValue(ctx, &batch.Columns[i], rowLane, remaining)
+				if err != nil {
+					return err
+				}
+				remaining -= used
+				row.Values[i] = value
+			}
+			for i, position := range keyPositions {
+				keyValues[i] = row.Values[position]
+			}
+			row.Key, err = encoder.EncodePrefix(ctx, table.keyLayout, keyValues, remaining)
 			if err != nil {
 				return err
 			}
-			remaining -= used
-			row.Values[i] = value
-		}
-		for i, key := range table.keyLayout {
-			position := table.position(key.ColumnID)
-			if position < 0 {
-				return errRelationalPolicy
+			targetRow := &row
+			if refresh {
+				fresh, getErr := transaction.Get(ctx, storage.ReadRequest{Target: table.target, Key: row.Key, Layout: table.layout, ColumnIDs: ids})
+				if errors.Is(getErr, storage.ErrRowNotFound) {
+					continue
+				}
+				if getErr != nil {
+					return getErr
+				}
+				targetRow = &fresh
 			}
-			keyValues[i] = row.Values[position]
-		}
-		row.Key, err = encoder.EncodePrefix(ctx, table.keyLayout, keyValues, remaining)
-		if err != nil {
-			return err
-		}
-		fresh, getErr := transaction.Get(ctx, storage.ReadRequest{Target: table.target, Key: row.Key, Layout: table.layout, ColumnIDs: ids})
-		if errors.Is(getErr, storage.ErrRowNotFound) {
-			continue
-		}
-		if getErr != nil {
-			return getErr
-		}
-		if err := visit(&fresh); err != nil {
-			return err
+			if err := visit(targetRow); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -934,7 +1013,7 @@ func (e *referencedKeyEvent) Validate(ctx context.Context, transaction txn.Const
 		return err
 	}
 	table := &relationalTable{target: e.childTarget, layout: e.childLayout, keyLayout: e.childKeys}
-	err = scanRelationalRows(ctx, transaction, table, e.encoder, e.workBytes, func(row *model.Row) error {
+	err = scanRelationalRows(ctx, transaction, table, e.encoder, e.workBytes, false, func(row *model.Row) error {
 		actual := make([]model.Value, len(e.childColumns))
 		for i, column := range e.childColumns {
 			position := table.position(column)
@@ -979,10 +1058,15 @@ func countIndexPrefixView(ctx context.Context, view txn.ReadView, target storage
 		return 0, err
 	}
 	cursor, err := view.VectorizedScan(ctx, plan)
+	if cursor != nil {
+		defer func() { err = errors.Join(err, cursor.Close()) }()
+	}
 	if err != nil {
 		return 0, err
 	}
-	defer func() { err = errors.Join(err, cursor.Close()) }()
+	if cursor == nil {
+		return 0, storage.ErrInvalidScanPlan
+	}
 	batch := columnar.Batch{MaxRows: int(limit)}
 	for count < limit {
 		batch.Reset()

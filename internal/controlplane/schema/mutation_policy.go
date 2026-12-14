@@ -44,9 +44,17 @@ func (p *IndexPolicyProvider) tableNormalizer(ctx context.Context, snapshot *cat
 }
 
 // ResolveMutation compiles only the requested target. Transaction target caching
-// owns its bounded retention; no scan-sized or unbounded global policy cache exists.
+// owns its bounded retention; the provider maintains a bounded CatalogReadIdentity
+// cache and reuses any ReadView attached via catalog.WithReadView.
 // The caller holds schema intent through transaction completion.
-func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storage.ObjectRef) (normalizer *txn.RowNormalizer, err error) {
+func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storage.ObjectRef) (*txn.RowNormalizer, error) {
+	return p.ResolveMutationFromView(ctx, nil, target)
+}
+
+// ResolveMutationFromView resolves target using the caller-owned view without
+// certifying a new CurrentReadView fence. If view is nil, it falls back to any
+// ReadView attached via catalog.WithReadView or p.views.CurrentReadView.
+func (p *IndexPolicyProvider) ResolveMutationFromView(ctx context.Context, borrowed txn.ReadView, target storage.ObjectRef) (normalizer *txn.RowNormalizer, err error) {
 	if p == nil {
 		return nil, errIndexPolicyOptions
 	}
@@ -65,16 +73,41 @@ func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storag
 		}
 		return p.base.ResolveMutation(ctx, target)
 	}
-	view, err := p.views.CurrentReadView(ctx)
-	if err != nil {
-		return nil, err
+	if mutationPolicyNil(borrowed) {
+		borrowed = catalog.ReadViewFromContext(ctx)
 	}
-	defer func() { err = errors.Join(err, view.Close()) }()
+	var view txn.ReadView
+	ownsView := false
+	if !mutationPolicyNil(borrowed) {
+		view = borrowed
+	} else {
+		view, err = p.views.CurrentReadView(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ownsView = true
+	}
+	defer func() {
+		if ownsView {
+			err = errors.Join(err, view.Close())
+		}
+	}()
 	snapshot, err := p.catalog.Snapshot(view, view.Timestamp(), catalog.BorrowReader)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, snapshot.Close()) }()
+	var cacheKey normalizerCacheKey
+	canCache := false
+	if !isDependencyCheckedView(view) {
+		if live, fixed, version, ok := policyIdentityKey(snapshot.CatalogIdentity()); ok {
+			cacheKey = normalizerCacheKey{live: live, fixed: fixed, version: version, target: target}
+			canCache = true
+			if cached, hit := p.policyCache.lookupNormalizer(cacheKey); hit {
+				return cached, nil
+			}
+		}
+	}
 	published, err := snapshot.Descriptor(ctx, target.ObjectID)
 	if err != nil {
 		return nil, errors.Join(errMutationDescriptorChanged, err)
@@ -84,9 +117,13 @@ func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storag
 		return nil, err
 	}
 	if tableShapedKind(descriptor.Kind()) {
-		return p.tableNormalizer(ctx, snapshot, descriptor)
+		result, err := p.tableNormalizer(ctx, snapshot, descriptor)
+		if err == nil && canCache {
+			p.policyCache.storeNormalizer(cacheKey, result)
+		}
+		return result, err
 	}
-	spec, err := descriptor.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: p.limits.MaxColumns, MaxDepth: 64})
+	spec, err := descriptor.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: p.limits.MetadataBytes, MaxItems: metadataMaxItems(p.limits.MetadataBytes), MaxDepth: 64})
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +148,17 @@ func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storag
 			return nil, errIndexPolicyOptions
 		}
 	}
-	plan, err := NewIndexPlan(ctx, table.Descriptor, descriptor, encoder, expressions, p.limits)
+	var columnExpressions ColumnExpressions
+	if p.columns != nil {
+		columnExpressions, err = p.columns(ctx, snapshot)
+		if err != nil {
+			return nil, err
+		}
+		if mutationPolicyNil(columnExpressions) {
+			return nil, errColumnExpressions
+		}
+	}
+	plan, err := NewIndexPlan(ctx, table.Descriptor, descriptor, encoder, combineIndexAndColumnExpressions(expressions, columnExpressions), p.limits)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +166,9 @@ func (p *IndexPolicyProvider) ResolveMutation(ctx context.Context, target storag
 	binding, err := newIndexBinding(ctx, plan, p.limits, &budget)
 	if err != nil {
 		return nil, err
+	}
+	if canCache {
+		p.policyCache.storeNormalizer(cacheKey, binding.normalizer)
 	}
 	return binding.normalizer, nil
 }

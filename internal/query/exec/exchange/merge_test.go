@@ -619,3 +619,38 @@ func TestOrderedMergeSelectedNativeNestedPayload(t *testing.T) {
 	}
 	mergeReleased(t, q)
 }
+
+func TestOrderedMergeProductionBudgetBatchExceedsMetadataAndWork(t *testing.T) {
+	q := mergeQuery(t, 64<<20, 64<<20)
+	layouts := []model.TypeLayout{mergeInt}
+	a := newMergeSource(t, layouts, []model.Value{model.Int64Val(1)}, []model.Value{model.Int64Val(3)})
+	b := newMergeSource(t, layouts, []model.Value{model.Int64Val(2)}, []model.Value{model.Int64Val(4)})
+	encoder, err := builtin.NewKeyEncoder(950)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := exchange.MergeOptions{
+		Sources: exchange.Options{
+			Query:         q,
+			Layouts:       layouts,
+			BatchRows:     256,
+			BatchBytes:    32 << 20,
+			QueueBytes:    32 << 20,
+			MetadataBytes: 8 << 20,
+		},
+		Keys:        []externalsort.Key{{Column: 0}},
+		Encoder:     encoder,
+		MaxKeyBytes: 64 << 10,
+		WorkBytes:   64 << 20,
+	}
+	c := openMerge(t, []storage.BatchCursor{a, b}, opts)
+	got := mergeIDs(t, c, 0, 16)
+	want := []int64{1, 2, 3, 4}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("merged ids=%v want=%v", got, want)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	mergeReleased(t, q)
+}

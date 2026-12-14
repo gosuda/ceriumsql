@@ -22,6 +22,7 @@ var nextSSTFileID atomic.Uint64
 // sstCore holds the immutable index, bloom filter, zone maps, blob directory,
 // and underlying I/O runtime shared across hardlinked fragments of one inode.
 type sstCore struct {
+	runtimeMu    sync.RWMutex
 	fileID       uint64
 	directFile   *os.File
 	pool         *fdPool
@@ -328,6 +329,8 @@ func (s *sstFile) attachRuntime(pool *fdPool, cache *paxBlockCache) {
 	if s.core == nil {
 		return
 	}
+	s.core.runtimeMu.Lock()
+	defer s.core.runtimeMu.Unlock()
 	s.core.cache = cache
 	if pool != nil && s.physicalPath != "" && s.core.pool == nil {
 		f := s.core.directFile
@@ -360,17 +363,21 @@ func (s *sstFile) readAtLocked(p []byte, off int64) (int, error) {
 	if core == nil {
 		return 0, storage.ErrClosed
 	}
-	if core.pool != nil {
-		entry, err := core.pool.acquire(core.fileID, s.physicalPath)
+	core.runtimeMu.RLock()
+	pool := core.pool
+	if pool != nil {
+		core.runtimeMu.RUnlock()
+		entry, err := pool.acquire(core.fileID, s.physicalPath)
 		if err != nil {
 			return 0, err
 		}
-		defer core.pool.release(entry)
+		defer pool.release(entry)
 		if core.enc != nil {
 			return core.enc.readAt(entry.file, p, off)
 		}
 		return entry.file.ReadAt(p, off)
 	}
+	defer core.runtimeMu.RUnlock()
 	if core.directFile == nil {
 		return 0, storage.ErrClosed
 	}
@@ -387,14 +394,18 @@ func (s *sstFile) statFile() (os.FileInfo, error) {
 	if core == nil {
 		return nil, storage.ErrClosed
 	}
-	if core.pool != nil {
-		entry, err := core.pool.acquire(core.fileID, s.physicalPath)
+	core.runtimeMu.RLock()
+	pool := core.pool
+	if pool != nil {
+		core.runtimeMu.RUnlock()
+		entry, err := pool.acquire(core.fileID, s.physicalPath)
 		if err != nil {
 			return nil, err
 		}
-		defer core.pool.release(entry)
+		defer pool.release(entry)
 		return entry.file.Stat()
 	}
+	defer core.runtimeMu.RUnlock()
 	if core.directFile == nil {
 		return nil, storage.ErrClosed
 	}
@@ -696,9 +707,18 @@ func (s *sstFile) readBlock(ctx context.Context, index int, maxBytes uint64, mem
 		}
 	}()
 
-	cacheKey := blockCacheKey{fileID: core.fileID, blockIndex: index}
+	var cache *paxBlockCache
 	if useCache {
-		if cached := core.cache.get(cacheKey); cached != nil {
+		core.runtimeMu.RLock()
+		cache = core.cache
+		core.runtimeMu.RUnlock()
+	}
+	cacheKey := blockCacheKey{fileID: core.fileID, blockIndex: index}
+	if cache != nil {
+		if cached := cache.get(cacheKey); cached != nil {
+			memory.observe(storage.ScanObservation{
+				CacheHits: 1,
+			})
 			block := &paxBlock{
 				data:         cached.data,
 				shared:       cached,
@@ -723,9 +743,14 @@ func (s *sstFile) readBlock(ctx context.Context, index int, maxBytes uint64, mem
 
 	data = make([]byte, e.length)
 	n, readErr := s.readAtLocked(data, int64(e.offset))
+	var cacheMisses uint64
+	if cache != nil {
+		cacheMisses = 1
+	}
 	memory.observe(storage.ScanObservation{
-		ReadBytes:  storage.ObservationCount{Value: uint64(n), Known: true},
-		BlocksRead: storage.ObservationCount{Value: 1, Known: true},
+		ReadBytes:   storage.ObservationCount{Value: uint64(n), Known: true},
+		BlocksRead:  storage.ObservationCount{Value: 1, Known: true},
+		CacheMisses: cacheMisses,
 	})
 	if readErr != nil {
 		return nil, errors.Join(storage.ErrCorruptStorage, readErr)
@@ -751,7 +776,7 @@ func (s *sstFile) readBlock(ctx context.Context, index int, maxBytes uint64, mem
 	if validateScanTarget(s.target, block.Target()) != nil || (s.entryBytes == sstEntrySizeV2 && block.Target() != s.target) || uint64(block.Rows()) != uint64(e.rows) {
 		return nil, errors.Join(storage.ErrCorruptStorage, block.Close())
 	}
-	if useCache && core.cache != nil {
+	if cache != nil {
 		cached := &cachedPAXBlock{
 			data:        block.data,
 			target:      block.target,
@@ -761,7 +786,7 @@ func (s *sstFile) readBlock(ctx context.Context, index int, maxBytes uint64, mem
 			vis:         block.vis,
 			sizeBytes:   uint64(len(block.data)) + uint64(unsafe.Sizeof(cachedPAXBlock{})),
 		}
-		if stored := core.cache.put(cacheKey, cached); stored != nil {
+		if stored := cache.put(cacheKey, cached); stored != nil {
 			block.data = stored.data
 			block.descriptors = stored.descriptors
 			block.vis = stored.vis
@@ -786,12 +811,18 @@ func (s *sstFile) Close() error {
 	s.core = nil
 	var err error
 	if core.coreRefs.Add(-1) == 0 {
-		if core.pool != nil {
-			err = errors.Join(err, core.pool.evict(core.fileID))
+		core.runtimeMu.Lock()
+		pool := core.pool
+		core.pool = nil
+		direct := core.directFile
+		core.directFile = nil
+		core.cache = nil
+		core.runtimeMu.Unlock()
+		if pool != nil {
+			err = errors.Join(err, pool.evict(core.fileID))
 		}
-		if core.directFile != nil {
-			err = errors.Join(err, core.directFile.Close())
-			core.directFile = nil
+		if direct != nil {
+			err = errors.Join(err, direct.Close())
 		}
 		core.index, core.entries, core.ranges, core.blobs, core.zones, core.keys, core.zoneBytes, core.bloom = nil, nil, nil, nil, nil, nil, nil, nil
 	}

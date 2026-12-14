@@ -190,7 +190,7 @@ func newIndexBinding(ctx context.Context, plan *IndexPlan, limits IndexLimits, b
 }
 
 func (s *IndexSet) configureConstraintIndexes(ctx context.Context, table *model.Descriptor) error {
-	spec, err := table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: max(s.limits.MaxColumns, len(s.indexes)), MaxDepth: 64})
+	spec, err := table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: metadataMaxItems(s.limits.MetadataBytes), MaxDepth: 64})
 	if err != nil {
 		return err
 	}
@@ -243,7 +243,7 @@ func (s *IndexSet) ValidateDescriptor(ctx context.Context, table *model.Descript
 }
 
 func (s *IndexSet) validateDeclaredIndexes(ctx context.Context, table *model.Descriptor) error {
-	spec, err := table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: max(s.limits.MaxColumns, len(s.indexes)), MaxDepth: 64})
+	spec, err := table.SpecWithin(ctx, model.DescriptorLimits{MaxBytes: s.limits.MetadataBytes, MaxItems: metadataMaxItems(s.limits.MetadataBytes), MaxDepth: 64})
 	if err != nil {
 		return err
 	}

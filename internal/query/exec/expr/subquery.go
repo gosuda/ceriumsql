@@ -248,7 +248,7 @@ func (c *compiler) compileSubqueryComparison(ctx context.Context, id ir.ScalarID
 	return subqueryComparison{
 		left: program, right: register{layout: rightLayout, nullable: slot.Nullable},
 		result: register{layout: resultLayout, nullable: true},
-		call: call.call, strict: signature.Strict, ownsResult: call.ownsResult,
+		call:   call.call, strict: signature.Strict, ownsResult: call.ownsResult,
 	}, nil
 }
 
@@ -484,9 +484,9 @@ func (e *evaluation) copySubqueryValue(value model.Value, destination register) 
 }
 
 func (e *evaluation) invokeRowSubquery(runtime SubqueryRuntime, descriptor compiledSubquery, captures []model.Value, lane int) (value model.Value, err error) {
-	var states []*State
+	var cache comparisonCache
 	defer func() {
-		err = errors.Join(err, closeComparisonStates(states))
+		err = errors.Join(err, closeComparisonStates(cache))
 		if err != nil {
 			value = model.Value{}
 		}
@@ -506,11 +506,11 @@ func (e *evaluation) invokeRowSubquery(runtime SubqueryRuntime, descriptor compi
 			value = model.NullVal(model.TypeBoolean)
 			return nil
 		}
-		states, consumeErr = e.comparisonStates(descriptor)
+		cache, consumeErr = e.comparisonStates(descriptor)
 		if consumeErr != nil {
 			return consumeErr
 		}
-		value, consumeErr = e.compareSubqueryRow(descriptor, states, row.Values, lane)
+		value, consumeErr = e.compareSubqueryRow(descriptor, &cache, row.Values, lane)
 		return consumeErr
 	})
 	if err != nil || consumeErr != nil || e.ctx.Err() != nil {
@@ -539,9 +539,9 @@ func (e *evaluation) validateEmptySubqueryRow(descriptor compiledSubquery, row [
 
 func (e *evaluation) invokeQuantified(runtime SubqueryRuntime, descriptor compiledSubquery, captures []model.Value, lane int) (value model.Value, err error) {
 	result := model.BoolVal(descriptor.kind == ir.AllSubquery)
-	var states []*State
+	var cache comparisonCache
 	defer func() {
-		err = errors.Join(err, closeComparisonStates(states))
+		err = errors.Join(err, closeComparisonStates(cache))
 		if err != nil {
 			value = model.Value{}
 		}
@@ -561,14 +561,14 @@ func (e *evaluation) invokeQuantified(runtime SubqueryRuntime, descriptor compil
 			result, stopped = model.BoolVal(true), true
 			return false, nil
 		}
-		if states == nil {
-			states, visitErr = e.comparisonStates(descriptor)
+		if cache.states == nil {
+			cache, visitErr = e.comparisonStates(descriptor)
 			if visitErr != nil {
 				stopped = true
 				return false, visitErr
 			}
 		}
-		comparison, compareErr := e.compareSubqueryRow(descriptor, states, row.Values, lane)
+		comparison, compareErr := e.compareSubqueryRow(descriptor, &cache, row.Values, lane)
 		if compareErr != nil {
 			visitErr, stopped = compareErr, true
 			return false, visitErr
@@ -586,23 +586,35 @@ func (e *evaluation) invokeQuantified(runtime SubqueryRuntime, descriptor compil
 	return result, nil
 }
 
-func (e *evaluation) comparisonStates(descriptor compiledSubquery) ([]*State, error) {
-	bytes := uint64(len(descriptor.comparisons)) * uint64(unsafe.Sizeof((*State)(nil)))
-	if err := e.charge(bytes); err != nil {
-		return nil, err
-	}
-	return make([]*State, len(descriptor.comparisons)), nil
+type comparisonCache struct {
+	states []*State
+	values []model.Value
+	ready  []bool
 }
 
-func closeComparisonStates(states []*State) error {
+func (e *evaluation) comparisonStates(descriptor compiledSubquery) (comparisonCache, error) {
+	n := uint64(len(descriptor.comparisons))
+	bytes := n * (uint64(unsafe.Sizeof((*State)(nil))) + uint64(unsafe.Sizeof(model.Value{})) + uint64(unsafe.Sizeof(bool(false))))
+	if err := e.charge(bytes); err != nil {
+		return comparisonCache{}, err
+	}
+	return comparisonCache{
+		states: make([]*State, len(descriptor.comparisons)),
+		values: make([]model.Value, len(descriptor.comparisons)),
+		ready:  make([]bool, len(descriptor.comparisons)),
+	}, nil
+}
+
+func closeComparisonStates(cache comparisonCache) error {
+	clear(cache.values)
 	var err error
-	for _, state := range states {
+	for _, state := range cache.states {
 		err = errors.Join(err, state.Close())
 	}
 	return err
 }
 
-func (e *evaluation) compareSubqueryRow(descriptor compiledSubquery, states []*State, row []model.Value, lane int) (model.Value, error) {
+func (e *evaluation) compareSubqueryRow(descriptor compiledSubquery, cache *comparisonCache, row []model.Value, lane int) (model.Value, error) {
 	if len(row) != len(descriptor.comparisons) {
 		return model.Value{}, invalid("subquery row width")
 	}
@@ -620,22 +632,33 @@ func (e *evaluation) compareSubqueryRow(descriptor compiledSubquery, states []*S
 		if err := e.ctx.Err(); err != nil {
 			return model.Value{}, err
 		}
-		if states[i] == nil {
-			state, err := NewState(comparison.left, e.state.options)
-			if err != nil {
+		if !cache.ready[i] {
+			if cache.states[i] == nil {
+				rem := e.remaining()
+				if rem == 0 {
+					return model.Value{}, ErrLimit
+				}
+				opts := e.state.options
+				opts.MaxStateBytes = rem
+				state, err := NewState(comparison.left, opts)
+				if err != nil {
+					return model.Value{}, err
+				}
+				cache.states[i] = state
+			}
+			selection := [1]uint32{uint32(e.input.Lane(lane))}
+			input := columnar.Batch{Columns: e.input.Columns, Length: e.input.Length, Selection: selection[:], MaxRows: 1}
+			var left [1]model.Value
+			if err := cache.states[i].EvalBorrowedRow(e.ctx, &input, e.parameters, left[:], e.mode); err != nil {
 				return model.Value{}, err
 			}
-			states[i] = state
+			cache.values[i] = left[0]
+			cache.ready[i] = true
 		}
-		selection := [1]uint32{uint32(e.input.Lane(lane))}
-		input := columnar.Batch{Columns: e.input.Columns, Length: e.input.Length, Selection: selection[:], MaxRows: 1}
-		var left [1]model.Value
-		if err := states[i].EvalBorrowedRow(e.ctx, &input, e.parameters, left[:], e.mode); err != nil {
-			return model.Value{}, err
-		}
+		leftVal := cache.values[i]
 		result := model.NullVal(comparison.result.layout.Type.Storage)
-		if !comparison.strict || !left[0].IsNull && !row[i].IsNull {
-			args := [2]model.Value{left[0], row[i]}
+		if !comparison.strict || !leftVal.IsNull && !row[i].IsNull {
+			args := [2]model.Value{leftVal, row[i]}
 			var err error
 			result, err = e.invokeScalar(comparison.call, args[:], comparison.result, comparison.ownsResult)
 			if err != nil {
@@ -835,4 +858,3 @@ func (e *evaluation) invokeArraySubquery(runtime SubqueryRuntime, descriptor com
 	}
 	return result, nil
 }
-

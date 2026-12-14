@@ -912,14 +912,19 @@ func writeCommitWithCipher(ctx context.Context, root *os.Root, position uint64, 
 		}
 		err = errors.Join(err, cleanupErr)
 	}()
-	encWriter, err := newEncryptStreamWriter(file, c)
+	bw := acquireWALBufWriter(file)
+	defer releaseWALBufWriter(bw)
+	encWriter, err := newEncryptStreamWriter(bw, c)
 	if err != nil {
 		return result, err
 	}
-	if err := writeCommitFrames(ctx, encWriter, position, batch, identity, maxBytes, fault); err != nil {
+	if err := writeCommitFrames(ctx, encWriter, position, batch, identity, nil, maxBytes, fault); err != nil {
 		return result, err
 	}
 	if err := encWriter.Close(); err != nil {
+		return result, err
+	}
+	if err := bw.Flush(); err != nil {
 		return result, err
 	}
 	if err := file.Sync(); err != nil {
@@ -953,7 +958,7 @@ func writeCommitWithCipher(ctx context.Context, root *os.Root, position uint64, 
 	return storage.ApplyResult{AppliedCount: batch.Count(), CommitTS: batch.CommitTS, ChecksumCRC: batch.ChecksumCRC, LogPosition: position}, nil
 }
 
-func writeCommitFrames(ctx context.Context, out io.Writer, position uint64, batch storage.MutationBatch, identity [32]byte, maxBytes uint64, fault commitFault) error {
+func writeCommitFrames(ctx context.Context, out io.Writer, position uint64, batch storage.MutationBatch, identity [32]byte, preEncoded []byte, maxBytes uint64, fault commitFault) error {
 	var header [commitHeaderSize]byte
 	copy(header[:], commitMagic)
 	binary.LittleEndian.PutUint64(header[8:], commitHeaderSize)
@@ -979,14 +984,25 @@ func writeCommitFrames(ctx context.Context, out io.Writer, position uint64, batc
 		}
 	}
 	writer := commitWriter{writer: out, limit: maxBytes, fault: fault}
-	hash := sha256.New()
-	if err := storage.EncodeMutationBatch(ctx, io.MultiWriter(&writer, hash), batch); err != nil {
-		return err
-	}
-	var actual [32]byte
-	hash.Sum(actual[:0])
-	if actual != identity {
-		return storage.ErrChecksumMismatch
+	if len(preEncoded) > 0 && fault == nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		nw, werr := writer.Write(preEncoded)
+		if werr != nil {
+			return werr
+		}
+		if nw != len(preEncoded) {
+			return io.ErrShortWrite
+		}
+	} else {
+		actual, encErr := storage.EncodeMutationBatchWithDigest(ctx, &writer, batch)
+		if encErr != nil {
+			return encErr
+		}
+		if actual != identity {
+			return storage.ErrChecksumMismatch
+		}
 	}
 	if fault != nil {
 		if err := fault(commitBodyWritten); err != nil {
@@ -1024,7 +1040,7 @@ func openCommitWithCipher(ctx context.Context, root *os.Root, position uint64, l
 		return nil, err
 	}
 	defer func() {
-		if err != nil {
+		if err != nil && file != nil {
 			err = errors.Join(err, file.Close())
 		}
 	}()
@@ -1043,7 +1059,11 @@ func openCommitWithCipher(ctx context.Context, root *os.Root, position uint64, l
 		if c != nil {
 			return nil, fmt.Errorf("%w: unencrypted WAL segment in encrypted database", ErrInvalidEncryptionKey)
 		}
-		_ = file.Close()
+		closeErr := file.Close()
+		file = nil
+		if closeErr != nil {
+			return nil, closeErr
+		}
 		return openCommit(ctx, root, position, limits)
 	}
 	if c == nil {
@@ -1058,6 +1078,7 @@ func openCommitWithCipher(ctx context.Context, root *os.Root, position uint64, l
 		return nil, err
 	}
 	closeErr := file.Close()
+	file = nil
 	if closeErr != nil {
 		return nil, closeErr
 	}
@@ -1720,6 +1741,10 @@ func (backend *Backend) EnableWALArchive(ctx context.Context, archiveDir string,
 		backend.mu.Unlock()
 		return storage.ErrClosed
 	}
+	if backend.pending != nil || backend.metadataUncertain {
+		backend.mu.Unlock()
+		return storage.ErrCommitIndeterminate
+	}
 	var existingHook func(context.Context, WALArchiveEntry) error
 	if backend.archiver != nil {
 		existingHook = backend.archiver.hook
@@ -1746,6 +1771,9 @@ func (backend *Backend) EnableWALArchive(ctx context.Context, archiveDir string,
 	defer backend.mu.Unlock()
 	if backend.closed {
 		return storage.ErrClosed
+	}
+	if backend.pending != nil || backend.metadataUncertain {
+		return storage.ErrCommitIndeterminate
 	}
 	backend.archiver = archiver
 	return nil

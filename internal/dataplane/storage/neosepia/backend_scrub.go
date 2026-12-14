@@ -25,11 +25,7 @@ func (backend *Backend) ScrubRange(ctx context.Context, request storage.ScrubReq
 	backend.mu.Unlock()
 	if needsFlush {
 		backend.commitMu.Lock()
-		backend.mu.Lock()
-		if !backend.closed && !backend.memtable.empty() {
-			err = backend.flushMemtableLocked(ctx, 0)
-		}
-		backend.mu.Unlock()
+		err = backend.flushMemtable(ctx, 0)
 		backend.commitMu.Unlock()
 		if err != nil {
 			return storage.ScrubReport{}, err

@@ -32,11 +32,12 @@ func (p *IndexPlan) Entries(ctx context.Context, row *model.Row) ([]*IndexEntry,
 	if row == nil || row.Deleted {
 		return nil, nil
 	}
-	if err := p.validateRow(ctx, row); err != nil {
+	values, err := p.resolveRowValues(ctx, row)
+	if err != nil {
 		return nil, err
 	}
 	if p.predicate != nil {
-		predicate, err := p.predicate.Evaluate(ctx, row.Values, model.ExpressionRuntime{})
+		predicate, err := p.predicate.Evaluate(ctx, values, model.ExpressionRuntime{})
 		if err != nil {
 			return nil, err
 		}
@@ -51,7 +52,7 @@ func (p *IndexPlan) Entries(ctx context.Context, row *model.Row) ([]*IndexEntry,
 			return nil, ctx.Err()
 		}
 	}
-	val := row.Values[p.ginColumn]
+	val := values[p.ginColumn]
 	if val.IsNull {
 		return nil, nil
 	}
@@ -98,11 +99,12 @@ func (p *IndexPlan) Entry(ctx context.Context, row *model.Row) (*IndexEntry, err
 	if row == nil || row.Deleted {
 		return nil, nil
 	}
-	if err := p.validateRow(ctx, row); err != nil {
+	values, err := p.resolveRowValues(ctx, row)
+	if err != nil {
 		return nil, err
 	}
 	if p.predicate != nil {
-		predicate, err := p.predicate.Evaluate(ctx, row.Values, model.ExpressionRuntime{})
+		predicate, err := p.predicate.Evaluate(ctx, values, model.ExpressionRuntime{})
 		if err != nil {
 			return nil, err
 		}
@@ -137,12 +139,12 @@ func (p *IndexPlan) Entry(ctx context.Context, row *model.Row) (*IndexEntry, err
 		var value model.Value
 		if key.expression != nil {
 			var err error
-			value, err = key.expression.Evaluate(ctx, row.Values, model.ExpressionRuntime{})
+			value, err = key.expression.Evaluate(ctx, values, model.ExpressionRuntime{})
 			if err != nil {
 				return nil, err
 			}
 		} else {
-			value = row.Values[key.column]
+			value = values[key.column]
 		}
 		owned, err := copyIndexPlanValue(ctx, value, p.layout.Columns[i], &budget)
 		if err != nil {
@@ -168,7 +170,7 @@ func (p *IndexPlan) Entry(ctx context.Context, row *model.Row) (*IndexEntry, err
 	}
 	for i, source := range p.includes {
 		slot := len(p.keys) + 2 + i
-		owned, err := copyIndexPlanValue(ctx, row.Values[source], p.layout.Columns[slot], &budget)
+		owned, err := copyIndexPlanValue(ctx, values[source], p.layout.Columns[slot], &budget)
 		if err != nil {
 			return nil, err
 		}
@@ -194,52 +196,106 @@ func (p *IndexPlan) Entry(ctx context.Context, row *model.Row) (*IndexEntry, err
 	return entry, nil
 }
 
-func (p *IndexPlan) validateRow(ctx context.Context, row *model.Row) error {
-	if len(row.Values) != len(p.baseColumns) || len(row.Key) == 0 {
-		return indexPlanValueError(0, storage.ErrUnnormalizedBatch)
+// resolveRowValues validates row and returns full logical column values (width
+// len(p.baseColumns)). Both full logical rows (from foreground DML) and
+// persisted physical rows (len(p.baseStoredColumns), from backfill/validation)
+// are accepted; virtual generated columns are materialized when reading
+// persisted physical rows.
+func (p *IndexPlan) resolveRowValues(ctx context.Context, row *model.Row) ([]model.Value, error) {
+	if len(row.Key) == 0 {
+		return nil, indexPlanValueError(0, storage.ErrUnnormalizedBatch)
+	}
+	hasVirtual := len(p.baseStoredColumns) != len(p.baseColumns)
+	physicalInput := hasVirtual && len(row.Values) == len(p.baseStoredColumns)
+	if !physicalInput && len(row.Values) != len(p.baseColumns) {
+		return nil, indexPlanValueError(0, storage.ErrUnnormalizedBatch)
 	}
 	budget := indexPlanBudget{limit: p.limits.EntryBytes}
 	if err := budget.add(1, uint64(unsafe.Sizeof(model.Row{}))); err != nil {
-		return err
+		return nil, err
 	}
 	if err := budget.add(uint64(len(row.Key)), 1); err != nil {
-		return err
+		return nil, err
 	}
-	if err := budget.add(uint64(len(row.Values)), uint64(unsafe.Sizeof(model.Value{}))); err != nil {
-		return err
+	if err := budget.add(uint64(len(p.baseColumns)), uint64(unsafe.Sizeof(model.Value{}))); err != nil {
+		return nil, err
 	}
-	for i, value := range row.Values {
-		size, err := model.ValueBytes(ctx, value, budget.limit-budget.used)
-		if err != nil {
-			return indexPlanLimitError(err)
+	values := row.Values
+	if physicalInput {
+		values = make([]model.Value, len(p.baseColumns))
+		for i, column := range p.baseColumns {
+			if p.baseVirtual[i] {
+				values[i] = model.NullVal(column.Type.Storage)
+			}
 		}
-		budget.used += size
-		if err := validateIndexPlanValue(ctx, value, p.baseColumns[i]); err != nil {
-			return err
+		for storedIdx, logicalIdx := range p.baseStoredIndex {
+			val := row.Values[storedIdx]
+			size, err := model.ValueBytes(ctx, val, budget.limit-budget.used)
+			if err != nil {
+				return nil, indexPlanLimitError(err)
+			}
+			budget.used += size
+			if err := validateIndexPlanValue(ctx, val, p.baseColumns[logicalIdx]); err != nil {
+				return nil, err
+			}
+			values[logicalIdx] = val
+		}
+		for i, column := range p.baseColumns {
+			if !p.baseVirtual[i] {
+				continue
+			}
+			if len(p.baseVirtualExprs) == len(p.baseColumns) && p.baseVirtualExprs[i] != nil {
+				evaluated, err := p.baseVirtualExprs[i].Evaluate(ctx, values, model.ExpressionRuntime{})
+				if err != nil {
+					return nil, err
+				}
+				size, err := model.ValueBytes(ctx, evaluated, budget.limit-budget.used)
+				if err != nil {
+					return nil, indexPlanLimitError(err)
+				}
+				budget.used += size
+				if err := validateIndexPlanValue(ctx, evaluated, column); err != nil {
+					return nil, err
+				}
+				values[i] = evaluated
+			} else if len(p.referencesVirtual) == len(p.baseColumns) && p.referencesVirtual[i] {
+				return nil, errColumnExpressions
+			}
+		}
+	} else {
+		for i, value := range values {
+			size, err := model.ValueBytes(ctx, value, budget.limit-budget.used)
+			if err != nil {
+				return nil, indexPlanLimitError(err)
+			}
+			budget.used += size
+			if err := validateIndexPlanValue(ctx, value, p.baseColumns[i]); err != nil {
+				return nil, err
+			}
 		}
 	}
 	scratch := indexPlanBudget{limit: p.limits.EntryBytes}
 	if err := scratch.add(uint64(len(p.baseKeyColumns)), uint64(unsafe.Sizeof(model.Value{}))); err != nil {
-		return err
+		return nil, err
 	}
-	values := make([]model.Value, len(p.baseKeyColumns))
+	keyValues := make([]model.Value, len(p.baseKeyColumns))
 	for i, column := range p.baseKeyColumns {
-		values[i] = row.Values[column]
+		keyValues[i] = values[column]
 	}
-	key, err := p.encoder.EncodePrefix(ctx, p.baseKeyLayout, values, scratch.limit-scratch.used)
+	key, err := p.encoder.EncodePrefix(ctx, p.baseKeyLayout, keyValues, scratch.limit-scratch.used)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	if err := scratch.add(uint64(cap(key)), 1); err != nil {
-		return err
+		return nil, err
 	}
 	if !bytes.Equal(key, row.Key) {
-		return &model.Error{Code: "XX001", Message: "secondary index source row has an inconsistent primary key", Cause: storage.ErrCorruptStorage}
+		return nil, &model.Error{Code: "XX001", Message: "secondary index source row has an inconsistent primary key", Cause: storage.ErrCorruptStorage}
 	}
-	return ctx.Err()
+	return values, ctx.Err()
 }
 
 func copyIndexPlanValue(ctx context.Context, value model.Value, column storage.ColumnLayout, budget *indexPlanBudget) (model.Value, error) {

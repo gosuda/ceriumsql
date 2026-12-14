@@ -269,7 +269,18 @@ func (c *cursor) interpolate(ctx context.Context, call compiledCall, lower, uppe
 		return lower, nil
 	}
 	if call.output.Storage == model.TypeFloat64 || call.element == model.TypeFloat64 {
-		return model.Float64Val(lower.FloatVal + proportion*(upper.FloatVal-lower.FloatVal)), nil
+		lo, hi := lower.FloatVal, upper.FloatVal
+		if lo == hi {
+			return lower, nil
+		}
+		if proportion == 1 {
+			return upper, nil
+		}
+		diff := hi - lo
+		if math.IsInf(diff, 0) {
+			return model.Float64Val((1-proportion)*lo + proportion*hi), nil
+		}
+		return model.Float64Val(lo + proportion*diff), nil
 	}
 	budget := builtin.CallBudget{OutputBytes: int64(c.options.MaxRecordBytes), MemoryBytes: c.options.MaxRecordBytes * 8}
 	difference, err := c.intervalSubtract.Call(ctx, []model.Value{upper, lower}, budget)
@@ -540,4 +551,3 @@ func (r *orderedRows) Close() error {
 	r.reader = nil
 	return err
 }
-

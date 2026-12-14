@@ -446,3 +446,63 @@ func TestCanceledConstructorClosesInputWithoutReading(t *testing.T) {
 	}
 	assertReleased(t, q, dir)
 }
+
+func TestLargeToastRowsSortInMemoryAndSpill(t *testing.T) {
+	layouts := []model.TypeLayout{integer, text}
+	bigA := strings.Repeat("a", 80<<10)
+	bigB := strings.Repeat("b", 80<<10)
+	bigC := strings.Repeat("c", 80<<10)
+	rows := [][]model.Value{
+		{model.Int64Val(3), model.StringVal(bigC)},
+		{model.Int64Val(1), model.StringVal(bigA)},
+		{model.Int64Val(2), model.StringVal(bigB)},
+	}
+	for _, tc := range []struct {
+		name     string
+		runBytes uint64
+	}{
+		{"in-memory", 1 << 20},
+		{"spill-beyond-run", 16 << 10},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			q := query(t, runtime.OSFileSystem{}, false, dir)
+			opts := options(t, q, layouts, []externalsort.Key{{Column: 0}}, tc.runBytes)
+			opts.MaxRecordBytes = 4096
+			opts.MaxLargeRecordBytes = 256 << 10
+			opts.BatchBytes = 1 << 20
+			c := open(t, t.Context(), newSource(t, layouts, rows), opts)
+			out := columnar.Batch{MaxRows: 1}
+			var gotKeys []int64
+			var gotPayloads []string
+			for {
+				err := c.Next(t.Context(), &out)
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := range out.Rows() {
+					k, _, err := columnar.CopyValue(t.Context(), &out.Columns[0], out.Lane(i), 4096)
+					if err != nil {
+						t.Fatal(err)
+					}
+					v, _, err := columnar.CopyValue(t.Context(), &out.Columns[1], out.Lane(i), 256<<10)
+					if err != nil {
+						t.Fatal(err)
+					}
+					gotKeys = append(gotKeys, k.IntVal)
+					gotPayloads = append(gotPayloads, v.StrVal)
+				}
+			}
+			if !reflect.DeepEqual(gotKeys, []int64{1, 2, 3}) {
+				t.Fatalf("keys = %v, want [1 2 3]", gotKeys)
+			}
+			if gotPayloads[0] != bigA || gotPayloads[1] != bigB || gotPayloads[2] != bigC {
+				t.Fatalf("large payload mismatch: lengths=%d,%d,%d", len(gotPayloads[0]), len(gotPayloads[1]), len(gotPayloads[2]))
+			}
+			assertReleased(t, q, dir)
+		})
+	}
+}

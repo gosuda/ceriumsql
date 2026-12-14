@@ -88,6 +88,11 @@ type RestoreOptions struct {
 	// MaxWALBytes is required for PITR and bounds each encoded mutation body.
 	// The two fixed commit frames are accounted for separately.
 	MaxWALBytes uint64
+	// VerifyPITR, when non-nil, runs pre-publish validation against the staged
+	// PITR directory after base checkpoint restoration and archived WAL staging
+	// complete, and before atomic publication to Destination. Returning a
+	// non-nil error aborts the restore without publishing Destination.
+	VerifyPITR func(ctx context.Context, stagedDir string) error
 }
 
 func nilDependency(value any) bool {

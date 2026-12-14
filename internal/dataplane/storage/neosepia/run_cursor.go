@@ -40,6 +40,7 @@ type versionRow struct {
 	timestamp model.Timestamp
 	ordinal   uint64
 	kind      storage.MutationOp
+	mem       *memEntry
 }
 
 // The run is borrowed and must remain pinned by the snapshot. Next borrows its
@@ -252,11 +253,11 @@ func attachScanZonePruning(sources []*runVersionCursor, pred *predicateProgram) 
 		return
 	}
 	type sourceSpan struct {
-		known  bool
-		minTS  model.Timestamp
-		maxTS  model.Timestamp
-		lower  []byte
-		upper  []byte
+		known bool
+		minTS model.Timestamp
+		maxTS model.Timestamp
+		lower []byte
+		upper []byte
 	}
 	spans := make([]sourceSpan, len(sources))
 	for i, src := range sources {

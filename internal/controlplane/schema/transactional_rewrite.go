@@ -65,6 +65,9 @@ func RewriteGenerationInTransactionWithRuntime(ctx context.Context, transaction 
 		Spans:     []storage.KeySpan{{Lower: storage.KeyBound{Unbounded: true}, Upper: storage.KeyBound{Unbounded: true}}},
 	}
 	scanPlan, err := reader.PlanScan(ctx, scanRequest)
+	if scanPlan.Binding != ([32]byte{}) {
+		defer func() { err = errors.Join(err, reader.ReleasePlan(scanPlan)) }()
+	}
 	if err != nil {
 		return err
 	}
@@ -91,13 +94,15 @@ func RewriteGenerationInTransactionWithRuntime(ctx context.Context, transaction 
 		return storage.ErrInvalidScanPlan
 	}
 	cursor, err := reader.VectorizedScan(ctx, scanPlan)
+	if cursor != nil {
+		defer func() { err = errors.Join(err, cursor.Close()) }()
+	}
 	if err != nil {
 		return err
 	}
 	if cursor == nil {
 		return storage.ErrInvalidScanPlan
 	}
-	defer func() { err = errors.Join(err, cursor.Close()) }()
 	targetColumns := make([]model.ColumnID, len(plan.targetStoredLayout))
 	for i := range plan.targetStoredLayout {
 		targetColumns[i] = plan.targetStoredLayout[i].ID

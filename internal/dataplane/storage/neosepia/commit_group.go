@@ -16,12 +16,14 @@ import (
 const maxGroupCommitBatch = 64
 
 type groupCommitReq struct {
-	ctx       context.Context
-	batch     storage.MutationBatch
-	validated validatedMutationBatch
-	done      chan struct{}
-	result    storage.ApplyResult
-	err       error
+	ctx          context.Context
+	batch        storage.MutationBatch
+	validated    validatedMutationBatch
+	done         chan struct{}
+	becomeLeader chan struct{}
+	promoted     bool
+	result       storage.ApplyResult
+	err          error
 }
 
 type stagedGroupCommit struct {
@@ -94,7 +96,7 @@ func writeCommitGroupWithCipher(ctx context.Context, root *os.Root, items []stag
 			cleanupPrepared(0)
 			return 0, err
 		}
-		if err := writePendingCommitBodyWithCipher(ctx, file, item.position, item.req.batch, item.req.validated.identity, maxBytes, c); err != nil {
+		if err := writePendingCommitBodyWithCipher(ctx, file, item.position, item.req.batch, item.req.validated.identity, item.req.validated.encoded, maxBytes, c); err != nil {
 			_ = file.Close()
 			_ = root.Remove(pending)
 			cleanupPrepared(0)
@@ -132,21 +134,28 @@ func writeCommitGroupWithCipher(ctx context.Context, root *os.Root, items []stag
 	return linked, nil
 }
 
-func writePendingCommitBodyWithCipher(ctx context.Context, file *os.File, position uint64, batch storage.MutationBatch, identity [32]byte, maxBytes uint64, c *storageCipher) error {
+func writePendingCommitBodyWithCipher(ctx context.Context, file *os.File, position uint64, batch storage.MutationBatch, identity [32]byte, preEncoded []byte, maxBytes uint64, c *storageCipher) error {
 	if c == nil {
-		return writePendingCommitBody(ctx, file, position, batch, identity, maxBytes)
+		return writePendingCommitBody(ctx, file, position, batch, identity, preEncoded, maxBytes)
 	}
-	ew, err := newEncryptStreamWriter(file, c)
+	bw := acquireWALBufWriter(file)
+	defer releaseWALBufWriter(bw)
+	ew, err := newEncryptStreamWriter(bw, c)
 	if err != nil {
 		return err
 	}
-	if err := writeCommitFrames(ctx, ew, position, batch, identity, maxBytes, nil); err != nil {
+	if err := writeCommitFrames(ctx, ew, position, batch, identity, preEncoded, maxBytes, nil); err != nil {
 		return err
 	}
-	return ew.Close()
+	if err := ew.Close(); err != nil {
+		return err
+	}
+	return bw.Flush()
 }
 
-func writePendingCommitBody(ctx context.Context, file *os.File, position uint64, batch storage.MutationBatch, identity [32]byte, maxBytes uint64) error {
+func writePendingCommitBody(ctx context.Context, file *os.File, position uint64, batch storage.MutationBatch, identity [32]byte, preEncoded []byte, maxBytes uint64) error {
+	bw := acquireWALBufWriter(file)
+	defer releaseWALBufWriter(bw)
 	var header [commitHeaderSize]byte
 	copy(header[:], commitMagic)
 	binary.LittleEndian.PutUint64(header[8:], commitHeaderSize)
@@ -159,34 +168,45 @@ func writePendingCommitBody(ctx context.Context, file *os.File, position uint64,
 	copy(header[64:], identity[:])
 	headerHash := sha256.Sum256(header[:96])
 	copy(header[96:], headerHash[:])
-	n, err := file.Write(header[:])
+	n, err := bw.Write(header[:])
 	if err != nil {
 		return err
 	}
 	if n != len(header) {
 		return io.ErrShortWrite
 	}
-	writer := commitWriter{writer: file, limit: maxBytes}
-	hash := sha256.New()
-	if err := storage.EncodeMutationBatch(ctx, io.MultiWriter(&writer, hash), batch); err != nil {
-		return err
-	}
-	var actual [32]byte
-	hash.Sum(actual[:0])
-	if actual != identity {
-		return storage.ErrChecksumMismatch
+	writer := commitWriter{writer: bw, limit: maxBytes}
+	if len(preEncoded) > 0 {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		nw, werr := writer.Write(preEncoded)
+		if werr != nil {
+			return werr
+		}
+		if nw != len(preEncoded) {
+			return io.ErrShortWrite
+		}
+	} else {
+		actual, encErr := storage.EncodeMutationBatchWithDigest(ctx, &writer, batch)
+		if encErr != nil {
+			return encErr
+		}
+		if actual != identity {
+			return storage.ErrChecksumMismatch
+		}
 	}
 	footer := header
 	copy(footer[:], commitEndMagic)
 	binary.LittleEndian.PutUint64(footer[8:], writer.count)
 	footerHash := sha256.Sum256(footer[:96])
 	copy(footer[96:], footerHash[:])
-	n, err = file.Write(footer[:])
+	n, err = bw.Write(footer[:])
 	if err != nil {
 		return err
 	}
 	if n != len(footer) {
 		return io.ErrShortWrite
 	}
-	return nil
+	return bw.Flush()
 }

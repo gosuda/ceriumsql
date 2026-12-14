@@ -201,11 +201,12 @@ func TestSQLGroupingFunctionThirtyOneArguments(t *testing.T) {
 }
 
 func TestSQLGroupingFunctionSpilledCorrelatedInvocations(t *testing.T) {
+	const groups = 72
 	var values []string
-	for group := range 9 {
+	for group := range groups {
 		values = append(values, fmt.Sprintf("(%d,2),(%d,2),(%d,5)", group, group, group))
 	}
-	graph := sqlGraph(t, `SELECT a.x,b.g,b.mask,b.total FROM (VALUES(0),(2),(0),(20)) a(x) CROSS JOIN LATERAL (
+	graph := sqlGraph(t, `SELECT a.x,b.g,b.mask,b.total FROM (VALUES(0),(2),(0),(200)) a(x) CROSS JOIN LATERAL (
 		SELECT v.g,GROUPING(v.g) AS mask,sum(v.x+a.x) AS total
 		FROM (VALUES`+strings.Join(values, ",")+`) v(g,x) WHERE v.g>=a.x
 		GROUP BY GROUPING SETS ((),(v.g),(),(v.g))) b`, nil)
@@ -221,19 +222,16 @@ func TestSQLGroupingFunctionSpilledCorrelatedInvocations(t *testing.T) {
 	i := model.Int64Val
 	null := model.NullVal(model.TypeInt64)
 	var want [][]model.Value
-	for _, outer := range []int64{0, 2, 0, 20} {
+	for _, outer := range []int64{0, 2, 0, 200} {
 		for range 2 {
-			if outer == 20 {
+			if outer == 200 {
 				want = append(want, []model.Value{i(outer), null, i(1), null})
 				continue
 			}
-			for group := outer; group < 9; group++ {
+			for group := outer; group < groups; group++ {
 				want = append(want, []model.Value{i(outer), i(group), i(0), i(9 + 3*outer)})
 			}
-			total := int64(81)
-			if outer == 2 {
-				total = 105
-			}
+			total := (groups - outer) * (9 + 3*outer)
 			want = append(want, []model.Value{i(outer), null, i(1), i(total)})
 		}
 	}

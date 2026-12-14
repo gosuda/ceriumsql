@@ -303,14 +303,6 @@ func (l *IndexLifecycle) deriveChanges(ctx context.Context, snapshot *catalog.Ca
 		})
 	}
 	if change.Expected.State == JobReverting {
-		if constraintPosition >= 0 {
-			for _, dependency := range pendingDependencies {
-				tableSpec.Dependencies = slices.DeleteFunc(tableSpec.Dependencies, func(existing model.Dependency) bool {
-					return existing == dependency
-				})
-			}
-			tableSpec.Table.Constraints = slices.Delete(tableSpec.Table.Constraints, constraintPosition, constraintPosition+1)
-		}
 		// Catalog tombstones retain old descriptors and index rows under MVCC.
 		// Reclaiming their physical history is a separate retention operation.
 		changes[1], err = l.catalog.Drop(ctx, snapshot, index.ID(), index.Version())
@@ -318,6 +310,10 @@ func (l *IndexLifecycle) deriveChanges(ctx context.Context, snapshot *catalog.Ca
 			return changes, err
 		}
 		tableSpec.Table.Indexes = slices.Delete(tableSpec.Table.Indexes, position, position+1)
+		if constraintPosition >= 0 {
+			tableSpec.Table.Constraints = slices.Delete(tableSpec.Table.Constraints, constraintPosition, constraintPosition+1)
+			pruneUnusedPendingDependencies(&tableSpec, pendingDependencies)
+		}
 		changes[0], err = l.successorChange(ctx, snapshot, table, tableSpec)
 		return changes, err
 	}
@@ -343,12 +339,8 @@ func (l *IndexLifecycle) deriveChanges(ctx context.Context, snapshot *catalog.Ca
 		switch nextState {
 		case model.StateDeleteOnly:
 			if constraintPosition >= 0 {
-				for _, dependency := range pendingDependencies {
-					tableSpec.Dependencies = slices.DeleteFunc(tableSpec.Dependencies, func(existing model.Dependency) bool {
-						return existing == dependency
-					})
-				}
 				tableSpec.Table.Constraints = slices.Delete(tableSpec.Table.Constraints, constraintPosition, constraintPosition+1)
+				pruneUnusedPendingDependencies(&tableSpec, pendingDependencies)
 			}
 		case model.StateWriteOnly:
 			if constraintPosition >= 0 {
@@ -413,6 +405,100 @@ func (l *IndexLifecycle) deriveChanges(ctx context.Context, snapshot *catalog.Ca
 	// Every policy change fences prepared base writers, even with identical columns.
 	changes[0], err = l.successorChange(ctx, snapshot, table, tableSpec)
 	return changes, err
+}
+
+func pruneUnusedPendingDependencies(spec *model.DescriptorSpec, pending []model.Dependency) {
+	if spec == nil || len(pending) == 0 {
+		return
+	}
+	for _, dependency := range pending {
+		if tableSpecRetainsDependency(spec, dependency) {
+			continue
+		}
+		spec.Dependencies = slices.DeleteFunc(spec.Dependencies, func(existing model.Dependency) bool {
+			return existing == dependency
+		})
+	}
+}
+
+func tableSpecRetainsDependency(spec *model.DescriptorSpec, dependency model.Dependency) bool {
+	if spec == nil || spec.Table == nil {
+		return false
+	}
+	if dependency.Column == 0 && spec.Name.Parent == dependency.Object {
+		return true
+	}
+	table := spec.Table
+	usesExpression := func(expression *model.ExpressionDefinition) bool {
+		return expression != nil && slices.ContainsFunc(expression.Dependencies, func(candidate model.Dependency) bool {
+			return candidate.Object == dependency.Object && candidate.Column == dependency.Column
+		})
+	}
+	if dependency.Column == 0 {
+		if table.TypedOf == dependency.Object || table.RowType == dependency.Object || table.PartitionDefault == dependency.Object || slices.Contains(table.Parents, dependency.Object) || slices.Contains(table.Indexes, dependency.Object) {
+			return true
+		}
+		for _, column := range table.Columns {
+			if column.IdentitySequence == dependency.Object {
+				return true
+			}
+		}
+	}
+	for _, column := range table.Columns {
+		for _, inherited := range column.InheritedFrom {
+			if inherited.Table == dependency.Object && (dependency.Column == 0 || inherited.Column == dependency.Column) {
+				return true
+			}
+		}
+		if usesExpression(column.Default) || usesExpression(column.Generated) {
+			return true
+		}
+	}
+	if usesExpression(table.Partition) {
+		return true
+	}
+	for _, key := range table.PrimaryKey {
+		if usesExpression(key.Expression) {
+			return true
+		}
+	}
+	for _, key := range table.PartitionKeys {
+		if usesExpression(key.Expression) {
+			return true
+		}
+	}
+	for _, constraint := range table.Constraints {
+		if constraint.ReferencedObject == dependency.Object && (dependency.Column == 0 || slices.Contains(constraint.ReferencedColumns, dependency.Column)) {
+			return true
+		}
+		if dependency.Column == 0 && (constraint.ReferencedIndex == dependency.Object || constraint.Index == dependency.Object || constraint.ParentTable == dependency.Object) {
+			return true
+		}
+		if usesExpression(constraint.Expression) {
+			return true
+		}
+	}
+	for _, trigger := range table.Triggers {
+		if dependency.Column == 0 && (trigger.Routine == dependency.Object || trigger.ConstraintTable == dependency.Object || trigger.ConstraintRelation == dependency.Object || trigger.ConstraintIndex == dependency.Object) {
+			return true
+		}
+		if usesExpression(trigger.When) {
+			return true
+		}
+	}
+	for _, policy := range table.Policies {
+		if usesExpression(policy.Using) || usesExpression(policy.WithCheck) {
+			return true
+		}
+	}
+	for _, statistic := range table.ExtendedStatistics {
+		for _, expression := range statistic.Expressions {
+			if usesExpression(expression) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (l *IndexLifecycle) successorChange(ctx context.Context, snapshot *catalog.CatalogSnapshot, previous *model.Descriptor, spec model.DescriptorSpec) (catalog.Change, error) {

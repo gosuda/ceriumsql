@@ -40,13 +40,17 @@ type Accumulator struct {
 }
 
 func NewAccumulator(ctx context.Context, options AccumulatorOptions) (*Accumulator, error) {
-	if options.Query == nil || options.Encoder == nil || len(options.InputLayouts) > 2 || options.MaxRecordBytes < 128 || options.MaxRecordBytes > uint64(math.MaxInt)/128 {
+	if options.Query == nil || options.Encoder == nil || options.MaxRecordBytes < 128 || options.MaxRecordBytes > uint64(math.MaxInt)/128 || uint64(len(options.InputLayouts)) > uint64(math.MaxInt)/1024 {
 		return nil, runtime.ErrInvalidConfig
 	}
 	if err := context.Cause(ctx); err != nil {
 		return nil, err
 	}
 	work := uint64(4096) + options.MaxRecordBytes*40
+	if len(options.InputLayouts) > 2 {
+		extraArgs := uint64(len(options.InputLayouts) - 2)
+		work += extraArgs * (1024 + uint64(unsafe.Sizeof(model.Value{})+unsafe.Sizeof(int(0))+unsafe.Sizeof(model.Type{})))
+	}
 	if isJSONAggregate(options.Function) {
 		work += 4096
 	}
@@ -59,7 +63,7 @@ func NewAccumulator(ctx context.Context, options AccumulatorOptions) (*Accumulat
 	if options.Function >= 2819 && options.Function <= 2829 {
 		work += uint64(unsafe.Sizeof(pairedMoments{}))
 	}
-	numericInput := len(options.InputLayouts) == 1 && options.InputLayouts[0].Type.ID == 1700
+	numericInput := len(options.InputLayouts) > 0 && options.InputLayouts[0].Type.ID == 1700
 	numericArithmetic := !isJSONAggregate(options.Function) && options.Function != 6291 && options.Function != 2335 && options.Function != 4053 && (options.OutputLayout.Type.ID == 1700 || numericInput)
 	if numericArithmetic {
 		work += max(4<<20, builtin.NumericMomentsWorkBytes)
@@ -87,6 +91,9 @@ func (a *Accumulator) configure(ctx context.Context, options AccumulatorOptions)
 	c.options = Options{Query: options.Query, Encoder: options.Encoder, Builtin: options.Builtin, MaxRecordBytes: options.MaxRecordBytes, Aggregates: options.Aggregates}
 	c.layouts = make([]model.TypeLayout, len(options.InputLayouts))
 	remaining := uint64(2048)
+	if len(options.InputLayouts) > 2 {
+		remaining += uint64(len(options.InputLayouts)-2) * 1024
+	}
 	arguments := make([]int, len(c.layouts))
 	for i, layout := range options.InputLayouts {
 		owned, used, err := model.CopyTypeLayout(ctx, layout, remaining)
@@ -118,8 +125,13 @@ func (a *Accumulator) configure(ctx context.Context, options AccumulatorOptions)
 	c.options.Builtin = builtin.ResolveOptions{}
 	c.output = make([]model.Value, 1)
 	a.group.states = make([]transition, 1)
-	// A zero-argument aggregate such as count(*) has no input type to compare.
-	if call.arity != 0 && call.op.numericArithmetic() && (call.output.ID == 1700 || call.inputs[0].ID == 1700) {
+	// Resolve numeric arithmetic and typmod coercion callables whenever
+	// numeric arithmetic is needed or a non-any_value/non-ordered-set call
+	// returns a typmod-constrained NUMERIC (including 0-argument UDAs).
+	needsNumeric := !call.op.orderedSet() && call.op != anyValue &&
+		((call.output.ID == 1700 && call.output.Modifier >= 4) ||
+			(call.op.numericArithmetic() && (call.output.ID == 1700 || call.arity != 0 && call.inputs[0].ID == 1700)))
+	if needsNumeric {
 		if c.numericAdd, err = builtin.Resolve(1724, builtin.ResolveOptions{}); err != nil {
 			return err
 		}
@@ -154,9 +166,9 @@ func (a *Accumulator) Reset() error {
 		call := a.engine.calls[0]
 		a.group.states[0] = transition{value: model.NullVal(call.output.Storage), paired: paired}
 		if call.op == userDefinedAggregate {
-			// The declared transition state — INITCOND or NULL — is the
-			// accumulator's starting state, matching grouped aggregation.
-			a.group.states[0].value = call.user.initialTransition().value
+			// The declared transition state — a cloned INITCOND or STYPE NULL —
+			// is the accumulator's starting state, matching grouped aggregation.
+			a.group.states[0] = call.user.initialTransition()
 		}
 		clear(a.engine.output)
 	}

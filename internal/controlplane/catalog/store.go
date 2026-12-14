@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"sync"
 	"sync/atomic"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
@@ -27,9 +29,123 @@ var (
 	ErrDescriptorChanged = &model.Error{Code: "40001", Message: "catalog descriptor version changed"}
 )
 
+const defaultDescriptorCacheEntries = 2048
+
+type descriptorCacheKey struct {
+	live    bool
+	fixed   model.Timestamp
+	version uint64
+	id      model.ObjectID
+}
+
+type decodedDescriptorKey struct {
+	id       model.ObjectID
+	commitTS model.Timestamp
+}
+
+type descriptorCache struct {
+	mu           sync.RWMutex
+	maxEntries   int
+	liveVersion  uint64
+	byIdentity   map[descriptorCacheKey]PublishedDescriptor
+	identityRing []descriptorCacheKey
+	identityPos  int
+	byCommit     map[decodedDescriptorKey]*model.Descriptor
+	commitRing   []decodedDescriptorKey
+	commitPos    int
+}
+
+func (c *descriptorCache) lookupIdentity(key descriptorCacheKey) (PublishedDescriptor, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.byIdentity == nil {
+		return PublishedDescriptor{}, false
+	}
+	v, ok := c.byIdentity[key]
+	return v, ok
+}
+
+func (c *descriptorCache) storeIdentity(key descriptorCacheKey, value PublishedDescriptor) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.maxEntries <= 0 {
+		c.maxEntries = defaultDescriptorCacheEntries
+	}
+	if key.live && key.version > c.liveVersion {
+		c.liveVersion = key.version
+		clear(c.byIdentity)
+		c.identityRing = c.identityRing[:0]
+		c.identityPos = 0
+	}
+	if c.byIdentity == nil {
+		c.byIdentity = make(map[descriptorCacheKey]PublishedDescriptor, 64)
+	}
+	if _, exists := c.byIdentity[key]; exists {
+		c.byIdentity[key] = value
+		return
+	}
+	if len(c.identityRing) < c.maxEntries {
+		c.identityRing = append(c.identityRing, key)
+	} else {
+		evict := c.identityRing[c.identityPos]
+		delete(c.byIdentity, evict)
+		c.identityRing[c.identityPos] = key
+		c.identityPos = (c.identityPos + 1) % c.maxEntries
+	}
+	c.byIdentity[key] = value
+}
+
+func (c *descriptorCache) lookupCommit(key decodedDescriptorKey) (*model.Descriptor, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.byCommit == nil {
+		return nil, false
+	}
+	d, ok := c.byCommit[key]
+	return d, ok
+}
+
+func (c *descriptorCache) storeCommit(key decodedDescriptorKey, desc *model.Descriptor) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.maxEntries <= 0 {
+		c.maxEntries = defaultDescriptorCacheEntries
+	}
+	if c.byCommit == nil {
+		c.byCommit = make(map[decodedDescriptorKey]*model.Descriptor, 64)
+	}
+	if _, exists := c.byCommit[key]; exists {
+		c.byCommit[key] = desc
+		return
+	}
+	if len(c.commitRing) < c.maxEntries {
+		c.commitRing = append(c.commitRing, key)
+	} else {
+		evict := c.commitRing[c.commitPos]
+		delete(c.byCommit, evict)
+		c.commitRing[c.commitPos] = key
+		c.commitPos = (c.commitPos + 1) % c.maxEntries
+	}
+	c.byCommit[key] = desc
+}
+
+func cacheIdentityFor(identity txn.CatalogReadIdentity, id model.ObjectID) (descriptorCacheKey, bool) {
+	if identity.Overlay != 0 || identity.OverlayOwner != (model.TxnID{}) {
+		return descriptorCacheKey{}, false
+	}
+	if identity.Live {
+		return descriptorCacheKey{live: true, version: identity.Version, id: id}, true
+	}
+	if identity.Fixed > 0 {
+		return descriptorCacheKey{fixed: identity.Fixed, id: id}, true
+	}
+	return descriptorCacheKey{}, false
+}
+
 type Store struct {
 	encoder storage.KeyEncoder
 	limits  Limits
+	cache   descriptorCache
 	// reads counts catalog rows read through this store, including every row a
 	// snapshot namespace scan visits. It lets a caller prove that a repeated
 	// statement re-reads no catalog metadata.

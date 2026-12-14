@@ -101,21 +101,35 @@ func compileNativeFormat(signature Signature, zone namedTimeZone) scalarKernel {
 		numeric := signature.ID >= 1772 && signature.ID <= 1777
 		date := signature.ID == 1770 || signature.ID == 1778 || signature.ID == 1780 || signature.ID == 2049
 		locale, err := nativeFormatLocale(ctx, format, numeric, date, budget)
-		if err != nil { return model.Value{}, err }
+		if err != nil {
+			return model.Value{}, err
+		}
 		switch signature.ID {
 		case 1777:
-			text, err := nativeParseNumberPicture(arguments[0].StrVal, format, locale)
-			if err != nil { return model.Value{}, err }
-			work, err := budget.NewWorkspace(ctx); if err != nil { return model.Value{}, numericAllocationError(err) }
+			text, err := nativeParseNumberPictureBudgeted(ctx, arguments[0].StrVal, format, locale, budget)
+			if err != nil {
+				return model.Value{}, err
+			}
+			work, err := budget.NewWorkspace(ctx)
+			if err != nil {
+				return model.Value{}, numericAllocationError(err)
+			}
 			defer func() { err = numericAllocationError(errors.Join(err, work.Close())) }()
-			parsed, err := parseNumeric(ctx, work, text); if err != nil { return model.Value{}, err }
+			parsed, err := parseNumeric(ctx, work, text)
+			if err != nil {
+				return model.Value{}, err
+			}
 			return numericValue(ctx, parsed, budget.OutputLimit(work))
 		case 1778:
 			return nativePictureTimestamp(ctx, arguments[0].StrVal, format, zone, false, locale)
 		case 1780:
 			return nativePictureTimestamp(ctx, arguments[0].StrVal, format, zone, true, locale)
 		case 1768:
-			return ownedText(ctx, budget.OutputBytes, nativeFormatIntervalPicture(arguments[0].IntervalVal, format))
+			text, err := nativeFormatIntervalPictureBudgeted(ctx, arguments[0].IntervalVal, format, budget)
+			if err != nil {
+				return model.Value{}, err
+			}
+			return ownedText(ctx, budget.OutputBytes, text)
 		case 1772, 1773, 1774, 1775, 1776:
 			var number string
 			switch signature.ID {
@@ -128,14 +142,17 @@ func compileNativeFormat(signature Signature, zone namedTimeZone) scalarKernel {
 			default:
 				number = strconv.FormatFloat(arguments[0].FloatVal, 'g', -1, 64)
 			}
-			text, err := nativeFormatNumberPicture(number, format, locale)
-			if err != nil { return model.Value{}, err }
+			text, err := nativeFormatNumberPictureBudgeted(ctx, number, format, locale, budget)
+			if err != nil {
+				return model.Value{}, err
+			}
 			return ownedText(ctx, budget.OutputBytes, text)
 		default:
-			text, err := nativeFormatDatePicture(arguments[0].IntVal, format, zone, signature.ID == 1770, locale)
-			if err != nil { return model.Value{}, err }
+			text, err := nativeFormatDatePictureBudgeted(ctx, arguments[0].IntVal, format, zone, signature.ID == 1770, locale, budget)
+			if err != nil {
+				return model.Value{}, err
+			}
 			return ownedText(ctx, budget.OutputBytes, text)
 		}
 	}
 }
-

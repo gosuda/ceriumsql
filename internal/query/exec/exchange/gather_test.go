@@ -232,3 +232,43 @@ func TestGatherExactOutputQuota(t *testing.T) {
 		}
 	}
 }
+
+func TestGatherProductionBudgetBatchExceedsMetadata(t *testing.T) {
+	q, _ := transportRuntime(t, runtime.QueryConfig{WorkBytes: 64 << 20, OutputBytes: 64 << 20})
+	o := Options{
+		Query:         q,
+		Layouts:       []model.TypeLayout{transportInt},
+		BatchRows:     256,
+		BatchBytes:    32 << 20,
+		QueueBytes:    32 << 20,
+		MetadataBytes: 8 << 20,
+	}
+	left, right := transportInts(1, 2), transportInts(3, 4)
+	c, err := NewGather(t.Context(), []storage.BatchCursor{left, right}, o)
+	if err != nil {
+		t.Fatalf("NewGather with BatchBytes > MetadataBytes failed: %v", err)
+	}
+	var got []int64
+	out := columnar.Batch{MaxRows: 16}
+	for {
+		err := c.Next(t.Context(), &out)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for row := range out.Rows() {
+			got = append(got, transportValue(t, &out, row))
+		}
+	}
+	if len(got) != 4 {
+		t.Fatalf("rows=%v want 4 values", got)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if q.Usage().Work.Live != 0 || q.Usage().Output.Live != 0 {
+		t.Fatalf("gather retained memory: %+v", q.Usage())
+	}
+}

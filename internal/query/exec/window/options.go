@@ -19,9 +19,9 @@ import (
 )
 
 type OrderKey struct {
-	Column     int
-	Descending bool
-	NullsFirst bool
+	Column         int
+	Descending     bool
+	NullsFirst     bool
 	InputCollation model.CollationID
 }
 
@@ -204,7 +204,11 @@ func (c *cursor) configure(ctx context.Context) error {
 	}
 	c.orderKeys = make([]storage.KeyColumn, len(o.OrderBy))
 	for i, key := range o.OrderBy {
-		c.orderKeys[i] = storage.KeyColumn{ColumnID: model.ColumnID(i + 1), Type: o.InputLayouts[key.Column].Type, Children: o.InputLayouts[key.Column].Children, Descending: key.Descending, NullsFirst: key.NullsFirst}
+		typ := o.InputLayouts[key.Column].Type
+		if key.InputCollation != 0 && builtin.TypeCollatable(typ) {
+			typ.Collation = key.InputCollation
+		}
+		c.orderKeys[i] = storage.KeyColumn{ColumnID: model.ColumnID(i + 1), Type: typ, Children: o.InputLayouts[key.Column].Children, Descending: key.Descending, NullsFirst: key.NullsFirst}
 	}
 	for _, keys := range [][]storage.KeyColumn{c.partitionKeys, c.orderKeys} {
 		if _, err := o.Encoder.EncodePrefix(ctx, keys, nil, o.MaxRecordBytes); err != nil {

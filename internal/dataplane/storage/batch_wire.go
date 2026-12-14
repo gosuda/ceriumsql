@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -21,7 +22,7 @@ func EncodeMutationBatch(ctx context.Context, dst io.Writer, batch MutationBatch
 	if dst == nil {
 		return ErrInvalidEncoding
 	}
-	checksum, err := batch.encode(ctx, true, nil, dst)
+	checksum, err := batch.encode(ctx, true, nil, dst, nil)
 	if err != nil {
 		return err
 	}
@@ -29,6 +30,25 @@ func EncodeMutationBatch(ctx context.Context, dst io.Writer, batch MutationBatch
 		return ErrChecksumMismatch
 	}
 	return nil
+}
+
+// EncodeMutationBatchWithDigest streams canonical bytes to dst while verifying
+// ChecksumCRC and computing the SHA-256 identity in a single pass.
+func EncodeMutationBatchWithDigest(ctx context.Context, dst io.Writer, batch MutationBatch) ([32]byte, error) {
+	if dst == nil {
+		return [32]byte{}, ErrInvalidEncoding
+	}
+	digest := sha256.New()
+	checksum, err := batch.encode(ctx, true, digest, dst, nil)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	if checksum != batch.ChecksumCRC {
+		return [32]byte{}, ErrChecksumMismatch
+	}
+	var identity [32]byte
+	digest.Sum(identity[:0])
+	return identity, nil
 }
 
 // OpenEncodedMutationBatch borrows a region beginning at source offset zero.

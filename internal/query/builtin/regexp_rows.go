@@ -29,8 +29,8 @@ func ResolveRegexpRows(ctx context.Context, id model.FunctionID, arguments []mod
 	if collation == 100 {
 		collation = options.DefaultCollation
 	}
-	if collation != 950 && collation != 951 {
-		return nil, sqlError("42P22", "regular expression requires a resolved C or POSIX collation")
+	if !IsSupportedCollation(collation, effectiveCollationResolver(options)) {
+		return nil, sqlError("42P22", "regular expression requires a resolved supported collation")
 	}
 	if len(arguments) != int(signature.ArgumentCount) {
 		return nil, sqlError("42883", "regular expression argument count does not match signature")
@@ -105,11 +105,12 @@ func (plan *regexpRowsPlan) Open(ctx context.Context, arguments []model.Value, o
 	if err := regexpMemoryFits(options.MaxMemoryBytes, arguments[0].StrVal, arguments[1].StrVal); err != nil {
 		return fail(err)
 	}
-	iterator.runtime, err = newRegexpRuntime(ctx, options.MaxMemoryBytes, options.Allocator)
+	needed, err := regexpInputBytes(options.MaxMemoryBytes, arguments[0].StrVal, arguments[1].StrVal)
 	if err != nil {
 		return fail(err)
 	}
-	if err := iterator.runtime.bindInput(arguments[0].StrVal, arguments[1].StrVal); err != nil {
+	iterator.runtime, err = newRegexpRuntimeWithBase(ctx, options.MaxMemoryBytes, options.Allocator, needed)
+	if err != nil {
 		return fail(err)
 	}
 	flags, err := regexpFlagsArgument(arguments, 2)

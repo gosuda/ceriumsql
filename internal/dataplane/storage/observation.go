@@ -8,11 +8,13 @@ import "context"
 // pairs rejected before block reads. Known distinguishes a measured zero from a
 // metric the source cannot observe.
 type ScanObservation struct {
-	ReadBytes     ObservationCount
-	DecodedBytes  ObservationCount
-	BlocksRead    ObservationCount
-	BlocksPruned  ObservationCount
-	RangesPruned  ObservationCount
+	ReadBytes    ObservationCount
+	DecodedBytes ObservationCount
+	BlocksRead   ObservationCount
+	BlocksPruned ObservationCount
+	RangesPruned ObservationCount
+	CacheHits    uint64
+	CacheMisses  uint64
 }
 
 // ScanObserver is borrowed from the VectorizedScan context. Implementations must

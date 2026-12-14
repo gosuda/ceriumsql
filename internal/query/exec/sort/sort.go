@@ -35,17 +35,18 @@ type Key struct {
 // balanced passes; a third file is needed only if the raw run spills.
 // Layouts and Keys are copied. Encoder and Query are borrowed through Close.
 type Options struct {
-	Layouts        []model.TypeLayout
-	Keys           []Key
-	Encoder        storage.KeyEncoder
-	Query          *runtime.Query
-	BatchRows      int
-	BatchBytes     uint64
-	MaxRecordBytes uint64
-	RunBytes       uint64
-	MaxRuns        int
-	MergeFanIn     int
-	WorkBytes      uint64
+	Layouts             []model.TypeLayout
+	Keys                []Key
+	Encoder             storage.KeyEncoder
+	Query               *runtime.Query
+	BatchRows           int
+	BatchBytes          uint64
+	MaxRecordBytes      uint64
+	MaxLargeRecordBytes uint64
+	RunBytes            uint64
+	MaxRuns             int
+	MergeFanIn          int
+	WorkBytes           uint64
 }
 
 type entry struct {
@@ -111,7 +112,7 @@ func (c *cursor) configure(ctx context.Context) error {
 	if missingInput || invalidBatch || invalidRuns {
 		return runtime.ErrInvalidConfig
 	}
-	for _, n := range []uint64{o.BatchBytes, o.MaxRecordBytes, o.RunBytes, o.WorkBytes, uint64(o.MaxRuns), uint64(o.MergeFanIn)} {
+	for _, n := range []uint64{o.BatchBytes, o.MaxRecordBytes, o.MaxLargeRecordBytes, o.RunBytes, o.WorkBytes, uint64(o.MaxRuns), uint64(o.MergeFanIn)} {
 		if n > uint64(math.MaxInt)/64 {
 			return runtime.ErrInvalidConfig
 		}
@@ -221,13 +222,44 @@ func (c *cursor) check(ctx context.Context) error {
 	return nil
 }
 
+func (c *cursor) effectiveMaxRecordBytes() uint64 {
+	return max(c.options.MaxRecordBytes, c.options.MaxLargeRecordBytes)
+}
+
+func (c *cursor) effectiveDecodeBytes() uint64 {
+	return max(c.options.MaxRecordBytes*8, c.options.MaxLargeRecordBytes)
+}
+
 func (c *cursor) newSpool(ctx context.Context, memory bool) (*rowstore.Spool, error) {
 	o := c.options
 	limit, memoryBytes := uint64(math.MaxInt), uint64(0)
 	if memory {
 		limit, memoryBytes = o.RunBytes, o.RunBytes
 	}
-	return rowstore.New(ctx, o.Query, c.layouts, rowstore.Limits{MemoryBytes: memoryBytes, MaxBytes: limit, MaxRows: math.MaxInt64, MaxRecordBytes: o.MaxRecordBytes, MetadataBytes: c.metadata, DecodeBytes: o.MaxRecordBytes * 8, MaxReaders: o.MergeFanIn})
+	return rowstore.New(ctx, o.Query, c.layouts, rowstore.Limits{
+		MemoryBytes:         memoryBytes,
+		MaxBytes:            limit,
+		MaxRows:             math.MaxInt64,
+		MaxRecordBytes:      o.MaxRecordBytes,
+		MaxLargeRecordBytes: o.MaxLargeRecordBytes,
+		MetadataBytes:       c.metadata,
+		DecodeBytes:         o.MaxRecordBytes * 8,
+		MaxReaders:          o.MergeFanIn,
+	})
+}
+
+func (c *cursor) newLargeRowSpool(ctx context.Context) (*rowstore.Spool, error) {
+	o := c.options
+	return rowstore.New(ctx, o.Query, c.layouts, rowstore.Limits{
+		MemoryBytes:         0,
+		MaxBytes:            o.MaxLargeRecordBytes,
+		MaxRows:             1,
+		MaxRecordBytes:      o.MaxRecordBytes,
+		MaxLargeRecordBytes: o.MaxLargeRecordBytes,
+		MetadataBytes:       c.metadata,
+		DecodeBytes:         o.MaxRecordBytes * 8,
+		MaxReaders:          o.MergeFanIn,
+	})
 }
 
 func (c *cursor) initialize(ctx context.Context) error {
@@ -270,7 +302,7 @@ func (c *cursor) initialize(ctx context.Context) error {
 				return resource("sort input ordinal exhausted", nil)
 			}
 			clear(c.row)
-			remaining := c.options.MaxRecordBytes * 8
+			remaining := c.effectiveDecodeBytes()
 			for column := range batch.Columns {
 				value, used, err := columnar.CopyValue(ctx, &batch.Columns[column], batch.Lane(i), remaining)
 				if err != nil {
@@ -282,7 +314,7 @@ func (c *cursor) initialize(ctx context.Context) error {
 			for k, key := range c.options.Keys {
 				c.keyValues[k] = c.row[key.Column+2]
 			}
-			encoded, err := c.options.Encoder.EncodePrefix(ctx, c.keyLayout, c.keyValues, min(c.options.MaxRecordBytes, c.options.RunBytes))
+			encoded, err := c.options.Encoder.EncodePrefix(ctx, c.keyLayout, c.keyValues, min(c.effectiveMaxRecordBytes(), c.options.RunBytes))
 			if err != nil {
 				if errors.Is(err, columnar.ErrBatchBudget) {
 					return resource("encode sort key", err)
@@ -387,6 +419,26 @@ func (c *cursor) append(ctx context.Context, key []byte, ordinal int64) error {
 		}
 		c.raw = spool
 		position, err = c.raw.AppendRow(ctx, c.row)
+	}
+	if errors.Is(err, runtime.ErrBudget) && len(c.entries) == 0 && c.options.MaxLargeRecordBytes > c.options.RunBytes {
+		if closeErr := c.raw.Close(); closeErr != nil {
+			c.raw = nil
+			return closeErr
+		}
+		c.raw = nil
+		spool, createErr := c.newLargeRowSpool(ctx)
+		if createErr != nil {
+			return createErr
+		}
+		c.raw = spool
+		position, err = c.raw.AppendRow(ctx, c.row)
+		if err != nil {
+			return err
+		}
+		start := len(c.keys)
+		c.keys = append(c.keys, key...)
+		c.entries = append(c.entries, entry{key: c.keys[start:], position: position, ordinal: ordinal})
+		return c.flush(ctx)
 	}
 	if err != nil {
 		return err

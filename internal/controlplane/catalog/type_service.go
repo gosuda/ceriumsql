@@ -39,7 +39,6 @@ type TypeDependencyCascade struct {
 	Dependencies           []txn.ReadDependency
 }
 
-
 func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot, set TypeChangeSet) ([]Change, []txn.ReadDependency, error) {
 	if err := s.checkSnapshot(snapshot); err != nil {
 		return nil, nil, err
@@ -92,6 +91,13 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
+		if update.Base.Name() != update.Next.Name() {
+			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
+			if depErr != nil {
+				return nil, nil, depErr
+			}
+			dependencies = append(dependencies, nameDep)
+		}
 	}
 	for _, update := range set.TypedTableUpdates {
 		if update.Base == nil || update.Next == nil || update.Base.Kind() != model.ObjectTable || update.Next.Kind() != model.ObjectTable || update.Base.ID() != update.Next.ID() || update.Next.Version() != update.Base.Version()+1 {
@@ -103,6 +109,13 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
+		if update.Base.Name() != update.Next.Name() {
+			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
+			if depErr != nil {
+				return nil, nil, depErr
+			}
+			dependencies = append(dependencies, nameDep)
+		}
 	}
 	for _, update := range set.DependencyTableUpdates {
 		if update.Base == nil || update.Next == nil || update.Base.Kind() != model.ObjectTable || update.Next.Kind() != model.ObjectTable || update.Base.ID() != update.Next.ID() || update.Next.Version() != update.Base.Version()+1 || update.Base.Physical() != update.Next.Physical() {
@@ -114,6 +127,13 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
+		if update.Base.Name() != update.Next.Name() {
+			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
+			if depErr != nil {
+				return nil, nil, depErr
+			}
+			dependencies = append(dependencies, nameDep)
+		}
 	}
 	for _, update := range set.TypedIndexUpdates {
 		if update.Base == nil || update.Next == nil || update.Base.Kind() != model.ObjectIndex || update.Next.Kind() != model.ObjectIndex || update.Base.ID() != update.Next.ID() || update.Next.Version() != update.Base.Version()+1 {
@@ -125,6 +145,13 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
+		if update.Base.Name() != update.Next.Name() {
+			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
+			if depErr != nil {
+				return nil, nil, depErr
+			}
+			dependencies = append(dependencies, nameDep)
+		}
 	}
 	for _, descriptor := range set.TypedIndexDrops {
 		if descriptor == nil || descriptor.Kind() != model.ObjectIndex {
@@ -173,9 +200,9 @@ func (s *Store) ApplyTypeChanges(ctx context.Context, snapshot *CatalogSnapshot,
 }
 
 type CompositeTypeDependent struct {
-	Table  *model.Descriptor
-	Before *model.Descriptor
-	After  *model.Descriptor
+	Table   *model.Descriptor
+	Before  *model.Descriptor
+	After   *model.Descriptor
 	Parents []model.ObjectID
 }
 
@@ -206,6 +233,8 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 		return nil, nil
 	}
 	tables := make([]*model.Descriptor, 0)
+	tableSpecs := make(map[model.ObjectID]model.DescriptorSpec)
+	typeMemo := make(map[model.TypeID]bool)
 	err := scanDescriptors(ctx, snapshot, s.catalogScanLimit(), catalogScanKinds, "type dependency scan limit exceeded", func(descriptor *model.Descriptor) error {
 		if descriptor == nil {
 			return model.ErrInvalidDescriptor
@@ -224,7 +253,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 						return &model.Error{Code: "2BP01", Message: "cannot alter type because a domain uses it"}
 					}
 				}
-				affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, spec.Type.BaseLayout, byOID, make(map[model.TypeID]bool), 0)
+				affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, spec.Type.BaseLayout, byOID, make(map[model.TypeID]bool), typeMemo, 0)
 				if err != nil {
 					return err
 				}
@@ -245,7 +274,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 			return model.ErrInvalidDescriptor
 		}
 		for _, column := range spec.Table.Columns {
-			affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, column.Layout, byOID, make(map[model.TypeID]bool), 0)
+			affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, column.Layout, byOID, make(map[model.TypeID]bool), typeMemo, 0)
 			if err != nil {
 				return err
 			}
@@ -254,6 +283,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 			}
 		}
 		tables = append(tables, descriptor)
+		tableSpecs[descriptor.ID()] = spec
 		return nil
 	})
 	if err != nil {
@@ -273,10 +303,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 	roots := make(map[model.ObjectID]TypeUpdate)
 	remaining := make(map[model.ObjectID]*model.Descriptor)
 	for _, table := range tables {
-		spec, err := table.SpecWithin(ctx, s.limits.Descriptor)
-		if err != nil {
-			return nil, err
-		}
+		spec := tableSpecs[table.ID()]
 		if update, typed := byObject[spec.Table.TypedOf]; typed {
 			roots[table.ID()] = update
 			dependents = append(dependents, CompositeTypeDependent{Table: table, Before: update.Base, After: update.Next})
@@ -290,10 +317,7 @@ func (s *Store) CompositeTypeDependents(ctx context.Context, snapshot *CatalogSn
 			if remaining[table.ID()] == nil {
 				continue
 			}
-			spec, err := table.SpecWithin(ctx, s.limits.Descriptor)
-			if err != nil {
-				return nil, err
-			}
+			spec := tableSpecs[table.ID()]
 			var parents []model.ObjectID
 			var root TypeUpdate
 			for _, parent := range spec.Table.Parents {
@@ -354,6 +378,7 @@ func (s *Store) DomainColumnReferences(ctx context.Context, snapshot *CatalogSna
 		return nil, &model.Error{Code: "22023", Message: "invalid domain validation target"}
 	}
 	targets := map[model.TypeID]TypeUpdate{domain: {}}
+	typeMemo := make(map[model.TypeID]bool)
 	var references []DomainColumnReference
 	err := scanDescriptors(ctx, snapshot, s.catalogScanLimit(), catalogScanKinds, "type dependency scan limit exceeded", func(descriptor *model.Descriptor) error {
 		if descriptor == nil || descriptor.Kind() != model.ObjectTable && descriptor.Kind() != model.ObjectMaterializedView {
@@ -365,7 +390,7 @@ func (s *Store) DomainColumnReferences(ctx context.Context, snapshot *CatalogSna
 		}
 		var columns []model.ColumnDescriptor
 		for _, column := range spec.Table.Columns {
-			affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, column.Layout, targets, make(map[model.TypeID]bool), 0)
+			affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, column.Layout, targets, make(map[model.TypeID]bool), typeMemo, 0)
 			if err != nil {
 				return err
 			}
@@ -410,7 +435,7 @@ func sameCompositeTypeDeclaration(left, right model.TypeMetadata) bool {
 	return true
 }
 
-func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *CatalogSnapshot, layout model.TypeLayout, targets map[model.TypeID]TypeUpdate, visiting map[model.TypeID]bool, depth int) (bool, error) {
+func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *CatalogSnapshot, layout model.TypeLayout, targets map[model.TypeID]TypeUpdate, visiting map[model.TypeID]bool, memo map[model.TypeID]bool, depth int) (bool, error) {
 	if _, affected := targets[layout.Type.ID]; affected {
 		return true, nil
 	}
@@ -418,7 +443,7 @@ func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *C
 		return false, model.ErrDescriptorLimit
 	}
 	for _, child := range layout.Children {
-		affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, child, targets, visiting, depth+1)
+		affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, child, targets, visiting, memo, depth+1)
 		if affected || err != nil {
 			return affected, err
 		}
@@ -427,8 +452,12 @@ func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *C
 	if id == 0 || visiting[id] {
 		return false, nil
 	}
+	if cached, ok := memo[id]; ok {
+		return cached, nil
+	}
 	published, err := snapshot.ResolveOID(ctx, model.OID(id))
 	if errors.Is(err, ErrUnknownObject) {
+		memo[id] = false
 		return false, nil
 	}
 	if err != nil {
@@ -436,6 +465,7 @@ func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *C
 	}
 	metadata, ok := published.Descriptor.DeclaredType()
 	if !ok {
+		memo[id] = false
 		return false, nil
 	}
 	visiting[id] = true
@@ -455,10 +485,17 @@ func (s *Store) layoutReferencesCompositeChange(ctx context.Context, snapshot *C
 		}
 	}
 	for _, child := range nested {
-		affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, child, targets, visiting, depth+1)
-		if affected || err != nil {
-			return affected, err
+		affected, err := s.layoutReferencesCompositeChange(ctx, snapshot, child, targets, visiting, memo, depth+1)
+		if err != nil {
+			return false, err
 		}
+		if affected {
+			memo[id] = true
+			return true, nil
+		}
+	}
+	if len(visiting) == 1 {
+		memo[id] = false
 	}
 	return false, nil
 }
@@ -563,17 +600,22 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 		}
 		droppedIndexes[id] = index
 	}
+	tableSpecs := make(map[model.ObjectID]model.DescriptorSpec, len(tables))
+	for _, table := range tables {
+		effective := table
+		if target := targets[table.ID()]; target != nil {
+			effective = target
+		}
+		spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
+		if err != nil || spec.Table == nil {
+			return result, errors.Join(model.ErrInvalidDescriptor, err)
+		}
+		tableSpecs[table.ID()] = spec
+	}
 	for changed := true; changed; {
 		changed = false
 		for _, table := range tables {
-			effective := table
-			if target := targets[table.ID()]; target != nil {
-				effective = target
-			}
-			spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
-			if err != nil || spec.Table == nil {
-				return result, errors.Join(model.ErrInvalidDescriptor, err)
-			}
+			spec := tableSpecs[table.ID()]
 			for _, constraint := range spec.Table.Constraints {
 				if droppedConstraints[constraint.ID] || !typeCascadeConstraintAffected(constraint, spec.ID, affectedColumns, droppedConstraints, droppedIndexes) {
 					continue
@@ -607,15 +649,8 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 		if table.Kind() != model.ObjectTable {
 			continue
 		}
-		effective := table
-		typedTarget := false
-		if target := targets[table.ID()]; target != nil {
-			effective, typedTarget = target, true
-		}
-		spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
-		if err != nil || spec.Table == nil {
-			return result, errors.Join(model.ErrInvalidDescriptor, err)
-		}
+		typedTarget := targets[table.ID()] != nil
+		spec := tableSpecs[table.ID()]
 		candidates := make(map[typeCascadeDependencyKey]bool)
 		changed := false
 		keptConstraints := spec.Table.Constraints[:0]
@@ -703,9 +738,10 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 	slices.SortFunc(result.IndexDrops, func(left, right *model.Descriptor) int {
 		return cmp.Compare(left.ID(), right.ID())
 	})
+	effectiveDeps := make(map[model.ObjectID][]model.Dependency, len(descriptors))
 	dropTargets := make(map[model.ObjectID]*model.Descriptor)
 	for _, descriptor := range descriptors {
-		if descriptor == nil || droppedIndexes[descriptor.ID()] != nil || targets[descriptor.ID()] != nil {
+		if descriptor == nil || targets[descriptor.ID()] != nil {
 			continue
 		}
 		effective := descriptor
@@ -715,6 +751,10 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 		spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
 		if err != nil {
 			return result, err
+		}
+		effectiveDeps[descriptor.ID()] = spec.Dependencies
+		if droppedIndexes[descriptor.ID()] != nil {
+			continue
 		}
 		if slices.ContainsFunc(spec.Dependencies, func(dependency model.Dependency) bool {
 			return typeCascadeDependencyAffected(dependency, affectedColumns, droppedIndexes)
@@ -728,15 +768,7 @@ func (s *Store) PlanTypeDependencyCascade(ctx context.Context, snapshot *Catalog
 			if descriptor == nil || dropTargets[descriptor.ID()] != nil || targets[descriptor.ID()] != nil {
 				continue
 			}
-			effective := descriptor
-			if target := adjusted[descriptor.ID()]; target != nil {
-				effective = target
-			}
-			spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
-			if err != nil {
-				return result, err
-			}
-			if !slices.ContainsFunc(spec.Dependencies, func(dependency model.Dependency) bool { return dropTargets[dependency.Object] != nil }) {
+			if !slices.ContainsFunc(effectiveDeps[descriptor.ID()], func(dependency model.Dependency) bool { return dropTargets[dependency.Object] != nil }) {
 				continue
 			}
 			if uint64(len(dropTargets)) >= uint64(maximum) {
@@ -798,8 +830,12 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 	if err != nil {
 		return nil, err
 	}
-	dependencies := make([]txn.ReadDependency, 0, 1+population)
-	dependencies = append(dependencies, root)
+	roleRoot, err := s.NamespaceScanDependency(ctx, 0, model.ObjectRole)
+	if err != nil {
+		return nil, err
+	}
+	dependencies := make([]txn.ReadDependency, 0, 2+population)
+	dependencies = append(dependencies, root, roleRoot)
 	seen := make(map[model.ObjectID]bool, population)
 	addDescriptor := func(id model.ObjectID) {
 		if seen[id] {
@@ -828,6 +864,12 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 	if err != nil {
 		return nil, err
 	}
+	if err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectRole, func(reference NamespaceReference) error {
+		addDescriptor(reference.ID)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
 	return dependencies, nil
 }
 
@@ -837,10 +879,10 @@ func (s *Store) TypeCascadeScanDependencies(ctx context.Context, snapshot *Catal
 var typeCascadeKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectTextSearchDictionary, model.ObjectTextSearchConfiguration, model.ObjectTextSearchTemplate, model.ObjectCast, model.ObjectOperator, model.ObjectCollation}
 
 // typeCascadePopulation counts, without retaining, the namespace rows the
-// cascade walk will visit: the schema rows plus every child row under each
-// schema for each kind. Each row is counted once per scan and the count is
-// overflow-checked, so the result is a safe upper bound on the distinct ids the
-// walk can admit.
+// cascade walk will visit: the schema rows, every child row under each schema
+// for each kind, and cluster-wide role rows. Each row is counted once per scan
+// and the count is overflow-checked, so the result is a safe upper bound on the
+// distinct ids the walk can admit.
 func (s *Store) typeCascadePopulation(ctx context.Context, snapshot *CatalogSnapshot, kinds []model.ObjectKind) (uint64, error) {
 	var count uint64
 	add := func() error {
@@ -850,7 +892,7 @@ func (s *Store) typeCascadePopulation(ctx context.Context, snapshot *CatalogSnap
 		count++
 		return nil
 	}
-	err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(schema NamespaceReference) error {
+	if err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectSchema, func(schema NamespaceReference) error {
 		if err := add(); err != nil {
 			return err
 		}
@@ -860,7 +902,10 @@ func (s *Store) typeCascadePopulation(ctx context.Context, snapshot *CatalogSnap
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return 0, err
+	}
+	err := snapshot.ScanNamespaceReferences(ctx, 0, model.ObjectRole, func(NamespaceReference) error { return add() })
 	return count, err
 }
 
@@ -995,6 +1040,29 @@ func typeCascadeDropOrder(ctx context.Context, targets map[model.ObjectID]*model
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
+	dependents := make(map[model.ObjectID][]model.ObjectID, len(ids))
+	for _, candidateID := range ids {
+		spec, err := targets[candidateID].SpecWithin(ctx, limits)
+		if err != nil {
+			return nil, err
+		}
+		var seen map[model.ObjectID]struct{}
+		for _, dependency := range spec.Dependencies {
+			if dependency.Object == candidateID || targets[dependency.Object] == nil {
+				continue
+			}
+			if len(spec.Dependencies) > 1 {
+				if seen == nil {
+					seen = make(map[model.ObjectID]struct{}, len(spec.Dependencies))
+				}
+				if _, dup := seen[dependency.Object]; dup {
+					continue
+				}
+				seen[dependency.Object] = struct{}{}
+			}
+			dependents[dependency.Object] = append(dependents[dependency.Object], candidateID)
+		}
+	}
 	visiting := make(map[model.ObjectID]bool, len(ids))
 	visited := make(map[model.ObjectID]bool, len(ids))
 	ordered := make([]*model.Descriptor, 0, len(ids))
@@ -1008,18 +1076,9 @@ func typeCascadeDropOrder(ctx context.Context, targets map[model.ObjectID]*model
 			return nil
 		}
 		visiting[id] = true
-		for _, candidateID := range ids {
-			if candidateID == id {
-				continue
-			}
-			spec, err := targets[candidateID].SpecWithin(ctx, limits)
-			if err != nil {
+		for _, dependentID := range dependents[id] {
+			if err := visit(dependentID); err != nil {
 				return err
-			}
-			if slices.ContainsFunc(spec.Dependencies, func(dependency model.Dependency) bool { return dependency.Object == id }) {
-				if err := visit(candidateID); err != nil {
-					return err
-				}
 			}
 		}
 		visiting[id] = false
@@ -1325,10 +1384,13 @@ func (s *Store) TypeDropOrder(ctx context.Context, snapshot *CatalogSnapshot, re
 }
 
 func (s *Store) typeDropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
-	allowed := func(kind model.ObjectKind) bool { return kind == model.ObjectType || kind == model.ObjectCompositeRelation }
+	allowed := func(kind model.ObjectKind) bool {
+		return kind == model.ObjectType || kind == model.ObjectCompositeRelation
+	}
 	return s.dropOrder(ctx, snapshot, requested, cascade, maximum, catalogScanKinds, "type dependency scan limit exceeded", allowed,
 		"type dependency cycle prevents drop", "cannot drop type because other objects depend on it", "type cascade descriptor limit exceeded")
 }
 
-// catalogScanKinds is the descriptor kind inventory used by the type lifecycle.
-var catalogScanKinds = []model.ObjectKind{model.ObjectTable, model.ObjectIndex, model.ObjectSequence, model.ObjectView, model.ObjectMaterializedView, model.ObjectRoutine, model.ObjectType, model.ObjectCompositeRelation, model.ObjectCast, model.ObjectOperator}
+// catalogScanKinds is the descriptor kind inventory used by the type lifecycle,
+// aligned with objectScanKinds so text-search and collation dependents are covered.
+var catalogScanKinds = objectScanKinds

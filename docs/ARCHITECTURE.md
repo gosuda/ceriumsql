@@ -149,7 +149,7 @@ Key `NSSST004` storage features:
   - **Bounded-$K$ Heap `TopK`**: `ORDER BY ... LIMIT K` maintains a bounded heap instead of sorting the full input.
   - **External Merge `Sort`, `Aggregate` (`DISTINCT`/`ORDER BY`/Grouping Sets), `Window`, and `SetOp`**: Respect `work_mem` bidirectionally and spill intermediate partitions to `tmp/` while keeping `OutputMemory` batches sized for large TOAST values.
 - **`EXPLAIN (ANALYZE, BUFFERS)`**: Instruments shared block cache hits/reads and temp spill read/write 8 KiB blocks across TEXT, JSON, YAML, and XML formats.
-- **Built-in Catalog & PL/pgSQL**: Provides ~3,400 PostgreSQL built-in functions/operators, RE2 linear-time regular expressions, and a cancellable PL/pgSQL runtime (including interruptible loops).
+- **Built-in Catalog & PL/pgSQL**: Provides ~3,400 PostgreSQL built-in functions/operators, PostgreSQL ARE/ERE/BRE regular expressions with an RE2 linear-time fast path and work/memory-bounded state-deduplicated NFA execution, and a cancellable PL/pgSQL runtime (including interruptible loops).
 
 ---
 

@@ -128,8 +128,10 @@ func (s *Set) seal(ctx context.Context, r *run) error {
 	binary.LittleEndian.PutUint64(footer[8:16], r.count)
 	binary.LittleEndian.PutUint64(footer[16:24], r.bytes)
 	binary.LittleEndian.PutUint32(footer[28:32], crc32.ChecksumIEEE(footer[:28]))
-	_, err := r.file.Append(ctx, footer[:])
-	return err
+	if _, err := r.file.Append(ctx, footer[:]); err != nil {
+		return err
+	}
+	return s.validateRun(ctx, *r)
 }
 
 func (s *Set) validateRun(ctx context.Context, r run) error {
@@ -178,9 +180,7 @@ func (s *Set) readKey(ctx context.Context, r run, ordinal uint64, buffer []byte)
 }
 
 func (s *Set) contains(ctx context.Context, r run, key []byte) (bool, error) {
-	if err := s.validateRun(ctx, r); err != nil {
-		return false, err
-	}
+	s.ensureLeftBuffer()
 	lo, hi := uint64(0), r.count
 	for lo < hi {
 		mid := lo + (hi-lo)/2
@@ -201,6 +201,7 @@ func (s *Set) contains(ctx context.Context, r run, key []byte) (bool, error) {
 }
 
 func (s *Set) merge(ctx context.Context, a, b run) (result run, err error) {
+	s.ensureMergeBuffers()
 	if err := s.validateRun(ctx, a); err != nil {
 		return run{}, err
 	}

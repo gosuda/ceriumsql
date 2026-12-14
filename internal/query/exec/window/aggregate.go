@@ -22,35 +22,15 @@ func (c *cursor) configureAggregates(ctx context.Context, remaining uint64) erro
 	c.aggregates = make([]aggregateState, len(c.options.Calls))
 	for i, call := range c.options.Calls {
 		signature, ok := builtin.LookupSignature(call.Function)
+		declared := false
 		if !ok && c.options.Aggregates != nil {
-			// A declared aggregate has no pinned signature: its result layout and
-			// argument layouts come from the declaration.
-			declaration, declared, err := c.options.Aggregates.ResolveAggregate(ctx, call.Function)
+			_, okDecl, err := c.options.Aggregates.ResolveAggregate(ctx, call.Function)
 			if err != nil {
 				return err
 			}
-			if declared {
-				inputs := make([]model.TypeLayout, len(declaration.Arguments))
-				for j := range inputs {
-					inputs[j] = declaration.Arguments[j]
-				}
-				accumulator, err := aggregate.NewAccumulator(ctx, aggregate.AccumulatorOptions{
-					Function: call.Function, InputCollation: call.InputCollation, InputLayouts: inputs,
-					OutputLayout: c.options.OutputLayouts[len(c.options.OutputColumns)+i],
-					Query:        c.options.Query, Encoder: c.options.Encoder,
-					Builtin:        c.options.Builtin,
-					MaxRecordBytes: c.options.MaxRecordBytes, WorkBytes: remaining,
-					Aggregates: c.options.Aggregates,
-				})
-				if err != nil {
-					return err
-				}
-				c.aggregates[i].accumulator = accumulator
-				remaining -= accumulator.WorkBytes()
-				continue
-			}
+			declared = okDecl
 		}
-		if !ok || signature.Kind != 'a' {
+		if (!ok || signature.Kind != 'a') && !declared {
 			continue
 		}
 		inputs := make([]model.TypeLayout, len(call.Arguments))
@@ -63,6 +43,7 @@ func (c *cursor) configureAggregates(ctx context.Context, remaining uint64) erro
 			Query:        c.options.Query, Encoder: c.options.Encoder,
 			Builtin:        c.options.Builtin,
 			MaxRecordBytes: c.options.MaxRecordBytes, WorkBytes: remaining,
+			Aggregates: c.options.Aggregates,
 		})
 		if err != nil {
 			var unsupported *aggregate.UnsupportedError
@@ -79,7 +60,15 @@ func (c *cursor) configureAggregates(ctx context.Context, remaining uint64) erro
 
 func checkAggregateSupport(ctx context.Context, call Call, options Options, output model.TypeLayout) error {
 	signature, ok := builtin.LookupSignature(call.Function)
-	if !ok || signature.Kind != 'a' {
+	declared := false
+	if !ok && options.Aggregates != nil {
+		_, okDecl, err := options.Aggregates.ResolveAggregate(ctx, call.Function)
+		if err != nil {
+			return err
+		}
+		declared = okDecl
+	}
+	if (!ok || signature.Kind != 'a') && !declared {
 		return nil
 	}
 	inputs := make([]model.TypeLayout, len(call.Arguments))
@@ -87,7 +76,15 @@ func checkAggregateSupport(ctx context.Context, call Call, options Options, outp
 	for i := range inputs {
 		inputs[i], arguments[i] = call.argumentLayout(options.InputLayouts, i), i
 	}
-	err := aggregate.CheckSupport(ctx, aggregate.Options{InputLayouts: inputs, OutputLayouts: []model.TypeLayout{output}, Calls: []aggregate.Call{{Function: call.Function, InputCollation: call.InputCollation, Arguments: arguments}}, Encoder: options.Encoder, Builtin: options.Builtin, MaxRecordBytes: options.MaxRecordBytes})
+	err := aggregate.CheckSupport(ctx, aggregate.Options{
+		InputLayouts:   inputs,
+		OutputLayouts:  []model.TypeLayout{output},
+		Calls:          []aggregate.Call{{Function: call.Function, InputCollation: call.InputCollation, Arguments: arguments}},
+		Encoder:        options.Encoder,
+		Builtin:        options.Builtin,
+		MaxRecordBytes: options.MaxRecordBytes,
+		Aggregates:     options.Aggregates,
+	})
 	var unsupported *aggregate.UnsupportedError
 	if errors.As(err, &unsupported) {
 		return &UnsupportedError{Function: call.Function, Reason: unsupported.Reason}

@@ -10,17 +10,40 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/model"
 )
 
-func (e *evaluation) invokeScalar(call ScalarCall, args []model.Value, result register, owned bool) (value model.Value, err error) {
+func (e *evaluation) beginCallAdmission() (uint64, error) {
 	base := e.used
 	budget := e.remaining()
 	if e.state.work != nil {
+		var err error
 		budget, err = e.state.work.GrowUpTo(budget)
 		if err != nil {
-			return model.Value{}, err
+			return 0, err
 		}
 	}
 	e.callAdmission = true
 	e.callLimit = base + budget
+	return base, nil
+}
+
+func (e *evaluation) endCallAdmission() error {
+	e.callAdmission = false
+	e.callLimit = 0
+	if e.state.work != nil {
+		return e.state.work.Resize(e.used)
+	}
+	return nil
+}
+
+func (e *evaluation) invokeScalar(call ScalarCall, args []model.Value, result register, owned bool) (value model.Value, err error) {
+	base := e.used
+	entered := false
+	if !e.callAdmission {
+		if _, err = e.beginCallAdmission(); err != nil {
+			return model.Value{}, err
+		}
+		entered = true
+	}
+	budget := min(e.remaining(), e.callLimit-e.used)
 	completed := false
 	local := callbackAllocator{limit: budget}
 	defer func() {
@@ -29,10 +52,8 @@ func (e *evaluation) invokeScalar(call ScalarCall, args []model.Value, result re
 			value = model.Value{}
 			e.used = base
 		}
-		e.callAdmission = false
-		e.callLimit = 0
-		if e.state.work != nil {
-			if releaseErr := e.state.work.Resize(e.used); releaseErr != nil {
+		if entered {
+			if releaseErr := e.endCallAdmission(); releaseErr != nil {
 				value = model.Value{}
 				err = errors.Join(err, releaseErr)
 			}

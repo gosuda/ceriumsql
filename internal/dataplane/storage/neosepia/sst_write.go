@@ -189,16 +189,20 @@ func (w *sstWriter) AppendWithBlobs(ctx context.Context, data []byte, blobs []to
 		}
 		blobDiskBytes += padded
 	}
+	maxIndexBytes := w.limits.maxEncodedIndexBytes()
 	keyBytes := rangeKeyBytes
+	if keyBytes > maxIndexBytes {
+		return columnar.ErrBatchBudget
+	}
 	for _, key := range [3][]byte{minimum, maximum, coverage} {
-		if uint64(len(key)) > w.limits.MaxIndexBytes-keyBytes {
+		if uint64(len(key)) > maxIndexBytes-keyBytes {
 			return columnar.ErrBatchBudget
 		}
 		keyBytes += uint64(len(key))
 	}
 	// Extract SST-index-level per-block column zone summaries.
 	zonePoolMark := len(w.zoneBytes)
-	maxZonePool := w.limits.MaxIndexBytes / 4
+	maxZonePool := maxIndexBytes / 4
 	blockZones, err := extractBlockZones(ctx, block, blobs, &w.zoneBytes, maxZonePool)
 	if err != nil {
 		w.zoneBytes = w.zoneBytes[:zonePoolMark]
@@ -214,7 +218,7 @@ func (w *sstWriter) AppendWithBlobs(ctx context.Context, data []byte, blobs []to
 		(uint64(len(w.blobs))+uint64(len(blobs)))*sstBlobEntrySize +
 		uint64(len(w.keys)) + keyBytes
 	zoneIndexExtra := (uint64(len(w.zones))+uint64(len(blockZones)))*sstZoneEntrySize + uint64(len(w.zoneBytes))
-	if baseIndexSize+zoneIndexExtra > w.limits.MaxIndexBytes {
+	if baseIndexSize+zoneIndexExtra > maxIndexBytes {
 		// Drop this block's optional zone summaries rather than failing a tight index budget.
 		w.zoneBytes = w.zoneBytes[:zonePoolMark]
 		blockZones = nil
@@ -228,7 +232,7 @@ func (w *sstWriter) AppendWithBlobs(ctx context.Context, data []byte, blobs []to
 		return columnar.ErrBatchBudget
 	}
 	payloadBytes += blobDiskBytes
-	if indexSize > w.limits.MaxIndexBytes || w.offset > maxPlain || payloadBytes > maxPlain-w.offset || indexSize > maxPlain-w.offset-payloadBytes {
+	if indexSize > maxIndexBytes || w.offset > maxPlain || payloadBytes > maxPlain-w.offset || indexSize > maxPlain-w.offset-payloadBytes {
 		w.zoneBytes = w.zoneBytes[:zonePoolMark]
 		return columnar.ErrBatchBudget
 	}
@@ -417,11 +421,12 @@ func (w *sstWriter) Finish(ctx context.Context) error {
 		uint64(len(w.keys)) +
 		uint64(len(w.zoneBytes))
 	maxPlain := w.maxPlainBytes()
+	maxIndexBytes := w.limits.maxEncodedIndexBytes()
 	var maxBloom uint64
-	if baseIndexLen < w.limits.MaxIndexBytes && w.offset <= maxPlain && baseIndexLen < maxPlain-w.offset {
-		maxBloom = min(w.limits.MaxIndexBytes-baseIndexLen, maxPlain-w.offset-baseIndexLen)
-		// Also leave room for sstCore/sstFile overhead on open.
-		overhead := uint64(unsafe.Sizeof(sstFile{})) + uint64(unsafe.Sizeof(sstCore{}))
+	if baseIndexLen < maxIndexBytes && w.offset <= maxPlain && baseIndexLen < maxPlain-w.offset {
+		maxBloom = min(maxIndexBytes-baseIndexLen, maxPlain-w.offset-baseIndexLen)
+		// Also leave room for sstCore overhead on open.
+		overhead := uint64(unsafe.Sizeof(sstCore{}))
 		if maxBloom > overhead {
 			maxBloom -= overhead
 		} else {
@@ -569,8 +574,16 @@ func decodeSSTBlobEntry(data []byte) sstBlobEntry {
 	}
 }
 
+func (limits sstLimits) maxEncodedIndexBytes() uint64 {
+	overhead := uint64(unsafe.Sizeof(sstFile{}))
+	if limits.MaxIndexBytes <= overhead {
+		return 0
+	}
+	return limits.MaxIndexBytes - overhead
+}
+
 func (limits sstLimits) validate() error {
-	if limits.MaxBytes < sstHeaderSize+sstIndexHeaderSizeV4+sstIndexHashSize || limits.MaxBytes > math.MaxInt64 || limits.MaxIndexBytes == 0 || limits.MaxIndexBytes > math.MaxUint32 || limits.MaxBlocks == 0 {
+	if limits.MaxBytes < sstHeaderSize+sstIndexHeaderSizeV4+sstIndexHashSize || limits.MaxBytes > math.MaxInt64 || limits.MaxIndexBytes <= uint64(unsafe.Sizeof(sstFile{})) || limits.MaxIndexBytes > math.MaxUint32 || limits.MaxBlocks == 0 {
 		return columnar.ErrBatchBudget
 	}
 	if limits.MaxIndexBytes > uint64(math.MaxInt) || uint64(limits.MaxBlocks) > uint64(math.MaxInt) {

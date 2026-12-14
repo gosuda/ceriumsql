@@ -257,6 +257,9 @@ func (b *indexBinding) expand(ctx context.Context, transaction txn.MutationAppli
 		if owner != nil && !bytes.Equal(owner, old.Key) {
 			return errIndexOwnerCorrupt
 		}
+		if err := b.checkPendingConstraint(ctx, transaction, nil, next, owner != nil, entryBytes); err != nil {
+			return err
+		}
 		op := storage.MutationInsert
 		if owner != nil {
 			op = storage.MutationUpdate
@@ -266,6 +269,7 @@ func (b *indexBinding) expand(ctx context.Context, transaction txn.MutationAppli
 	}
 	var mutations [2]storage.Mutation
 	count := 0
+	var deletedPrevious *IndexEntry
 	if previous != nil {
 		owner, err := b.readOwner(ctx, transaction, previous.Key, entryBytes)
 		if err != nil {
@@ -277,6 +281,7 @@ func (b *indexBinding) expand(ctx context.Context, transaction txn.MutationAppli
 			}
 			mutations[count] = storage.Mutation{Op: storage.MutationDelete, Target: b.target, Key: previous.Key}
 			count++
+			deletedPrevious = previous
 		}
 	}
 	if next != nil {
@@ -285,34 +290,8 @@ func (b *indexBinding) expand(ctx context.Context, transaction txn.MutationAppli
 			return err
 		}
 		alreadyIndexed := owner != nil && bytes.Equal(owner, current.Key)
-		if b.plan.pendingKind == model.ConstraintPrimaryKey && b.plan.State() == model.StateWriteOnly {
-			for _, value := range next.Values[:len(b.plan.keys)] {
-				if value.IsNull {
-					return &model.Error{Code: "23502", Message: "null value violates primary key constraint " + b.plan.pendingName}
-				}
-			}
-		}
-		if b.plan.pendingKind != 0 && b.plan.State() == model.StateWriteOnly && !alreadyIndexed {
-			participates := true
-			for _, value := range next.Values[:len(b.plan.keys)] {
-				if value.IsNull && !b.plan.nullsNotDistinct {
-					participates = false
-					break
-				}
-			}
-			if participates {
-				constrained, ok := transaction.(txn.ConstraintTransaction)
-				if !ok {
-					return errIndexSetDescriptor
-				}
-				prefixCount, countErr := countIndexPrefix(ctx, constrained, b.target, b.plan.layout.Columns, b.plan.keyLayout, b.ownerLayout[0].ID, next.Values[:len(b.plan.keys)], entryBytes)
-				if countErr != nil {
-					return countErr
-				}
-				if prefixCount != 0 {
-					return errIndexUniqueViolation
-				}
-			}
+		if err := b.checkPendingConstraint(ctx, transaction, deletedPrevious, next, alreadyIndexed, entryBytes); err != nil {
+			return err
 		}
 		op := storage.MutationInsert
 		if owner != nil {
@@ -331,6 +310,69 @@ func (b *indexBinding) expand(ctx context.Context, transaction txn.MutationAppli
 		return nil
 	}
 	return transaction.ApplyMutations(ctx, mutations[:count])
+}
+
+func (b *indexBinding) checkPendingConstraint(ctx context.Context, transaction txn.MutationApplier, deletedPrevious, next *IndexEntry, alreadyIndexed bool, entryBytes uint64) error {
+	if b.plan.State() != model.StateWriteOnly || b.plan.pendingKind == 0 {
+		return nil
+	}
+	if b.plan.pendingKind == model.ConstraintPrimaryKey {
+		for _, value := range next.Values[:len(b.plan.keys)] {
+			if value.IsNull {
+				return &model.Error{Code: "23502", Message: "null value violates primary key constraint " + b.plan.pendingName}
+			}
+		}
+	}
+	participates := true
+	for _, value := range next.Values[:len(b.plan.keys)] {
+		if value.IsNull && !b.plan.nullsNotDistinct {
+			participates = false
+			break
+		}
+	}
+	if !participates {
+		return nil
+	}
+	constrained, ok := transaction.(txn.ConstraintTransaction)
+	if !ok {
+		return errIndexSetDescriptor
+	}
+	allowed := uint64(0)
+	if alreadyIndexed {
+		allowed++
+	}
+	if deletedPrevious != nil {
+		prevParticipates := true
+		for _, value := range deletedPrevious.Values[:len(b.plan.keys)] {
+			if value.IsNull && !b.plan.nullsNotDistinct {
+				prevParticipates = false
+				break
+			}
+		}
+		if prevParticipates {
+			prefixKeys := b.plan.keyLayout[:len(b.plan.keys)]
+			prevPrefix, err := b.plan.encoder.EncodePrefix(ctx, prefixKeys, deletedPrevious.Values[:len(b.plan.keys)], entryBytes)
+			if err != nil {
+				return err
+			}
+			nextPrefix, err := b.plan.encoder.EncodePrefix(ctx, prefixKeys, next.Values[:len(b.plan.keys)], entryBytes)
+			if err != nil {
+				return err
+			}
+			if bytes.Equal(prevPrefix, nextPrefix) {
+				allowed++
+			}
+		}
+	}
+	limit := allowed + 1
+	prefixCount, countErr := countIndexPrefix(ctx, constrained, b.target, b.plan.layout.Columns, b.plan.keyLayout, b.ownerLayout[0].ID, next.Values[:len(b.plan.keys)], limit)
+	if countErr != nil {
+		return countErr
+	}
+	if prefixCount > allowed {
+		return errIndexUniqueViolation
+	}
+	return nil
 }
 
 func (b *indexBinding) expandGIN(ctx context.Context, transaction txn.MutationApplier, old, current *model.Row, entryBytes uint64) error {

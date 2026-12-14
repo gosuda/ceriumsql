@@ -77,3 +77,56 @@ func TestBatchResetReleasesBorrowedPayloads(t *testing.T) {
 		t.Fatal("reset changed borrowed data")
 	}
 }
+
+func TestConstantNullVectorValidatesChildren(t *testing.T) {
+	t.Run("array missing child", func(t *testing.T) {
+		v := columnar.Vector{
+			Type:     model.Type{ID: 1007, Storage: model.TypeArray},
+			Encoding: columnar.Constant,
+			Length:   3,
+			Nulls:    []byte{0b1},
+		}
+		if err := v.Validate(); !errors.Is(err, columnar.ErrInvalidVector) {
+			t.Fatalf("constant NULL array without child err = %v, want ErrInvalidVector", err)
+		}
+	})
+
+	t.Run("array malformed child", func(t *testing.T) {
+		v := columnar.Vector{
+			Type:     model.Type{ID: 1007, Storage: model.TypeArray},
+			Encoding: columnar.Constant,
+			Length:   2,
+			Nulls:    []byte{0b1},
+			Children: []columnar.Vector{{Type: model.Type{ID: 23, Storage: model.TypeInt64}, Length: -1}},
+		}
+		if err := v.Validate(); !errors.Is(err, columnar.ErrInvalidVector) {
+			t.Fatalf("constant NULL array with invalid child err = %v, want ErrInvalidVector", err)
+		}
+	})
+
+	t.Run("array valid empty child", func(t *testing.T) {
+		v := columnar.Vector{
+			Type:     model.Type{ID: 1007, Storage: model.TypeArray},
+			Encoding: columnar.Constant,
+			Length:   2,
+			Nulls:    []byte{0b1},
+			Children: []columnar.Vector{{Type: model.Type{ID: 23, Storage: model.TypeInt64}, Length: 0}},
+		}
+		if err := v.Validate(); err != nil {
+			t.Fatalf("valid constant NULL array err = %v, want nil", err)
+		}
+	})
+
+	t.Run("composite malformed child", func(t *testing.T) {
+		v := columnar.Vector{
+			Type:     model.Type{ID: 2249, Storage: model.TypeComposite},
+			Encoding: columnar.Constant,
+			Length:   2,
+			Nulls:    []byte{0b1},
+			Children: []columnar.Vector{{Type: model.Type{ID: 16, Storage: model.TypeBoolean}, Length: 1, Int64: []int64{9}}},
+		}
+		if err := v.Validate(); !errors.Is(err, columnar.ErrInvalidVector) {
+			t.Fatalf("constant NULL composite with invalid child err = %v, want ErrInvalidVector", err)
+		}
+	})
+}

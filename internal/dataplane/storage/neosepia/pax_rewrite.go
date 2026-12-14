@@ -111,6 +111,7 @@ type paxBlockCoalescer struct {
 	arenaBudget  uint64
 	target       storage.ObjectRef
 	columnIDs    []model.ColumnID
+	layouts      []model.TypeLayout
 	builder      *columnar.Builder
 	decoded      []columnar.Vector
 	vectors      []*columnar.Vector
@@ -183,10 +184,35 @@ func (c *paxBlockCoalescer) initForBlock(ctx context.Context, source *paxBlock) 
 	}
 	c.target = source.target
 	c.columnIDs = columnIDs
+	c.layouts = layouts
 	c.decoded = decoded
 	c.vectors = make([]*columnar.Vector, cols)
 	c.lanes = make([]int, cols)
 	c.initialized = true
+	return nil
+}
+
+func (c *paxBlockCoalescer) recreateBuilder() error {
+	if c.builder != nil {
+		err := c.builder.Close()
+		c.builder = nil
+		if err != nil {
+			c.initialized = false
+			return err
+		}
+	}
+	if len(c.layouts) == 0 {
+		return nil
+	}
+	builder, err := columnar.NewBuilder(c.layouts, columnar.BuilderOptions{
+		MaxRows:  c.limits.MaxRows,
+		MaxBytes: c.arenaBudget,
+	})
+	if err != nil {
+		c.initialized = false
+		return err
+	}
+	c.builder = builder
 	return nil
 }
 
@@ -274,11 +300,19 @@ func (c *paxBlockCoalescer) appendRow(
 	}
 	if c.builder != nil {
 		err := c.builder.AppendVectors(ctx, c.vectors, c.lanes)
-		if errors.Is(err, columnar.ErrBatchBudget) && c.rows() > 0 {
-			if flushErr := c.flush(ctx, emit); flushErr != nil {
-				return flushErr
+		if errors.Is(err, columnar.ErrBatchBudget) {
+			if c.rows() > 0 {
+				if flushErr := c.flush(ctx, emit); flushErr != nil {
+					return flushErr
+				}
+				err = c.builder.AppendVectors(ctx, c.vectors, c.lanes)
 			}
-			err = c.builder.AppendVectors(ctx, c.vectors, c.lanes)
+			if errors.Is(err, columnar.ErrBatchBudget) {
+				if resetErr := c.recreateBuilder(); resetErr != nil {
+					return resetErr
+				}
+				err = c.builder.AppendVectors(ctx, c.vectors, c.lanes)
+			}
 		}
 		if err != nil {
 			return err
@@ -388,6 +422,7 @@ func (c *paxBlockCoalescer) Close() error {
 	}
 	c.initialized = false
 	c.columnIDs = nil
+	c.layouts = nil
 	c.decoded = nil
 	c.vectors = nil
 	c.lanes = nil

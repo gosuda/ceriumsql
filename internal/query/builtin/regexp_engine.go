@@ -3,8 +3,11 @@ package builtin
 import (
 	"context"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -20,12 +23,12 @@ const (
 )
 
 type regexpFlags struct {
-	syntax             regexpSyntax
-	ignoreCase         bool
-	newlineSensitive   bool
-	newlineAnchors     bool
-	expanded           bool
-	global             bool
+	syntax           regexpSyntax
+	ignoreCase       bool
+	newlineSensitive bool
+	newlineAnchors   bool
+	expanded         bool
+	global           bool
 }
 
 type regexpPreference uint8
@@ -112,12 +115,15 @@ type regexpNode struct {
 }
 
 type regexpProgram struct {
-	nodes       []regexpNode
-	root        int
-	groups      int
-	preferences []regexpPreference
-	flags       regexpFlags
-	ownedBytes  uint64
+	nodes              []regexpNode
+	root               int
+	groups             int
+	preferences        []regexpPreference
+	flags              regexpFlags
+	ownedBytes         uint64
+	hasBackref         bool
+	inMultiGroupRepeat []bool
+	re2                *regexp.Regexp
 }
 
 type regexpSpan struct {
@@ -135,23 +141,42 @@ type regexpState struct {
 	spans    []regexpSpan
 }
 
+const (
+	regexpMaxWorkCap            uint64 = 1_000_000
+	regexpMaxEvalDepth          int    = 512
+	regexpCacheCap              int    = 512
+	regexpCacheMaxPattern       int    = 4096
+	regexpCacheMaxOwned         uint64 = 64 << 10
+	regexpMaxRE2PatternBytes    int    = 16 << 10
+	regexpMaxRE2ExpandedCost    uint64 = 4096
+	maxPooledRegexpScratchRunes int    = 16 << 10
+)
+
 type regexpRuntime struct {
 	ctx        context.Context
 	limit      uint64
 	baseBytes  uint64
+	liveBytes  uint64
 	claimBytes uint64
 	stateWidth uint64
 	maxStates  int
 	maxWork    uint64
 	work       uint64
+	evalDepth  int
 	claim      columnar.Allocation
 }
 
 func newRegexpRuntime(ctx context.Context, limit uint64, allocator columnar.Allocator) (*regexpRuntime, error) {
+	return newRegexpRuntimeWithBase(ctx, limit, allocator, 512)
+}
+
+func newRegexpRuntimeWithBase(ctx context.Context, limit uint64, allocator columnar.Allocator, base uint64) (*regexpRuntime, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	const base = uint64(512)
+	if base < 512 {
+		base = 512
+	}
 	if limit < base {
 		return nil, sqlError("54000", "regular expression exceeded memory budget")
 	}
@@ -163,13 +188,27 @@ func newRegexpRuntime(ctx context.Context, limit uint64, allocator columnar.Allo
 			return nil, err
 		}
 	}
-	work := limit
-	if work > math.MaxUint64/32 {
-		work = math.MaxUint64
-	} else {
-		work *= 32
+	work := regexpMaxWorkCap
+	if limit < regexpMaxWorkCap/32 {
+		work = limit * 32
 	}
 	return &regexpRuntime{ctx: ctx, limit: limit, baseBytes: base, claimBytes: base, stateWidth: 120, maxStates: 1, maxWork: work, claim: claim}, nil
+}
+
+func regexpInputBytes(limit uint64, text, pattern string) (uint64, error) {
+	needed := uint64(512)
+	if limit < needed {
+		return 0, sqlError("54000", "regular expression exceeded memory budget")
+	}
+	if uint64(len(text)) > (limit-needed)/16 {
+		return 0, sqlError("54000", "regular expression exceeded memory budget")
+	}
+	needed += uint64(len(text)) * 16
+	if uint64(len(pattern)) > (limit-needed)/256 {
+		return 0, sqlError("54000", "regular expression exceeded memory budget")
+	}
+	needed += uint64(len(pattern)) * 256
+	return needed, nil
 }
 
 func (runtime *regexpRuntime) close() {
@@ -178,6 +217,7 @@ func (runtime *regexpRuntime) close() {
 		runtime.claim = nil
 	}
 	runtime.claimBytes = 0
+	runtime.liveBytes = 0
 }
 
 func (runtime *regexpRuntime) grow(bytes uint64) error {
@@ -204,15 +244,10 @@ func (runtime *regexpRuntime) grow(bytes uint64) error {
 }
 
 func (runtime *regexpRuntime) bindInput(text, pattern string) error {
-	needed := uint64(512)
-	if uint64(len(text)) > (runtime.limit-needed)/16 {
-		return sqlError("54000", "regular expression exceeded memory budget")
+	needed, err := regexpInputBytes(runtime.limit, text, pattern)
+	if err != nil {
+		return err
 	}
-	needed += uint64(len(text)) * 16
-	if uint64(len(pattern)) > (runtime.limit-needed)/256 {
-		return sqlError("54000", "regular expression exceeded memory budget")
-	}
-	needed += uint64(len(pattern)) * 256
 	if err := runtime.grow(needed); err != nil {
 		return err
 	}
@@ -235,24 +270,138 @@ func (runtime *regexpRuntime) tick() error {
 	if runtime.work > runtime.maxWork {
 		return sqlError("54000", "regular expression exceeded work budget")
 	}
-	states := min(runtime.work, uint64(runtime.maxStates))
-	if states > (runtime.limit-runtime.baseBytes)/runtime.stateWidth {
-		return sqlError("54000", "regular expression exceeded memory budget")
-	}
-	if err := runtime.grow(runtime.baseBytes + states*runtime.stateWidth); err != nil {
-		return err
-	}
 	if runtime.work&1023 == 0 {
 		return runtime.ctx.Err()
 	}
 	return nil
 }
 
+func (runtime *regexpRuntime) acquireStates(count int) error {
+	if count <= 0 {
+		return nil
+	}
+	add := uint64(count) * runtime.stateWidth
+	if add > runtime.limit || runtime.baseBytes > runtime.limit-add || runtime.liveBytes > runtime.limit-runtime.baseBytes-add {
+		return sqlError("54000", "regular expression exceeded memory budget")
+	}
+	runtime.liveBytes += add
+	return runtime.grow(runtime.baseBytes + runtime.liveBytes)
+}
+
+func (runtime *regexpRuntime) releaseStates(count int) {
+	if count <= 0 {
+		return
+	}
+	sub := uint64(count) * runtime.stateWidth
+	if sub >= runtime.liveBytes {
+		runtime.liveBytes = 0
+	} else {
+		runtime.liveBytes -= sub
+	}
+}
+
 func (runtime *regexpRuntime) appendState(states []regexpState, state regexpState) ([]regexpState, error) {
 	if len(states) >= runtime.maxStates {
 		return nil, sqlError("54000", "regular expression exceeded memory budget")
 	}
+	if err := runtime.acquireStates(1); err != nil {
+		return nil, err
+	}
 	return append(states, state), nil
+}
+
+type regexpEvalScratch struct {
+	runes   []rune
+	offsets []int
+}
+
+var regexpScratchPool = sync.Pool{
+	New: func() any {
+		return &regexpEvalScratch{}
+	},
+}
+
+func acquireRegexpScratch(ctx context.Context, value string) (*regexpEvalScratch, error) {
+	scratch := regexpScratchPool.Get().(*regexpEvalScratch)
+	scratch.runes = scratch.runes[:0]
+	scratch.offsets = scratch.offsets[:0]
+	for at := 0; at < len(value); {
+		if at&4095 == 0 {
+			if err := ctx.Err(); err != nil {
+				releaseRegexpScratch(scratch)
+				return nil, err
+			}
+		}
+		character, width := utf8.DecodeRuneInString(value[at:])
+		if (character == utf8.RuneError && width == 1) || character == 0 {
+			releaseRegexpScratch(scratch)
+			return nil, sqlError("22021", "invalid UTF8 text datum")
+		}
+		scratch.offsets = append(scratch.offsets, at)
+		scratch.runes = append(scratch.runes, character)
+		at += width
+	}
+	scratch.offsets = append(scratch.offsets, len(value))
+	return scratch, nil
+}
+
+func releaseRegexpScratch(scratch *regexpEvalScratch) {
+	if scratch == nil {
+		return
+	}
+	if cap(scratch.runes) > maxPooledRegexpScratchRunes || cap(scratch.offsets) > maxPooledRegexpScratchRunes+1 {
+		return
+	}
+	scratch.runes = scratch.runes[:0]
+	scratch.offsets = scratch.offsets[:0]
+	regexpScratchPool.Put(scratch)
+}
+
+func validateRegexpText(ctx context.Context, value string) error {
+	for at := 0; at < len(value); {
+		if at&4095 == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		b := value[at]
+		if b == 0 {
+			return sqlError("22021", "invalid UTF8 text datum")
+		}
+		if b < utf8.RuneSelf {
+			at++
+			continue
+		}
+		character, width := utf8.DecodeRuneInString(value[at:])
+		if character == utf8.RuneError && width == 1 {
+			return sqlError("22021", "invalid UTF8 text datum")
+		}
+		at += width
+	}
+	return ctx.Err()
+}
+
+type regexpCacheKey struct {
+	pattern string
+	flags   regexpFlags
+}
+
+type regexpCacheEntry struct {
+	key       regexpCacheKey
+	program   regexpProgram
+	runeCount int
+	used      atomic.Bool
+}
+
+type regexpProgramBoundedCache struct {
+	mu    sync.RWMutex
+	byKey map[regexpCacheKey]*regexpCacheEntry
+	ring  []*regexpCacheEntry
+	hand  int
+}
+
+var regexpProgramCache = regexpProgramBoundedCache{
+	byKey: make(map[regexpCacheKey]*regexpCacheEntry),
 }
 
 func regexpMemoryFits(limit uint64, values ...string) error {
@@ -348,9 +497,34 @@ type regexpParser struct {
 	depth        int
 	limit        uint64
 }
+
 func compileRegexp(ctx context.Context, pattern string, flags regexpFlags, limit uint64) (regexpProgram, error) {
+	if err := ctx.Err(); err != nil {
+		return regexpProgram{}, err
+	}
 	if err := regexpMemoryFits(limit, pattern); err != nil {
 		return regexpProgram{}, err
+	}
+	keyFlags := flags
+	keyFlags.global = false
+	cacheable := len(pattern) <= regexpCacheMaxPattern
+	var cacheKey regexpCacheKey
+	if cacheable {
+		cacheKey = regexpCacheKey{pattern: pattern, flags: keyFlags}
+		regexpProgramCache.mu.RLock()
+		cached := regexpProgramCache.byKey[cacheKey]
+		regexpProgramCache.mu.RUnlock()
+		if cached != nil {
+			if !cached.used.Load() {
+				cached.used.Store(true)
+			}
+			if uint64(cached.runeCount) > (limit-512)/256 || cached.program.ownedBytes > limit {
+				return regexpProgram{}, sqlError("54000", "regular expression exceeded memory budget")
+			}
+			program := cached.program
+			program.flags.global = flags.global
+			return program, nil
+		}
 	}
 	input, _, err := decodeRegexpRunes(ctx, pattern)
 	if err != nil {
@@ -359,10 +533,11 @@ func compileRegexp(ctx context.Context, pattern string, flags regexpFlags, limit
 	if uint64(len(input)) > (limit-512)/256 {
 		return regexpProgram{}, sqlError("54000", "regular expression exceeded memory budget")
 	}
-	parser := regexpParser{ctx: ctx, input: input, flags: flags, limit: limit, closedGroups: []bool{false}}
+	parser := regexpParser{ctx: ctx, input: input, flags: keyFlags, limit: limit, closedGroups: []bool{false}}
 	if err := parser.initialOptions(); err != nil {
 		return regexpProgram{}, err
 	}
+	var program regexpProgram
 	if parser.flags.syntax == regexpQuote {
 		children := make([]int, 0, len(parser.input)-parser.position)
 		for parser.position < len(parser.input) {
@@ -370,17 +545,51 @@ func compileRegexp(ctx context.Context, pattern string, flags regexpFlags, limit
 			parser.position++
 		}
 		root := parser.combine(regexpConcat, children)
-		return parser.program(root)
+		program, err = parser.program(root)
+	} else {
+		root, parseErr := parser.parseAlternation(false)
+		if parseErr != nil {
+			return regexpProgram{}, parseErr
+		}
+		parser.skipExpanded()
+		if parser.position != len(parser.input) {
+			return regexpProgram{}, regexpCompileError("parentheses () not balanced")
+		}
+		program, err = parser.program(root)
 	}
-	root, err := parser.parseAlternation(false)
 	if err != nil {
 		return regexpProgram{}, err
 	}
-	parser.skipExpanded()
-	if parser.position != len(parser.input) {
-		return regexpProgram{}, regexpCompileError("parentheses () not balanced")
+	if cacheable && program.ownedBytes <= regexpCacheMaxOwned {
+		regexpProgramCache.mu.Lock()
+		if _, exists := regexpProgramCache.byKey[cacheKey]; !exists {
+			entry := &regexpCacheEntry{
+				key:       cacheKey,
+				program:   program,
+				runeCount: len(input),
+			}
+			entry.used.Store(true)
+			if len(regexpProgramCache.ring) >= regexpCacheCap {
+				for {
+					victim := regexpProgramCache.ring[regexpProgramCache.hand]
+					if !victim.used.Load() {
+						delete(regexpProgramCache.byKey, victim.key)
+						regexpProgramCache.ring[regexpProgramCache.hand] = entry
+						regexpProgramCache.hand = (regexpProgramCache.hand + 1) % len(regexpProgramCache.ring)
+						break
+					}
+					victim.used.Store(false)
+					regexpProgramCache.hand = (regexpProgramCache.hand + 1) % len(regexpProgramCache.ring)
+				}
+			} else {
+				regexpProgramCache.ring = append(regexpProgramCache.ring, entry)
+			}
+			regexpProgramCache.byKey[cacheKey] = entry
+		}
+		regexpProgramCache.mu.Unlock()
 	}
-	return parser.program(root)
+	program.flags.global = flags.global
+	return program, nil
 }
 
 func (parser *regexpParser) program(root int) (regexpProgram, error) {
@@ -393,7 +602,366 @@ func (parser *regexpParser) program(root int) (regexpProgram, error) {
 	if owned > parser.limit {
 		return regexpProgram{}, sqlError("54000", "regular expression exceeded memory budget")
 	}
-	return regexpProgram{nodes: parser.nodes, root: root, groups: parser.groups, preferences: preferences, flags: parser.flags, ownedBytes: owned}, nil
+	hasBackref := false
+	captureCounts := make([]int, len(parser.nodes))
+	var countCaptures func(int) int
+	countCaptures = func(index int) int {
+		node := parser.nodes[index]
+		if node.kind == regexpBackref {
+			hasBackref = true
+		}
+		total := 0
+		if node.kind == regexpCapture {
+			total = 1
+		}
+		for _, child := range node.children {
+			total += countCaptures(child)
+		}
+		captureCounts[index] = total
+		return total
+	}
+	countCaptures(root)
+	inMultiGroupRepeat := make([]bool, len(parser.nodes))
+	var markMultiGroup func(int, bool)
+	markMultiGroup = func(index int, inside bool) {
+		node := parser.nodes[index]
+		nextInside := inside
+		if node.kind == regexpRepeat && captureCounts[node.children[0]] > 1 {
+			nextInside = true
+		}
+		inMultiGroupRepeat[index] = nextInside
+		for _, child := range node.children {
+			markMultiGroup(child, nextInside)
+		}
+	}
+	markMultiGroup(root, false)
+	var re2 *regexp.Regexp
+	if !hasBackref {
+		re2 = compileRegexpRE2(parser.nodes, root, parser.flags, parser.limit)
+	}
+	return regexpProgram{
+		nodes:              parser.nodes,
+		root:               root,
+		groups:             parser.groups,
+		preferences:        preferences,
+		flags:              parser.flags,
+		ownedBytes:         owned,
+		hasBackref:         hasBackref,
+		inMultiGroupRepeat: inMultiGroupRepeat,
+		re2:                re2,
+	}, nil
+}
+
+func estimateRE2ExpandedCost(nodes []regexpNode, index int, maxCost uint64) (uint64, bool) {
+	if maxCost == 0 {
+		return 0, false
+	}
+	node := nodes[index]
+	switch node.kind {
+	case regexpEmpty, regexpLiteral, regexpDot,
+		regexpBegin, regexpEnd, regexpStringBegin, regexpStringEnd,
+		regexpWordBoundary, regexpNotWordBoundary:
+		return 1, true
+	case regexpClassNode:
+		cost := uint64(max(len(node.class.terms), 1))
+		if cost > maxCost {
+			return 0, false
+		}
+		return cost, true
+	case regexpConcat, regexpAlternate:
+		total := uint64(1)
+		for _, child := range node.children {
+			cost, ok := estimateRE2ExpandedCost(nodes, child, maxCost)
+			if !ok || cost > maxCost-total {
+				return 0, false
+			}
+			total += cost
+		}
+		return total, true
+	case regexpCapture:
+		return estimateRE2ExpandedCost(nodes, node.children[0], maxCost)
+	case regexpRepeat:
+		childCost, ok := estimateRE2ExpandedCost(nodes, node.children[0], maxCost)
+		if !ok {
+			return 0, false
+		}
+		var reps uint64
+		if node.maximum >= 0 {
+			reps = uint64(max(node.maximum, node.minimum))
+			if reps == 0 {
+				reps = 1
+			}
+		} else {
+			reps = uint64(max(node.minimum, 1)) + 1
+		}
+		if childCost > maxCost/reps {
+			return 0, false
+		}
+		total := childCost * reps
+		if total >= maxCost {
+			return 0, false
+		}
+		return total + 1, true
+	default:
+		return 0, false
+	}
+}
+
+func compileRegexpRE2(nodes []regexpNode, root int, flags regexpFlags, limit uint64) *regexp.Regexp {
+	maxCost := min(regexpMaxRE2ExpandedCost, limit/256)
+	if _, ok := estimateRE2ExpandedCost(nodes, root, maxCost); !ok {
+		return nil
+	}
+	var out strings.Builder
+	switch {
+	case !flags.newlineSensitive && !flags.newlineAnchors:
+		out.WriteString("(?s-m)")
+	case flags.newlineSensitive && flags.newlineAnchors:
+		out.WriteString("(?m-s)")
+	case flags.newlineSensitive && !flags.newlineAnchors:
+		out.WriteString("(?-sm)")
+	default:
+		out.WriteString("(?sm)")
+	}
+	if !buildRE2Node(nodes, root, flags, &out) || out.Len() > regexpMaxRE2PatternBytes {
+		return nil
+	}
+	compiled, err := regexp.Compile(out.String())
+	if err != nil {
+		return nil
+	}
+	return compiled
+}
+
+func writeRE2ClassRune(out *strings.Builder, r rune) {
+	switch r {
+	case '\\', ']', '[', '-', '^':
+		out.WriteByte('\\')
+		out.WriteRune(r)
+	case '\n':
+		out.WriteString(`\n`)
+	case '\r':
+		out.WriteString(`\r`)
+	case '\t':
+		out.WriteString(`\t`)
+	default:
+		out.WriteRune(r)
+	}
+}
+
+func buildRE2Class(class regexpClass, flags regexpFlags, out *strings.Builder) bool {
+	if len(class.terms) == 0 {
+		return false
+	}
+	if len(class.terms) == 1 && !class.negated && class.terms[0].negated && class.terms[0].kind == regexpClassSpace {
+		out.WriteString(`[^ \t-\r]`)
+		return true
+	}
+	out.WriteByte('[')
+	if class.negated {
+		out.WriteByte('^')
+	}
+	for _, term := range class.terms {
+		if out.Len() > regexpMaxRE2PatternBytes {
+			return false
+		}
+		if term.negated {
+			switch term.kind {
+			case regexpClassDigit:
+				out.WriteString(`\D`)
+			case regexpClassWord:
+				out.WriteString(`\W`)
+			default:
+				return false
+			}
+			continue
+		}
+		switch term.kind {
+		case regexpClassLiteral:
+			if flags.ignoreCase && ((term.value >= 'a' && term.value <= 'z') || (term.value >= 'A' && term.value <= 'Z')) {
+				lower := regexpFold(term.value)
+				upper := lower - ('a' - 'A')
+				out.WriteRune(lower)
+				out.WriteRune(upper)
+			} else {
+				writeRE2ClassRune(out, term.value)
+			}
+		case regexpClassRange:
+			first, last := term.rangeVal.first, term.rangeVal.last
+			if first > last {
+				return false
+			}
+			writeRE2ClassRune(out, first)
+			out.WriteByte('-')
+			writeRE2ClassRune(out, last)
+			if flags.ignoreCase {
+				lo, hi := max(first, 'A'), min(last, 'Z')
+				if lo <= hi {
+					out.WriteRune(lo + ('a' - 'A'))
+					out.WriteByte('-')
+					out.WriteRune(hi + ('a' - 'A'))
+				}
+				lo, hi = max(first, 'a'), min(last, 'z')
+				if lo <= hi {
+					out.WriteRune(lo - ('a' - 'A'))
+					out.WriteByte('-')
+					out.WriteRune(hi - ('a' - 'A'))
+				}
+			}
+		case regexpClassAlnum:
+			out.WriteString("0-9A-Za-z")
+		case regexpClassAlpha:
+			out.WriteString("A-Za-z")
+		case regexpClassASCII:
+			out.WriteString(`\x00-\x7f`)
+		case regexpClassBlank:
+			out.WriteString(` \t`)
+		case regexpClassControl:
+			out.WriteString(`\x00-\x1f\x7f`)
+		case regexpClassDigit:
+			out.WriteString("0-9")
+		case regexpClassGraph:
+			out.WriteString(`\x21-\x7e`)
+		case regexpClassLower:
+			if flags.ignoreCase {
+				out.WriteString("A-Za-z")
+			} else {
+				out.WriteString("a-z")
+			}
+		case regexpClassPrint:
+			out.WriteString(`\x20-\x7e`)
+		case regexpClassPunct:
+			out.WriteString(`!"#$%&'()*+,\-./:;<=>?@\[\\\]\^_` + "`" + `{|}~`)
+		case regexpClassSpace:
+			out.WriteString(` \t-\r`)
+		case regexpClassUpper:
+			if flags.ignoreCase {
+				out.WriteString("A-Za-z")
+			} else {
+				out.WriteString("A-Z")
+			}
+		case regexpClassWord:
+			out.WriteString(`\w`)
+		case regexpClassXDigit:
+			out.WriteString("0-9A-Fa-f")
+		default:
+			return false
+		}
+	}
+	if class.negated && flags.newlineSensitive {
+		out.WriteString(`\n`)
+	}
+	out.WriteByte(']')
+	return true
+}
+
+func buildRE2Node(nodes []regexpNode, index int, flags regexpFlags, out *strings.Builder) bool {
+	if out.Len() > regexpMaxRE2PatternBytes {
+		return false
+	}
+	node := nodes[index]
+	switch node.kind {
+	case regexpEmpty:
+		out.WriteString("(?:)")
+		return true
+	case regexpLiteral:
+		if flags.ignoreCase && ((node.character >= 'a' && node.character <= 'z') || (node.character >= 'A' && node.character <= 'Z')) {
+			lower := regexpFold(node.character)
+			upper := lower - ('a' - 'A')
+			out.WriteByte('[')
+			out.WriteRune(lower)
+			out.WriteRune(upper)
+			out.WriteByte(']')
+			return true
+		}
+		out.WriteString(regexp.QuoteMeta(string(node.character)))
+		return true
+	case regexpDot:
+		out.WriteByte('.')
+		return true
+	case regexpClassNode:
+		return buildRE2Class(node.class, flags, out)
+	case regexpConcat:
+		out.WriteString("(?:")
+		for _, child := range node.children {
+			if !buildRE2Node(nodes, child, flags, out) {
+				return false
+			}
+		}
+		out.WriteByte(')')
+		return true
+	case regexpAlternate:
+		out.WriteString("(?:")
+		for i, child := range node.children {
+			if i > 0 {
+				out.WriteByte('|')
+			}
+			if !buildRE2Node(nodes, child, flags, out) {
+				return false
+			}
+		}
+		out.WriteByte(')')
+		return true
+	case regexpRepeat:
+		if node.minimum > 1000 || node.maximum > 1000 {
+			return false
+		}
+		out.WriteString("(?:")
+		if !buildRE2Node(nodes, node.children[0], flags, out) {
+			return false
+		}
+		out.WriteByte(')')
+		switch {
+		case node.minimum == 0 && node.maximum < 0:
+			out.WriteByte('*')
+		case node.minimum == 1 && node.maximum < 0:
+			out.WriteByte('+')
+		case node.minimum == 0 && node.maximum == 1:
+			out.WriteByte('?')
+		case node.maximum < 0:
+			out.WriteByte('{')
+			out.WriteString(strconv.Itoa(node.minimum))
+			out.WriteString(",}")
+		case node.minimum == node.maximum:
+			out.WriteByte('{')
+			out.WriteString(strconv.Itoa(node.minimum))
+			out.WriteByte('}')
+		default:
+			out.WriteByte('{')
+			out.WriteString(strconv.Itoa(node.minimum))
+			out.WriteByte(',')
+			out.WriteString(strconv.Itoa(node.maximum))
+			out.WriteByte('}')
+		}
+		return true
+	case regexpCapture:
+		out.WriteString("(?:")
+		if !buildRE2Node(nodes, node.children[0], flags, out) {
+			return false
+		}
+		out.WriteByte(')')
+		return true
+	case regexpBegin:
+		out.WriteByte('^')
+		return true
+	case regexpEnd:
+		out.WriteByte('$')
+		return true
+	case regexpStringBegin:
+		out.WriteString(`\A`)
+		return true
+	case regexpStringEnd:
+		out.WriteString(`\z`)
+		return true
+	case regexpWordBoundary:
+		out.WriteString(`\b`)
+		return true
+	case regexpNotWordBoundary:
+		out.WriteString(`\B`)
+		return true
+	default:
+		return false
+	}
 }
 func (parser *regexpParser) capturePreferences(index int, inherited regexpPreference, preferences []regexpPreference) {
 	node := parser.nodes[index]
@@ -412,7 +980,6 @@ func (parser *regexpParser) capturePreferences(index int, inherited regexpPrefer
 		parser.capturePreferences(child, effective, preferences)
 	}
 }
-
 
 func (parser *regexpParser) initialOptions() error {
 	if strings.HasPrefix(string(parser.input), "***=") {
@@ -1132,16 +1699,26 @@ func regexpCompileError(message string) error {
 }
 
 func (program regexpProgram) find(runtime *regexpRuntime, text []rune, start int) (regexpMatch, bool, error) {
+	return program.findWithMode(runtime, text, start, true)
+}
+
+func (program regexpProgram) findWithMode(runtime *regexpRuntime, text []rune, start int, needCaptures bool) (regexpMatch, bool, error) {
 	if start < 0 {
 		start = 0
 	}
+	trackSpans := needCaptures || program.hasBackref
 	for position := start; position <= len(text); position++ {
 		if err := runtime.tick(); err != nil {
 			return regexpMatch{}, false, err
 		}
-		spans := make([]regexpSpan, program.groups+1)
-		states, err := program.matchNode(runtime, program.root, text, regexpState{position: position, spans: spans})
+		runtime.liveBytes = 0
+		var spans []regexpSpan
+		if trackSpans {
+			spans = make([]regexpSpan, program.groups+1)
+		}
+		states, err := program.matchNode(runtime, program.root, text, regexpState{position: position, spans: spans}, trackSpans)
 		if err != nil {
+			runtime.liveBytes = 0
 			return regexpMatch{}, false, err
 		}
 		if len(states) == 0 {
@@ -1149,9 +1726,13 @@ func (program regexpProgram) find(runtime *regexpRuntime, text []rune, start int
 		}
 		best := states[0]
 		for _, candidate := range states[1:] {
-			if program.better(candidate, best, position) {
+			if program.better(candidate, best, position, trackSpans) {
 				best = candidate
 			}
+		}
+		runtime.releaseStates(len(states))
+		if best.spans == nil {
+			best.spans = make([]regexpSpan, program.groups+1)
 		}
 		best.spans[0] = regexpSpan{start: position, end: best.position, valid: true}
 		return regexpMatch{spans: best.spans}, true, nil
@@ -1159,15 +1740,7 @@ func (program regexpProgram) find(runtime *regexpRuntime, text []rune, start int
 	return regexpMatch{}, false, nil
 }
 
-func (program regexpProgram) better(candidate, current regexpState, start int) bool {
-	preference := program.nodes[program.root].preference
-	candidateLength, currentLength := candidate.position-start, current.position-start
-	if candidateLength != currentLength {
-		if preference == regexpShortest {
-			return candidateLength < currentLength
-		}
-		return candidateLength > currentLength
-	}
+func (program regexpProgram) betterSpans(candidate, current regexpState) bool {
 	for group := 1; group <= program.groups; group++ {
 		a, b := candidate.spans[group], current.spans[group]
 		if a.valid != b.valid {
@@ -1187,45 +1760,179 @@ func (program regexpProgram) better(candidate, current regexpState, start int) b
 	return false
 }
 
-func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text []rune, state regexpState) ([]regexpState, error) {
+func (program regexpProgram) better(candidate, current regexpState, start int, trackSpans bool) bool {
+	preference := program.nodes[program.root].preference
+	candidateLength, currentLength := candidate.position-start, current.position-start
+	if candidateLength != currentLength {
+		if preference == regexpShortest {
+			return candidateLength < currentLength
+		}
+		return candidateLength > currentLength
+	}
+	if !trackSpans {
+		return false
+	}
+	return program.betterSpans(candidate, current)
+}
+
+func regexpStatesEqual(a, b regexpState) bool {
+	if a.position != b.position || len(a.spans) != len(b.spans) {
+		return false
+	}
+	for i := range a.spans {
+		if a.spans[i] != b.spans[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (program regexpProgram) findStateByPos(states []regexpState, byPos map[int]int, pos int) (int, bool) {
+	if byPos != nil {
+		idx, ok := byPos[pos]
+		return idx, ok
+	}
+	for i := range states {
+		if states[i].position == pos {
+			return i, true
+		}
+	}
+	return -1, false
+}
+
+func (program regexpProgram) addStateDedup(
+	runtime *regexpRuntime,
+	states []regexpState,
+	byPos *map[int]int,
+	buckets *map[int][]int,
+	candidate regexpState,
+	dedupByPos bool,
+	trackSpans bool,
+) ([]regexpState, error) {
+	if dedupByPos {
+		if idx, exists := program.findStateByPos(states, *byPos, candidate.position); exists {
+			if trackSpans && program.betterSpans(candidate, states[idx]) {
+				states[idx] = candidate
+			}
+			return states, nil
+		}
+		var err error
+		states, err = runtime.appendState(states, candidate)
+		if err != nil {
+			return nil, err
+		}
+		newIdx := len(states) - 1
+		if *byPos != nil {
+			(*byPos)[candidate.position] = newIdx
+		} else if len(states) > 8 {
+			m := make(map[int]int, len(states)*2)
+			for i := range states {
+				m[states[i].position] = i
+			}
+			*byPos = m
+		}
+		return states, nil
+	}
+	if *buckets != nil {
+		for _, idx := range (*buckets)[candidate.position] {
+			if regexpStatesEqual(states[idx], candidate) {
+				return states, nil
+			}
+		}
+	} else {
+		for i := range states {
+			if regexpStatesEqual(states[i], candidate) {
+				return states, nil
+			}
+		}
+	}
+	var err error
+	states, err = runtime.appendState(states, candidate)
+	if err != nil {
+		return nil, err
+	}
+	newIdx := len(states) - 1
+	if *buckets != nil {
+		(*buckets)[candidate.position] = append((*buckets)[candidate.position], newIdx)
+	} else if len(states) > 16 {
+		b := make(map[int][]int, len(states))
+		for i := range states {
+			pos := states[i].position
+			b[pos] = append(b[pos], i)
+		}
+		*buckets = b
+	}
+	return states, nil
+}
+
+func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text []rune, state regexpState, trackSpans bool) ([]regexpState, error) {
 	if err := runtime.tick(); err != nil {
 		return nil, err
 	}
+	runtime.evalDepth++
+	if runtime.evalDepth > regexpMaxEvalDepth {
+		runtime.evalDepth--
+		return nil, sqlError("54001", "regular expression nesting depth exceeded")
+	}
+	defer func() { runtime.evalDepth-- }()
 	node := program.nodes[index]
 	switch node.kind {
 	case regexpEmpty:
+		if err := runtime.acquireStates(1); err != nil {
+			return nil, err
+		}
 		return []regexpState{state}, nil
 	case regexpLiteral:
 		if state.position < len(text) && regexpRuneEqual(text[state.position], node.character, program.flags.ignoreCase) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			state.position++
 			return []regexpState{state}, nil
 		}
 	case regexpDot:
 		if state.position < len(text) && (!program.flags.newlineSensitive || text[state.position] != '\n') {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			state.position++
 			return []regexpState{state}, nil
 		}
 	case regexpClassNode:
 		if state.position < len(text) && node.class.matches(text[state.position], program.flags) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			state.position++
 			return []regexpState{state}, nil
 		}
 	case regexpConcat:
+		if err := runtime.acquireStates(1); err != nil {
+			return nil, err
+		}
 		states := []regexpState{state}
+		dedupByPos := !program.hasBackref && (!trackSpans || !program.inMultiGroupRepeat[index])
 		for _, child := range node.children {
 			next := make([]regexpState, 0, len(states))
+			var nextByPos map[int]int
+			var nextBuckets map[int][]int
 			for _, current := range states {
-				matched, err := program.matchNode(runtime, child, text, current)
+				matched, err := program.matchNode(runtime, child, text, current, trackSpans)
 				if err != nil {
+					runtime.releaseStates(len(states) + len(next))
 					return nil, err
 				}
 				for _, result := range matched {
-					next, err = runtime.appendState(next, result)
+					added, err := program.addStateDedup(runtime, next, &nextByPos, &nextBuckets, result, dedupByPos, trackSpans)
 					if err != nil {
+						runtime.releaseStates(len(matched) + len(states) + len(next))
 						return nil, err
 					}
+					next = added
 				}
+				runtime.releaseStates(len(matched))
 			}
+			runtime.releaseStates(len(states))
 			states = next
 			if len(states) == 0 {
 				break
@@ -1234,25 +1941,35 @@ func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text [
 		return states, nil
 	case regexpAlternate:
 		var states []regexpState
+		var statesByPos map[int]int
+		var statesBuckets map[int][]int
+		dedupByPos := !program.hasBackref && (!trackSpans || !program.inMultiGroupRepeat[index])
 		for _, child := range node.children {
-			matched, err := program.matchNode(runtime, child, text, state)
+			matched, err := program.matchNode(runtime, child, text, state, trackSpans)
 			if err != nil {
+				runtime.releaseStates(len(states))
 				return nil, err
 			}
 			for _, result := range matched {
-				states, err = runtime.appendState(states, result)
+				added, err := program.addStateDedup(runtime, states, &statesByPos, &statesBuckets, result, dedupByPos, trackSpans)
 				if err != nil {
+					runtime.releaseStates(len(matched) + len(states))
 					return nil, err
 				}
+				states = added
 			}
+			runtime.releaseStates(len(matched))
 		}
 		return states, nil
 	case regexpRepeat:
-		return program.matchRepeat(runtime, node, text, state)
+		return program.matchRepeat(runtime, index, text, state, trackSpans)
 	case regexpCapture:
-		matched, err := program.matchNode(runtime, node.children[0], text, state)
+		matched, err := program.matchNode(runtime, node.children[0], text, state, trackSpans)
 		if err != nil {
 			return nil, err
+		}
+		if !trackSpans {
+			return matched, nil
 		}
 		for at := range matched {
 			spans := append([]regexpSpan(nil), matched[at].spans...)
@@ -1270,30 +1987,51 @@ func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text [
 				return nil, nil
 			}
 		}
+		if err := runtime.acquireStates(1); err != nil {
+			return nil, err
+		}
 		state.position += span.end - span.start
 		return []regexpState{state}, nil
 	case regexpBegin:
 		if state.position == 0 || program.flags.newlineAnchors && state.position > 0 && text[state.position-1] == '\n' {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpEnd:
 		if state.position == len(text) || program.flags.newlineAnchors && state.position < len(text) && text[state.position] == '\n' {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpStringBegin:
 		if state.position == 0 {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpStringEnd:
 		if state.position == len(text) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpWordBegin:
 		if (state.position == 0 || !regexpWord(text[state.position-1])) && state.position < len(text) && regexpWord(text[state.position]) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpWordEnd:
 		if state.position > 0 && regexpWord(text[state.position-1]) && (state.position == len(text) || !regexpWord(text[state.position])) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpWordBoundary, regexpNotWordBoundary:
@@ -1301,22 +2039,32 @@ func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text [
 		right := state.position < len(text) && regexpWord(text[state.position])
 		boundary := left != right
 		if boundary == (node.kind == regexpWordBoundary) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpLookAhead, regexpNegativeLookAhead:
-		matched, err := program.matchNode(runtime, node.children[0], text, state)
+		matched, err := program.matchNode(runtime, node.children[0], text, state, program.hasBackref)
 		if err != nil {
 			return nil, err
 		}
 		success := len(matched) != 0
+		runtime.releaseStates(len(matched))
 		if success == (node.kind == regexpLookAhead) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	case regexpLookBehind, regexpNegativeLookBehind:
 		success := false
 		for begin := 0; begin <= state.position && !success; begin++ {
+			if err := runtime.tick(); err != nil {
+				return nil, err
+			}
 			candidate := regexpState{position: begin, spans: state.spans}
-			matched, err := program.matchNode(runtime, node.children[0], text, candidate)
+			matched, err := program.matchNode(runtime, node.children[0], text, candidate, program.hasBackref)
 			if err != nil {
 				return nil, err
 			}
@@ -1326,58 +2074,91 @@ func (program regexpProgram) matchNode(runtime *regexpRuntime, index int, text [
 					break
 				}
 			}
+			runtime.releaseStates(len(matched))
 		}
 		if success == (node.kind == regexpLookBehind) {
+			if err := runtime.acquireStates(1); err != nil {
+				return nil, err
+			}
 			return []regexpState{state}, nil
 		}
 	}
 	return nil, nil
 }
 
-func (program regexpProgram) matchRepeat(runtime *regexpRuntime, node regexpNode, text []rune, state regexpState) ([]regexpState, error) {
+func (program regexpProgram) matchRepeat(runtime *regexpRuntime, index int, text []rune, state regexpState, trackSpans bool) ([]regexpState, error) {
+	node := program.nodes[index]
+	if err := runtime.acquireStates(1); err != nil {
+		return nil, err
+	}
 	frontier := []regexpState{state}
 	var results []regexpState
+	var resultsByPos map[int]int
+	var resultsBuckets map[int][]int
+	dedupByPos := !program.hasBackref && (!trackSpans || !program.inMultiGroupRepeat[index])
 	maximum := node.maximum
 	if maximum < 0 {
 		maximum = len(text) - state.position + 1
 	}
 	for count := 0; count <= maximum && len(frontier) != 0; count++ {
+		if err := runtime.tick(); err != nil {
+			runtime.releaseStates(len(frontier) + len(results))
+			return nil, err
+		}
 		if count >= node.minimum {
 			for _, candidate := range frontier {
-				var err error
-				results, err = runtime.appendState(results, candidate)
+				added, err := program.addStateDedup(runtime, results, &resultsByPos, &resultsBuckets, candidate, dedupByPos, trackSpans)
 				if err != nil {
+					runtime.releaseStates(len(frontier) + len(results))
 					return nil, err
 				}
+				results = added
 			}
 		}
 		if count == maximum {
 			break
 		}
 		next := make([]regexpState, 0, len(frontier))
+		var nextByPos map[int]int
+		var nextBuckets map[int][]int
 		for _, candidate := range frontier {
-			matched, err := program.matchNode(runtime, node.children[0], text, candidate)
+			matched, err := program.matchNode(runtime, node.children[0], text, candidate, trackSpans)
 			if err != nil {
+				runtime.releaseStates(len(frontier) + len(next) + len(results))
 				return nil, err
 			}
 			for _, result := range matched {
 				if result.position == candidate.position {
 					if count+1 >= node.minimum {
-						results, err = runtime.appendState(results, result)
+						added, err := program.addStateDedup(runtime, results, &resultsByPos, &resultsBuckets, result, dedupByPos, trackSpans)
 						if err != nil {
+							runtime.releaseStates(len(matched) + len(frontier) + len(next) + len(results))
 							return nil, err
 						}
+						results = added
 					}
 					continue
 				}
-				next, err = runtime.appendState(next, result)
+				if dedupByPos && count+1 >= node.minimum {
+					if rIdx, seen := program.findStateByPos(results, resultsByPos, result.position); seen {
+						if !trackSpans || !program.betterSpans(result, results[rIdx]) {
+							continue
+						}
+					}
+				}
+				added, err := program.addStateDedup(runtime, next, &nextByPos, &nextBuckets, result, dedupByPos, trackSpans)
 				if err != nil {
+					runtime.releaseStates(len(matched) + len(frontier) + len(next) + len(results))
 					return nil, err
 				}
+				next = added
 			}
+			runtime.releaseStates(len(matched))
 		}
+		runtime.releaseStates(len(frontier))
 		frontier = next
 	}
+	runtime.releaseStates(len(frontier))
 	return results, nil
 }
 
@@ -1409,10 +2190,20 @@ func (term regexpClassTerm) matches(character rune, ignoreCase bool) bool {
 		return regexpRuneEqual(test, term.value, ignoreCase)
 	case regexpClassRange:
 		first, last := term.rangeVal.first, term.rangeVal.last
-		if ignoreCase {
-			first, last = regexpFold(first), regexpFold(last)
+		if character >= first && character <= last {
+			return true
 		}
-		return test >= first && test <= last
+		if ignoreCase {
+			if character >= 'a' && character <= 'z' {
+				upper := character - ('a' - 'A')
+				return upper >= first && upper <= last
+			}
+			if character >= 'A' && character <= 'Z' {
+				lower := character + ('a' - 'A')
+				return lower >= first && lower <= last
+			}
+		}
+		return false
 	case regexpClassAlnum:
 		return regexpAlpha(character) || regexpDigit(character)
 	case regexpClassAlpha:
@@ -1467,4 +2258,6 @@ func regexpAlpha(character rune) bool {
 
 func regexpDigit(character rune) bool { return character >= '0' && character <= '9' }
 
-func regexpWord(character rune) bool { return regexpAlpha(character) || regexpDigit(character) || character == '_' }
+func regexpWord(character rune) bool {
+	return regexpAlpha(character) || regexpDigit(character) || character == '_'
+}

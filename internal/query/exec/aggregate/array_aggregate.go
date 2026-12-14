@@ -179,6 +179,7 @@ func (c *cursor) advanceArrayAggregate(ctx context.Context, call compiledCall, s
 	}
 	state.value = model.Value{Type: model.TypeArray, ArrayVal: buffer, Dimensions: shape}
 	state.arrayBytes += copiedBytes
+	state.bytes = state.arrayBytes + uint64(cap(buffer))*headerBytes + uint64(cap(shape))*uint64(unsafe.Sizeof(model.ArrayDimension{}))
 	state.count++
 	return nil
 }

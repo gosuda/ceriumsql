@@ -25,26 +25,26 @@ type Source struct {
 }
 
 type Options struct {
-	Input       storage.BatchCursor
-	Passthrough *expr.Program
-	PassthroughOutputs []int
-	Sources     []Source
-	Output      []model.TypeLayout
-	Parameters  []expr.ParameterValue
-	Captures    *columnar.Batch
-	Subqueries  expr.SubqueryRuntime
-	Sequences   model.SequenceRuntime
-	Relations   model.RelationRuntime
-	Temporal    model.TemporalRuntime
-	Settings    model.SettingsRuntime
-	TextSearch  model.TextSearchRuntime
-	Advisory    model.AdvisoryLockRuntime
-	Native      model.NativeScalarRuntime
+	Input                storage.BatchCursor
+	Passthrough          *expr.Program
+	PassthroughOutputs   []int
+	Sources              []Source
+	Output               []model.TypeLayout
+	Parameters           []expr.ParameterValue
+	Captures             *columnar.Batch
+	Subqueries           expr.SubqueryRuntime
+	Sequences            model.SequenceRuntime
+	Relations            model.RelationRuntime
+	Temporal             model.TemporalRuntime
+	Settings             model.SettingsRuntime
+	TextSearch           model.TextSearchRuntime
+	Advisory             model.AdvisoryLockRuntime
+	Native               model.NativeScalarRuntime
 	SessionIntrospection model.SessionIntrospection
 	CatalogMetadata      model.CatalogMetadataIntrospection
-	Query       *runtime.Query
-	BatchRows   int
-	BatchBytes  uint64
+	Query                *runtime.Query
+	BatchRows            int
+	BatchBytes           uint64
 }
 
 type sourceState struct {
@@ -60,6 +60,7 @@ type cursor struct {
 	life        context.Context
 	call        context.Context
 	cancel      context.CancelCauseFunc
+	cancelOuter context.CancelCauseFunc
 	stopQuery   func() bool
 	passthrough *expr.State
 	sources     []sourceState
@@ -106,7 +107,7 @@ func New(ctx context.Context, options Options) (_ storage.BatchCursor, err error
 		return nil, err
 	}
 	base := uint64(unsafe.Sizeof(cursor{})) + uint64(len(options.Sources))*uint64(unsafe.Sizeof(sourceState{}))
-	base += uint64(len(options.Output)+len(options.PassthroughOutputs)+argumentValues)*uint64(unsafe.Sizeof(model.Value{}))
+	base += uint64(len(options.Output)+len(options.PassthroughOutputs)+argumentValues) * uint64(unsafe.Sizeof(model.Value{}))
 	if base > uint64(options.Query.Usage().Work.Limit) {
 		return nil, runtime.ErrBudget
 	}
@@ -195,6 +196,10 @@ func (c *cursor) openOuter(ctx context.Context) error {
 			c.row[output] = c.baseValues[i]
 		}
 	}
+	outerCtx, outerCancel := context.WithCancelCause(c.call)
+	c.cancelOuter = outerCancel
+	stop := context.AfterFunc(ctx, func() { outerCancel(context.Cause(ctx)) })
+	defer stop()
 	for i := range c.sources {
 		source := &c.sources[i]
 		source.done = false
@@ -213,8 +218,11 @@ func (c *cursor) openOuter(ctx context.Context) error {
 				continue
 			}
 		}
+		if err := c.check(ctx); err != nil {
+			return errors.Join(err, c.closeOuter())
+		}
 		var err error
-		source.iterator, err = source.spec.Rows.Open(c.call, source.values, builtin.RowSourceOptions{
+		source.iterator, err = source.spec.Rows.Open(outerCtx, source.values, builtin.RowSourceOptions{
 			MaxInputBytes: uint64(c.options.Query.Usage().Work.Limit), MaxRowBytes: c.options.BatchBytes,
 			MaxMemoryBytes: uint64(c.options.Query.Usage().Work.Limit), Allocator: c.options.Query.Allocator(runtime.WorkMemory),
 			Temporal: c.options.Temporal, Settings: c.options.Settings, TextSearch: c.options.TextSearch,
@@ -275,6 +283,10 @@ func (c *cursor) prepare(ctx context.Context) (bool, error) {
 }
 
 func (c *cursor) closeOuter() error {
+	if c.cancelOuter != nil {
+		c.cancelOuter(nil)
+		c.cancelOuter = nil
+	}
 	var err error
 	for i := range c.sources {
 		if c.sources[i].iterator != nil {

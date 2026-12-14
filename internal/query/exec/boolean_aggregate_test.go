@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
@@ -43,22 +44,35 @@ func TestSQLBooleanAggregatesIgnoreNulls(t *testing.T) {
 }
 
 func TestSQLBooleanGroupedAggregatesPreserveResultsAcrossSpill(t *testing.T) {
-	graph := sqlGraph(t, `SELECT g,bool_and(x),bool_or(x),every(x)
-		FROM (VALUES
-			(1,NULL::boolean),(2,true),(3,false),(4,true),(5,NULL),(6,true),(7,false),(8,true),
-			(1,NULL),(2,NULL),(3,NULL),(4,NULL),(5,NULL),(6,NULL),(7,NULL),(8,NULL),
-			(1,NULL),(2,true),(3,false),(4,false),(5,NULL),(6,true),(7,false),(8,false)
-		) t(g,x) GROUP BY g ORDER BY g`, nil)
+	patterns := [4][3]string{
+		{"NULL", "NULL", "NULL"},
+		{"true", "NULL", "true"},
+		{"false", "NULL", "false"},
+		{"true", "NULL", "false"},
+	}
 	unknown := model.NullVal(model.TypeBoolean)
-	want := [][]model.Value{
-		{model.Int64Val(1), unknown, unknown, unknown},
-		{model.Int64Val(2), model.BoolVal(true), model.BoolVal(true), model.BoolVal(true)},
-		{model.Int64Val(3), model.BoolVal(false), model.BoolVal(false), model.BoolVal(false)},
-		{model.Int64Val(4), model.BoolVal(false), model.BoolVal(true), model.BoolVal(false)},
-		{model.Int64Val(5), unknown, unknown, unknown},
-		{model.Int64Val(6), model.BoolVal(true), model.BoolVal(true), model.BoolVal(true)},
-		{model.Int64Val(7), model.BoolVal(false), model.BoolVal(false), model.BoolVal(false)},
-		{model.Int64Val(8), model.BoolVal(false), model.BoolVal(true), model.BoolVal(false)},
+	results := [4][]model.Value{
+		{unknown, unknown, unknown},
+		{model.BoolVal(true), model.BoolVal(true), model.BoolVal(true)},
+		{model.BoolVal(false), model.BoolVal(false), model.BoolVal(false)},
+		{model.BoolVal(false), model.BoolVal(true), model.BoolVal(false)},
+	}
+	const groups = 64
+	var values []string
+	for round := range 3 {
+		for group := 1; group <= groups; group++ {
+			v := patterns[(group-1)%4][round]
+			if round == 0 && group == 1 {
+				v += "::boolean"
+			}
+			values = append(values, fmt.Sprintf("(%d,%s)", group, v))
+		}
+	}
+	graph := sqlGraph(t, `SELECT g,bool_and(x),bool_or(x),every(x)
+		FROM (VALUES`+strings.Join(values, ",")+`) t(g,x) GROUP BY g ORDER BY g`, nil)
+	want := make([][]model.Value, 0, groups)
+	for group := 1; group <= groups; group++ {
+		want = append(want, append([]model.Value{model.Int64Val(int64(group))}, results[(group-1)%4]...))
 	}
 	for _, spill := range []bool{false, true} {
 		t.Run(fmt.Sprintf("spill=%t", spill), func(t *testing.T) {

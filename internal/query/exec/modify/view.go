@@ -68,7 +68,7 @@ func (c *cursor) partitionViewRow(route *partitionChild, row *model.Row, bank in
 	if row == nil || route == nil || c.options.Partitions == nil || len(c.viewMutationSteps) == 0 || bank < 0 || bank >= len(c.partitionViewValues) {
 		return row, nil
 	}
-	values, err := c.options.Partitions.Project(route, row.Values, c.partitionViewValues[bank])
+	values, err := c.options.Partitions.ProjectToInput(route, row.Values, c.partitionViewValues[bank])
 	if err != nil {
 		return nil, err
 	}

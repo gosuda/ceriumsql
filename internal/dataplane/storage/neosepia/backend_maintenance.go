@@ -332,8 +332,11 @@ func (backend *Backend) captureMaintenance(ctx context.Context, requested *stora
 	} else if watermark > floor {
 		return maintenancePlan{}, storage.ErrInvalidMutation
 	}
-	if err := backend.flushMemtableLocked(ctx, 0); err != nil {
+	if err := backend.flushMemtableReleasingMu(ctx, 0); err != nil {
 		return maintenancePlan{}, err
+	}
+	if backend.closed {
+		return maintenancePlan{}, storage.ErrClosed
 	}
 	pin, err := backend.runs.pin(ctx)
 	if err != nil {
@@ -410,59 +413,95 @@ func (backend *Backend) publishEmptyCollection(ctx context.Context, boundary mod
 // maintenanceBoundary reports the configured fault hook at one publication
 // boundary. A backend without a hook publishes unconditionally.
 func (backend *Backend) maintenanceBoundary(ctx context.Context, point maintenancePoint) error {
-	if backend.maintenanceFault == nil {
+	backend.mu.Lock()
+	fault := backend.maintenanceFault
+	backend.mu.Unlock()
+	if fault == nil {
 		return nil
 	}
-	return backend.maintenanceFault(ctx, point)
+	return fault(ctx, point)
+}
+
+func maintenanceBoundaryWith(ctx context.Context, fault func(context.Context, maintenancePoint) error, point maintenancePoint) error {
+	if fault == nil {
+		return nil
+	}
+	return fault(ctx, point)
 }
 
 func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenancePlan, compacted map[string]struct{}, replacements []preparedRun, fragments map[string]*sstFile, boundary model.Timestamp) (transferred bool, err error) {
 	backend.commitMu.Lock()
 	defer backend.commitMu.Unlock()
 	backend.mu.Lock()
-	defer backend.mu.Unlock()
 	if backend.closed {
+		backend.mu.Unlock()
 		return false, storage.ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
+		backend.mu.Unlock()
 		return false, err
 	}
 	if backend.pending != nil || backend.metadataUncertain {
+		backend.mu.Unlock()
 		return false, storage.ErrCommitIndeterminate
 	}
 	if boundary < backend.state.HistoryFloor || boundary > backend.closedTimestamp() || backend.state.Generation == math.MaxUint64 {
+		backend.mu.Unlock()
 		return false, storage.ErrInvalidMutation
 	}
-	if err := backend.flushMemtableLocked(ctx, 0); err != nil {
+	if err := backend.flushMemtableReleasingMu(ctx, 0); err != nil {
+		backend.mu.Unlock()
 		return false, err
 	}
-	descriptors, err := backend.runs.replacementDescriptors(ctx, plan.capturedPosition, compacted, replacements)
+	if backend.closed {
+		backend.mu.Unlock()
+		return false, storage.ErrClosed
+	}
+	runs := backend.runs
+	runsDir := backend.directory.runs
+	rootDir := backend.directory.root
+	commitsDir := backend.directory.commits
+	generation := backend.state.Generation + 1
+	txns := backend.transactions
+	prunedPos := backend.prunedPosition
+	prunedTS := backend.prunedCommitTS
+	frontierPos := backend.frontier.LogPosition
+	frontierTS := backend.frontier.CommitTS
+	publishedEpoch := backend.publishedEpoch
+	limits := backend.limits
+	prepLimits := backend.preparationLimits()
+	cipher := backend.cipher
+	archiver := backend.archiver
+	stateFault := backend.stateFault
+	maintFault := backend.maintenanceFault
+	backend.mu.Unlock()
+
+	descriptors, err := runs.replacementDescriptors(ctx, plan.capturedPosition, compacted, replacements)
 	if err != nil {
 		return false, err
 	}
-	generation := backend.state.Generation + 1
-	if err := backend.directory.runs.Remove(baseManifestName(generation)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := runsDir.Remove(baseManifestName(generation)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
 	prunedTransactions, prunedPosition, prunedCommitTS, fenceIndex, err := pruneBaseTransactions(
-		ctx, backend.transactions, backend.prunedPosition, backend.prunedCommitTS,
-		backend.frontier.LogPosition, boundary, backend.limits.IdentityBytes,
+		ctx, txns, prunedPos, prunedTS,
+		frontierPos, boundary, limits.IdentityBytes,
 	)
 	if err != nil {
 		return false, err
 	}
 	base := runBase{
-		Generation: generation, Position: backend.frontier.LogPosition, CommitTS: backend.frontier.CommitTS,
+		Generation: generation, Position: frontierPos, CommitTS: frontierTS,
 		Floor: boundary, PrunedPosition: prunedPosition, PrunedCommitTS: prunedCommitTS,
-		Epoch: backend.publishedEpoch, Files: descriptors, Transactions: prunedTransactions,
+		Epoch: publishedEpoch, Files: descriptors, Transactions: prunedTransactions,
 	}
-	if err := backend.maintenanceBoundary(ctx, maintenanceBeforeBase); err != nil {
+	if err := maintenanceBoundaryWith(ctx, maintFault, maintenanceBeforeBase); err != nil {
 		return false, err
 	}
-	if err := writeRunBaseWithCipher(ctx, backend.directory.runs, base, backend.limits.MetadataBytes, backend.limits.IdentityBytes, backend.limits.MaxFiles, backend.cipher); err != nil {
+	if err := writeRunBaseWithCipher(ctx, runsDir, base, limits.MetadataBytes, limits.IdentityBytes, limits.MaxFiles, cipher); err != nil {
 		return false, err
 	}
-	opened, err := backend.runs.openReplacementFiles(ctx, backend.directory.runs, descriptors, fragments, backend.preparationLimits().File, backend.limits.ResidentBytes)
+	opened, err := runs.openReplacementFiles(ctx, runsDir, descriptors, fragments, prepLimits.File, limits.ResidentBytes)
 	if err != nil {
 		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
 	}
@@ -472,6 +511,18 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 			err = errors.Join(err, closeRunFiles(opened))
 		}
 	}()
+	if err := runs.checkReplacement(ctx, base.Position, base.CommitTS, opened); err != nil {
+		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
+	}
+	if err := maintenanceBoundaryWith(ctx, maintFault, maintenanceAfterBase); err != nil {
+		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
+	}
+
+	backend.mu.Lock()
+	if backend.closed {
+		backend.mu.Unlock()
+		return false, errors.Join(storage.ErrClosed, backend.removeUnpublishedBase(generation))
+	}
 	next := backend.state
 	previousBase := next.BaseGeneration
 	next.Generation = generation
@@ -479,37 +530,44 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 	if next.Closed.ClosedTS > 0 {
 		next.ClosedHorizon = max(next.ClosedHorizon, backend.persistedHorizon, next.Closed.ClosedTS)
 	}
-	if err := backend.runs.checkReplacement(ctx, base.Position, base.CommitTS, opened); err != nil {
-		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
-	}
-	if err := backend.maintenanceBoundary(ctx, maintenanceAfterBase); err != nil {
-		return false, errors.Join(err, backend.removeUnpublishedBase(generation))
-	}
 	next.HistoryFloor = boundary
-	uncertain, stateErr := writeDatabaseState(ctx, backend.directory.root, next, backend.limits.MetadataBytes, backend.stateFault)
+	backend.mu.Unlock()
+
+	uncertain, stateErr := writeDatabaseState(ctx, rootDir, next, limits.MetadataBytes, stateFault)
 	if stateErr != nil {
+		backend.mu.Lock()
 		backend.metadataUncertain = uncertain
+		backend.mu.Unlock()
 		if uncertain {
 			return true, errors.Join(storage.ErrCommitIndeterminate, stateErr)
 		}
 		return false, errors.Join(stateErr, backend.removeUnpublishedBase(generation))
 	}
+
+	backend.mu.Lock()
 	backend.durableClosed = next.Closed
 	backend.persistedHorizon = max(next.Closed.ClosedTS, next.ClosedHorizon)
-	backend.stateDirty = false
-	if err := backend.maintenanceBoundary(ctx, maintenanceAfterState); err != nil {
+	if backend.state.Closed.ClosedTS > next.Closed.ClosedTS {
+		next.Closed = backend.state.Closed
+		backend.stateDirty = true
+	} else {
+		backend.stateDirty = false
+	}
+	if err := maintenanceBoundaryWith(ctx, maintFault, maintenanceAfterState); err != nil {
 		// The durable state already names the new base while the run set still
 		// holds the previous generation, so the collection is indeterminate
 		// until a later reconcile installs the published base.
 		backend.metadataUncertain = true
+		backend.mu.Unlock()
 		return true, errors.Join(storage.ErrCommitIndeterminate, err)
 	}
 	publicationCtx := context.WithoutCancel(ctx)
 	openedOwned = false
-	replaceErr := backend.runs.replaceLevelRange(publicationCtx, base.Position, base.CommitTS, base.Generation, opened)
+	replaceErr := runs.replaceLevelRange(publicationCtx, base.Position, base.CommitTS, base.Generation, opened)
 	if replaceErr != nil {
-		if !backend.runs.hasBase(base.Generation) {
+		if !runs.hasBase(base.Generation) {
 			backend.metadataUncertain = true
+			backend.mu.Unlock()
 			return true, errors.Join(storage.ErrCommitIndeterminate, replaceErr)
 		}
 	}
@@ -518,7 +576,9 @@ func (backend *Backend) publishMaintenance(ctx context.Context, plan maintenance
 	backend.prunedPosition = prunedPosition
 	backend.prunedCommitTS = prunedCommitTS
 	backend.fenceIndex = fenceIndex
-	cleanupErr := backend.cleanupSupersededRunMetadata(publicationCtx, base, previousBase)
+	backend.mu.Unlock()
+
+	cleanupErr := cleanupSupersededRunMetadataWith(publicationCtx, runsDir, commitsDir, archiver, limits.recovery().Batch, base, previousBase)
 	return true, errors.Join(replaceErr, cleanupErr)
 }
 
@@ -530,12 +590,16 @@ func (backend *Backend) removeUnpublishedBase(generation uint64) error {
 	return errors.Join(err, syncCommitDirectory(backend.directory.runs))
 }
 
-func (backend *Backend) cleanupSupersededRunMetadata(ctx context.Context, base runBase, previousBase uint64) (err error) {
-	directory, err := backend.directory.runs.Open(".")
+func (backend *Backend) cleanupSupersededRunMetadata(ctx context.Context, base runBase, previousBase uint64) error {
+	return cleanupSupersededRunMetadataWith(ctx, backend.directory.runs, backend.directory.commits, backend.archiver, backend.limits.recovery().Batch, base, previousBase)
+}
+
+func cleanupSupersededRunMetadataWith(ctx context.Context, runsDir, commitsDir *os.Root, archiver *walArchiver, batchLimits storage.BatchDecodeLimits, base runBase, previousBase uint64) (err error) {
+	directory, err := runsDir.Open(".")
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, directory.Close(), syncCommitDirectory(backend.directory.runs)) }()
+	defer func() { err = errors.Join(err, directory.Close(), syncCommitDirectory(runsDir)) }()
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -551,7 +615,7 @@ func (backend *Backend) cleanupSupersededRunMetadata(ctx context.Context, base r
 				return storage.ErrCorruptStorage
 			}
 			if position <= base.Position {
-				if err := backend.directory.runs.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				if err := runsDir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
 					return err
 				}
 			}
@@ -564,19 +628,24 @@ func (backend *Backend) cleanupSupersededRunMetadata(ctx context.Context, base r
 		}
 	}
 	if previousBase != 0 && previousBase != base.Generation {
-		if err := backend.directory.runs.Remove(baseManifestName(previousBase)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := runsDir.Remove(baseManifestName(previousBase)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	if backend.archiver != nil {
-		if err := backend.archiver.archiveBeforeRetire(ctx, backend.directory.commits, base.Position, backend.limits.recovery().Batch); err != nil {
+	if archiver != nil {
+		if err := archiver.archiveBeforeRetire(ctx, commitsDir, base.Position, batchLimits); err != nil {
 			return err
 		}
 	}
-	return retireCoveredWAL(ctx, backend.directory.commits, base.Position)
+	return retireCoveredWAL(ctx, commitsDir, base.Position)
 }
 
 func (backend *Backend) retireRecoveredWAL(ctx context.Context) error {
+	if backend.archiver != nil && backend.frontier.LogPosition > 0 {
+		if err := backend.archiver.archiveBeforeRetire(ctx, backend.directory.commits, backend.frontier.LogPosition, backend.limits.recovery().Batch); err != nil {
+			return err
+		}
+	}
 	if backend.state.BaseGeneration == 0 {
 		return nil
 	}
@@ -584,35 +653,37 @@ func (backend *Backend) retireRecoveredWAL(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if backend.archiver != nil {
-		if err := backend.archiver.archiveBeforeRetire(ctx, backend.directory.commits, base.Position, backend.limits.recovery().Batch); err != nil {
-			return err
-		}
-	}
 	return retireCoveredWAL(ctx, backend.directory.commits, base.Position)
 }
 
 // MaintenanceBacklog reports reclaimable work from one lock-consistent view:
 // published commit segments in commits/ and live run files. It never waits on
-// the maintenance gate.
+// the maintenance gate and performs directory scans outside backend.mu.
 func (backend *Backend) MaintenanceBacklog(ctx context.Context) (walSegments, runFiles uint64, err error) {
 	backend.mu.Lock()
-	defer backend.mu.Unlock()
 	if backend.closed {
+		backend.mu.Unlock()
 		return 0, 0, storage.ErrClosed
 	}
 	if err := ctx.Err(); err != nil {
+		backend.mu.Unlock()
 		return 0, 0, err
 	}
 	set := backend.runs
+	pendingRuns := backend.memtable.pendingRunCount()
+	commitsRoot := backend.directory.commits
+	backend.maintenanceWG.Add(1)
+	backend.mu.Unlock()
+	defer backend.maintenanceWG.Done()
+
 	set.mu.Lock()
 	if set.closed {
 		set.mu.Unlock()
 		return 0, 0, storage.ErrClosed
 	}
-	runFiles = set.files + backend.memtable.pendingRunCount()
+	runFiles = set.files + pendingRuns
 	set.mu.Unlock()
-	directory, err := backend.directory.commits.Open(".")
+	directory, err := commitsRoot.Open(".")
 	if err != nil {
 		return 0, 0, err
 	}

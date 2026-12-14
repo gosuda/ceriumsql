@@ -1421,6 +1421,11 @@ func (c *descriptorCopier) copy(in DescriptorSpec) (DescriptorSpec, error) {
 		for i := range x.MemberOf {
 			x.MemberOf[i] = c.text(x.MemberOf[i])
 		}
+		x.Memberships = descriptorSlice(c, x.Memberships)
+		for i := range x.Memberships {
+			x.Memberships[i].Role = c.text(x.Memberships[i].Role)
+			x.Memberships[i].Grantor = c.text(x.Memberships[i].Grantor)
+		}
 		out.Role = &x
 	}
 	if in.Collation != nil && c.charge(uint64(unsafe.Sizeof(*in.Collation))) {

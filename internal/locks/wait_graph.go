@@ -2,6 +2,7 @@ package locks
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"sync"
 	"unsafe"
@@ -36,11 +37,13 @@ type waitEdges struct {
 // WaitGraph coordinates waits owned by otherwise independent lock registries.
 // A caller registers only while blocked and must EndWait before returning.
 type WaitGraph struct {
-	mu       sync.Mutex
-	limits   WaitGraphLimits
-	waits    map[WaitOwner]waitEdges
-	edges    int
-	usedBytes uint64
+	mu         sync.Mutex
+	limits     WaitGraphLimits
+	waits      map[WaitOwner]waitEdges
+	visited    map[WaitOwner]uint64
+	visitEpoch uint64
+	edges      int
+	usedBytes  uint64
 }
 
 func NewWaitGraph(limits WaitGraphLimits) (*WaitGraph, error) {
@@ -54,46 +57,84 @@ func (graph *WaitGraph) BeginWait(waiter WaitOwner, blockers []WaitOwner) error 
 	if graph == nil || waiter == 0 {
 		return nil
 	}
-	owned := slices.Clone(blockers)
-	slices.Sort(owned)
-	owned = slices.Compact(owned)
-	owned = slices.DeleteFunc(owned, func(blocker WaitOwner) bool { return blocker == 0 || blocker == waiter })
-	if len(owned) == 0 {
+	var stack [8]WaitOwner
+	var normalized []WaitOwner
+	onStack := len(blockers) <= len(stack)
+	if onStack {
+		normalized = append(stack[:0], blockers...)
+	} else {
+		normalized = slices.Clone(blockers)
+	}
+	slices.Sort(normalized)
+	normalized = slices.Compact(normalized)
+	normalized = slices.DeleteFunc(normalized, func(blocker WaitOwner) bool { return blocker == 0 || blocker == waiter })
+	if len(normalized) == 0 {
 		graph.EndWait(waiter)
 		return nil
 	}
 	graph.mu.Lock()
 	defer graph.mu.Unlock()
 	prior, existed := graph.waits[waiter]
+	if existed && slices.Equal(prior.blockers, normalized) {
+		return nil
+	}
 	owners := len(graph.waits)
 	if !existed {
 		owners++
 	}
-	edges := graph.edges - len(prior.blockers) + len(owned)
-	bytes := uint64(unsafe.Sizeof(waitEdges{})) + uint64(len(owned))*uint64(unsafe.Sizeof(WaitOwner(0)))
+	edges := graph.edges - len(prior.blockers) + len(normalized)
+	bytes := uint64(unsafe.Sizeof(waitEdges{})) + uint64(len(normalized))*uint64(unsafe.Sizeof(WaitOwner(0)))
 	used := graph.usedBytes - prior.bytes + bytes
 	if owners > graph.limits.MaxOwners || edges > graph.limits.MaxEdges || used > graph.limits.MaxBytes {
 		return errWaitGraphLimit
 	}
-	if graph.reaches(waiter, waiter, owned, make(map[WaitOwner]bool, owners)) {
+	maxVisited := 64
+	if graph.limits.MaxOwners > 32 {
+		if graph.limits.MaxOwners > math.MaxInt/2 {
+			maxVisited = math.MaxInt
+		} else {
+			maxVisited = graph.limits.MaxOwners * 2
+		}
+	}
+	if graph.visited == nil || len(graph.visited) > maxVisited {
+		graph.visited = make(map[WaitOwner]uint64, owners)
+		graph.visitEpoch = 1
+	} else {
+		graph.visitEpoch++
+		if graph.visitEpoch == 0 {
+			clear(graph.visited)
+			graph.visitEpoch = 1
+		}
+	}
+	if graph.reaches(waiter, waiter, normalized, graph.visitEpoch) {
 		return ErrDeadlockDetected
+	}
+	owned := normalized
+	if onStack {
+		owned = slices.Clone(normalized)
 	}
 	graph.waits[waiter] = waitEdges{blockers: owned, bytes: bytes}
 	graph.edges, graph.usedBytes = edges, used
 	return nil
 }
 
-func (graph *WaitGraph) reaches(current, target WaitOwner, proposed []WaitOwner, visited map[WaitOwner]bool) bool {
-	if visited[current] {
+func (graph *WaitGraph) reaches(current, target WaitOwner, proposed []WaitOwner, epoch uint64) bool {
+	var blockers []WaitOwner
+	if current == target {
+		blockers = proposed
+	} else {
+		edges, ok := graph.waits[current]
+		if !ok {
+			return false
+		}
+		blockers = edges.blockers
+	}
+	if graph.visited[current] == epoch {
 		return false
 	}
-	visited[current] = true
-	blockers := proposed
-	if current != target {
-		blockers = graph.waits[current].blockers
-	}
+	graph.visited[current] = epoch
 	for _, blocker := range blockers {
-		if blocker == target || graph.reaches(blocker, target, proposed, visited) {
+		if blocker == target || graph.reaches(blocker, target, proposed, epoch) {
 			return true
 		}
 	}
@@ -113,4 +154,7 @@ func (graph *WaitGraph) EndWait(waiter WaitOwner) {
 	delete(graph.waits, waiter)
 	graph.edges -= len(prior.blockers)
 	graph.usedBytes -= prior.bytes
+	if len(graph.waits) == 0 && len(graph.visited) > 0 {
+		graph.visited = nil
+	}
 }

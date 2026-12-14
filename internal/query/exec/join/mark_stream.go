@@ -2,10 +2,13 @@ package join
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	"github.com/gosuda/supersql-alpha/internal/query/ir"
 )
 
@@ -91,24 +94,102 @@ func (c *cursor) nextMark(ctx context.Context) error {
 		return err
 	}
 	c.mark = model.BoolVal(c.options.MarkKind == ir.AllSubquery)
+	if c.predicate == nil {
+		for {
+			if err := c.check(ctx); err != nil {
+				return err
+			}
+			_, right, err := c.rightReader.NextRow(ctx)
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return err
+			}
+			truth, err := c.markKeys(ctx, c.leftRow, right)
+			if err != nil {
+				return err
+			}
+			c.accumulateMark(truth)
+		}
+	} else {
+		if err := c.evalMarkResidual(ctx); err != nil {
+			return err
+		}
+	}
+	c.mapRow(c.output, c.options.Output, c.leftRow, nil)
+	c.markReady = false
+	return nil
+}
+
+func (c *cursor) evalMarkResidual(ctx context.Context) error {
 	for {
 		if err := c.check(ctx); err != nil {
 			return err
 		}
-		_, right, err := c.rightReader.NextRow(ctx)
-		if err == io.EOF {
-			break
+		c.predicateBuilder.Reset()
+		c.markKeyTruths = c.markKeyTruths[:0]
+		hitEOF := false
+		batchCap := c.residualBatchByteCap()
+		for c.predicateBuilder.Rows() < c.predBatchLimit && (c.predicateBuilder.Rows() == 0 || c.predicateBuilder.AllocatedBytes() < batchCap) {
+			if err := c.check(ctx); err != nil {
+				return err
+			}
+			pos, right, err := c.rightReader.NextRow(ctx)
+			if err == io.EOF {
+				hitEOF = true
+				break
+			}
+			if err != nil {
+				return err
+			}
+			keyTruth, err := c.markKeys(ctx, c.leftRow, right)
+			if err != nil {
+				return err
+			}
+			c.mapRow(c.predicateRow, c.options.ResidualInputs, c.leftRow, right)
+			appendErr := c.predicateBuilder.Append(ctx, c.predicateRow)
+			clear(c.predicateRow)
+			if (errors.Is(appendErr, columnar.ErrBatchBudget) || errors.Is(appendErr, runtime.ErrBudget)) && c.predicateBuilder.Rows() > 0 {
+				if seekErr := c.rightReader.Seek(ctx, pos); seekErr != nil {
+					return seekErr
+				}
+				break
+			}
+			if appendErr != nil {
+				return appendErr
+			}
+			c.markKeyTruths = append(c.markKeyTruths, keyTruth)
 		}
-		if err != nil {
-			return err
+		if len(c.markKeyTruths) > 0 {
+			if err := c.applyMarkResidualBatch(ctx); err != nil {
+				return err
+			}
 		}
-		truth, err := c.matches(ctx, c.leftRow, right)
-		if err != nil {
-			return err
+		if hitEOF {
+			return c.check(ctx)
 		}
-		c.accumulateMark(truth)
 	}
-	c.mapRow(c.output, c.options.Output, c.leftRow, nil)
-	c.markReady = false
+}
+
+func (c *cursor) applyMarkResidualBatch(ctx context.Context) error {
+	var input, out columnar.Batch
+	defer input.Reset()
+	defer out.Reset()
+	if err := c.predicateBuilder.Publish(&input); err != nil {
+		return err
+	}
+	if err := c.predicate.Eval(ctx, &input, c.options.Parameters, &out, expr.Direct); err != nil {
+		return err
+	}
+	col := &out.Columns[0]
+	for i, keyTruth := range c.markKeyTruths {
+		lane := out.Lane(i)
+		predTruth := model.NullVal(model.TypeBoolean)
+		if !col.IsNull(lane) {
+			predTruth = model.BoolVal(col.Int64[col.ValueIndex(lane)] != 0)
+		}
+		c.accumulateMark(andTruth(keyTruth, predTruth))
+	}
 	return nil
 }

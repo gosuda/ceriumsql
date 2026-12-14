@@ -34,21 +34,22 @@ type PartitionPlanOptions struct {
 }
 
 type partitionChild struct {
-	descriptor     *model.Descriptor
-	parentObject   model.ObjectID
-	expansion      Expansion
-	target         storage.ObjectRef
-	columns        []model.ColumnDescriptor
-	columnIDs      []model.ColumnID
-	layout         []storage.ColumnLayout
-	rootToChild    []model.ColumnID
-	childToRoot    []int
-	visibleColumns []int
-	keyLayout      []storage.KeyColumn
-	router         *logicalpartition.Router
-	keyColumns     []int
-	expressions    []txn.ValueExpression
-	keyValues      []model.Value
+	descriptor        *model.Descriptor
+	parentObject      model.ObjectID
+	expansion         Expansion
+	target            storage.ObjectRef
+	columns           []model.ColumnDescriptor
+	columnIDs         []model.ColumnID
+	layout            []storage.ColumnLayout
+	rootToChild       []model.ColumnID
+	childToRoot       []int
+	visibleColumns    []int
+	primaryKeyColumns []int
+	keyLayout         []storage.KeyColumn
+	router            *logicalpartition.Router
+	keyColumns        []int
+	expressions       []txn.ValueExpression
+	keyValues         []model.Value
 }
 
 // PartitionPlan owns immutable hierarchy routing and row projection metadata.
@@ -61,6 +62,7 @@ type PartitionPlan struct {
 	rootColumns  []model.ColumnDescriptor
 	inputColumns []model.ColumnDescriptor
 	inputToRoot  []int
+	rootToInput  []int
 	keyColumns   []int
 	expressions  []txn.ValueExpression
 	keyValues    []model.Value
@@ -85,6 +87,7 @@ func NewPartitionPlan(ctx context.Context, options PartitionPlanOptions) (*Parti
 		return nil, storage.ErrInvalidLayout
 	}
 	inputToRoot := make([]int, len(inputTable.Columns))
+	rootToInput := make([]int, len(root.Columns))
 	matchedRoot := make([]bool, len(root.Columns))
 	for i, right := range inputTable.Columns {
 		rootIndex := slices.IndexFunc(root.Columns, func(left model.ColumnDescriptor) bool {
@@ -98,8 +101,9 @@ func NewPartitionPlan(ctx context.Context, options PartitionPlanOptions) (*Parti
 		}
 		matchedRoot[rootIndex] = true
 		inputToRoot[i] = rootIndex
+		rootToInput[rootIndex] = i
 	}
-	plan := &PartitionPlan{root: options.Root, rootColumns: slices.Clone(root.Columns), inputColumns: slices.Clone(inputTable.Columns), inputToRoot: inputToRoot, byObject: make(map[model.ObjectID]int)}
+	plan := &PartitionPlan{root: options.Root, rootColumns: slices.Clone(root.Columns), inputColumns: slices.Clone(inputTable.Columns), inputToRoot: inputToRoot, rootToInput: rootToInput, byObject: make(map[model.ObjectID]int)}
 	inputPhysical := input.Physical()
 	plan.inputTarget = storage.ObjectRef{ObjectID: input.ID(), DescriptorVersion: input.Version(), Generation: inputPhysical.Generation, EncodingVersion: inputPhysical.EncodingVersion}
 	if err := plan.inputTarget.Validate(); err != nil {
@@ -184,12 +188,14 @@ func NewInheritancePlan(ctx context.Context, root PartitionChild) (*PartitionPla
 			child.visibleColumns = append(child.visibleColumns, childColumn)
 		}
 		child.keyLayout = make([]storage.KeyColumn, len(metadata.PrimaryKey))
+		child.primaryKeyColumns = make([]int, len(metadata.PrimaryKey))
 		for i, key := range metadata.PrimaryKey {
 			rootKey := table.PrimaryKey[i]
 			column := slices.IndexFunc(metadata.Columns, func(candidate model.ColumnDescriptor) bool { return candidate.ID == key.Column })
 			if column < 0 || child.childToRoot[column] < 0 || plan.rootColumns[child.childToRoot[column]].ID != rootKey.Column || key.Type != rootKey.Type || key.Descending != rootKey.Descending || key.NullsFirst != rootKey.NullsFirst {
 				return storage.ErrInvalidLayout
 			}
+			child.primaryKeyColumns[i] = column
 			child.keyLayout[i] = storage.KeyColumn{ColumnID: key.Column, Type: key.Type, Children: key.Children, Descending: key.Descending, NullsFirst: key.NullsFirst}
 		}
 		if spec.Expansion != nil {
@@ -285,7 +291,11 @@ func (p *PartitionPlan) addLevel(ctx context.Context, parent *model.Descriptor, 
 			if rootIndex < 0 {
 				return nil, storage.ErrInvalidLayout
 			}
-			if rootIndex != j {
+			inputIndex := rootIndex
+			if len(p.rootToInput) == len(p.rootColumns) {
+				inputIndex = p.rootToInput[rootIndex]
+			}
+			if rootIndex != j || inputIndex != j {
 				p.sourceImage = true
 			}
 			child.childToRoot[j], child.rootToChild[rootIndex] = rootIndex, column.ID
@@ -295,9 +305,13 @@ func (p *PartitionPlan) addLevel(ctx context.Context, parent *model.Descriptor, 
 				return nil, storage.ErrInvalidLayout
 			}
 		}
-		for rootIndex, rootColumn := range p.rootColumns {
-			if rootColumn.SystemIdentity {
+		for inputIndex, inputColumn := range p.inputColumns {
+			if inputColumn.SystemIdentity {
 				continue
+			}
+			rootIndex := inputIndex
+			if len(p.inputToRoot) == len(p.inputColumns) {
+				rootIndex = p.inputToRoot[inputIndex]
 			}
 			childColumn := slices.IndexFunc(child.childToRoot, func(candidate int) bool { return candidate == rootIndex })
 			if childColumn < 0 {
@@ -312,12 +326,14 @@ func (p *PartitionPlan) addLevel(ctx context.Context, parent *model.Descriptor, 
 		if len(child.keyLayout) != len(rootPrimaryKey(p.root)) {
 			return nil, storage.ErrInvalidLayout
 		}
+		child.primaryKeyColumns = make([]int, len(child.keyLayout))
 		for j, key := range child.keyLayout {
 			column := slices.IndexFunc(child.columns, func(candidate model.ColumnDescriptor) bool { return candidate.ID == key.ColumnID })
 			rootKey := rootPrimaryKey(p.root)[j]
 			if column < 0 || child.childToRoot[column] < 0 || p.rootColumns[child.childToRoot[column]].ID != rootKey.Column || key.Type != rootKey.Type || key.Descending != rootKey.Descending || key.NullsFirst != rootKey.NullsFirst {
 				return nil, storage.ErrInvalidLayout
 			}
+			child.primaryKeyColumns[j] = column
 		}
 		if len(child.keyLayout) == 0 {
 			return nil, storage.ErrInvalidLayout
@@ -391,6 +407,7 @@ func (p *PartitionPlan) OwnedBytes() uint64 {
 	add(uint64(cap(p.expressions)), uint64(unsafe.Sizeof(txn.ValueExpression(nil))))
 	add(uint64(cap(p.keyValues)), uint64(unsafe.Sizeof(model.Value{})))
 	add(uint64(cap(p.inputColumns)), uint64(unsafe.Sizeof(model.ColumnDescriptor{})))
+	add(uint64(cap(p.inputToRoot)+cap(p.rootToInput)), uint64(unsafe.Sizeof(int(0))))
 	add(uint64(len(p.byObject)), 64)
 	add(uint64(cap(p.children)), uint64(unsafe.Sizeof(partitionChild{})))
 	if p.router != nil {
@@ -401,7 +418,7 @@ func (p *PartitionPlan) OwnedBytes() uint64 {
 		add(uint64(cap(child.columns)), uint64(unsafe.Sizeof(model.ColumnDescriptor{})))
 		add(uint64(cap(child.columnIDs)+cap(child.rootToChild)), uint64(unsafe.Sizeof(model.ColumnID(0))))
 		add(uint64(cap(child.layout)), uint64(unsafe.Sizeof(storage.ColumnLayout{})))
-		add(uint64(cap(child.childToRoot)+cap(child.visibleColumns)+cap(child.keyColumns)), uint64(unsafe.Sizeof(int(0))))
+		add(uint64(cap(child.childToRoot)+cap(child.visibleColumns)+cap(child.primaryKeyColumns)+cap(child.keyColumns)), uint64(unsafe.Sizeof(int(0))))
 		add(uint64(cap(child.keyLayout)), uint64(unsafe.Sizeof(storage.KeyColumn{})))
 		add(uint64(cap(child.expressions)), uint64(unsafe.Sizeof(txn.ValueExpression(nil))))
 		add(uint64(cap(child.keyValues)), uint64(unsafe.Sizeof(model.Value{})))
@@ -558,6 +575,30 @@ func (p *PartitionPlan) Project(child *partitionChild, values []model.Value, des
 			return nil, storage.ErrInvalidLayout
 		}
 		destination[root] = values[i]
+	}
+	return destination, nil
+}
+
+// ProjectToInput maps a physical descendant row into named-target (input) column order.
+func (p *PartitionPlan) ProjectToInput(child *partitionChild, values []model.Value, destination []model.Value) ([]model.Value, error) {
+	if child == nil || len(values) != len(child.childToRoot) || len(destination) != len(p.inputColumns) {
+		return nil, storage.ErrInvalidLayout
+	}
+	for i, root := range child.childToRoot {
+		if root < 0 {
+			continue
+		}
+		target := root
+		if len(p.rootToInput) == len(p.rootColumns) {
+			if root >= len(p.rootToInput) {
+				return nil, storage.ErrInvalidLayout
+			}
+			target = p.rootToInput[root]
+		}
+		if target < 0 || target >= len(destination) {
+			return nil, storage.ErrInvalidLayout
+		}
+		destination[target] = values[i]
 	}
 	return destination, nil
 }

@@ -164,13 +164,15 @@ type sharedCursor struct {
 	reader        *rowstore.Reader
 	position      rowstore.Position
 	output        *columnar.Builder
+	pendingRow    []model.Value
+	hasPending    bool
 	ended, closed bool
 	closeErr      error
 }
 
 func (s *sharedCursor) Next(ctx context.Context, out *columnar.Batch) error {
 	out.Reset()
-	if s.closed || s.ended {
+	if s.closed || (s.ended && !s.hasPending) {
 		if s.output != nil {
 			err := s.output.Close()
 			s.output = nil
@@ -191,18 +193,31 @@ func (s *sharedCursor) Next(ctx context.Context, out *columnar.Batch) error {
 	}
 	maximum := batchRows(out, s.env)
 	for s.output.Rows() < maximum {
-		row, err := s.nextRow(ctx, maximum-s.output.Rows())
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return err
+		var row []model.Value
+		var err error
+		if s.hasPending {
+			row = s.pendingRow
+			s.pendingRow = nil
+			s.hasPending = false
+		} else {
+			row, err = s.nextRow(ctx, maximum-s.output.Rows())
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if err = s.output.Append(ctx, row); err != nil {
+			if errors.Is(err, columnar.ErrBatchBudget) && s.output.Rows() > 0 {
+				s.pendingRow = row
+				s.hasPending = true
+				break
+			}
 			return err
 		}
 	}
-	if s.output.Rows() == 0 && s.ended {
+	if s.output.Rows() == 0 && s.ended && !s.hasPending {
 		err := s.output.Close()
 		s.output = nil
 		if err != nil {
@@ -253,6 +268,8 @@ func (s *sharedCursor) Close() error {
 		s.closeErr = errors.Join(s.closeErr, s.output.Close())
 		s.output = nil
 	}
+	s.pendingRow = nil
+	s.hasPending = false
 	s.layouts = nil
 	s.env = nil
 	s.producer = nil

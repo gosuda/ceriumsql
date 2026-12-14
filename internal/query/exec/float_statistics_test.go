@@ -93,8 +93,9 @@ func TestSQLFloatingStatisticsFiniteOverflow(t *testing.T) {
 }
 
 func TestSQLFloatingStatisticsSpillPartitions(t *testing.T) {
+	const groups = 36
 	source := "(VALUES "
-	for group := range 9 {
+	for group := range groups {
 		if group > 0 {
 			source += ","
 		}
@@ -114,8 +115,8 @@ func TestSQLFloatingStatisticsSpillPartitions(t *testing.T) {
 			}
 			defer closePortal(t, portal)
 			got := rows(t, portal)
-			if len(got) != 9 {
-				t.Fatalf("groups=%d, want 9", len(got))
+			if len(got) != groups {
+				t.Fatalf("groups=%d, want %d", len(got), groups)
 			}
 			for group, row := range got {
 				want := []model.Value{model.Int64Val(int64(group)), model.Float64Val(4), model.Float64Val(math.Sqrt(8.0 / 3))}

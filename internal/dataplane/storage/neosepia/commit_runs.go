@@ -16,6 +16,7 @@ type committedRuns struct {
 type validatedMutationBatch struct {
 	batch    storage.MutationBatch
 	identity [32]byte
+	encoded  []byte
 }
 
 func validateMutationBatch(ctx context.Context, batch storage.MutationBatch) (validatedMutationBatch, error) {

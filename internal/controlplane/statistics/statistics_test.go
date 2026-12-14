@@ -575,3 +575,75 @@ func TestVersionWorkKnownZeroSurvivesCodec(t *testing.T) {
 		t.Fatalf("unknown work with nonzero payload: %v", err)
 	}
 }
+
+type countingKeyEncoder struct {
+	base  storage.KeyEncoder
+	calls int
+}
+
+func (c *countingKeyEncoder) EncodePrefix(ctx context.Context, layout []storage.KeyColumn, values []model.Value, maxBytes uint64) ([]byte, error) {
+	c.calls++
+	return c.base.EncodePrefix(ctx, layout, values, maxBytes)
+}
+
+func TestExtendedStatisticsExpressionDistinctUsesLiveRowsAndLinearMCV(t *testing.T) {
+	rows := make([][]model.Value, 200)
+	for i := range rows {
+		rows[i] = []model.Value{model.Int64Val(int64(i + 1)), model.Int64Val(int64(i % 10))}
+	}
+	reader := &scanReader{rows: rows, snapshot: 10}
+	opt := options()
+	opt.Layout = []storage.ColumnLayout{
+		{ID: 1, Type: integerLayout().Type, Nullable: true},
+		{ID: 2, Type: integerLayout().Type, Nullable: true},
+	}
+	opt.KeyLayout = []storage.KeyColumn{{ColumnID: 1, Type: integerLayout().Type}}
+	opt.SampleRows = 40
+	opt.MostCommon = 40
+	opt.HistogramBins = 8
+	opt.Extended = []statistics.ExtendedDefinition{{
+		OID:  901,
+		Keys: []model.ColumnID{1, 2},
+		Expressions: []statistics.ExtendedExpression{{
+			Expression:       columnExpression(0),
+			Layout:           integerLayout(),
+			EqualityOperator: 96,
+			OrderingOperator: 97,
+		}},
+		Kinds:     []byte{'d', 'm', 'e'},
+		Target:    40,
+		TargetSet: true,
+	}}
+	enc := &countingKeyEncoder{base: encoder(t)}
+	table, err := statistics.Analyze(t.Context(), reader, enc, opt)
+	if err != nil {
+		t.Fatalf("Analyze: %v", err)
+	}
+	if len(table.Extended) != 1 {
+		t.Fatalf("len(table.Extended) = %d, want 1", len(table.Extended))
+	}
+	ext := table.Extended[0]
+	if len(ext.Expressions.ArrayVal) != 1 || len(ext.Expressions.ArrayVal[0].ArrayVal) <= 5 {
+		t.Fatalf("unexpected expression statistics record: %+v", ext.Expressions)
+	}
+	exprDistinct := ext.Expressions.ArrayVal[0].ArrayVal[5].FloatVal
+	if exprDistinct <= float64(opt.SampleRows) {
+		t.Fatalf("expression Distinct = %v, want extrapolation above sample size %d toward live=%d", exprDistinct, opt.SampleRows, len(rows))
+	}
+	mcv, err := statistics.DecodeMCVList(t.Context(), ext.MCV, limits())
+	if err != nil {
+		t.Fatalf("DecodeMCVList: %v", err)
+	}
+	if len(mcv.Items) != opt.SampleRows {
+		t.Fatalf("len(mcv.Items) = %d, want %d", len(mcv.Items), opt.SampleRows)
+	}
+	for i, item := range mcv.Items {
+		if item.BaseFrequency <= 0 || item.BaseFrequency > 1 {
+			t.Fatalf("mcv.Items[%d].BaseFrequency = %v, want in (0,1]", i, item.BaseFrequency)
+		}
+	}
+	// Linear precomputed marginal frequency maps avoid O(target*dimensions*rows) EncodePrefix calls (~4800+ for 40*3*40).
+	if enc.calls >= 1500 {
+		t.Fatalf("EncodePrefix called %d times; expected linear O(dimensions*rows)", enc.calls)
+	}
+}

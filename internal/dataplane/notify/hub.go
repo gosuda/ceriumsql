@@ -8,7 +8,11 @@ import (
 	"time"
 )
 
-const defaultQueueCapacity = 4096
+const (
+	defaultQueueCapacity = 4096
+	initialQueueCapacity = 16
+	shrinkQueueThreshold = 64
+)
 
 // Notification represents one delivered PostgreSQL LISTEN/NOTIFY event.
 type Notification struct {
@@ -31,6 +35,8 @@ type Subscription struct {
 	mu        sync.Mutex
 	channels  map[string]struct{}
 	queue     []Notification
+	head      int
+	count     int
 	maxQueue  int
 	signal    chan struct{}
 	closed    bool
@@ -213,7 +219,10 @@ func (h *Hub) CloseSession(sessionID uint64) {
 	clear(sub.channels)
 	alreadyClosed := sub.closed
 	sub.closed = true
+	clear(sub.queue)
 	sub.queue = nil
+	sub.head = 0
+	sub.count = 0
 	sub.mu.Unlock()
 	h.mu.Unlock()
 	if !alreadyClosed {
@@ -244,7 +253,10 @@ func (h *Hub) Close() {
 	for _, sub := range toClose {
 		sub.mu.Lock()
 		clear(sub.channels)
+		clear(sub.queue)
 		sub.queue = nil
+		sub.head = 0
+		sub.count = 0
 		alreadyClosed := sub.closed
 		sub.closed = true
 		sub.mu.Unlock()
@@ -322,16 +334,41 @@ func (h *Hub) Publish(senderID uint64, pending []PendingNotification) {
 
 func (s *Subscription) enqueue(n Notification) {
 	s.mu.Lock()
-	if s.closed {
+	if s.closed || s.maxQueue <= 0 {
 		s.mu.Unlock()
 		return
 	}
-	if len(s.queue) >= s.maxQueue {
-		// Drop oldest to stay strictly bounded and never block committers.
-		copy(s.queue, s.queue[1:])
-		s.queue[len(s.queue)-1] = n
+	if s.count < len(s.queue) {
+		tail := (s.head + s.count) % len(s.queue)
+		s.queue[tail] = n
+		s.count++
+	} else if len(s.queue) < s.maxQueue {
+		newCap := len(s.queue) * 2
+		if newCap == 0 {
+			newCap = min(initialQueueCapacity, s.maxQueue)
+		}
+		if newCap > s.maxQueue {
+			newCap = s.maxQueue
+		}
+		grown := make([]Notification, newCap)
+		if s.count > 0 {
+			first := min(s.count, len(s.queue)-s.head)
+			copy(grown, s.queue[s.head:s.head+first])
+			if first < s.count {
+				copy(grown[first:], s.queue[:s.count-first])
+			}
+		}
+		s.queue = grown
+		s.head = 0
+		s.queue[s.count] = n
+		s.count++
 	} else {
-		s.queue = append(s.queue, n)
+		// Drop oldest in O(1) to stay strictly bounded and never block committers.
+		s.queue[s.head] = n
+		s.head++
+		if s.head == len(s.queue) {
+			s.head = 0
+		}
 	}
 	s.mu.Unlock()
 	select {
@@ -350,12 +387,23 @@ func (s *Subscription) Signal() <-chan struct{} {
 func (s *Subscription) Drain() []Notification {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.queue) == 0 {
+	if s.count == 0 {
 		return nil
 	}
-	out := make([]Notification, len(s.queue))
-	copy(out, s.queue)
-	s.queue = s.queue[:0]
+	out := make([]Notification, s.count)
+	first := min(s.count, len(s.queue)-s.head)
+	copy(out, s.queue[s.head:s.head+first])
+	clear(s.queue[s.head : s.head+first])
+	if first < s.count {
+		rem := s.count - first
+		copy(out[first:], s.queue[:rem])
+		clear(s.queue[:rem])
+	}
+	s.head = 0
+	s.count = 0
+	if len(s.queue) > shrinkQueueThreshold {
+		s.queue = nil
+	}
 	return out
 }
 
@@ -363,12 +411,22 @@ func (s *Subscription) Drain() []Notification {
 func (s *Subscription) Pop() (Notification, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(s.queue) == 0 {
+	if s.count == 0 {
 		return Notification{}, false
 	}
-	n := s.queue[0]
-	copy(s.queue, s.queue[1:])
-	s.queue = s.queue[:len(s.queue)-1]
+	n := s.queue[s.head]
+	s.queue[s.head] = Notification{}
+	s.head++
+	if s.head == len(s.queue) {
+		s.head = 0
+	}
+	s.count--
+	if s.count == 0 {
+		s.head = 0
+		if len(s.queue) > shrinkQueueThreshold {
+			s.queue = nil
+		}
+	}
 	return n, true
 }
 
@@ -393,10 +451,52 @@ func (s *Subscription) Wait(ctx context.Context) (Notification, error) {
 	}
 }
 
+func (h *Hub) closeSubscription(target *Subscription) {
+	h.mu.Lock()
+	if cur, ok := h.subs[target.sessionID]; ok && cur == target {
+		delete(h.subs, target.sessionID)
+		target.mu.Lock()
+		for ch := range target.channels {
+			if listeners := h.byChannel[ch]; listeners != nil {
+				delete(listeners, target.sessionID)
+				if len(listeners) == 0 {
+					delete(h.byChannel, ch)
+				}
+			}
+		}
+		clear(target.channels)
+		alreadyClosed := target.closed
+		target.closed = true
+		clear(target.queue)
+		target.queue = nil
+		target.head = 0
+		target.count = 0
+		target.mu.Unlock()
+		h.mu.Unlock()
+		if !alreadyClosed {
+			close(target.signal)
+		}
+		return
+	}
+	h.mu.Unlock()
+	target.mu.Lock()
+	alreadyClosed := target.closed
+	target.closed = true
+	clear(target.channels)
+	clear(target.queue)
+	target.queue = nil
+	target.head = 0
+	target.count = 0
+	target.mu.Unlock()
+	if !alreadyClosed {
+		close(target.signal)
+	}
+}
+
 // Close unsubscribes and closes this subscription.
 func (s *Subscription) Close() {
 	if s == nil || s.hub == nil {
 		return
 	}
-	s.hub.CloseSession(s.sessionID)
+	s.hub.closeSubscription(s)
 }

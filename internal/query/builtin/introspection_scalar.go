@@ -266,10 +266,10 @@ func parseTypeReference(ctx context.Context, text string, budget CallBudget) (mo
 					return 0, 0, sqlError("22023", "invalid numeric type modifier")
 				}
 			}
-			if first > 1000 || scale < -1000 || scale > 1000 {
+			if first < 1 || first > 1000 || scale < -1000 || scale > 1000 {
 				return 0, 0, sqlError("22023", "numeric type modifier is out of range")
 			}
-			modifier = int32((first << 16) | int64(uint16(int16(scale)))) + 4
+			modifier = int32(((first << 16) | (scale & 2047)) + 4)
 		default:
 			modifier = int32(first)
 		}
@@ -588,24 +588,59 @@ func resolveCollationName(ctx context.Context, text string, budget CallBudget) (
 	if err != nil {
 		return 0, err
 	}
-	if len(parts) > 2 || len(parts) == 2 && parts[0] != "pg_catalog" {
-		return 0, sqlError("42704", "collation does not exist")
+	if len(parts) == 1 || (len(parts) == 2 && parts[0] == "pg_catalog") {
+		if info, found := LookupCollationName(parts[len(parts)-1]); found {
+			return model.OID(info.ID), nil
+		}
+		if spec, found := LookupICUCollationName(parts[len(parts)-1]); found {
+			return model.OID(spec.ID), nil
+		}
 	}
-	if info, found := LookupCollationName(parts[len(parts)-1]); found {
-		return model.OID(info.ID), nil
+	if runtime, capErr := catalogCapability(budget); capErr == nil {
+		var oid model.OID
+		found, resolveErr := runtime.ResolveCatalogObject(ctx, []model.ObjectKind{model.ObjectCollation}, parts, "", func(summary model.CatalogObjectSummary) error {
+			oid = summary.Descriptor.OID()
+			return nil
+		})
+		if resolveErr != nil {
+			return 0, resolveErr
+		}
+		if found {
+			return oid, nil
+		}
 	}
 	return 0, sqlError("42704", "collation does not exist")
 }
 
-func collationOutputName(oid model.OID) (string, bool) {
-	info, found := LookupCollation(model.CollationID(oid))
-	if !found {
-		return "", false
+func collationOutputName(ctx context.Context, oid model.OID, collations CollationResolver, budget CallBudget) (string, bool, error) {
+	if info, found := LookupCollation(model.CollationID(oid)); found {
+		return catalogIdentifier(info.Name), true, nil
 	}
-	return catalogIdentifier(info.Name), true
+	if spec, found := LookupICUCollation(model.CollationID(oid), nil); found {
+		return catalogIdentifier(spec.Name), true, nil
+	}
+	if runtime, capErr := catalogCapability(budget); capErr == nil {
+		var name string
+		found, err := runtime.VisitCatalogObject(ctx, oid, func(summary model.CatalogObjectSummary) error {
+			if summary.Descriptor.Kind() == model.ObjectCollation {
+				name = catalogQualifiedName(summary.NamespaceName, summary.Descriptor.Name().Name)
+			}
+			return nil
+		})
+		if err != nil {
+			return "", false, err
+		}
+		if found && name != "" {
+			return name, true, nil
+		}
+	}
+	if spec, found := LookupICUCollation(model.CollationID(oid), collations); found {
+		return catalogIdentifier(spec.Name), true, nil
+	}
+	return "", false, nil
 }
 
-func regOutput(ctx context.Context, oid model.OID, kind string, budget CallBudget) (model.Value, error) {
+func regOutput(ctx context.Context, oid model.OID, kind string, collations CollationResolver, budget CallBudget) (model.Value, error) {
 	var text string
 	var found bool
 	var err error
@@ -623,7 +658,7 @@ func regOutput(ctx context.Context, oid model.OID, kind string, budget CallBudge
 	case "namespace":
 		text, found, err = namespaceOutputName(ctx, oid, budget)
 	case "collation":
-		text, found = collationOutputName(oid)
+		text, found, err = collationOutputName(ctx, oid, collations, budget)
 	case "role":
 		text, found, err = roleOutputName(ctx, oid, budget)
 	}
@@ -1292,19 +1327,40 @@ func statisticText(ctx context.Context, oid model.OID, mode string, budget CallB
 	return outputText(ctx, budget, text)
 }
 
+func introspectionRegKind(id model.FunctionID) string {
+	switch id {
+	case 44, 45, 3494:
+		return "proc"
+	case 2212, 2213, 3479:
+		return "procedure"
+	case 2214, 2215, 3492:
+		return "oper"
+	case 2216, 2217, 3476:
+		return "operator"
+	case 2220, 2221, 3493:
+		return "type"
+	case 4084, 4085, 4086:
+		return "namespace"
+	case 4092, 4093, 4098:
+		return "role"
+	case 4193, 4194, 4195:
+		return "collation"
+	default:
+		return ""
+	}
+}
+
 func compileIntrospectionScalar(signature Signature, options ResolveOptions) scalarKernel {
+	collations := effectiveCollationResolver(options)
 	return func(ctx context.Context, arguments []model.Value, budget CallBudget) (model.Value, error) {
 		id := signature.ID
 		switch id {
 		case 44, 2212, 2214, 2216, 2220, 4084, 4098, 4193:
-			kind := map[model.FunctionID]string{44: "proc", 2212: "procedure", 2214: "oper", 2216: "operator", 2220: "type", 4084: "namespace", 4098: "role", 4193: "collation"}[id]
-			return regInput(ctx, arguments[0].StrVal, kind, false, budget)
+			return regInput(ctx, arguments[0].StrVal, introspectionRegKind(id), false, budget)
 		case 3494, 3479, 3492, 3476, 3493, 4086, 4093, 4195:
-			kind := map[model.FunctionID]string{3494: "proc", 3479: "procedure", 3492: "oper", 3476: "operator", 3493: "type", 4086: "namespace", 4093: "role", 4195: "collation"}[id]
-			return regInput(ctx, arguments[0].StrVal, kind, true, budget)
+			return regInput(ctx, arguments[0].StrVal, introspectionRegKind(id), true, budget)
 		case 45, 2213, 2215, 2217, 2221, 4085, 4092, 4194:
-			kind := map[model.FunctionID]string{45: "proc", 2213: "procedure", 2215: "oper", 2217: "operator", 2221: "type", 4085: "namespace", 4092: "role", 4194: "collation"}[id]
-			return regOutput(ctx, model.OID(arguments[0].IntVal), kind, budget)
+			return regOutput(ctx, model.OID(arguments[0].IntVal), introspectionRegKind(id), collations, budget)
 		case 2444, 2446, 2448, 2450, 2452, 2454, 4087, 4094, 4196:
 			return regReceive(arguments[0])
 		case 2445, 2447, 2449, 2451, 2453, 2455, 4088, 4095, 4197:
@@ -1507,8 +1563,21 @@ func compileIntrospectionScalar(signature Signature, options ResolveOptions) sca
 			value, err := statisticText(ctx, model.OID(arguments[0].IntVal), "columns", budget)
 			return model.BoolVal(err == nil && !value.IsNull), err
 		case 3815:
-			_, found := LookupCollation(model.CollationID(arguments[0].IntVal))
-			return model.BoolVal(found), nil
+			oid := model.OID(arguments[0].IntVal)
+			if _, found := LookupCollation(model.CollationID(oid)); found {
+				return model.BoolVal(true), nil
+			}
+			if _, found := LookupICUCollation(model.CollationID(oid), nil); found {
+				return model.BoolVal(true), nil
+			}
+			if _, capErr := catalogCapability(budget); capErr == nil {
+				visible, err := catalogObjectVisible(ctx, oid, []model.ObjectKind{model.ObjectCollation}, budget)
+				return model.BoolVal(visible), err
+			}
+			if _, found := LookupICUCollation(model.CollationID(oid), collations); found {
+				return model.BoolVal(true), nil
+			}
+			return model.BoolVal(false), nil
 		case 3829:
 			found := false
 			for class := range OperatorClasses() {
@@ -1634,8 +1703,11 @@ func serialSequenceName(ctx context.Context, tableName, columnText string, budge
 		return model.Value{}, err
 	}
 	columnParts, err := ParseQualifiedName(ctx, columnText, budget.MemoryBytes)
-	if err != nil || len(columnParts) != 1 {
-		return model.Value{}, errors.Join(err, sqlError("42703", "invalid column name"))
+	if err != nil {
+		return model.Value{}, err
+	}
+	if len(columnParts) != 1 {
+		return model.Value{}, sqlError("42703", "invalid column name")
 	}
 	var tableID model.ObjectID
 	var columnID model.ColumnID

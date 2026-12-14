@@ -24,15 +24,15 @@ type compiledRowLock struct {
 }
 
 type rowLockCursor struct {
-	input      storage.BatchCursor
+	input       storage.BatchCursor
 	transaction *mutationScope
-	encoder    storage.KeyEncoder
-	locks      []compiledRowLock
-	requests   []txn.RowLockRequest
-	selection  []uint32
-	maxKey     uint64
-	closed     bool
-	closeErr   error
+	encoder     storage.KeyEncoder
+	locks       []compiledRowLock
+	requests    []txn.RowLockRequest
+	selection   []uint32
+	maxKey      uint64
+	closed      bool
+	closeErr    error
 }
 
 func (c *invocation) lockRows(id physical.NodeID, node physical.NodeSpec, layouts []model.TypeLayout, children []storage.BatchCursor) (storage.BatchCursor, error) {
@@ -85,7 +85,9 @@ func (c *invocation) lockRows(id physical.NodeID, node physical.NodeSpec, layout
 		lock.strength = txn.RowLockStrength(logical.Strength - ir.KeyShare)
 		lock.wait = txn.RowLockWait(logical.Wait)
 	}
+	root := c.rootPortal()
 	if c.preparing {
+		root.rowLocks = true
 		return nil, nil
 	}
 	for _, lock := range locks {
@@ -93,11 +95,19 @@ func (c *invocation) lockRows(id physical.NodeID, node physical.NodeSpec, layout
 			return nil, err
 		}
 	}
-	c.portal.rowLocks = true
+	root.rowLocks = true
 	return &rowLockCursor{
-		input: children[0], transaction: &c.portal.mutations, encoder: c.portal.env.Keys, locks: locks,
+		input: children[0], transaction: &root.mutations, encoder: c.portal.env.Keys, locks: locks,
 		requests: make([]txn.RowLockRequest, 0, len(locks)), selection: make([]uint32, 0, c.portal.env.Limits.BatchRows), maxKey: c.portal.env.Modify.MaxRecordBytes,
 	}, nil
+}
+
+func (c *invocation) rootPortal() *Portal {
+	owner := c
+	for owner.parent != nil {
+		owner = owner.parent
+	}
+	return owner.portal
 }
 
 func (c *rowLockCursor) Next(ctx context.Context, out *columnar.Batch) error {

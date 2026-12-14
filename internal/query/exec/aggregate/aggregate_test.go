@@ -188,9 +188,10 @@ func TestGroupedMemoryAndDeferredSpillResults(t *testing.T) {
 	layouts := []model.TypeLayout{int8, int4, decimal}
 	calls := []aggregate.Call{{Function: 2803}, {Function: 2108, Arguments: []int{1}}, {Function: 2101, Arguments: []int{1}}, {Function: 2114, Arguments: []int{2}}, {Function: 2103, Arguments: []int{2}}, {Function: 2132, Arguments: []int{1}}, {Function: 2116, Arguments: []int{1}}}
 	outputs := []model.TypeLayout{int8, int8, int8, decimal, decimal, decimal, int4, int4}
+	const groupCount = 40
 	var input [][]model.Value
 	for round := range 6 {
-		for g := range 9 {
+		for g := range groupCount {
 			input = append(input, []model.Value{model.Int64Val(int64(g)), model.Int64Val(int64(round + 1)), number("9007199254740993")})
 		}
 	}
@@ -206,13 +207,13 @@ func TestGroupedMemoryAndDeferredSpillResults(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(rows) != 9 {
-				t.Fatalf("groups=%d, want 9", len(rows))
+			if len(rows) != groupCount {
+				t.Fatalf("groups=%d, want %d", len(rows), groupCount)
 			}
 			seen := map[int64]bool{}
 			for _, row := range rows {
 				id := row[0].IntVal
-				if id < 0 || id > 8 || seen[id] {
+				if id < 0 || id >= groupCount || seen[id] {
 					t.Fatalf("duplicate or invalid group %d", id)
 				}
 				seen[id] = true

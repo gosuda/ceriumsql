@@ -318,6 +318,64 @@ func (backend *Backend) flushMemtableLocked(ctx context.Context, maxPos uint64) 
 	return nil
 }
 
+// flushMemtable flushes buffered memtable commits up to maxPos (0 = all) while
+// releasing backend.mu across PAX encoding, SST file I/O, manifest persistence,
+// and runSet admission. Caller must hold backend.commitMu and must NOT hold backend.mu.
+func (backend *Backend) flushMemtable(ctx context.Context, maxPos uint64) error {
+	backend.mu.Lock()
+	if backend.closed {
+		backend.mu.Unlock()
+		return storage.ErrClosed
+	}
+	if backend.memtable.empty() {
+		backend.flushErr = nil
+		backend.mu.Unlock()
+		return nil
+	}
+	snap := backend.memtable.snapshot()
+	runsRoot := backend.directory.runs
+	runs := backend.runs
+	prepLimits := backend.preparationLimits()
+	publicationBytes := backend.limits.PublicationBytes
+	nodeBudget := memtableNodeBudget(backend.limits)
+	backend.mu.Unlock()
+
+	prepared, err := prepareMemtableFlush(ctx, snap, runsRoot, runs, prepLimits, publicationBytes, nodeBudget, maxPos)
+	if err != nil {
+		backend.mu.Lock()
+		backend.flushErr = err
+		backend.mu.Unlock()
+		return err
+	}
+	if prepared == nil {
+		backend.mu.Lock()
+		backend.flushErr = nil
+		backend.mu.Unlock()
+		return nil
+	}
+
+	backend.mu.Lock()
+	pubErr := prepared.commit(ctx, &backend.memtable)
+	if pubErr != nil {
+		backend.flushErr = pubErr
+		backend.mu.Unlock()
+		return errors.Join(pubErr, prepared.Close())
+	}
+	backend.flushErr = nil
+	backend.mu.Unlock()
+	return nil
+}
+
+// flushMemtableReleasingMu flushes buffered memtable commits up to maxPos while
+// releasing backend.mu during SST/manifest disk I/O. Caller holds backend.commitMu
+// and backend.mu; backend.mu is guaranteed to be held on return.
+func (backend *Backend) flushMemtableReleasingMu(ctx context.Context, maxPos uint64) error {
+	backend.mu.Unlock()
+	err := backend.flushMemtable(ctx, maxPos)
+	backend.mu.Lock()
+	return err
+}
+
 func (backend *Backend) closedTimestamp() model.Timestamp {
 	return max(backend.state.Closed.ClosedTS, backend.frontier.CommitTS, backend.recoveredHorizon)
 }

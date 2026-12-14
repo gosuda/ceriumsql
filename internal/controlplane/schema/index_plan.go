@@ -70,41 +70,69 @@ type indexPlanKey struct {
 	expression txn.ValueExpression
 }
 
+type combinedIndexColumnExpressions struct {
+	ColumnExpressions
+	index IndexExpressions
+}
+
+func combineIndexAndColumnExpressions(index IndexExpressions, columns ColumnExpressions) IndexExpressions {
+	if mutationPolicyNil(columns) {
+		return index
+	}
+	if mutationPolicyNil(index) {
+		return combinedIndexColumnExpressions{ColumnExpressions: columns}
+	}
+	return combinedIndexColumnExpressions{ColumnExpressions: columns, index: index}
+}
+
+func (c combinedIndexColumnExpressions) CompileIndexExpression(ctx context.Context, definition *model.ExpressionDefinition, columns []storage.ColumnLayout, result model.TypeLayout) (txn.ValueExpression, error) {
+	if mutationPolicyNil(c.index) {
+		return nil, &MissingIndexExpressionsError{}
+	}
+	return c.index.CompileIndexExpression(ctx, definition, columns, result)
+}
+
 // IndexPlan owns immutable metadata and borrows its encoder and bound programs.
 // Index columns are keys, a bytea disambiguator, a bytea owner, then INCLUDEs.
 // The disambiguator remains declared even when uniqueness makes its value empty.
 type IndexPlan struct {
-	target              storage.ObjectRef
-	tableID             model.ObjectID
-	tableVersion        uint64
-	state               model.SchemaState
-	parentIndex         model.ObjectID
-	valid               bool
-	writeMaintained     bool
-	unique              bool
-	nullsNotDistinct    bool
-	deferred            bool
-	disambiguated       bool
-	exclusion           bool
-	pendingKind         model.ConstraintKind
-	pendingName         string
-	pendingDependencies []model.Dependency
-	baseColumns         []storage.ColumnLayout
-	baseKeyLayout       []storage.KeyColumn
-	baseKeyColumns      []int
-	keys                []indexPlanKey
-	includes            []int
-	predicate           txn.ValueExpression
-	layout              storage.ObjectLayout
-	keyLayout           []storage.KeyColumn
-	encoder             storage.KeyEncoder
-	limits              IndexLimits
-	metadata            uint64
-	isGIN               bool
-	opClass             string
-	ginColumn           int
-	ginColumnID         model.ColumnID
-	ginLayout           model.TypeLayout
+	target               storage.ObjectRef
+	tableID              model.ObjectID
+	tableVersion         uint64
+	state                model.SchemaState
+	parentIndex          model.ObjectID
+	valid                bool
+	writeMaintained      bool
+	unique               bool
+	nullsNotDistinct     bool
+	deferred             bool
+	disambiguated        bool
+	exclusion            bool
+	pendingKind          model.ConstraintKind
+	pendingName          string
+	pendingDependencies  []model.Dependency
+	baseColumns          []storage.ColumnLayout
+	baseStoredColumns    []storage.ColumnLayout
+	baseStoredIndex      []int
+	baseKeyLayout        []storage.KeyColumn
+	baseKeyColumns       []int
+	baseStoredKeyColumns []int
+	baseVirtual          []bool
+	baseVirtualExprs     []txn.ValueExpression
+	referencesVirtual    []bool
+	keys                 []indexPlanKey
+	includes             []int
+	predicate            txn.ValueExpression
+	layout               storage.ObjectLayout
+	keyLayout            []storage.KeyColumn
+	encoder              storage.KeyEncoder
+	limits               IndexLimits
+	metadata             uint64
+	isGIN                bool
+	opClass              string
+	ginColumn            int
+	ginColumnID          model.ColumnID
+	ginLayout            model.TypeLayout
 }
 
 func NewIndexPlan(ctx context.Context, table, index *model.Descriptor, encoder storage.KeyEncoder, expressions IndexExpressions, limits IndexLimits) (*IndexPlan, error) {
@@ -124,7 +152,7 @@ func NewIndexPlan(ctx context.Context, table, index *model.Descriptor, encoder s
 	if encoder == nil {
 		return nil, &IndexKeyImplementationError{}
 	}
-	descriptorLimits := model.DescriptorLimits{MaxBytes: limits.MetadataBytes, MaxItems: int(limits.MetadataBytes), MaxDepth: 64}
+	descriptorLimits := model.DescriptorLimits{MaxBytes: limits.MetadataBytes, MaxItems: metadataMaxItems(limits.MetadataBytes), MaxDepth: 64}
 	tableSpec, err := table.SpecWithin(ctx, descriptorLimits)
 	if err != nil {
 		return nil, indexPlanLimitError(err)
@@ -170,7 +198,7 @@ func NewIndexPlan(ctx context.Context, table, index *model.Descriptor, encoder s
 		p.pendingName = strings.Clone(metadata.PendingConstraint.Name)
 		p.pendingDependencies = slices.Clone(metadata.PendingDependencies)
 	}
-	if err := p.bindBase(ctx, tableSpec.Table, &budget); err != nil {
+	if err := p.bindBase(ctx, tableSpec.Table, expressions, &budget); err != nil {
 		return nil, err
 	}
 	if err := p.bindIndex(ctx, metadata, expressions, &budget); err != nil {
@@ -199,11 +227,17 @@ func validateIndexLimits(limits IndexLimits) error {
 	return nil
 }
 
-func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, budget *indexPlanBudget) error {
+func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, expressions IndexExpressions, budget *indexPlanBudget) error {
 	if err := budget.add(uint64(len(table.Columns)), uint64(unsafe.Sizeof(storage.ColumnLayout{}))); err != nil {
 		return err
 	}
-	p.baseColumns = make([]storage.ColumnLayout, 0, len(table.Columns))
+	type baseEntry struct {
+		layout     storage.ColumnLayout
+		virtual    bool
+		generated  *model.ExpressionDefinition
+		typeLayout model.TypeLayout
+	}
+	entries := make([]baseEntry, 0, len(table.Columns))
 	for _, column := range table.Columns {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -227,20 +261,57 @@ func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, bu
 			budget.used += used
 			layout.HasMissingValue, layout.MissingValue = true, value
 		}
-		p.baseColumns = append(p.baseColumns, layout)
+		entries = append(entries, baseEntry{
+			layout:     layout,
+			virtual:    column.Generated != nil && !column.GeneratedStored,
+			generated:  column.Generated,
+			typeLayout: column.Layout,
+		})
 	}
-	slices.SortFunc(p.baseColumns, func(a, b storage.ColumnLayout) int {
-		if a.ID < b.ID {
+	slices.SortFunc(entries, func(a, b baseEntry) int {
+		if a.layout.ID < b.layout.ID {
 			return -1
 		}
-		if a.ID > b.ID {
+		if a.layout.ID > b.layout.ID {
 			return 1
 		}
 		return 0
 	})
-	for i, column := range p.baseColumns {
-		if column.ID == 0 || (i != 0 && p.baseColumns[i-1].ID == column.ID) {
+	p.baseColumns = make([]storage.ColumnLayout, len(entries))
+	p.baseVirtual = make([]bool, len(entries))
+	p.baseStoredColumns = make([]storage.ColumnLayout, 0, len(entries))
+	p.baseStoredIndex = make([]int, 0, len(entries))
+	hasVirtual := false
+	for i, entry := range entries {
+		if entry.layout.ID == 0 || (i != 0 && entries[i-1].layout.ID == entry.layout.ID) {
 			return invalidIndexPlan()
+		}
+		p.baseColumns[i] = entry.layout
+		p.baseVirtual[i] = entry.virtual
+		if entry.virtual {
+			hasVirtual = true
+		} else {
+			p.baseStoredColumns = append(p.baseStoredColumns, entry.layout)
+			p.baseStoredIndex = append(p.baseStoredIndex, i)
+		}
+	}
+	if hasVirtual {
+		p.referencesVirtual = make([]bool, len(entries))
+		if colExprs, ok := expressions.(ColumnExpressions); ok && !mutationPolicyNil(colExprs) {
+			p.baseVirtualExprs = make([]txn.ValueExpression, len(entries))
+			for i, entry := range entries {
+				if !entry.virtual {
+					continue
+				}
+				program, err := colExprs.CompileStoredGenerated(ctx, entry.generated, entry.layout.ID, p.baseColumns, entry.typeLayout)
+				if err != nil {
+					return err
+				}
+				if mutationPolicyNil(program) {
+					return errColumnExpressions
+				}
+				p.baseVirtualExprs[i] = program
+			}
 		}
 	}
 	if err := budget.add(uint64(len(table.PrimaryKey)), uint64(unsafe.Sizeof(storage.KeyColumn{}))+uint64(unsafe.Sizeof(int(0)))); err != nil {
@@ -248,6 +319,7 @@ func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, bu
 	}
 	p.baseKeyLayout = make([]storage.KeyColumn, len(table.PrimaryKey))
 	p.baseKeyColumns = make([]int, len(table.PrimaryKey))
+	p.baseStoredKeyColumns = make([]int, len(table.PrimaryKey))
 	for i, key := range table.PrimaryKey {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -256,7 +328,11 @@ func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, bu
 			return invalidIndexPlan()
 		}
 		column, ok := p.baseColumn(key.Column)
-		if !ok || p.baseColumns[column].Nullable || p.baseColumns[column].Type != key.Type {
+		if !ok || p.baseVirtual[column] || p.baseColumns[column].Nullable || p.baseColumns[column].Type != key.Type {
+			return invalidIndexPlan()
+		}
+		storedSlot := sort.Search(len(p.baseStoredColumns), func(j int) bool { return p.baseStoredColumns[j].ID >= key.Column })
+		if storedSlot == len(p.baseStoredColumns) || p.baseStoredColumns[storedSlot].ID != key.Column {
 			return invalidIndexPlan()
 		}
 		layout := model.TypeLayout{Type: key.Type, Children: p.baseColumns[column].Children}
@@ -270,8 +346,15 @@ func (p *IndexPlan) bindBase(ctx context.Context, table *model.TableMetadata, bu
 		budget.used += used
 		p.baseKeyLayout[i] = storage.KeyColumn{ColumnID: key.Column, Type: key.Type, Children: owned.Children, Descending: key.Descending, NullsFirst: key.NullsFirst}
 		p.baseKeyColumns[i] = column
+		p.baseStoredKeyColumns[i] = storedSlot
 	}
 	return nil
+}
+
+func (p *IndexPlan) markVirtualReference(slot int) {
+	if slot >= 0 && slot < len(p.baseVirtual) && p.baseVirtual[slot] && len(p.referencesVirtual) == len(p.baseVirtual) {
+		p.referencesVirtual[slot] = true
+	}
 }
 
 func (p *IndexPlan) bindIndex(ctx context.Context, metadata *model.IndexMetadata, expressions IndexExpressions, budget *indexPlanBudget) error {
@@ -311,6 +394,7 @@ func (p *IndexPlan) bindIndex(ctx context.Context, metadata *model.IndexMetadata
 				return invalidIndexPlan()
 			}
 			bound.column = slot
+			p.markVirtualReference(slot)
 			column.Nullable = p.baseColumns[slot].Nullable
 			column.Children = p.baseColumns[slot].Children
 		}
@@ -357,6 +441,7 @@ func (p *IndexPlan) bindIndex(ctx context.Context, metadata *model.IndexMetadata
 		column.ID = model.ColumnID(len(metadata.Keys) + 3 + i)
 		p.layout.Columns[int(column.ID)-1] = column
 		p.includes[i] = slot
+		p.markVirtualReference(slot)
 	}
 	if metadata.Predicate != nil {
 		program, err := p.compile(ctx, expressions, metadata.Predicate, model.TypeLayout{Type: model.Type{ID: 16, Modifier: -1, Storage: model.TypeBoolean}})
@@ -411,6 +496,7 @@ func (p *IndexPlan) bindGINIndex(ctx context.Context, metadata *model.IndexMetad
 	p.isGIN = true
 	p.opClass = resolvedOpClass
 	p.ginColumn = slot
+	p.markVirtualReference(slot)
 	p.ginColumnID = key.Column
 	p.ginLayout = ownedLayout
 	p.keys = []indexPlanKey{{column: slot}}
@@ -481,9 +567,11 @@ func (p *IndexPlan) compile(ctx context.Context, compiler IndexExpressions, defi
 			return nil, invalidIndexPlan()
 		}
 		if dependency.Column != 0 {
-			if _, ok := p.baseColumn(dependency.Column); !ok {
+			slot, ok := p.baseColumn(dependency.Column)
+			if !ok {
 				return nil, invalidIndexPlan()
 			}
+			p.markVirtualReference(slot)
 		}
 		// A policy-only descriptor version can change the index set without
 		// changing this persistent column-ID/type binding. The compiler checks

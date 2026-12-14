@@ -47,8 +47,11 @@ type indexSchedulerJob struct {
 	table           model.ObjectID
 	runner          *IndexJobRunner
 	running         bool
+	canceling       int
 	cancelRequested bool
 	cancelErr       error
+	pendingFinish   bool
+	pendingErr      error
 	retainedErr     error
 }
 
@@ -78,6 +81,7 @@ type IndexJobScheduler struct {
 	wake    chan struct{}
 	slots   []*indexSchedulerJob
 	workers sync.WaitGroup
+	cancels sync.WaitGroup
 
 	mu        sync.Mutex
 	closed    bool
@@ -284,6 +288,11 @@ func (s *IndexJobScheduler) runJob(ctx context.Context, slot *indexSchedulerJob)
 		err = nil
 	}
 	err = errors.Join(err, slot.cancelErr)
+	if slot.canceling > 0 {
+		slot.pendingFinish = true
+		slot.pendingErr = errors.Join(slot.pendingErr, err)
+		return
+	}
 	s.finish(slot, err)
 	s.notify()
 }
@@ -348,6 +357,7 @@ func (s *IndexJobScheduler) Close() error {
 	if done != nil {
 		<-done
 	}
+	s.cancels.Wait()
 	s.gate <- struct{}{}
 	defer s.unlock()
 	var err error
