@@ -194,30 +194,17 @@ func isSessionDDLStatement(raw *zpgparse.RawStmt) bool {
 func (database *Catalog) execStatement(ctx context.Context, scope *sessionScope, parsed *zpgparse.ExtendedParseResult, index int, parameters []expr.ParameterValue, maxRows int, stream rowStream, streams *qcopy.Streams) (out outcome, err error) {
 	started := time.Now()
 	statement := parsed.ParseResult.Stmts[index]
-	var hitsBefore, missesBefore uint64
-	var hasCache bool
 	var scanObs *queryScanObserver
 	if database.needsQueryEvent() {
-		hitsBefore, missesBefore, hasCache = database.blockCacheStats()
 		scanObs = &queryScanObserver{}
 		ctx = storage.WithScanObserver(ctx, scanObs)
 	}
 	defer func() {
 		duration := time.Since(started)
 		var sharedHit, sharedRead uint64
-		if hasCache {
-			hitsAfter, missesAfter, _ := database.blockCacheStats()
-			if hitsAfter >= hitsBefore {
-				sharedHit = hitsAfter - hitsBefore
-			}
-			if missesAfter >= missesBefore {
-				sharedRead = missesAfter - missesBefore
-			}
-		}
 		if scanObs != nil {
-			if blocks := scanObs.blocksRead.Load(); blocks > sharedRead {
-				sharedRead = blocks
-			}
+			sharedHit = scanObs.cacheHits.Load()
+			sharedRead = max(scanObs.cacheMisses.Load(), scanObs.blocksRead.Load())
 		}
 		rowsAffected := out.RowsAffected
 		if rowsAffected == 0 {
@@ -312,7 +299,9 @@ func (database *Catalog) runStatementCore(ctx context.Context, scope *sessionSco
 	}
 	execution.Schema = schemaExecution
 	execution.Copy = streams
-	out = outcome{Rows: make([][]model.Value, 0)}
+	if stream == nil {
+		out = outcome{Rows: make([][]model.Value, 0)}
+	}
 	var consume func(context.Context, *session.Prepared, *session.Rows) error
 	if streams == nil {
 		consume = func(statementCtx context.Context, prepared *session.Prepared, rows *session.Rows) error {
@@ -324,10 +313,7 @@ func (database *Catalog) runStatementCore(ctx context.Context, scope *sessionSco
 				out.planningDuration = prepared.PlanningDuration()
 			}
 			if stream != nil {
-				var source rowSource = rows
-				if database.needsQueryEvent() {
-					source = countingRowSource{source: rows, rows: &out.streamedRows}
-				}
+				source := countingRowSource{source: rows, rows: &out.streamedRows}
 				return stream(statementCtx, columns, statementBuiltins, source)
 			}
 			out.builtins = statementBuiltins
@@ -352,30 +338,17 @@ func (database *Catalog) runStatementCore(ctx context.Context, scope *sessionSco
 // directly through RunPrepared, skipping repeated binding and planning.
 func (database *Catalog) runPreparedCore(ctx context.Context, scope *sessionScope, prepared *session.Prepared, parameters []expr.ParameterValue, maxRows int, stream rowStream) (out outcome, err error) {
 	started := time.Now()
-	var hitsBefore, missesBefore uint64
-	var hasCache bool
 	var scanObs *queryScanObserver
 	if database.needsQueryEvent() {
-		hitsBefore, missesBefore, hasCache = database.blockCacheStats()
 		scanObs = &queryScanObserver{}
 		ctx = storage.WithScanObserver(ctx, scanObs)
 	}
 	defer func() {
 		duration := time.Since(started)
 		var sharedHit, sharedRead uint64
-		if hasCache {
-			hitsAfter, missesAfter, _ := database.blockCacheStats()
-			if hitsAfter >= hitsBefore {
-				sharedHit = hitsAfter - hitsBefore
-			}
-			if missesAfter >= missesBefore {
-				sharedRead = missesAfter - missesBefore
-			}
-		}
 		if scanObs != nil {
-			if blocks := scanObs.blocksRead.Load(); blocks > sharedRead {
-				sharedRead = blocks
-			}
+			sharedHit = scanObs.cacheHits.Load()
+			sharedRead = max(scanObs.cacheMisses.Load(), scanObs.blocksRead.Load())
 		}
 		rowsAffected := out.RowsAffected
 		if rowsAffected == 0 {
@@ -428,15 +401,14 @@ func (database *Catalog) runPreparedCore(ctx context.Context, scope *sessionScop
 		TypeRuntime: scope.typeRuntimeOptions(builtins),
 		Routines:    scope.routineExecutionOptions(builtins),
 	}
-	out = outcome{Rows: make([][]model.Value, 0)}
+	if stream == nil {
+		out = outcome{Rows: make([][]model.Value, 0)}
+	}
 	consume := func(statementCtx context.Context, rows *session.Rows) error {
 		columns := prepared.Columns()
 		statementBuiltins := prepared.Builtin()
 		if stream != nil {
-			var source rowSource = rows
-			if database.needsQueryEvent() {
-				source = countingRowSource{source: rows, rows: &out.streamedRows}
-			}
+			source := countingRowSource{source: rows, rows: &out.streamedRows}
 			return stream(statementCtx, columns, statementBuiltins, source)
 		}
 		out.builtins = statementBuiltins
@@ -508,7 +480,9 @@ func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope
 		return outcome{}, err
 	}
 	defer func() { err = errors.Join(err, portal.Close()) }()
-	out = outcome{Rows: make([][]model.Value, 0)}
+	if stream == nil {
+		out = outcome{Rows: make([][]model.Value, 0)}
+	}
 	var columns []bind.ResultColumn
 	statementBuiltins := builtins
 	if prepared := historical.Prepared(); prepared != nil {
@@ -517,11 +491,10 @@ func (database *Catalog) execHistorical(ctx context.Context, scope *sessionScope
 		out.planningDuration = prepared.PlanningDuration()
 	}
 	if stream != nil {
-		var source rowSource = portal
-		if database.needsQueryEvent() {
-			source = countingRowSource{source: portal, rows: &out.streamedRows}
-		}
-		return out, stream(ctx, columns, statementBuiltins, source)
+		source := countingRowSource{source: portal, rows: &out.streamedRows}
+		streamErr := stream(ctx, columns, statementBuiltins, source)
+		out.Tag, out.RowsAffected, out.Committed = "SELECT", out.streamedRows, streamErr == nil
+		return out, streamErr
 	}
 	out.builtins = statementBuiltins
 	for _, col := range columns {
@@ -630,7 +603,7 @@ func (database *Catalog) executionEnvironment(query *runtime.Query, builtins bui
 			// MaxRecordBytes sizes the baseline per-row workspace and internal sort
 			// while MaxRowBytes admits multi-megabyte TOAST rows on demand under
 			// WorkMemory admission.
-			Query: query,
+			Query:     query,
 			BatchRows: columnar.DefaultBatchSize, BatchBytes: 32 << 20, MaxRecordBytes: 64 << 10, MaxRowBytes: 32 << 20, MaxSpoolBytes: 256 << 20,
 			MaxRows: 1 << 30, WorkBytes: 128 << 20, SortRunBytes: 4 << 20, SortMaxRuns: 4, SortMergeFanIn: 2,
 		},

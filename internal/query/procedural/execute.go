@@ -1659,7 +1659,7 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 		}
 		if f.values[parent].IsNull {
 			children := f.layouts[parent].Children
-			if len(children) == 0 {
+			if !f.assigned[parent] || len(children) == 0 {
 				return sqlError("55000", fmt.Sprintf("record %q is not assigned yet", f.program.datums[parent].Name), nil)
 			}
 			fields := make([]model.Value, len(children))
@@ -1667,7 +1667,6 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 				fields[i] = model.NullVal(child.Type.Storage)
 			}
 			f.values[parent] = model.Value{Type: model.TypeComposite, ArrayVal: fields}
-			f.assigned[parent] = true
 		} else if field >= len(f.values[parent].ArrayVal) {
 			return sqlError("55000", fmt.Sprintf("record %q is not assigned yet", f.program.datums[parent].Name), nil)
 		}

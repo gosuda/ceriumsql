@@ -27,7 +27,6 @@ const (
 	defaultIdleTimeout        = 5 * time.Minute
 	defaultMaxPreparedStmts   = 1024
 	defaultMaxPortals         = 256
-	defaultNotifyWriteTimeout = 2 * time.Second
 	defaultNotifyQueueSize    = 64
 )
 
@@ -137,6 +136,7 @@ type Server struct {
 	writeTimeout     time.Duration
 	idleTimeout      time.Duration
 	appVersion       string
+	scramDummySecret [32]byte
 
 	nextPID      atomic.Int32
 	activeConns  atomic.Int32
@@ -223,6 +223,9 @@ func NewServer(connector *supersql.Connector, cfg Config) (*Server, error) {
 		preAuthConns:     make(map[*clientConn]struct{}),
 		preAuthByIP:      make(map[string]int),
 	}
+	if _, err := rand.Read(s.scramDummySecret[:]); err != nil {
+		s.scramDummySecret = defaultSCRAMDummySecret
+	}
 	s.nextPID.Store(1000)
 	return s, nil
 }
@@ -267,23 +270,41 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	s.mu.Unlock()
 
 	serveCtx, cancelServe := context.WithCancel(ctx)
-	defer cancelServe()
+	var serveWG sync.WaitGroup
+	var serveMu sync.Mutex
+	serveConns := make(map[*clientConn]struct{})
+	drainServeConns := func() {
+		serveMu.Lock()
+		all := make([]*clientConn, 0, len(serveConns))
+		for cc := range serveConns {
+			all = append(all, cc)
+		}
+		serveMu.Unlock()
+		for _, cc := range all {
+			cc.cancelConn()
+			cc.cancelActiveQuery()
+			cc.forceClose()
+		}
+	}
 
-	// Unblock Accept and wake active/pre-auth connections promptly when ctx is canceled.
+	// Unblock Accept and wake active/pre-auth connections owned by this Serve
+	// promptly when serveCtx is canceled.
 	stopWatch := context.AfterFunc(serveCtx, func() {
 		_ = ln.Close()
-		s.drainConnections()
+		drainServeConns()
 	})
-	defer stopWatch()
+	defer func() {
+		stopWatch()
+		cancelServe()
+	}()
 
 	for {
 		rawConn, err := ln.Accept()
 		if err != nil {
 			if serveCtx.Err() != nil || s.isClosed() || errors.Is(err, net.ErrClosed) {
-				if serveCtx.Err() != nil {
-					s.drainConnections()
-				}
-				s.wg.Wait()
+				cancelServe()
+				drainServeConns()
+				serveWG.Wait()
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
@@ -293,14 +314,17 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			if errors.As(err, &netErr) && netErr.Timeout() {
 				continue
 			}
-			s.wg.Wait()
+			cancelServe()
+			drainServeConns()
+			serveWG.Wait()
 			return err
 		}
 
 		if serveCtx.Err() != nil {
 			_ = rawConn.Close()
-			s.drainConnections()
-			s.wg.Wait()
+			cancelServe()
+			drainServeConns()
+			serveWG.Wait()
 			return ctx.Err()
 		}
 
@@ -308,14 +332,25 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 		if cc == nil {
 			_ = rawConn.Close()
 			if closed {
-				s.wg.Wait()
+				cancelServe()
+				drainServeConns()
+				serveWG.Wait()
 				return nil
 			}
 			continue
 		}
-		s.wg.Add(1)
+		serveMu.Lock()
+		serveConns[cc] = struct{}{}
+		serveMu.Unlock()
+		serveWG.Add(1)
 		go func() {
 			defer s.wg.Done()
+			defer serveWG.Done()
+			defer func() {
+				serveMu.Lock()
+				delete(serveConns, cc)
+				serveMu.Unlock()
+			}()
 			defer func() {
 				if r := recover(); r != nil {
 					s.logf("pgwire: recovered panic in connection goroutine pid=%d: %v\n%s", cc.pid, r, debug.Stack())
@@ -400,6 +435,7 @@ func (s *Server) Close() error {
 		}
 	}
 	for _, cc := range all {
+		cc.cancelConn()
 		cc.cancelActiveQuery()
 		cc.forceClose()
 	}
@@ -416,16 +452,6 @@ func (s *Server) snapshotTrackedConnsLocked() []*clientConn {
 		all = append(all, cc)
 	}
 	return all
-}
-
-func (s *Server) drainConnections() {
-	s.mu.Lock()
-	all := s.snapshotTrackedConnsLocked()
-	s.mu.Unlock()
-	for _, cc := range all {
-		cc.cancelActiveQuery()
-		cc.forceClose()
-	}
 }
 
 func (s *Server) isClosed() bool {
@@ -452,12 +478,17 @@ func remoteIP(conn net.Conn) string {
 func (s *Server) newClientConn(rawConn net.Conn, ip string) *clientConn {
 	pid := s.nextPID.Add(1)
 	secret := randomSecretKey()
+	dw := &deadlineConnWriter{
+		conn:           rawConn,
+		defaultTimeout: s.writeTimeout,
+	}
 	return &clientConn{
 		server:      s,
 		rawConn:     rawConn,
 		remoteIP:    ip,
 		br:          bufio.NewReaderSize(rawConn, 16*1024),
-		bw:          bufio.NewWriterSize(rawConn, 16*1024),
+		dw:          dw,
+		bw:          bufio.NewWriterSize(dw, 16*1024),
 		pid:         pid,
 		secretKey:   secret,
 		isSuperuser: false,
@@ -505,6 +536,9 @@ func (s *Server) acceptPreAuth(rawConn net.Conn) (cc *clientConn, closed bool) {
 		s.preAuthByIP[ip]++
 	}
 	s.preAuthCount.Add(1)
+	// Increment s.wg while holding s.mu and before s.closed can flip in Close()
+	// so Serve's connection admission can never race with Close()'s s.wg.Wait().
+	s.wg.Add(1)
 	s.mu.Unlock()
 	return cc, false
 }

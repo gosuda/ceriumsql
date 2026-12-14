@@ -260,6 +260,13 @@ func (u UUID) Value() (driver.Value, error) {
 	return u.String(), nil
 }
 
+const (
+	// PostgreSQL NUMERIC precision limits (131,072 digits before the decimal
+	// point and 16,383 digits after the decimal point).
+	maxNumericIntDigits  = 131072
+	maxNumericFracDigits = 16383
+)
+
 // Numeric represents a nullable arbitrary-precision PostgreSQL numeric value
 // as Int * 10^Exp (or NaN).
 type Numeric struct {
@@ -292,25 +299,41 @@ func (n Numeric) String() string {
 	neg := n.Int.Sign() < 0
 	abs := new(big.Int).Abs(n.Int)
 	digits := abs.String()
+	exp := int64(n.Exp)
+	dLen := int64(len(digits))
+
 	var b strings.Builder
 	if neg {
 		b.WriteByte('-')
 	}
-	exp := int(n.Exp)
 	switch {
 	case exp >= 0:
+		if exp > maxNumericIntDigits || dLen > maxNumericIntDigits-exp {
+			b.WriteString(digits)
+			b.WriteString("e+")
+			b.WriteString(strconv.FormatInt(exp, 10))
+			return b.String()
+		}
+		b.Grow(int(dLen + exp))
 		b.WriteString(digits)
-		for range exp {
+		for range int(exp) {
 			b.WriteByte('0')
 		}
-	case len(digits) <= -exp:
+	case -exp > maxNumericFracDigits:
+		b.WriteString(digits)
+		b.WriteByte('e')
+		b.WriteString(strconv.FormatInt(exp, 10))
+	case dLen <= -exp:
+		frac := -exp
+		b.Grow(int(2 + frac))
 		b.WriteString("0.")
-		for range -exp - len(digits) {
+		for range int(frac - dLen) {
 			b.WriteByte('0')
 		}
 		b.WriteString(digits)
 	default:
-		split := len(digits) + exp
+		split := int(dLen + exp)
+		b.Grow(len(digits) + 1)
 		b.WriteString(digits[:split])
 		b.WriteByte('.')
 		b.WriteString(digits[split:])
@@ -381,7 +404,7 @@ func parseNumericString(raw string, dst *Numeric) error {
 	}
 	var expPart int64
 	if idx := strings.IndexAny(s, "eE"); idx >= 0 {
-		parsedExp, err := strconv.ParseInt(s[idx+1:], 10, 32)
+		parsedExp, err := strconv.ParseInt(s[idx+1:], 10, 64)
 		if err != nil {
 			return fmt.Errorf("pgx: invalid numeric exponent in %q: %w", raw, err)
 		}
@@ -408,16 +431,33 @@ func parseNumericString(raw string, dst *Numeric) error {
 			return fmt.Errorf("pgx: invalid numeric %q", raw)
 		}
 	}
-	mantissa, ok := new(big.Int).SetString(s, 10)
-	if !ok {
-		return fmt.Errorf("pgx: invalid numeric %q", raw)
-	}
-	if neg && mantissa.Sign() != 0 {
-		mantissa.Neg(mantissa)
+	if expPart < -maxNumericFracDigits || (expPart > maxNumericIntDigits && expPart-maxNumericIntDigits > fracDigits) {
+		return fmt.Errorf("pgx: numeric exponent out of range in %q", raw)
 	}
 	totalExp := expPart - fracDigits
-	if totalExp < math.MinInt32 || totalExp > math.MaxInt32 {
-		return fmt.Errorf("pgx: numeric exponent out of range in %q", raw)
+	if totalExp < -maxNumericFracDigits {
+		return fmt.Errorf("pgx: numeric scale exceeds maximum (%d) in %q", maxNumericFracDigits, raw)
+	}
+	sig := strings.TrimLeft(s, "0")
+	sigLen := int64(len(sig))
+	if sigLen == 0 {
+		sigLen = 1
+	}
+	if sigLen+totalExp > maxNumericIntDigits {
+		return fmt.Errorf("pgx: numeric integer digits exceed maximum (%d) in %q", maxNumericIntDigits, raw)
+	}
+	var mantissa *big.Int
+	if sig == "" {
+		mantissa = new(big.Int)
+	} else {
+		var ok bool
+		mantissa, ok = new(big.Int).SetString(sig, 10)
+		if !ok {
+			return fmt.Errorf("pgx: invalid numeric %q", raw)
+		}
+		if neg && mantissa.Sign() != 0 {
+			mantissa.Neg(mantissa)
+		}
 	}
 	*dst = Numeric{Int: mantissa, Exp: int32(totalExp), Valid: true}
 	return nil

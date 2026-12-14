@@ -299,7 +299,8 @@ func TestWS7PlanCacheKeysAndCurrentOfExclusion(t *testing.T) {
 }
 
 // WS7-8 & WS7-21: ResolveCurrentOf validates exact ObjectID & key columns;
-// validateFetchCommand rejects invalid scroll directions without bricking cursor.
+// newFetchSource rejects invalid scroll directions with 55000 (matching PG18
+// PortalRunFetch where fetchCursor transitions the portal to PORTAL_FAILED).
 func TestWS7ResolveCurrentOfAndCursorValidation(t *testing.T) {
 	intLayout := model.TypeLayout{Type: model.Type{ID: 23, Storage: model.TypeInt64, Modifier: -1}}
 	table1 := ws7MustDescriptor(t, model.DescriptorSpec{
@@ -348,15 +349,13 @@ func TestWS7ResolveCurrentOfAndCursorValidation(t *testing.T) {
 		t.Fatalf("ResolveCurrentOf = %+v, want ObjectID=100 col=1 val=42", resolved)
 	}
 
-	// Pre-fetch validation rejects FETCH PRIOR on NO SCROLL without marking cursor.failed.
-	err = cursor.validateFetchCommand(bind.FetchCursorCommand{
+	// Invalid backward fetch on NO SCROLL cursor fails with 55000 (fetchCursor
+	// transitions the portal to PORTAL_FAILED per PG18 PortalRunFetch semantics).
+	_, err = cursor.newFetchSource(t.Context(), bind.FetchCursorCommand{
 		Direction: zpgparse.FetchDirection_FETCH_BACKWARD,
 		Count:     1,
-	}, true)
+	})
 	requireCode(t, err, "55000")
-	if cursor.failed {
-		t.Fatal("validateFetchCommand must not set cursor.failed on pre-fetch validation error")
-	}
 
 	// Zero-column cursor with hidden PK columns still strips hidden columns cleanly.
 	zeroVis := &namedCursor{

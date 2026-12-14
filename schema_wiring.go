@@ -76,7 +76,7 @@ func (scope *sessionScope) typeCommandOptions(builtins builtin.ResolveOptions) s
 		Binding: scope.declarationOptions(builtins), MaxDescriptors: 4096,
 		Cascade: session.TypeCascadeOptions{
 			Policies: database.policies,
-			Scan:     schema.BackfillScanLimits{BatchRows: 64, MaxKeyBytes: 4096, WorkBytes: 8 << 20},
+			Scan:     schema.BackfillScanLimits{BatchRows: 1024, MaxKeyBytes: 4096, WorkBytes: 8 << 20},
 		},
 		Validation: session.TypeDomainValidationOptions{
 			Runtime: *scope.typeRuntimeOptions(builtins), BatchRows: 64, ValueBytes: 1 << 20,

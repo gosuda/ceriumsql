@@ -664,14 +664,14 @@ No resolved catalog objects.
 
 ## Additional 0A000 rejections outside the profile table
 
-148 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
+154 call sites in non-test code reject SQL with SQLSTATE `0A000`; the profile table above documents the feature classes, this list names every literal site.
 
 | Location | Message |
 | --- | --- |
-| connector.go:1610 | `model.Error{Code: "0A000"}` |
-| connector.go:353 | `model.Error{Code: "0A000"}` |
-| execution.go:271 | `model.Error{Code: "0A000"}` |
-| internal/controlplane/catalog/type_service.go:1078 | `model.Error{Code: "0A000"}` |
+| connector.go:1984 | `model.Error{Code: "0A000"}` |
+| connector.go:438 | `model.Error{Code: "0A000"}` |
+| execution.go:258 | `model.Error{Code: "0A000"}` |
+| internal/controlplane/catalog/type_service.go:1137 | `model.Error{Code: "0A000"}` |
 | internal/controlplane/schema/index_scheduler.go:28 | `model.Error{Code: "0A000"}` |
 | internal/dataplane/txn/transaction_historical.go:12 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/aggregate_invocation.go:239 | `ordered-set aggregates cannot be used as window functions` |
@@ -694,8 +694,8 @@ No resolved catalog objects.
 | internal/query/bind/definition_declaration.go:369 | `support function arguments must be inferred from the declaration` |
 | internal/query/bind/features.go:58 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/function.go:217 | `ordered-set aggregates cannot be used as window functions` |
-| internal/query/bind/function.go:566 | `routine dependency is no longer available` |
-| internal/query/bind/function.go:571 | `routine semantic definition encoding is unavailable` |
+| internal/query/bind/function.go:589 | `routine dependency is no longer available` |
+| internal/query/bind/function.go:594 | `routine semantic definition encoding is unavailable` |
 | internal/query/bind/function_arguments.go:268 | `function defaults cannot contain subqueries` |
 | internal/query/bind/function_window.go:123 | `DISTINCT is not implemented for window functions` |
 | internal/query/bind/function_window.go:126 | `aggregate ORDER BY is not implemented for window functions` |
@@ -704,6 +704,7 @@ No resolved catalog objects.
 | internal/query/bind/function_window.go:409 | `` |
 | internal/query/bind/function_window.go:413 | `` |
 | internal/query/bind/function_window.go:417 | `` |
+| internal/query/bind/grant_ddl.go:119 | `column-level privileges are not supported` |
 | internal/query/bind/index.go:133 | `access method "gin" does not support unique indexes` |
 | internal/query/bind/index.go:136 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/index.go:139 | `access method "gin" does not support included columns` |
@@ -723,7 +724,7 @@ No resolved catalog objects.
 | internal/query/bind/indirection.go:14 | `row expansion via * is not supported here` |
 | internal/query/bind/native_rows.go:290 | `could not determine row type for set-returning function` |
 | internal/query/bind/object_declaration.go:253 | `WITH CHECK OPTION is supported only on automatically updatable views` |
-| internal/query/bind/object_declaration.go:436 | `WITH CHECK OPTION is supported only on automatically updatable views` |
+| internal/query/bind/object_declaration.go:438 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:596 | `WITH CHECK OPTION is supported only on automatically updatable views` |
 | internal/query/bind/ordinary_alter.go:670 | `statistics target can only be set for an index expression` |
 | internal/query/bind/ordinary_reindex.go:227 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
@@ -739,8 +740,8 @@ No resolved catalog objects.
 | internal/query/bind/project_set.go:43 | `window function calls cannot contain set-returning function calls` |
 | internal/query/bind/project_set.go:46 | `` |
 | internal/query/bind/project_set.go:49 | `set-returning functions are not allowed in this context` |
-| internal/query/bind/relation.go:179 | `` |
-| internal/query/bind/relation.go:212 | `view dependency is no longer available` |
+| internal/query/bind/relation.go:178 | `` |
+| internal/query/bind/relation.go:211 | `view dependency is no longer available` |
 | internal/query/bind/routine.go:104 | `routine body dependency changed during binding` |
 | internal/query/bind/routine_default_reference.go:115 | `routine default requires its catalog snapshot` |
 | internal/query/bind/routine_default_reference.go:122 | `routine default dependency is not public` |
@@ -750,10 +751,11 @@ No resolved catalog objects.
 | internal/query/bind/row_lock.go:215 | `row locking cannot be applied to the nullable side of an outer join` |
 | internal/query/bind/row_order.go:22 | `cannot compare rows of zero length` |
 | internal/query/bind/row_order.go:54 | `row comparison operators must belong to compatible btree families` |
-| internal/query/bind/scalar.go:100 | `` |
-| internal/query/bind/scalar.go:127 | `` |
-| internal/query/bind/scalar.go:87 | `WHERE CURRENT OF requires a cursor name` |
-| internal/query/bind/scalar.go:90 | `WHERE CURRENT OF is only supported in UPDATE and DELETE` |
+| internal/query/bind/scalar.go:139 | `WHERE CURRENT OF requires a cursor name` |
+| internal/query/bind/scalar.go:142 | `WHERE CURRENT OF is only supported in UPDATE and DELETE` |
+| internal/query/bind/scalar.go:152 | `` |
+| internal/query/bind/scalar.go:155 | `` |
+| internal/query/bind/scalar.go:184 | `` |
 | internal/query/bind/schema_constraint_ddl.go:16 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:19 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
@@ -771,8 +773,8 @@ No resolved catalog objects.
 | internal/query/bind/statistics_declaration.go:560 | `DROP STATISTICS CONCURRENTLY is not supported` |
 | internal/query/bind/statistics_declaration.go:711 | `unsupported ANALYZE option` |
 | internal/query/bind/statistics_declaration.go:72 | `CREATE STATISTICS requires one ordinary table` |
-| internal/query/bind/subquery_compare.go:45 | `cannot compare rows of zero length` |
-| internal/query/bind/subquery_compare.go:80 | `row comparison operators must belong to compatible btree families` |
+| internal/query/bind/subquery_compare.go:52 | `cannot compare rows of zero length` |
+| internal/query/bind/subquery_compare.go:87 | `row comparison operators must belong to compatible btree families` |
 | internal/query/bind/temporal_literal.go:47 | `temporal literal has inconsistent coercions` |
 | internal/query/bind/text_search_declaration.go:482 | `external text search stop-word files are unavailable` |
 | internal/query/bind/text_search_declaration.go:499 | `external text search stop-word files are unavailable` |
@@ -780,7 +782,7 @@ No resolved catalog objects.
 | internal/query/bind/text_search_declaration.go:554 | `unsupported native text search dictionary template` |
 | internal/query/bind/text_search_declaration.go:714 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/text_search_declaration.go:834 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
-| internal/query/bind/trigger.go:458 | `trigger WHEN condition cannot contain a subquery` |
+| internal/query/bind/trigger.go:498 | `trigger WHEN condition cannot contain a subquery` |
 | internal/query/bind/type_declaration.go:1209 | `NOT VALID NOT NULL domain constraints are not supported` |
 | internal/query/bind/type_declaration.go:1381 | `serial is not valid for a composite attribute` |
 | internal/query/bind/type_declaration.go:1418 | `serial is not valid for a composite attribute` |
@@ -803,17 +805,21 @@ No resolved catalog objects.
 | internal/query/builtin/key_opclass.go:153 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/key_opclass.go:159 | `model.Error{Code: "0A000"}` |
 | internal/query/builtin/key_opclass.go:162 | `model.Error{Code: "0A000"}` |
-| internal/query/builtin/native_scalar_basic.go:653 | `model.Error{Code: "0A000"}` |
+| internal/query/builtin/native_scalar_basic.go:1045 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/groupingset/partitioned.go:69 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/modify/options.go:173 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:843 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:850 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:901 | `model.Error{Code: "0A000"}` |
-| internal/query/session/execute_prepared.go:31 | `model.Error{Code: "0A000"}` |
-| internal/query/session/named_execute.go:340 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:964 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:970 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:976 | `model.Error{Code: "0A000"}` |
+| internal/query/session/execute_prepared.go:32 | `model.Error{Code: "0A000"}` |
+| internal/query/session/named_execute.go:349 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:113 | `model.Error{Code: "0A000"}` |
-| internal/query/session/sequence_runtime.go:194 | `model.Error{Code: "0A000"}` |
+| internal/query/session/sequence_runtime.go:199 | `model.Error{Code: "0A000"}` |
 | internal/query/session/settings_values.go:209 | `model.Error{Code: "0A000"}` |
-| pgwire/conn.go:600 | `model.Error{Code: "0A000"}` |
+| pgwire/conn.go:2445 | `model.Error{Code: "0A000"}` |
+| pgwire/conn.go:2458 | `model.Error{Code: "0A000"}` |
+| pgwire/conn.go:414 | `model.Error{Code: "0A000"}` |
+| pgwire/conn.go:770 | `model.Error{Code: "0A000"}` |
+| pgwire/types.go:831 | `model.Error{Code: "0A000"}` |
 

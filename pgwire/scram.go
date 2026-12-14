@@ -25,6 +25,12 @@ const (
 	scramMaxIterations     = 1 << 20
 )
 
+var defaultSCRAMDummySecret [32]byte
+
+func init() {
+	_, _ = rand.Read(defaultSCRAMDummySecret[:])
+}
+
 type scramVerifier struct {
 	iterations int
 	salt       []byte
@@ -58,30 +64,37 @@ func deriveSCRAMVerifier(password string) (scramVerifier, error) {
 	}, nil
 }
 
-func dummySCRAMVerifier() (scramVerifier, error) {
+// dummySCRAMVerifier derives a deterministic per-(server, user) dummy SCRAM
+// challenge using HMAC-SHA256 without running PBKDF2, matching the timing and
+// fixed-salt properties of stored SCRAM-SHA-256 verifiers to prevent user
+// enumeration via timing or salt instability.
+func dummySCRAMVerifier(secret []byte, user string) scramVerifier {
+	if len(secret) == 0 {
+		secret = defaultSCRAMDummySecret[:]
+	}
+	saltInput := make([]byte, 0, len("salt:")+len(user))
+	saltInput = append(saltInput, "salt:"...)
+	saltInput = append(saltInput, user...)
+	saltMac := hmacSHA256(secret, saltInput)
 	salt := make([]byte, scramSaltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return scramVerifier{}, fmt.Errorf("pgwire: generate dummy SCRAM salt: %w", err)
-	}
-	var dummySecret [32]byte
-	if _, err := rand.Read(dummySecret[:]); err != nil {
-		return scramVerifier{}, fmt.Errorf("pgwire: generate dummy SCRAM secret: %w", err)
-	}
-	// Run the same PBKDF2 + HMAC derivation as deriveSCRAMVerifier so failed
-	// PasswordLookup responses match plaintext-password derivation timing.
-	saltedPassword, err := pbkdf2.Key(sha256.New, string(dummySecret[:]), salt, scramDefaultIterations, sha256.Size)
-	if err != nil {
-		return scramVerifier{}, fmt.Errorf("pgwire: derive dummy SCRAM salted password: %w", err)
-	}
-	clientKey := hmacSHA256(saltedPassword, []byte("Client Key"))
-	storedKeySum := sha256.Sum256(clientKey)
-	serverKey := hmacSHA256(saltedPassword, []byte("Server Key"))
+	copy(salt, saltMac[:scramSaltLen])
+
+	storedInput := make([]byte, 0, len("stored:")+len(user))
+	storedInput = append(storedInput, "stored:"...)
+	storedInput = append(storedInput, user...)
+	storedKey := hmacSHA256(secret, storedInput)
+
+	serverInput := make([]byte, 0, len("server:")+len(user))
+	serverInput = append(serverInput, "server:"...)
+	serverInput = append(serverInput, user...)
+	serverKey := hmacSHA256(secret, serverInput)
+
 	return scramVerifier{
 		iterations: scramDefaultIterations,
 		salt:       salt,
-		storedKey:  storedKeySum[:],
+		storedKey:  storedKey,
 		serverKey:  serverKey,
-	}, nil
+	}
 }
 
 // parseSCRAMVerifier parses a PostgreSQL SCRAM-SHA-256 verifier string of the form
@@ -266,12 +279,12 @@ func (c *clientConn) authenticateSCRAM(ctx context.Context, lookup func(ctx cont
 	if mech != scramMechanismSHA256 {
 		return c.failAuth("08P01", fmt.Sprintf("unsupported SASL authentication mechanism %q", mech))
 	}
-	if pos+4 > len(body) {
+	if len(body)-pos < 4 {
 		return c.failAuth("08P01", "malformed SASLInitialResponse length")
 	}
 	respLen := int(int32(binary.BigEndian.Uint32(body[pos : pos+4])))
 	pos += 4
-	if respLen <= 0 || pos+respLen != len(body) {
+	if respLen <= 0 || respLen != len(body)-pos {
 		return c.failAuth("08P01", "malformed SASLInitialResponse payload")
 	}
 
@@ -304,11 +317,11 @@ func (c *clientConn) authenticateSCRAM(ctx context.Context, lookup func(ctx cont
 		}
 	}
 	if lookupFailed {
-		v, dummyErr := dummySCRAMVerifier()
-		if dummyErr != nil {
-			return c.failAuth("XX000", "internal authentication error")
+		var secret []byte
+		if c.server != nil {
+			secret = c.server.scramDummySecret[:]
 		}
-		verifier = v
+		verifier = dummySCRAMVerifier(secret, c.user)
 	}
 
 	// 4. Send server-first-message via AuthenticationSASLContinue.

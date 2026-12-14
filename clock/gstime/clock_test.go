@@ -87,7 +87,9 @@ func TestFenceCancellation(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())
 		defer cancel(nil)
 		done := make(chan error, 1)
-		go func() { done <- adapter.WaitUntilAfter(ctx, clock.Instant(math.MaxInt64), reading.Epoch) }()
+		go func() {
+			done <- adapter.WaitUntilAfter(ctx, reading.Earliest+clock.Instant(time.Hour), reading.Epoch)
+		}()
 		synctest.Wait()
 		cause := errors.New("transaction stopped")
 		cancel(cause)

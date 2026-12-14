@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -94,10 +95,18 @@ func (database *Catalog) UnregisterTextSearchAnalyzer(name string) {
 
 type textSearchAnalyzerRegistry struct {
 	mu        sync.RWMutex
+	version   atomic.Uint64
 	nextOID   model.OID
 	nameToOID map[string]model.OID
 	byName    map[string]model.TextSearchConfiguration
 	byOID     map[model.OID]model.TextSearchConfiguration
+}
+
+func (r *textSearchAnalyzerRegistry) Version() uint64 {
+	if r == nil {
+		return 0
+	}
+	return r.version.Load()
 }
 
 var _ session.CustomTextSearchLookup = (*textSearchAnalyzerRegistry)(nil)
@@ -175,6 +184,7 @@ func (r *textSearchAnalyzerRegistry) registerNormalized(normalized string, analy
 	}
 	r.byName[normalized] = cfg
 	r.byOID[oid] = cfg
+	r.version.Add(1)
 	return nil
 }
 
@@ -188,6 +198,7 @@ func (r *textSearchAnalyzerRegistry) unregister(name string) {
 	if cfg, ok := r.byName[normalized]; ok {
 		delete(r.byName, normalized)
 		delete(r.byOID, cfg.OID)
+		r.version.Add(1)
 	}
 }
 

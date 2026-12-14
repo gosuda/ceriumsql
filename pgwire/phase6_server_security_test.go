@@ -469,43 +469,35 @@ func TestPhase6SCRAMIterationCapAndDummyVerifierPBKDF2(t *testing.T) {
 		t.Fatalf("parseSCRAMVerifier(overCap) = (isV=%v, err=%v), want error", isV, err)
 	}
 
-	// dummySCRAMVerifier runs PBKDF2 work with scramDefaultIterations and produces random salts/keys.
-	v1, err := dummySCRAMVerifier()
-	if err != nil {
-		t.Fatalf("dummySCRAMVerifier 1: %v", err)
-	}
-	v2, err := dummySCRAMVerifier()
-	if err != nil {
-		t.Fatalf("dummySCRAMVerifier 2: %v", err)
-	}
+	// dummySCRAMVerifier derives deterministic per-(server, user) HMAC-SHA256
+	// salt/keys without PBKDF2 so unknown users match stored-verifier timing
+	// and salt stability.
+	secretA := []byte("0123456789abcdef0123456789abcdef")
+	secretB := []byte("fedcba9876543210fedcba9876543210")
+	v1 := dummySCRAMVerifier(secretA, "ghost")
+	v1Again := dummySCRAMVerifier(secretA, "ghost")
+	vOtherUser := dummySCRAMVerifier(secretA, "other_ghost")
+	vOtherSrv := dummySCRAMVerifier(secretB, "ghost")
 	if v1.iterations != scramDefaultIterations || len(v1.salt) != scramSaltLen || len(v1.storedKey) != 32 || len(v1.serverKey) != 32 {
 		t.Fatalf("unexpected dummy verifier shape: %+v", v1)
 	}
-	if string(v1.salt) == string(v2.salt) || string(v1.storedKey) == string(v2.storedKey) {
-		t.Fatal("dummySCRAMVerifier produced identical salt or storedKey across calls")
+	if string(v1.salt) != string(v1Again.salt) || string(v1.storedKey) != string(v1Again.storedKey) || string(v1.serverKey) != string(v1Again.serverKey) {
+		t.Fatal("dummySCRAMVerifier was not deterministic for the same (server, user)")
+	}
+	if string(v1.salt) == string(vOtherUser.salt) || string(v1.storedKey) == string(vOtherUser.storedKey) {
+		t.Fatal("dummySCRAMVerifier produced identical salt or storedKey across distinct users")
+	}
+	if string(v1.salt) == string(vOtherSrv.salt) || string(v1.storedKey) == string(vOtherSrv.storedKey) {
+		t.Fatal("dummySCRAMVerifier produced identical salt or storedKey across distinct server secrets")
 	}
 
-	// Timing parity check: dummySCRAMVerifier should take measurable PBKDF2 time
-	// comparable to deriveSCRAMVerifier (not sub-microsecond rand-only).
-	const samples = 5
-	startReal := time.Now()
-	for range samples {
-		if _, err := deriveSCRAMVerifier("benchmark-password"); err != nil {
-			t.Fatalf("deriveSCRAMVerifier: %v", err)
-		}
-	}
-	realDur := time.Since(startReal)
-
+	// Timing parity check against stored SCRAM verifier parsing (must NOT run PBKDF2).
 	startDummy := time.Now()
-	for range samples {
-		if _, err := dummySCRAMVerifier(); err != nil {
-			t.Fatalf("dummySCRAMVerifier: %v", err)
-		}
+	for range 100 {
+		_ = dummySCRAMVerifier(secretA, "ghost")
 	}
-	dummyDur := time.Since(startDummy)
-	// Dummy work must be at least 20% of real PBKDF2 derivation (vs <1% without PBKDF2).
-	if dummyDur*5 < realDur {
-		t.Fatalf("dummySCRAMVerifier too fast compared to deriveSCRAMVerifier: dummy=%v real=%v", dummyDur, realDur)
+	if dummyDur := time.Since(startDummy); dummyDur > 250*time.Millisecond {
+		t.Fatalf("100 dummySCRAMVerifier HMAC calls took %v; expected fast non-PBKDF2 derivation", dummyDur)
 	}
 
 	// End-to-end pgx test: unknown user fails with 28P01 via SCRAM PasswordLookup.
@@ -517,7 +509,7 @@ func TestPhase6SCRAMIterationCapAndDummyVerifierPBKDF2(t *testing.T) {
 			return "", errors.New("unknown user")
 		},
 	})
-	_, err = pgx.Connect(t.Context(), fmt.Sprintf("postgres://unknown_actor:wrong@%s/postgres?sslmode=disable", ts.addr))
+	_, err := pgx.Connect(t.Context(), fmt.Sprintf("postgres://unknown_actor:wrong@%s/postgres?sslmode=disable", ts.addr))
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "28P01" {
 		t.Fatalf("expected 28P01 for unknown user in SCRAM PasswordLookup, got %v", err)

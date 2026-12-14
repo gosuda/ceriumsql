@@ -3,6 +3,7 @@
 package pgx
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"database/sql/driver"
@@ -18,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gosuda/supersql-alpha"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -285,6 +287,59 @@ func (na NamedArgs) RewriteQuery(_ context.Context, _ *Conn, query string, _ []a
 	return rewriteNamedArgs(query, na)
 }
 
+func isSQLIdentStart(r rune) bool {
+	return r == '_' || unicode.IsLetter(r)
+}
+
+func isSQLIdentCont(r rune) bool {
+	return r == '_' || r == '$' || unicode.IsLetter(r) || unicode.IsDigit(r)
+}
+
+func precededByIdentChar(s string, pos int) bool {
+	if pos <= 0 {
+		return false
+	}
+	r, _ := utf8.DecodeLastRuneInString(s[:pos])
+	return isSQLIdentCont(r)
+}
+
+func isDollarTagStartByte(b byte) bool {
+	return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '_' || b >= 0x80
+}
+
+func isDollarTagContByte(b byte) bool {
+	return isDollarTagStartByte(b) || (b >= '0' && b <= '9')
+}
+
+// matchDollarQuoteTag checks whether s[pos:] begins a valid PostgreSQL
+// dollar-quote delimiter ($tag$ or $$), ensuring '$' is not immediately
+// preceded by an identifier character and the tag matches
+// "" or [A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*.
+func matchDollarQuoteTag(s string, pos int) (string, bool) {
+	if pos >= len(s) || s[pos] != '$' || precededByIdentChar(s, pos) {
+		return "", false
+	}
+	i := pos + 1
+	if i >= len(s) {
+		return "", false
+	}
+	if s[i] == '$' {
+		return "$$", true
+	}
+	if !isDollarTagStartByte(s[i]) {
+		return "", false
+	}
+	for i++; i < len(s); i++ {
+		if s[i] == '$' {
+			return s[pos : i+1], true
+		}
+		if !isDollarTagContByte(s[i]) {
+			return "", false
+		}
+	}
+	return "", false
+}
+
 func rewriteNamedArgs(query string, na NamedArgs) (string, []any, error) {
 	var b strings.Builder
 	b.Grow(len(query))
@@ -295,6 +350,33 @@ func rewriteNamedArgs(query string, na NamedArgs) (string, []any, error) {
 	n := len(query)
 	for i < n {
 		ch := query[i]
+		// Escape string literal E'...' / e'...'
+		if (ch == 'E' || ch == 'e') && i+1 < n && query[i+1] == '\'' && !precededByIdentChar(query, i) {
+			b.WriteByte(ch)
+			b.WriteByte('\'')
+			i += 2
+			for i < n {
+				c := query[i]
+				b.WriteByte(c)
+				i++
+				if c == '\\' {
+					if i < n {
+						b.WriteByte(query[i])
+						i++
+					}
+					continue
+				}
+				if c == '\'' {
+					if i < n && query[i] == '\'' {
+						b.WriteByte(query[i])
+						i++
+						continue
+					}
+					break
+				}
+			}
+			continue
+		}
 		// Single-quoted literal
 		if ch == '\'' {
 			b.WriteByte(ch)
@@ -341,15 +423,23 @@ func rewriteNamedArgs(query string, na NamedArgs) (string, []any, error) {
 			}
 			continue
 		}
-		// Block comment /* ... */
+		// Nested block comment /* ... */
 		if ch == '/' && i+1 < n && query[i+1] == '*' {
 			b.WriteString("/*")
 			i += 2
-			for i < n {
+			depth := 1
+			for i < n && depth > 0 {
+				if query[i] == '/' && i+1 < n && query[i+1] == '*' {
+					b.WriteString("/*")
+					i += 2
+					depth++
+					continue
+				}
 				if query[i] == '*' && i+1 < n && query[i+1] == '/' {
 					b.WriteString("*/")
 					i += 2
-					break
+					depth--
+					continue
 				}
 				b.WriteByte(query[i])
 				i++
@@ -357,10 +447,8 @@ func rewriteNamedArgs(query string, na NamedArgs) (string, []any, error) {
 			continue
 		}
 		// Dollar-quoted literal $tag$...$tag$
-		if ch == '$' && (i+1 < n && (query[i+1] == '$' || unicode.IsLetter(rune(query[i+1])) || query[i+1] == '_')) {
-			endTag := strings.IndexByte(query[i+1:], '$')
-			if endTag >= 0 {
-				tag := query[i : i+1+endTag+1]
+		if ch == '$' {
+			if tag, ok := matchDollarQuoteTag(query, i); ok {
 				b.WriteString(tag)
 				i += len(tag)
 				closeIdx := strings.Index(query[i:], tag)
@@ -384,9 +472,9 @@ func rewriteNamedArgs(query string, na NamedArgs) (string, []any, error) {
 			start := i + 1
 			end := start
 			for end < n {
-				r := rune(query[end])
+				r, size := utf8.DecodeRuneInString(query[end:])
 				if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
-					end++
+					end += size
 				} else {
 					break
 				}
@@ -429,8 +517,9 @@ func prepareQueryAndArgs(ctx context.Context, conn *Conn, query string, args []a
 func skipSQLSpaceAndComments(s string, pos int) int {
 	n := len(s)
 	for pos < n {
-		if unicode.IsSpace(rune(s[pos])) {
-			pos++
+		r, size := utf8.DecodeRuneInString(s[pos:])
+		if unicode.IsSpace(r) {
+			pos += size
 			continue
 		}
 		if s[pos] == '-' && pos+1 < n && s[pos+1] == '-' {
@@ -464,7 +553,7 @@ func skipSQLSpaceAndComments(s string, pos int) int {
 }
 
 // nextSQLWord reads the next SQL token (word, punctuation, or skipped literal)
-// starting at pos. It returns the uppercased word (or single punctuation byte)
+// starting at pos. It returns the uppercased word (or single punctuation token)
 // and the position immediately following the token.
 func nextSQLWord(s string, pos int) (tok string, next int) {
 	pos = skipSQLSpaceAndComments(s, pos)
@@ -473,6 +562,29 @@ func nextSQLWord(s string, pos int) (tok string, next int) {
 		return "", n
 	}
 	ch := s[pos]
+	// Escape string literal E'...' / e'...'
+	if (ch == 'E' || ch == 'e') && pos+1 < n && s[pos+1] == '\'' && !precededByIdentChar(s, pos) {
+		pos += 2
+		for pos < n {
+			if s[pos] == '\\' {
+				pos++
+				if pos < n {
+					pos++
+				}
+				continue
+			}
+			if s[pos] == '\'' {
+				pos++
+				if pos < n && s[pos] == '\'' {
+					pos++
+					continue
+				}
+				break
+			}
+			pos++
+		}
+		return "'", pos
+	}
 	// Single-quoted string literal
 	if ch == '\'' {
 		pos++
@@ -507,9 +619,8 @@ func nextSQLWord(s string, pos int) (tok string, next int) {
 		return s[start:pos], pos
 	}
 	// Dollar-quoted literal $tag$...$tag$
-	if ch == '$' && pos+1 < n && (s[pos+1] == '$' || unicode.IsLetter(rune(s[pos+1])) || s[pos+1] == '_') {
-		if endTag := strings.IndexByte(s[pos+1:], '$'); endTag >= 0 {
-			tag := s[pos : pos+1+endTag+1]
+	if ch == '$' {
+		if tag, ok := matchDollarQuoteTag(s, pos); ok {
 			pos += len(tag)
 			if closeIdx := strings.Index(s[pos:], tag); closeIdx >= 0 {
 				pos += closeIdx + len(tag)
@@ -519,15 +630,21 @@ func nextSQLWord(s string, pos int) (tok string, next int) {
 			return "$", pos
 		}
 	}
-	if unicode.IsLetter(rune(ch)) || ch == '_' {
+	r, size := utf8.DecodeRuneInString(s[pos:])
+	if isSQLIdentStart(r) {
 		start := pos
-		pos++
-		for pos < n && (unicode.IsLetter(rune(s[pos])) || unicode.IsDigit(rune(s[pos])) || s[pos] == '_' || s[pos] == '$') {
-			pos++
+		pos += size
+		for pos < n {
+			nr, nsize := utf8.DecodeRuneInString(s[pos:])
+			if isSQLIdentCont(nr) {
+				pos += nsize
+			} else {
+				break
+			}
 		}
 		return strings.ToUpper(s[start:pos]), pos
 	}
-	return string(ch), pos + 1
+	return s[pos : pos+size], pos + size
 }
 
 func skipBalancedParens(s string, pos int) int {
@@ -597,8 +714,11 @@ func parseStatementVerb(sqlText string) string {
 				return verb + " MATERIALIZED VIEW"
 			}
 		}
-		if obj != "" && unicode.IsLetter(rune(obj[0])) {
-			return verb + " " + obj
+		if obj != "" {
+			r, _ := utf8.DecodeRuneInString(obj)
+			if unicode.IsLetter(r) {
+				return verb + " " + obj
+			}
 		}
 		return verb
 	default:
@@ -658,10 +778,47 @@ func (hc *hookConnector) Driver() driver.Driver {
 	return hc.base.Driver()
 }
 
+type resetBaselineCapturer interface {
+	CaptureResetBaseline()
+}
+
 type hookConn struct {
-	inner     driver.Conn
-	isNew     atomic.Bool
-	discarded atomic.Bool
+	inner      driver.Conn
+	isNew      atomic.Bool
+	discarded  atomic.Bool
+	preparedMu sync.Mutex
+	prepared   map[string]string
+}
+
+func (c *hookConn) setPrepared(name, sqlText string) {
+	c.preparedMu.Lock()
+	if c.prepared == nil {
+		c.prepared = make(map[string]string)
+	}
+	c.prepared[name] = sqlText
+	c.preparedMu.Unlock()
+}
+
+func (c *hookConn) deletePrepared(name string) {
+	c.preparedMu.Lock()
+	delete(c.prepared, name)
+	c.preparedMu.Unlock()
+}
+
+func (c *hookConn) clearPrepared() {
+	c.preparedMu.Lock()
+	clear(c.prepared)
+	c.preparedMu.Unlock()
+}
+
+func (c *hookConn) lookupPrepared(name string) (string, bool) {
+	c.preparedMu.Lock()
+	defer c.preparedMu.Unlock()
+	if c.prepared == nil {
+		return "", false
+	}
+	resolved, ok := c.prepared[name]
+	return resolved, ok
 }
 
 func (c *hookConn) Prepare(query string) (driver.Stmt, error) {
@@ -669,6 +826,9 @@ func (c *hookConn) Prepare(query string) (driver.Stmt, error) {
 }
 
 func (c *hookConn) Close() error {
+	c.preparedMu.Lock()
+	c.prepared = nil
+	c.preparedMu.Unlock()
 	return c.inner.Close()
 }
 
@@ -774,13 +934,10 @@ func OpenPoolWithConfig(ctx context.Context, cfg PoolConfig) (*Pool, error) {
 	if err != nil {
 		return nil, wrapPgError(err)
 	}
-	var dbConnector driver.Connector = connector
-	if cfg.BeforeConnect != nil || cfg.AfterConnect != nil || cfg.BeforeAcquire != nil || cfg.AfterRelease != nil {
-		dbConnector = &hookConnector{
-			base:          connector,
-			cfg:           cfg,
-			beforeConnect: cfg.BeforeConnect,
-		}
+	dbConnector := &hookConnector{
+		base:          connector,
+		cfg:           cfg,
+		beforeConnect: cfg.BeforeConnect,
 	}
 	pool := &Pool{
 		connector:     connector,
@@ -812,7 +969,7 @@ func NewPoolFromConnector(connector *supersql.Connector) *Pool {
 	if connector == nil {
 		return &Pool{}
 	}
-	db := sql.OpenDB(connector)
+	db := sql.OpenDB(&hookConnector{base: connector})
 	return &Pool{
 		connector: connector,
 		db:        db,
@@ -885,12 +1042,10 @@ func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 			return nil, wrapPgError(err)
 		}
 		var hc *hookConn
-		if p.afterConnect != nil || p.beforeAcquire != nil || p.afterRelease != nil {
-			_ = sqlConn.Raw(func(driverConn any) error {
-				hc, _ = driverConn.(*hookConn)
-				return nil
-			})
-		}
+		_ = sqlConn.Raw(func(driverConn any) error {
+			hc, _ = driverConn.(*hookConn)
+			return nil
+		})
 		if err := sqlConn.PingContext(ctx); err != nil {
 			if hc != nil {
 				hc.discarded.Store(true)
@@ -901,7 +1056,7 @@ func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 			}
 			return nil, wrapPgError(err)
 		}
-		c := &Conn{sqlConn: sqlConn, pool: p}
+		c := &Conn{sqlConn: sqlConn, pool: p, hc: hc}
 		isNew := hc != nil && hc.isNew.CompareAndSwap(true, false)
 		if isNew && p.afterConnect != nil {
 			if err := p.afterConnect(ctx, c); err != nil {
@@ -910,6 +1065,9 @@ func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 				}
 				_ = sqlConn.Close()
 				return nil, wrapPgError(err)
+			}
+			if capturer, ok := hc.inner.(resetBaselineCapturer); ok {
+				capturer.CaptureResetBaseline()
 			}
 		}
 		if p.beforeAcquire != nil && !p.beforeAcquire(ctx, c) {
@@ -1026,12 +1184,16 @@ func (pc *PoolConn) Release() {
 	if pc.conn != nil && pc.conn.sqlConn != nil {
 		if pc.conn.pool != nil && pc.conn.pool.afterRelease != nil {
 			if !pc.conn.pool.afterRelease(pc.conn) {
-				_ = pc.conn.sqlConn.Raw(func(driverConn any) error {
-					if hc, ok := driverConn.(*hookConn); ok {
-						hc.discarded.Store(true)
-					}
-					return nil
-				})
+				if pc.conn.hc != nil {
+					pc.conn.hc.discarded.Store(true)
+				} else {
+					_ = pc.conn.sqlConn.Raw(func(driverConn any) error {
+						if hc, ok := driverConn.(*hookConn); ok {
+							hc.discarded.Store(true)
+						}
+						return nil
+					})
+				}
 			}
 		}
 		_ = pc.conn.sqlConn.Close()
@@ -1088,6 +1250,7 @@ func (pc *PoolConn) CopyFrom(ctx context.Context, tableName Identifier, columnNa
 type Conn struct {
 	sqlConn   *sql.Conn
 	pool      *Pool
+	hc        *hookConn
 	ownsPool  bool
 	savepoint atomic.Uint64
 	mu        sync.Mutex
@@ -1105,9 +1268,15 @@ func OpenConn(ctx context.Context, opts supersql.OpenOptions) (*Conn, error) {
 		pool.Close()
 		return nil, err
 	}
+	var hc *hookConn
+	_ = sqlConn.Raw(func(driverConn any) error {
+		hc, _ = driverConn.(*hookConn)
+		return nil
+	})
 	return &Conn{
 		sqlConn:  sqlConn,
 		pool:     pool,
+		hc:       hc,
 		ownsPool: true,
 	}, nil
 }
@@ -1136,6 +1305,10 @@ func (c *Conn) Prepare(ctx context.Context, name, sqlText string) error {
 		return wrapPgError(err)
 	}
 	_ = stmt.Close()
+	if c.hc != nil {
+		c.hc.setPrepared(name, sqlText)
+		return nil
+	}
 	c.mu.Lock()
 	if c.prepared == nil {
 		c.prepared = make(map[string]string)
@@ -1150,6 +1323,10 @@ func (c *Conn) Deallocate(ctx context.Context, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if c.hc != nil {
+		c.hc.deletePrepared(name)
+		return nil
+	}
 	c.mu.Lock()
 	delete(c.prepared, name)
 	c.mu.Unlock()
@@ -1161,6 +1338,10 @@ func (c *Conn) DeallocateAll(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if c.hc != nil {
+		c.hc.clearPrepared()
+		return nil
+	}
 	c.mu.Lock()
 	clear(c.prepared)
 	c.mu.Unlock()
@@ -1168,6 +1349,12 @@ func (c *Conn) DeallocateAll(ctx context.Context) error {
 }
 
 func (c *Conn) resolvePrepared(sqlText string) string {
+	if c.hc != nil {
+		if resolved, ok := c.hc.lookupPrepared(sqlText); ok {
+			return resolved
+		}
+		return sqlText
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.prepared != nil {
@@ -1951,36 +2138,69 @@ func (r *pgxRow) Scan(dest ...any) error {
 	return wrapPgError(r.rows.Err())
 }
 
-var byteSliceType = reflect.TypeFor[[]byte]()
+const (
+	maxCustomScanPointerDepth = 8
+	maxPGArrayDims            = 6
+)
+
+var (
+	byteSliceType      = reflect.TypeFor[[]byte]()
+	timeType           = reflect.TypeFor[time.Time]()
+	uuidBytesType      = reflect.TypeFor[[16]byte]()
+	jsonRawMessageType = reflect.TypeFor[json.RawMessage]()
+	mapStringAnyType   = reflect.TypeFor[map[string]any]()
+	anySliceType       = reflect.TypeFor[[]any]()
+	sqlScannerType     = reflect.TypeFor[sql.Scanner]()
+)
 
 func isCustomScanDest(d any) bool {
 	if d == nil {
-		return true
-	}
-	if _, ok := d.(sql.Scanner); ok {
-		return false
-	}
-	switch d.(type) {
-	case *[16]byte, *json.RawMessage, *map[string]any, *[]any,
-		*uint, *uint8, *uint16, *uint32, *uint64, *int8, *int16, *int32:
 		return true
 	}
 	rv := reflect.ValueOf(d)
 	if rv.Kind() != reflect.Pointer || rv.IsNil() {
 		return false
 	}
-	elem := rv.Elem()
-	switch elem.Kind() {
+	return isCustomScanPointerType(rv.Type(), 0)
+}
+
+func isCustomScanPointerType(ptrType reflect.Type, depth int) bool {
+	if depth > maxCustomScanPointerDepth || ptrType == nil || ptrType.Kind() != reflect.Pointer {
+		return false
+	}
+	if ptrType.Implements(sqlScannerType) {
+		return false
+	}
+	elemType := ptrType.Elem()
+	switch elemType {
+	case uuidBytesType, jsonRawMessageType, mapStringAnyType, anySliceType:
+		return true
+	case timeType, byteSliceType:
+		return false
+	}
+	switch elemType.Kind() {
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Int8, reflect.Int16, reflect.Int32:
+		return elemType.PkgPath() == ""
 	case reflect.Slice:
-		return elem.Type() != byteSliceType
+		return elemType != byteSliceType
 	case reflect.Struct:
-		_, isTime := d.(*time.Time)
-		return !isTime
+		return elemType != timeType
 	case reflect.Pointer:
-		inner := elem.Type().Elem()
-		return inner.Kind() == reflect.Slice && inner != byteSliceType
+		return isCustomScanPointerType(elemType, depth+1)
 	}
 	return false
+}
+
+func scanSrcBytes(src any) []byte {
+	switch s := src.(type) {
+	case []byte:
+		return s
+	case string:
+		return []byte(s)
+	default:
+		return []byte(fmt.Sprint(src))
+	}
 }
 
 func assignScanValue(src any, dest any) error {
@@ -2174,22 +2394,22 @@ func assignScanValue(src any, dest any) error {
 			*d = nil
 			return nil
 		}
-		return json.Unmarshal([]byte(fmt.Sprint(src)), d)
+		return json.Unmarshal(scanSrcBytes(src), d)
 	case *[]any:
 		if src == nil {
 			*d = nil
 			return nil
 		}
-		raw := strings.TrimSpace(fmt.Sprint(src))
-		if strings.HasPrefix(raw, "{") {
-			node, err := parsePGArrayTree(raw)
+		rawBytes := bytes.TrimSpace(scanSrcBytes(src))
+		if len(rawBytes) > 0 && rawBytes[0] == '{' {
+			node, err := parsePGArrayTree(string(rawBytes))
 			if err != nil {
 				return err
 			}
 			*d = pgArrayNodeToAnySlice(node)
 			return nil
 		}
-		return json.Unmarshal([]byte(raw), d)
+		return json.Unmarshal(rawBytes, d)
 	}
 
 	rv := reflect.ValueOf(dest)
@@ -2229,7 +2449,7 @@ func assignScanValue(src any, dest any) error {
 		return assignPGArrayNode(root, elem)
 	}
 	if elem.Kind() == reflect.Struct {
-		return json.Unmarshal([]byte(fmt.Sprint(src)), dest)
+		return json.Unmarshal(scanSrcBytes(src), dest)
 	}
 	sv := reflect.ValueOf(src)
 	if sv.Type().AssignableTo(elem.Type()) {
@@ -2428,7 +2648,7 @@ func parsePGArrayTree(raw string) (pgArrayNode, error) {
 	if len(s) < 2 || s[0] != '{' {
 		return pgArrayNode{}, fmt.Errorf("invalid PostgreSQL array literal %q", raw)
 	}
-	node, next, err := parsePGArraySub(s, 0)
+	node, next, err := parsePGArraySub(s, 0, 1)
 	if err != nil {
 		return pgArrayNode{}, err
 	}
@@ -2438,7 +2658,10 @@ func parsePGArrayTree(raw string) (pgArrayNode, error) {
 	return node, nil
 }
 
-func parsePGArraySub(s string, pos int) (pgArrayNode, int, error) {
+func parsePGArraySub(s string, pos int, depth int) (pgArrayNode, int, error) {
+	if depth > maxPGArrayDims {
+		return pgArrayNode{}, pos, fmt.Errorf("pgx: array literal exceeds maximum dimensions (%d)", maxPGArrayDims)
+	}
 	n := len(s)
 	if pos >= n || s[pos] != '{' {
 		return pgArrayNode{}, pos, fmt.Errorf("expected '{' in array literal %q at %d", s, pos)
@@ -2451,7 +2674,7 @@ func parsePGArraySub(s string, pos int) (pgArrayNode, int, error) {
 	for pos < n {
 		switch s[pos] {
 		case '{':
-			child, next, err := parsePGArraySub(s, pos)
+			child, next, err := parsePGArraySub(s, pos, depth+1)
 			if err != nil {
 				return pgArrayNode{}, pos, err
 			}
@@ -2715,6 +2938,16 @@ func (br *batchResults) Close() error {
 		return br.err
 	}
 	defer func() {
+		br.finishActiveRows()
+		if br.implicitTx != nil {
+			tx := br.implicitTx
+			br.implicitTx = nil
+			rollbackCtx := context.Background()
+			if br.ctx != nil {
+				rollbackCtx = context.WithoutCancel(br.ctx)
+			}
+			_ = tx.Rollback(rollbackCtx)
+		}
 		br.closed = true
 		if br.release != nil {
 			br.release()

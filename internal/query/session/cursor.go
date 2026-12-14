@@ -530,11 +530,6 @@ func (transactions *Transactions) fetchCursor(ctx context.Context, command bind.
 	}
 	if cursor.transaction != nil && cursor.transaction != transactions.transaction {
 		err = &model.Error{Code: "34000", Message: "cursor does not exist in this transaction"}
-	} else if valErr := cursor.validateFetchCommand(command, consume != nil); valErr != nil {
-		// Pre-fetch validation errors (e.g. FETCH PRIOR on NO SCROLL) fail the
-		// current statement/subtransaction without destroying the cursor source
-		// so pre-savepoint cursors remain usable across ROLLBACK TO SAVEPOINT.
-		err = valErr
 	} else {
 		if cursor.prepared != nil {
 			transactions.statementTypes = cursor.prepared.builtins.Types
@@ -617,28 +612,6 @@ func fetchMagnitude(value int64) uint64 {
 		return uint64(value)
 	}
 	return uint64(-(value + 1)) + 1
-}
-
-func (cursor *namedCursor) validateFetchCommand(command bind.FetchCursorCommand, hasConsumer bool) error {
-	if cursor.failed {
-		return &model.Error{Code: "55000", Message: fmt.Sprintf("portal %q cannot be run", cursor.name)}
-	}
-	direction, count := command.Direction, command.Count
-	if direction == zpgparse.FetchDirection_FETCH_DIRECTION_UNDEFINED {
-		direction = zpgparse.FetchDirection_FETCH_FORWARD
-	}
-	switch direction {
-	case zpgparse.FetchDirection_FETCH_FORWARD, zpgparse.FetchDirection_FETCH_BACKWARD, zpgparse.FetchDirection_FETCH_ABSOLUTE, zpgparse.FetchDirection_FETCH_RELATIVE:
-	default:
-		return errPreparedInvocation
-	}
-	if !cursor.scrollable && (direction != zpgparse.FetchDirection_FETCH_FORWARD || count < 0) {
-		return &model.Error{Code: "55000", Message: "cursor can only scan forward"}
-	}
-	if !command.Move && !hasConsumer {
-		return errPreparedInvocation
-	}
-	return nil
 }
 
 // lastMoved is updated only after rows are published or deliberately moved.

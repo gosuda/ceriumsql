@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -1028,16 +1029,26 @@ func TestAssignCompositeRowAndFields(t *testing.T) {
 		t.Fatalf("composite variable after NULL INTO = %+v, want NULL composite", f.values[0])
 	}
 
-	// 3. Field assignment on NULL declared composite materializes NULL-filled row.
-	f.assigned[0] = false
+	// 3a. Field assignment on an assigned-NULL declared composite materializes a
+	// NULL-filled row (step 2 assigned NULL::pair so f.assigned[0] is true).
 	if err := f.assign(2, model.Int64Val(7), nil); err != nil {
-		t.Fatalf("assign field on NULL composite: %v", err)
+		t.Fatalf("assign field on assigned-NULL composite: %v", err)
 	}
 	if !f.assigned[0] || f.values[0].IsNull || len(f.values[0].ArrayVal) != 2 {
 		t.Fatalf("materialized composite = %+v assigned=%v", f.values[0], f.assigned[0])
 	}
 	if f.values[0].ArrayVal[0].IntVal != 7 || !f.values[0].ArrayVal[1].IsNull || f.values[0].ArrayVal[1].Type != model.TypeString {
 		t.Fatalf("materialized composite fields = %+v, want (7, NULL::text)", f.values[0].ArrayVal)
+	}
+
+	// 3b. Field assignment on an unassigned %ROWTYPE/composite variable fails
+	// with 55000 "record ... is not assigned yet".
+	f.values[0] = model.NullVal(model.TypeComposite)
+	f.assigned[0] = false
+	errUnassigned := f.assign(2, model.Int64Val(7), nil)
+	loopTestAssertError(t, errUnassigned, "55000")
+	if !strings.Contains(errUnassigned.Error(), "not assigned") {
+		t.Fatalf("unassigned composite field error = %v, want 'not assigned'", errUnassigned)
 	}
 
 	// 4. Field assignment on CONSTANT composite variable must fail with 22005.

@@ -64,9 +64,16 @@ const (
 	formatBinary int16 = 1
 
 	postgresEpochMicros int64 = 946684800000000
-)
 
-var postgresEpoch = time.UnixMicro(postgresEpochMicros).UTC()
+	pgDateEpochJulian        int64 = 2451545
+	pgDateEndJulian          int64 = 2147483494
+	pgMinDateDays            int64 = -pgDateEpochJulian
+	pgMaxDateDaysEnd         int64 = pgDateEndJulian - pgDateEpochJulian
+	pgMinTimestampMicros     int64 = -211813488000000000
+	pgMaxTimestampMicrosEnd  int64 = 9223371331200000000
+	pgMaxGoTimestamptzMicros int64 = (math.MaxInt64/1_000_000)*1_000_000 - 1 - postgresEpochMicros
+	pgMicrosPerDay           int64 = 86_400_000_000
+)
 
 func typeSize(oid uint32) int16 {
 	switch oid {
@@ -223,6 +230,10 @@ func typeNameToOID(name string, isArray bool) uint32 {
 		oid = oidTimestamptz
 	case "interval":
 		oid = oidInterval
+	case "bit":
+		oid = oidBit
+	case "varbit", "bit varying":
+		oid = oidVarbit
 	case "numeric", "decimal":
 		oid = oidNumeric
 	case "uuid":
@@ -236,6 +247,23 @@ func typeNameToOID(name string, isArray bool) uint32 {
 		return elemToArrayOID(oid)
 	}
 	return oid
+}
+
+// supportsBinaryOutput reports whether pgwire implements genuine PostgreSQL
+// binary wire encoding for oid (as opposed to text-only fallback).
+func supportsBinaryOutput(oid uint32) bool {
+	if elemOID, isArr := arrayElemOID(oid); isArr {
+		return supportsBinaryOutput(elemOID)
+	}
+	switch oid {
+	case oidVoid, oidBool, oidBytea, oidInt2, oidInt4, oidInt8, oidOID,
+		oidFloat4, oidFloat8, oidText, oidVarchar, oidBPChar, oidName, oidChar,
+		oidJSON, oidUnknown, oidJSONB, oidUUID, oidDate, oidTime, oidTimeTZ,
+		oidTimestamp, oidTimestamptz, oidInterval, oidBit, oidVarbit, oidNumeric:
+		return true
+	default:
+		return false
+	}
 }
 
 // decodeParam converts a wire-encoded parameter value into a driver.Value for
@@ -382,15 +410,28 @@ func decodeBinaryParam(oid uint32, raw []byte) (driver.Value, error) {
 		case math.MinInt32:
 			return "-infinity", nil
 		default:
-			t := postgresEpoch.AddDate(0, 0, int(days))
-			return t.Format("2006-01-02"), nil
+			if int64(days) < pgMinDateDays || int64(days) >= pgMaxDateDaysEnd {
+				return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+			}
+			return formatPGDateDays(int64(days)), nil
 		}
 	case oidTime:
 		if len(raw) != 8 {
 			return nil, &wireError{Severity: "ERROR", Code: "22P03", Message: fmt.Sprintf("incorrect binary data format for time: length %d", len(raw))}
 		}
 		micros := int64(binary.BigEndian.Uint64(raw))
-		return formatPGTimeMicros(micros), nil
+		return formatPGTimeMicros(micros)
+	case oidTimeTZ:
+		if len(raw) != 12 {
+			return nil, &wireError{Severity: "ERROR", Code: "22P03", Message: fmt.Sprintf("incorrect binary data format for timetz: length %d", len(raw))}
+		}
+		micros := int64(binary.BigEndian.Uint64(raw[0:8]))
+		secondsWest := int32(binary.BigEndian.Uint32(raw[8:12]))
+		timeStr, err := formatPGTimeMicros(micros)
+		if err != nil {
+			return nil, err
+		}
+		return timeStr + formatPGTimeTZOffset(secondsWest), nil
 	case oidTimestamp:
 		if len(raw) != 8 {
 			return nil, &wireError{Severity: "ERROR", Code: "22P03", Message: fmt.Sprintf("incorrect binary data format for timestamp: length %d", len(raw))}
@@ -402,8 +443,10 @@ func decodeBinaryParam(oid uint32, raw []byte) (driver.Value, error) {
 		case math.MinInt64:
 			return "-infinity", nil
 		default:
-			t := time.UnixMicro(micros + postgresEpochMicros).UTC()
-			return formatPGTimestamp(t, false), nil
+			if micros < pgMinTimestampMicros || micros >= pgMaxTimestampMicrosEnd {
+				return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+			}
+			return formatPGTimestampMicros(micros, false), nil
 		}
 	case oidTimestamptz:
 		if len(raw) != 8 {
@@ -416,8 +459,26 @@ func decodeBinaryParam(oid uint32, raw []byte) (driver.Value, error) {
 		case math.MinInt64:
 			return "-infinity", nil
 		default:
+			if micros < pgMinTimestampMicros || micros >= pgMaxTimestampMicrosEnd {
+				return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+			}
+			if micros > pgMaxGoTimestamptzMicros {
+				return formatPGTimestampMicros(micros, true), nil
+			}
 			return time.UnixMicro(micros + postgresEpochMicros).UTC(), nil
 		}
+	case oidInterval:
+		s, err := decodeBinaryInterval(raw)
+		if err != nil {
+			return nil, &wireError{Severity: "ERROR", Code: "22P03", Message: err.Error()}
+		}
+		return s, nil
+	case oidBit, oidVarbit:
+		s, err := decodeBinaryBit(raw)
+		if err != nil {
+			return nil, &wireError{Severity: "ERROR", Code: "22P03", Message: err.Error()}
+		}
+		return s, nil
 	case oidNumeric:
 		s, err := decodeBinaryNumeric(raw)
 		if err != nil {
@@ -488,17 +549,31 @@ func encodeTextValue(oid uint32, val driver.Value) ([]byte, error) {
 		}
 		return []byte(formatPGFloat(f, 64)), nil
 	case oidDate:
-		if s, ok := val.(string); ok {
-			return []byte(s), nil
+		switch v := val.(type) {
+		case string:
+			return []byte(v), nil
+		case []byte:
+			cp := make([]byte, len(v))
+			copy(cp, v)
+			return cp, nil
 		}
 		t, err := coerceTime(val)
 		if err != nil {
 			return nil, err
 		}
-		return []byte(t.UTC().Format("2006-01-02")), nil
+		d := pgDateToDays(int64(t.UTC().Year()), int64(t.UTC().Month()), int64(t.UTC().Day()))
+		if d < pgMinDateDays || d >= pgMaxDateDaysEnd {
+			return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+		}
+		return []byte(formatPGDateDays(d)), nil
 	case oidTimestamp:
-		if s, ok := val.(string); ok {
-			return []byte(s), nil
+		switch v := val.(type) {
+		case string:
+			return []byte(v), nil
+		case []byte:
+			cp := make([]byte, len(v))
+			copy(cp, v)
+			return cp, nil
 		}
 		t, err := coerceTime(val)
 		if err != nil {
@@ -506,8 +581,13 @@ func encodeTextValue(oid uint32, val driver.Value) ([]byte, error) {
 		}
 		return []byte(formatPGTimestamp(t.UTC(), false)), nil
 	case oidTimestamptz:
-		if s, ok := val.(string); ok {
-			return []byte(s), nil
+		switch v := val.(type) {
+		case string:
+			return []byte(v), nil
+		case []byte:
+			cp := make([]byte, len(v))
+			copy(cp, v)
+			return cp, nil
 		}
 		t, err := coerceTime(val)
 		if err != nil {
@@ -640,23 +720,37 @@ func encodeBinaryValue(oid uint32, val driver.Value) ([]byte, error) {
 		}
 		return parseUUIDBytes(s)
 	case oidDate:
-		if s, ok := val.(string); ok {
-			switch strings.ToLower(strings.TrimSpace(s)) {
-			case "infinity":
-				var out [4]byte
-				binary.BigEndian.PutUint32(out[:], uint32(math.MaxInt32))
-				return out[:], nil
-			case "-infinity":
-				var out [4]byte
-				binary.BigEndian.PutUint32(out[:], 0x80000000)
-				return out[:], nil
+		var days int32
+		switch v := val.(type) {
+		case string:
+			d, err := parsePGDateDays(v)
+			if err != nil {
+				return nil, err
 			}
+			days = d
+		case []byte:
+			d, err := parsePGDateDays(string(v))
+			if err != nil {
+				return nil, err
+			}
+			days = d
+		case time.Time:
+			d := pgDateToDays(int64(v.UTC().Year()), int64(v.UTC().Month()), int64(v.UTC().Day()))
+			if d < pgMinDateDays || d >= pgMaxDateDaysEnd {
+				return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+			}
+			days = int32(d)
+		default:
+			t, err := coerceTime(val)
+			if err != nil {
+				return nil, err
+			}
+			d := pgDateToDays(int64(t.UTC().Year()), int64(t.UTC().Month()), int64(t.UTC().Day()))
+			if d < pgMinDateDays || d >= pgMaxDateDaysEnd {
+				return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+			}
+			days = int32(d)
 		}
-		t, err := coerceTime(val)
-		if err != nil {
-			return nil, err
-		}
-		days := daysSincePostgresEpoch(t)
 		var out [4]byte
 		binary.BigEndian.PutUint32(out[:], uint32(days))
 		return out[:], nil
@@ -672,27 +766,59 @@ func encodeBinaryValue(oid uint32, val driver.Value) ([]byte, error) {
 		var out [8]byte
 		binary.BigEndian.PutUint64(out[:], uint64(micros))
 		return out[:], nil
-	case oidTimestamp, oidTimestamptz:
-		if s, ok := val.(string); ok {
-			switch strings.ToLower(strings.TrimSpace(s)) {
-			case "infinity":
-				var out [8]byte
-				binary.BigEndian.PutUint64(out[:], uint64(math.MaxInt64))
-				return out[:], nil
-			case "-infinity":
-				var out [8]byte
-				binary.BigEndian.PutUint64(out[:], 0x8000000000000000)
-				return out[:], nil
-			}
-		}
-		t, err := coerceTime(val)
+	case oidTimeTZ:
+		s, err := coerceString(val)
 		if err != nil {
 			return nil, err
 		}
-		micros := t.UTC().UnixMicro() - postgresEpochMicros
+		return encodeBinaryTimeTZ(s)
+	case oidTimestamp, oidTimestamptz:
+		var micros int64
+		switch v := val.(type) {
+		case string:
+			m, err := parsePGTimestampMicros(v)
+			if err != nil {
+				return nil, err
+			}
+			micros = m
+		case []byte:
+			m, err := parsePGTimestampMicros(string(v))
+			if err != nil {
+				return nil, err
+			}
+			micros = m
+		case time.Time:
+			m, err := timeToPGMicros(v)
+			if err != nil {
+				return nil, err
+			}
+			micros = m
+		default:
+			t, err := coerceTime(val)
+			if err != nil {
+				return nil, err
+			}
+			m, err := timeToPGMicros(t)
+			if err != nil {
+				return nil, err
+			}
+			micros = m
+		}
 		var out [8]byte
 		binary.BigEndian.PutUint64(out[:], uint64(micros))
 		return out[:], nil
+	case oidInterval:
+		s, err := coerceString(val)
+		if err != nil {
+			return nil, err
+		}
+		return encodeBinaryInterval(s)
+	case oidBit, oidVarbit:
+		s, err := coerceString(val)
+		if err != nil {
+			return nil, err
+		}
+		return encodeBinaryBit(s)
 	case oidNumeric:
 		s, err := coerceString(val)
 		if err != nil {
@@ -700,8 +826,11 @@ func encodeBinaryValue(oid uint32, val driver.Value) ([]byte, error) {
 		}
 		return encodeBinaryNumeric(s)
 	default:
-		// Fallback to text representation for exotic types.
-		return encodeTextValue(oid, val)
+		return nil, &wireError{
+			Severity: "ERROR",
+			Code:     "0A000",
+			Message:  fmt.Sprintf("binary output format not supported for type OID %d", oid),
+		}
 	}
 }
 
@@ -847,33 +976,321 @@ func parsePGTimeString(s string) (time.Time, error) {
 }
 
 func formatPGTimestamp(t time.Time, withTZ bool) string {
+	u := t.UTC()
+	y, m, d := u.Date()
+	bc := ""
+	if y <= 0 {
+		y = 1 - y
+		bc = " BC"
+	}
+	us := u.Nanosecond() / 1000
 	var base string
-	if t.Nanosecond() == 0 {
-		base = t.Format("2006-01-02 15:04:05")
+	if us == 0 {
+		base = fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d", y, int(m), d, u.Hour(), u.Minute(), u.Second())
 	} else {
-		base = t.Format("2006-01-02 15:04:05.999999")
+		frac := strings.TrimRight(fmt.Sprintf("%06d", us), "0")
+		base = fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d.%s", y, int(m), d, u.Hour(), u.Minute(), u.Second(), frac)
 	}
 	if withTZ {
-		return base + "+00"
+		return base + "+00" + bc
 	}
-	return base
+	return base + bc
 }
 
-func gregorianToJDN(y, m, d int) int32 {
-	a := (14 - m) / 12
-	y2 := y + 4800 - a
-	m2 := m + 12*a - 3
-	return int32(d + (153*m2+2)/5 + 365*y2 + y2/4 - y2/100 + y2/400 - 32045)
+// pgDateToDays converts a proleptic Gregorian calendar date (astronomical year,
+// where 0 == 1 BC) to signed days since PostgreSQL epoch 2000-01-01 using
+// PostgreSQL's date2j formula.
+func pgDateToDays(year, month, day int64) int64 {
+	if month > 2 {
+		month++
+		year += 4800
+	} else {
+		month += 13
+		year += 4799
+	}
+	century := year / 100
+	julian := year*365 - 32167 + year/4 - century + century/4 + (7834*month)/256 + day
+	return julian - pgDateEpochJulian
 }
 
-func daysSincePostgresEpoch(t time.Time) int32 {
-	y, m, d := t.UTC().Date()
-	return gregorianToJDN(y, int(m), d) - gregorianToJDN(2000, 1, 1)
+// pgDaysToDate converts signed days since 2000-01-01 to proleptic Gregorian
+// (astronomical year where 0 == 1 BC, month 1..12, day 1..31) using
+// PostgreSQL's j2date formula.
+func pgDaysToDate(days int64) (year, month, day int64) {
+	julian := uint32(days + pgDateEpochJulian + 32044)
+	quad := julian / 146097
+	extra := (julian-quad*146097)*4 + 3
+	julian += 60 + quad*3 + extra/146097
+	quad = julian / 1461
+	julian -= quad * 1461
+	year = int64(julian * 4 / 1461)
+	if year != 0 {
+		julian = (julian + 305) % 365
+	} else {
+		julian = (julian + 306) % 366
+	}
+	julian += 123
+	year += int64(quad * 4)
+	year -= 4800
+	quad = julian * 2141 / 65536
+	day = int64(julian - 7834*quad/256)
+	month = int64((quad+10)%12 + 1)
+	return
 }
 
-func formatPGTimeMicros(micros int64) string {
-	if micros < 0 {
-		micros = 0
+func formatPGDateDays(days int64) string {
+	y, m, d := pgDaysToDate(days)
+	if y <= 0 {
+		return fmt.Sprintf("%04d-%02d-%02d BC", 1-y, m, d)
+	}
+	return fmt.Sprintf("%04d-%02d-%02d", y, m, d)
+}
+
+func formatPGTimestampMicros(micros int64, withTZ bool) string {
+	days := micros / pgMicrosPerDay
+	tod := micros % pgMicrosPerDay
+	if tod < 0 {
+		days--
+		tod += pgMicrosPerDay
+	}
+	y, m, d := pgDaysToDate(days)
+	bc := ""
+	if y <= 0 {
+		y = 1 - y
+		bc = " BC"
+	}
+	h := tod / 3_600_000_000
+	rem := tod % 3_600_000_000
+	min := rem / 60_000_000
+	rem %= 60_000_000
+	sec := rem / 1_000_000
+	us := rem % 1_000_000
+	var base string
+	if us == 0 {
+		base = fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d", y, m, d, h, min, sec)
+	} else {
+		frac := strings.TrimRight(fmt.Sprintf("%06d", us), "0")
+		base = fmt.Sprintf("%04d-%02d-%02d %02d:%02d:%02d.%s", y, m, d, h, min, sec, frac)
+	}
+	if withTZ {
+		return base + "+00" + bc
+	}
+	return base + bc
+}
+
+func timeToPGMicros(t time.Time) (int64, error) {
+	u := t.UTC()
+	days := pgDateToDays(int64(u.Year()), int64(u.Month()), int64(u.Day()))
+	tod := int64(u.Hour())*3_600_000_000 + int64(u.Minute())*60_000_000 + int64(u.Second())*1_000_000 + int64(u.Nanosecond()/1000)
+	return composePGTimestampMicros(days, tod)
+}
+
+func composePGTimestampMicros(days, todMicros int64) (int64, error) {
+	if days < pgMinTimestampMicros/pgMicrosPerDay-2 || days > pgMaxTimestampMicrosEnd/pgMicrosPerDay+2 {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+	}
+	base := days * pgMicrosPerDay
+	if todMicros > 0 && base > math.MaxInt64-todMicros {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+	}
+	if todMicros < 0 && base < math.MinInt64-todMicros {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+	}
+	total := base + todMicros
+	if total < pgMinTimestampMicros || total >= pgMaxTimestampMicrosEnd {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+	}
+	return total, nil
+}
+
+func parsePGDatePart(datePart string, bc bool, allowTZSlack bool) (int64, error) {
+	parts := strings.Split(datePart, "-")
+	if len(parts) != 3 {
+		return 0, fmt.Errorf("invalid date %q", datePart)
+	}
+	yu, err := parseUnsignedDigits(parts[0])
+	if err != nil || yu < 1 {
+		return 0, fmt.Errorf("invalid date year %q", datePart)
+	}
+	if allowTZSlack {
+		if (!bc && yu > 294277) || (bc && yu > 4714) {
+			return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+		}
+	} else {
+		if (!bc && yu > 5874897) || (bc && yu > 4714) {
+			return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+		}
+	}
+	mu, err := parseUnsignedDigits(parts[1])
+	if err != nil || mu < 1 || mu > 12 {
+		return 0, fmt.Errorf("invalid date month %q", datePart)
+	}
+	du, err := parseUnsignedDigits(parts[2])
+	if err != nil || du < 1 || du > 31 {
+		return 0, fmt.Errorf("invalid date day %q", datePart)
+	}
+	y := int64(yu)
+	m := int64(mu)
+	d := int64(du)
+	if bc {
+		y = 1 - y
+	}
+	days := pgDateToDays(y, m, d)
+	if allowTZSlack {
+		if days < pgMinTimestampMicros/pgMicrosPerDay-2 || days > pgMaxTimestampMicrosEnd/pgMicrosPerDay+2 {
+			return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "timestamp out of range"}
+		}
+	} else if days < pgMinDateDays || days >= pgMaxDateDaysEnd {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "date out of range"}
+	}
+	ry, rm, rd := pgDaysToDate(days)
+	if ry != y || rm != m || rd != d {
+		return 0, fmt.Errorf("invalid calendar date %q", datePart)
+	}
+	return days, nil
+}
+
+func parsePGDateDays(s string) (int32, error) {
+	trimmed := strings.TrimSpace(s)
+	switch strings.ToLower(trimmed) {
+	case "infinity":
+		return math.MaxInt32, nil
+	case "-infinity":
+		return math.MinInt32, nil
+	}
+	bc := false
+	upper := strings.ToUpper(trimmed)
+	if strings.HasSuffix(upper, " BC") {
+		bc = true
+		trimmed = strings.TrimSpace(trimmed[:len(trimmed)-3])
+	}
+	if idx := strings.IndexAny(trimmed, " Tt"); idx >= 0 {
+		trimmed = trimmed[:idx]
+	}
+	days, err := parsePGDatePart(trimmed, bc, false)
+	if err != nil {
+		return 0, err
+	}
+	return int32(days), nil
+}
+
+func parsePGTimeZoneOffsetSeconds(tz string) (int32, error) {
+	if tz == "" || tz == "Z" || tz == "z" {
+		return 0, nil
+	}
+	sign := int64(1)
+	switch tz[0] {
+	case '+':
+		sign = 1
+	case '-':
+		sign = -1
+	default:
+		return 0, fmt.Errorf("invalid timezone offset %q", tz)
+	}
+	rest := tz[1:]
+	var h, m, sec uint64
+	var err error
+	if strings.Contains(rest, ":") {
+		parts := strings.Split(rest, ":")
+		if len(parts) < 2 || len(parts) > 3 {
+			return 0, fmt.Errorf("invalid timezone offset %q", tz)
+		}
+		h, err = parseUnsignedDigits(parts[0])
+		if err != nil {
+			return 0, err
+		}
+		m, err = parseUnsignedDigits(parts[1])
+		if err != nil {
+			return 0, err
+		}
+		if len(parts) == 3 {
+			sec, err = parseUnsignedDigits(parts[2])
+			if err != nil {
+				return 0, err
+			}
+		}
+	} else {
+		switch len(rest) {
+		case 2:
+			h, err = parseUnsignedDigits(rest)
+		case 4:
+			h, err = parseUnsignedDigits(rest[:2])
+			if err == nil {
+				m, err = parseUnsignedDigits(rest[2:4])
+			}
+		case 6:
+			h, err = parseUnsignedDigits(rest[:2])
+			if err == nil {
+				m, err = parseUnsignedDigits(rest[2:4])
+			}
+			if err == nil {
+				sec, err = parseUnsignedDigits(rest[4:6])
+			}
+		default:
+			return 0, fmt.Errorf("invalid timezone offset %q", tz)
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	if h > math.MaxInt32/3600 || m >= 60 || sec >= 60 {
+		return 0, fmt.Errorf("invalid timezone offset %q", tz)
+	}
+	eastSeconds := sign * (int64(h)*3600 + int64(m)*60 + int64(sec))
+	if eastSeconds < math.MinInt32 || eastSeconds > math.MaxInt32 {
+		return 0, fmt.Errorf("timezone offset out of range %q", tz)
+	}
+	return int32(eastSeconds), nil
+}
+
+func parsePGTimestampMicros(s string) (int64, error) {
+	trimmed := strings.TrimSpace(s)
+	switch strings.ToLower(trimmed) {
+	case "infinity":
+		return math.MaxInt64, nil
+	case "-infinity":
+		return math.MinInt64, nil
+	}
+	bc := false
+	upper := strings.ToUpper(trimmed)
+	if strings.HasSuffix(upper, " BC") {
+		bc = true
+		trimmed = strings.TrimSpace(trimmed[:len(trimmed)-3])
+	}
+	sep := strings.IndexAny(trimmed, " Tt")
+	if sep < 0 {
+		days, err := parsePGDatePart(trimmed, bc, true)
+		if err != nil {
+			return 0, err
+		}
+		return composePGTimestampMicros(days, 0)
+	}
+	datePart := trimmed[:sep]
+	timeAndTZ := strings.TrimSpace(trimmed[sep+1:])
+	days, err := parsePGDatePart(datePart, bc, true)
+	if err != nil {
+		return 0, err
+	}
+	timePart := timeAndTZ
+	tzPart := ""
+	if tzIdx := strings.IndexAny(timeAndTZ, "+-Zz"); tzIdx >= 0 {
+		timePart = timeAndTZ[:tzIdx]
+		tzPart = timeAndTZ[tzIdx:]
+	}
+	todMicros, err := parsePGTimeMicros(timePart)
+	if err != nil {
+		return 0, err
+	}
+	eastSeconds, err := parsePGTimeZoneOffsetSeconds(tzPart)
+	if err != nil {
+		return 0, err
+	}
+	return composePGTimestampMicros(days, todMicros-int64(eastSeconds)*1_000_000)
+}
+
+func formatPGTimeMicros(micros int64) (string, error) {
+	if micros < 0 || micros > pgMicrosPerDay {
+		return "", &wireError{Severity: "ERROR", Code: "22008", Message: "time out of range"}
 	}
 	h := micros / 3_600_000_000
 	rem := micros % 3_600_000_000
@@ -882,10 +1299,664 @@ func formatPGTimeMicros(micros int64) string {
 	sec := rem / 1_000_000
 	us := rem % 1_000_000
 	if us == 0 {
-		return fmt.Sprintf("%02d:%02d:%02d", h, m, sec)
+		return fmt.Sprintf("%02d:%02d:%02d", h, m, sec), nil
 	}
 	frac := strings.TrimRight(fmt.Sprintf("%06d", us), "0")
-	return fmt.Sprintf("%02d:%02d:%02d.%s", h, m, sec, frac)
+	return fmt.Sprintf("%02d:%02d:%02d.%s", h, m, sec, frac), nil
+}
+
+func formatPGTimeTZOffset(secondsWest int32) string {
+	east := -int64(secondsWest)
+	sign := byte('+')
+	if east < 0 {
+		sign = '-'
+		east = -east
+	}
+	h := east / 3600
+	m := (east % 3600) / 60
+	sec := east % 60
+	if sec != 0 {
+		return fmt.Sprintf("%c%02d:%02d:%02d", sign, h, m, sec)
+	}
+	if m != 0 {
+		return fmt.Sprintf("%c%02d:%02d", sign, h, m)
+	}
+	return fmt.Sprintf("%c%02d", sign, h)
+}
+
+func encodeBinaryTimeTZ(s string) ([]byte, error) {
+	trimmed := strings.TrimSpace(s)
+	tzIdx := strings.IndexAny(trimmed, "+-Zz")
+	if tzIdx < 0 {
+		return nil, fmt.Errorf("invalid timetz %q", s)
+	}
+	micros, err := parsePGTimeMicros(trimmed[:tzIdx])
+	if err != nil {
+		return nil, err
+	}
+	eastSeconds, err := parsePGTimeZoneOffsetSeconds(trimmed[tzIdx:])
+	if err != nil {
+		return nil, err
+	}
+	secondsWest := -int64(eastSeconds)
+	if secondsWest < math.MinInt32 || secondsWest > math.MaxInt32 {
+		return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "timetz offset out of range"}
+	}
+	var out [12]byte
+	binary.BigEndian.PutUint64(out[0:8], uint64(micros))
+	binary.BigEndian.PutUint32(out[8:12], uint32(int32(secondsWest)))
+	return out[:], nil
+}
+
+func decodeBinaryBit(raw []byte) (string, error) {
+	if len(raw) < 4 {
+		return "", fmt.Errorf("incorrect binary data format for bit: length %d", len(raw))
+	}
+	bitLen := int(int32(binary.BigEndian.Uint32(raw[0:4])))
+	if bitLen < 0 || int64(len(raw)-4) != (int64(bitLen)+7)/8 {
+		return "", fmt.Errorf("incorrect binary bit length: bits=%d payload=%d", bitLen, len(raw)-4)
+	}
+	if bitLen%8 != 0 && raw[len(raw)-1]&byte((1<<(8-bitLen%8))-1) != 0 {
+		return "", fmt.Errorf("invalid non-zero padding bits in binary bit string")
+	}
+	out := make([]byte, bitLen)
+	for i := range bitLen {
+		if (raw[4+i/8]>>(7-uint(i%8)))&1 != 0 {
+			out[i] = '1'
+		} else {
+			out[i] = '0'
+		}
+	}
+	return string(out), nil
+}
+
+func encodeBinaryBit(s string) ([]byte, error) {
+	bitLen := len(s)
+	if int64(bitLen) > math.MaxInt32-7 {
+		return nil, &wireError{Severity: "ERROR", Code: "54000", Message: "bit string length exceeds maximum"}
+	}
+	byteLen := (bitLen + 7) / 8
+	out := make([]byte, 4+byteLen)
+	binary.BigEndian.PutUint32(out[0:4], uint32(bitLen))
+	for i := range bitLen {
+		switch s[i] {
+		case '0':
+		case '1':
+			out[4+i/8] |= 1 << (7 - uint(i%8))
+		default:
+			return nil, fmt.Errorf("invalid bit string character %q", s[i])
+		}
+	}
+	return out, nil
+}
+
+func decodeBinaryInterval(raw []byte) (string, error) {
+	if len(raw) != 16 {
+		return "", fmt.Errorf("incorrect binary data format for interval: length %d", len(raw))
+	}
+	micros := int64(binary.BigEndian.Uint64(raw[0:8]))
+	days := int32(binary.BigEndian.Uint32(raw[8:12]))
+	months := int32(binary.BigEndian.Uint32(raw[12:16]))
+	if micros == math.MaxInt64 && days == math.MaxInt32 && months == math.MaxInt32 {
+		return "infinity", nil
+	}
+	if micros == math.MinInt64 && days == math.MinInt32 && months == math.MinInt32 {
+		return "-infinity", nil
+	}
+	var parts []string
+	hadNeg := false
+	years := int64(months) / 12
+	remMonths := int64(months) % 12
+	appendSignedPart := func(val int64, singular, plural string) {
+		if val == 0 {
+			return
+		}
+		prefix := ""
+		if hadNeg && val > 0 {
+			prefix = "+"
+		}
+		if val < 0 {
+			hadNeg = true
+		}
+		unit := plural
+		if val == 1 || val == -1 {
+			unit = singular
+		}
+		parts = append(parts, fmt.Sprintf("%s%d %s", prefix, val, unit))
+	}
+	appendSignedPart(years, "year", "years")
+	appendSignedPart(remMonths, "mon", "mons")
+	appendSignedPart(int64(days), "day", "days")
+	if micros != 0 || len(parts) == 0 {
+		h := micros / 3_600_000_000
+		rem := micros % 3_600_000_000
+		m := rem / 60_000_000
+		rem %= 60_000_000
+		sec := rem / 1_000_000
+		us := rem % 1_000_000
+		absU := func(v int64) uint64 {
+			if v < 0 {
+				return uint64(-v)
+			}
+			return uint64(v)
+		}
+		prefix := ""
+		if micros < 0 {
+			prefix = "-"
+		} else if hadNeg && micros > 0 {
+			prefix = "+"
+		}
+		if us == 0 {
+			parts = append(parts, fmt.Sprintf("%s%02d:%02d:%02d", prefix, absU(h), absU(m), absU(sec)))
+		} else {
+			frac := strings.TrimRight(fmt.Sprintf("%06d", absU(us)), "0")
+			parts = append(parts, fmt.Sprintf("%s%02d:%02d:%02d.%s", prefix, absU(h), absU(m), absU(sec), frac))
+		}
+	}
+	return strings.Join(parts, " "), nil
+}
+
+func encodeBinaryInterval(s string) ([]byte, error) {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
+		return nil, fmt.Errorf("invalid interval %q", s)
+	}
+	switch strings.ToLower(trimmed) {
+	case "infinity":
+		var out [16]byte
+		binary.BigEndian.PutUint64(out[0:8], uint64(math.MaxInt64))
+		binary.BigEndian.PutUint32(out[8:12], uint32(math.MaxInt32))
+		binary.BigEndian.PutUint32(out[12:16], uint32(math.MaxInt32))
+		return out[:], nil
+	case "-infinity":
+		var out [16]byte
+		binary.BigEndian.PutUint64(out[0:8], 0x8000000000000000)
+		binary.BigEndian.PutUint32(out[8:12], 0x80000000)
+		binary.BigEndian.PutUint32(out[12:16], 0x80000000)
+		return out[:], nil
+	}
+
+	var months, days, micros int64
+	var err error
+	if isISO8601Interval(trimmed) {
+		months, days, micros, err = parseISO8601Interval(trimmed)
+	} else {
+		months, days, micros, err = parseTextInterval(trimmed)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if months < math.MinInt32 || months > math.MaxInt32 || days < math.MinInt32 || days > math.MaxInt32 {
+		return nil, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	var out [16]byte
+	binary.BigEndian.PutUint64(out[0:8], uint64(micros))
+	binary.BigEndian.PutUint32(out[8:12], uint32(int32(days)))
+	binary.BigEndian.PutUint32(out[12:16], uint32(int32(months)))
+	return out[:], nil
+}
+
+func isISO8601Interval(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	if s[0] == '+' || s[0] == '-' {
+		s = s[1:]
+	}
+	return len(s) > 0 && (s[0] == 'P' || s[0] == 'p')
+}
+
+func parseISO8601Interval(s string) (months, days, micros int64, err error) {
+	globalNeg := false
+	rest := s
+	if rest[0] == '-' {
+		globalNeg = true
+		rest = rest[1:]
+	} else if rest[0] == '+' {
+		rest = rest[1:]
+	}
+	if len(rest) < 2 || (rest[0] != 'P' && rest[0] != 'p') {
+		return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+	}
+	rest = rest[1:]
+	inTime := false
+	seenPart := false
+	seenTimePart := false
+	for i := 0; i < len(rest); {
+		if rest[i] == 'T' || rest[i] == 't' {
+			if inTime {
+				return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+			}
+			inTime = true
+			i++
+			continue
+		}
+		partNeg := globalNeg
+		if rest[i] == '-' {
+			partNeg = !partNeg
+			i++
+		} else if rest[i] == '+' {
+			i++
+		}
+		numStart := i
+		hasDot := false
+		for i < len(rest) {
+			b := rest[i]
+			if b >= '0' && b <= '9' {
+				i++
+			} else if b == '.' && !hasDot {
+				hasDot = true
+				i++
+			} else {
+				break
+			}
+		}
+		if i == numStart || i >= len(rest) {
+			return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+		}
+		numStr := rest[numStart:i]
+		unit := rest[i]
+		i++
+		seenPart = true
+		if inTime {
+			seenTimePart = true
+			switch unit {
+			case 'H', 'h':
+				if hasDot {
+					return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+				}
+				v, err := parseUnsignedDigits(numStr)
+				if err != nil {
+					return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+				}
+				if err := addScaledInterval(&micros, partNeg, v, 3_600_000_000); err != nil {
+					return 0, 0, 0, err
+				}
+			case 'M', 'm':
+				if hasDot {
+					return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+				}
+				v, err := parseUnsignedDigits(numStr)
+				if err != nil {
+					return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+				}
+				if err := addScaledInterval(&micros, partNeg, v, 60_000_000); err != nil {
+					return 0, 0, 0, err
+				}
+			case 'S', 's':
+				mag, err := parseUnsignedSecondsMicros(numStr)
+				if err != nil {
+					return 0, 0, 0, err
+				}
+				next, ok := addSignedUint64(micros, partNeg, mag)
+				if !ok {
+					return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+				}
+				micros = next
+			default:
+				return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+			}
+		} else {
+			if hasDot {
+				return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+			}
+			v, err := parseUnsignedDigits(numStr)
+			if err != nil {
+				return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+			}
+			switch unit {
+			case 'Y', 'y':
+				if err := addScaledInterval(&months, partNeg, v, 12); err != nil {
+					return 0, 0, 0, err
+				}
+			case 'M', 'm':
+				if err := addScaledInterval(&months, partNeg, v, 1); err != nil {
+					return 0, 0, 0, err
+				}
+			case 'W', 'w':
+				if err := addScaledInterval(&days, partNeg, v, 7); err != nil {
+					return 0, 0, 0, err
+				}
+			case 'D', 'd':
+				if err := addScaledInterval(&days, partNeg, v, 1); err != nil {
+					return 0, 0, 0, err
+				}
+			default:
+				return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+			}
+		}
+	}
+	if !seenPart || (inTime && !seenTimePart) {
+		return 0, 0, 0, fmt.Errorf("invalid ISO-8601 interval %q", s)
+	}
+	return months, days, micros, nil
+}
+
+func parseTextInterval(s string) (months, days, micros int64, err error) {
+	fields := strings.Fields(s)
+	if len(fields) == 0 {
+		return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+	}
+	if fields[0] == "@" {
+		fields = fields[1:]
+		if len(fields) == 0 {
+			return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+		}
+	}
+	ago := false
+	if strings.EqualFold(fields[len(fields)-1], "ago") {
+		ago = true
+		fields = fields[:len(fields)-1]
+		if len(fields) == 0 {
+			return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+		}
+	}
+	if len(fields) == 1 && fields[0] == "0" {
+		return 0, 0, 0, nil
+	}
+
+	sqlStdNegDay := false
+	for i := 0; i < len(fields); {
+		tok := fields[i]
+		if strings.Contains(tok, ":") {
+			hasExplicitSign := strings.HasPrefix(tok, "-") || strings.HasPrefix(tok, "+")
+			neg, mag, err := parseIntervalClockMicros(tok)
+			if err != nil {
+				return 0, 0, 0, err
+			}
+			if !hasExplicitSign && sqlStdNegDay {
+				neg = true
+			}
+			if ago {
+				neg = !neg
+			}
+			next, ok := addSignedUint64(micros, neg, mag)
+			if !ok {
+				return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+			}
+			micros = next
+			sqlStdNegDay = false
+			i++
+			continue
+		}
+		if ymNeg, ymMonths, isYM, err := parseIntervalYearMonth(tok); isYM {
+			if err != nil {
+				return 0, 0, 0, err
+			}
+			if ago {
+				ymNeg = !ymNeg
+			}
+			next, ok := addSignedUint64(months, ymNeg, ymMonths)
+			if !ok {
+				return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+			}
+			months = next
+			sqlStdNegDay = false
+			i++
+			continue
+		}
+		// SQL standard bare day token preceding a clock token (e.g. "-3 4:05:06" or "+3 +4:05:06").
+		if i+1 < len(fields) && strings.Contains(fields[i+1], ":") {
+			neg, val, err := parseSignedUnsignedDigits(tok)
+			if err != nil {
+				return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+			}
+			sqlStdNegDay = neg
+			if ago {
+				neg = !neg
+			}
+			if err := addScaledInterval(&days, neg, val, 1); err != nil {
+				return 0, 0, 0, err
+			}
+			i++
+			continue
+		}
+		if i+1 >= len(fields) {
+			return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+		}
+		sqlStdNegDay = false
+		unit := strings.ToLower(fields[i+1])
+		switch unit {
+		case "sec", "secs", "second", "seconds":
+			neg, rest := splitSign(tok)
+			mag, err := parseUnsignedSecondsMicros(rest)
+			if err != nil {
+				return 0, 0, 0, err
+			}
+			if ago {
+				neg = !neg
+			}
+			next, ok := addSignedUint64(micros, neg, mag)
+			if !ok {
+				return 0, 0, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+			}
+			micros = next
+		default:
+			neg, val, err := parseSignedUnsignedDigits(tok)
+			if err != nil {
+				return 0, 0, 0, fmt.Errorf("invalid interval %q", s)
+			}
+			if ago {
+				neg = !neg
+			}
+			switch unit {
+			case "year", "years", "yr", "yrs":
+				if err := addScaledInterval(&months, neg, val, 12); err != nil {
+					return 0, 0, 0, err
+				}
+			case "mon", "mons", "month", "months":
+				if err := addScaledInterval(&months, neg, val, 1); err != nil {
+					return 0, 0, 0, err
+				}
+			case "day", "days":
+				if err := addScaledInterval(&days, neg, val, 1); err != nil {
+					return 0, 0, 0, err
+				}
+			case "hour", "hours", "hr", "hrs":
+				if err := addScaledInterval(&micros, neg, val, 3_600_000_000); err != nil {
+					return 0, 0, 0, err
+				}
+			case "min", "mins", "minute", "minutes":
+				if err := addScaledInterval(&micros, neg, val, 60_000_000); err != nil {
+					return 0, 0, 0, err
+				}
+			default:
+				return 0, 0, 0, fmt.Errorf("unsupported interval unit %q in %q", unit, s)
+			}
+		}
+		i += 2
+	}
+	return months, days, micros, nil
+}
+
+func splitSign(s string) (neg bool, rest string) {
+	if strings.HasPrefix(s, "-") {
+		return true, s[1:]
+	}
+	if strings.HasPrefix(s, "+") {
+		return false, s[1:]
+	}
+	return false, s
+}
+
+func parseUnsignedDigits(s string) (uint64, error) {
+	if len(s) == 0 {
+		return 0, fmt.Errorf("empty numeric field")
+	}
+	for i := range len(s) {
+		if s[i] < '0' || s[i] > '9' {
+			return 0, fmt.Errorf("invalid numeric field %q", s)
+		}
+	}
+	return strconv.ParseUint(s, 10, 64)
+}
+
+func parseSignedUnsignedDigits(s string) (bool, uint64, error) {
+	neg, rest := splitSign(s)
+	v, err := parseUnsignedDigits(rest)
+	return neg, v, err
+}
+
+func parseFracMicros(frac string) (uint64, error) {
+	if len(frac) == 0 {
+		return 0, fmt.Errorf("empty fractional seconds")
+	}
+	for i := range len(frac) {
+		if frac[i] < '0' || frac[i] > '9' {
+			return 0, fmt.Errorf("invalid fractional seconds %q", frac)
+		}
+	}
+	var us uint64
+	for i := range 6 {
+		us *= 10
+		if i < len(frac) {
+			us += uint64(frac[i] - '0')
+		}
+	}
+	return us, nil
+}
+
+func parseUnsignedSecondsMicros(s string) (uint64, error) {
+	var secPart, fracPart string
+	hasDot := false
+	if dot := strings.IndexByte(s, '.'); dot >= 0 {
+		secPart = s[:dot]
+		fracPart = s[dot+1:]
+		hasDot = true
+	} else {
+		secPart = s
+	}
+	sec, err := parseUnsignedDigits(secPart)
+	if err != nil {
+		return 0, fmt.Errorf("invalid interval seconds %q", s)
+	}
+	var us uint64
+	if hasDot {
+		us, err = parseFracMicros(fracPart)
+		if err != nil {
+			return 0, fmt.Errorf("invalid interval fraction %q", s)
+		}
+	}
+	scaled, ok := checkedMulUint64(sec, 1_000_000)
+	if !ok || scaled > math.MaxUint64-us {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	return scaled + us, nil
+}
+
+func parseIntervalYearMonth(tok string) (neg bool, totalMonths uint64, isYM bool, err error) {
+	neg, rest := splitSign(tok)
+	dash := strings.IndexByte(rest, '-')
+	if dash <= 0 || dash >= len(rest)-1 {
+		return false, 0, false, nil
+	}
+	y, err := parseUnsignedDigits(rest[:dash])
+	if err != nil {
+		return false, 0, false, nil
+	}
+	m, err := parseUnsignedDigits(rest[dash+1:])
+	if err != nil {
+		return false, 0, true, fmt.Errorf("invalid interval year-month %q", tok)
+	}
+	ym, ok := checkedMulUint64(y, 12)
+	if !ok || ym > math.MaxUint64-m {
+		return false, 0, true, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	return neg, ym + m, true, nil
+}
+
+func parseIntervalClockMicros(tok string) (neg bool, total uint64, err error) {
+	neg, clock := splitSign(tok)
+	clockParts := strings.Split(clock, ":")
+	if len(clockParts) < 2 || len(clockParts) > 3 {
+		return false, 0, fmt.Errorf("invalid interval time %q", tok)
+	}
+	h, err := parseUnsignedDigits(clockParts[0])
+	if err != nil {
+		return false, 0, fmt.Errorf("invalid interval hour %q", tok)
+	}
+	m, err := parseUnsignedDigits(clockParts[1])
+	if err != nil || m >= 60 {
+		return false, 0, fmt.Errorf("invalid interval minute %q", tok)
+	}
+	var sec, us uint64
+	if len(clockParts) == 3 {
+		secPart := clockParts[2]
+		if dot := strings.IndexByte(secPart, '.'); dot >= 0 {
+			sec, err = parseUnsignedDigits(secPart[:dot])
+			if err != nil || sec >= 60 {
+				return false, 0, fmt.Errorf("invalid interval second %q", tok)
+			}
+			us, err = parseFracMicros(secPart[dot+1:])
+			if err != nil {
+				return false, 0, fmt.Errorf("invalid interval fraction %q", tok)
+			}
+		} else {
+			sec, err = parseUnsignedDigits(secPart)
+			if err != nil || sec >= 60 {
+				return false, 0, fmt.Errorf("invalid interval second %q", tok)
+			}
+		}
+	}
+	remMicros := m*60_000_000 + sec*1_000_000 + us
+	hMicros, ok := checkedMulUint64(h, 3_600_000_000)
+	if !ok || hMicros > math.MaxUint64-remMicros {
+		return false, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	total = hMicros + remMicros
+	if total > 1<<63 {
+		return false, 0, &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	return neg, total, nil
+}
+
+func addScaledInterval(acc *int64, neg bool, val, scale uint64) error {
+	mag, ok := checkedMulUint64(val, scale)
+	if !ok {
+		return &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	next, ok := addSignedUint64(*acc, neg, mag)
+	if !ok {
+		return &wireError{Severity: "ERROR", Code: "22008", Message: "interval out of range"}
+	}
+	*acc = next
+	return nil
+}
+
+func checkedAddInt64(a, b int64) (int64, bool) {
+	if (b > 0 && a > math.MaxInt64-b) || (b < 0 && a < math.MinInt64-b) {
+		return 0, false
+	}
+	return a + b, true
+}
+
+func checkedMulUint64(a, b uint64) (uint64, bool) {
+	if a == 0 || b == 0 {
+		return 0, true
+	}
+	if a > math.MaxUint64/b {
+		return 0, false
+	}
+	return a * b, true
+}
+
+func addSignedUint64(acc int64, neg bool, mag uint64) (int64, bool) {
+	if !neg {
+		if mag > math.MaxInt64 {
+			return 0, false
+		}
+		return checkedAddInt64(acc, int64(mag))
+	}
+	if mag == 1<<63 {
+		if acc < 0 {
+			return 0, false
+		}
+		return int64(uint64(acc) - mag), true
+	}
+	if mag > math.MaxInt64 {
+		return 0, false
+	}
+	return checkedAddInt64(acc, -int64(mag))
 }
 
 func parsePGTimeMicros(s string) (int64, error) {
@@ -894,41 +1965,38 @@ func parsePGTimeMicros(s string) (int64, error) {
 	if len(parts) < 2 || len(parts) > 3 {
 		return 0, fmt.Errorf("invalid time %q", s)
 	}
-	h, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return 0, err
+	h, err := parseUnsignedDigits(parts[0])
+	if err != nil || h > 24 {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: fmt.Sprintf("time out of range: %q", s)}
 	}
-	m, err := strconv.ParseInt(parts[1], 10, 64)
-	if err != nil {
-		return 0, err
+	m, err := parseUnsignedDigits(parts[1])
+	if err != nil || m >= 60 {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: fmt.Sprintf("time out of range: %q", s)}
 	}
-	var sec, us int64
+	var sec, us uint64
 	if len(parts) == 3 {
 		secPart := parts[2]
 		if dot := strings.IndexByte(secPart, '.'); dot >= 0 {
-			sec, err = strconv.ParseInt(secPart[:dot], 10, 64)
+			sec, err = parseUnsignedDigits(secPart[:dot])
+			if err != nil || sec >= 60 {
+				return 0, &wireError{Severity: "ERROR", Code: "22008", Message: fmt.Sprintf("time out of range: %q", s)}
+			}
+			us, err = parseFracMicros(secPart[dot+1:])
 			if err != nil {
-				return 0, err
-			}
-			frac := secPart[dot+1:]
-			if len(frac) > 6 {
-				frac = frac[:6]
-			}
-			for len(frac) < 6 {
-				frac += "0"
-			}
-			us, err = strconv.ParseInt(frac, 10, 64)
-			if err != nil {
-				return 0, err
+				return 0, fmt.Errorf("invalid time %q", s)
 			}
 		} else {
-			sec, err = strconv.ParseInt(secPart, 10, 64)
-			if err != nil {
-				return 0, err
+			sec, err = parseUnsignedDigits(secPart)
+			if err != nil || sec >= 60 {
+				return 0, &wireError{Severity: "ERROR", Code: "22008", Message: fmt.Sprintf("time out of range: %q", s)}
 			}
 		}
 	}
-	return h*3_600_000_000 + m*60_000_000 + sec*1_000_000 + us, nil
+	total := int64(h)*3_600_000_000 + int64(m)*60_000_000 + int64(sec)*1_000_000 + int64(us)
+	if total < 0 || total > pgMicrosPerDay {
+		return 0, &wireError{Severity: "ERROR", Code: "22008", Message: fmt.Sprintf("time out of range: %q", s)}
+	}
+	return total, nil
 }
 
 // --- Bytea text codec ---
@@ -1031,7 +2099,7 @@ func decodeBinaryNumericInto(b *strings.Builder, raw []byte, maxBytes int) error
 	weight := int(int16(binary.BigEndian.Uint16(raw[2:4])))
 	sign := binary.BigEndian.Uint16(raw[4:6])
 	dscale := int(binary.BigEndian.Uint16(raw[6:8]))
-	if ndigits < 0 || len(raw) != 8+2*ndigits {
+	if ndigits < 0 || len(raw)-8 != 2*ndigits {
 		return fmt.Errorf("invalid numeric binary length: ndigits=%d len=%d", ndigits, len(raw))
 	}
 	switch sign {
@@ -1344,7 +2412,7 @@ func decodeBinaryArrayToText(expectedElemOID uint32, raw []byte) (string, error)
 		return "", fmt.Errorf("invalid binary array ndim: %d", ndim)
 	}
 	pos := 12
-	if len(raw) < pos+ndim*8 {
+	if len(raw)-pos < ndim*8 {
 		return "", fmt.Errorf("binary array dimensions truncated")
 	}
 	// Every binary array element consumes at least a 4-byte length prefix.
@@ -1405,7 +2473,7 @@ func streamBinaryArrayDims(b *strings.Builder, elemOID uint32, raw []byte, pos *
 }
 
 func streamBinaryArrayElem(b *strings.Builder, elemOID uint32, raw []byte, pos *int, maxBytes int) error {
-	if *pos+4 > len(raw) {
+	if len(raw)-*pos < 4 {
 		return fmt.Errorf("binary array element length truncated")
 	}
 	elemLen := int(int32(binary.BigEndian.Uint32(raw[*pos : *pos+4])))
@@ -1417,7 +2485,7 @@ func streamBinaryArrayElem(b *strings.Builder, elemOID uint32, raw []byte, pos *
 		b.WriteString("NULL")
 		return nil
 	}
-	if elemLen < 0 || *pos+elemLen > len(raw) {
+	if elemLen < 0 || elemLen > len(raw)-*pos {
 		return fmt.Errorf("binary array element payload truncated")
 	}
 	elemRaw := raw[*pos : *pos+elemLen]

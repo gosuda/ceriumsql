@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/gosuda/supersql-alpha"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
@@ -23,6 +24,7 @@ type preparedStmt struct {
 	name            string
 	sql             string
 	raw             *zpgparse.RawStmt
+	parsed          *zpgparse.ExtendedParseResult
 	isEmpty         bool
 	returnsRows     bool
 	verb            string
@@ -50,15 +52,13 @@ type portal struct {
 	args          []driver.NamedValue
 	resultFormats []int16
 
-	started     bool
-	completed   bool
-	rows        driver.Rows
-	cols        []columnDesc
-	bufferedRow []driver.Value
-	hasBuffered bool
-	totalRows   int64
-	ctx         context.Context
-	cancel      context.CancelFunc
+	started   bool
+	completed bool
+	rows      driver.Rows
+	cols      []columnDesc
+	totalRows int64
+	ctx       context.Context
+	cancel    context.CancelFunc
 }
 
 func (p *portal) resultFormat(colIdx int) int16 {
@@ -74,6 +74,8 @@ func (p *portal) resultFormat(colIdx int) int16 {
 	return formatText
 }
 
+// close finishes a normally drained portal by closing rows first (preserving
+// any final stream error) and then releasing its cancelable context.
 func (p *portal) close() error {
 	if p == nil {
 		return nil
@@ -88,9 +90,52 @@ func (p *portal) close() error {
 		p.cancel = nil
 	}
 	p.ctx = nil
-	p.bufferedRow = nil
-	p.hasBuffered = false
 	return err
+}
+
+// abort cancels the portal's context before closing its row stream so any
+// blocked background pump unblocks immediately without waiting for remaining
+// batches or locks.
+func (p *portal) abort() error {
+	if p == nil {
+		return nil
+	}
+	if p.cancel != nil {
+		p.cancel()
+		p.cancel = nil
+	}
+	var err error
+	if p.rows != nil {
+		err = p.rows.Close()
+		p.rows = nil
+	}
+	p.ctx = nil
+	return err
+}
+
+// deadlineConnWriter wraps a net.Conn underneath bufio.Writer so
+// SetWriteDeadline is only invoked when bufio.Writer actually flushes to the
+// socket rather than twice per buffered DataRow frame.
+type deadlineConnWriter struct {
+	conn           net.Conn
+	defaultTimeout time.Duration
+	overrideActive bool
+	override       time.Duration
+}
+
+func (w *deadlineConnWriter) Write(p []byte) (int, error) {
+	if w.conn == nil {
+		return 0, net.ErrClosed
+	}
+	timeout := w.defaultTimeout
+	if w.overrideActive {
+		timeout = w.override
+	}
+	if timeout > 0 {
+		_ = w.conn.SetWriteDeadline(time.Now().Add(timeout))
+		defer func() { _ = w.conn.SetWriteDeadline(time.Time{}) }()
+	}
+	return w.conn.Write(p)
 }
 
 type clientConn struct {
@@ -100,7 +145,9 @@ type clientConn struct {
 	remoteIP        string
 	closing         bool
 	br              *bufio.Reader
+	dw              *deadlineConnWriter
 	bw              *bufio.Writer
+	notifyMu        sync.Mutex // strict lock order: notifyMu -> writeMu -> connMu
 	writeMu         sync.Mutex
 	closed          bool
 	pid             int32
@@ -122,7 +169,13 @@ type clientConn struct {
 	portals     map[string]*portal
 	broadcastCh chan Notification
 
+	// Per-connection scratch buffers owned exclusively by commandLoop.
+	rowDest   []driver.Value
+	rowFields [][]byte
+	frameBuf  []byte
+
 	cancelMu     sync.Mutex
+	connCancel   context.CancelFunc
 	activeCancel context.CancelFunc
 }
 
@@ -143,8 +196,12 @@ func (c *clientConn) setConn(nc net.Conn) error {
 	c.rawConn = nc
 	c.connMu.Unlock()
 	c.writeMu.Lock()
+	c.dw = &deadlineConnWriter{
+		conn:           nc,
+		defaultTimeout: c.effectiveWriteTimeout(),
+	}
 	c.br = bufio.NewReaderSize(nc, 16*1024)
-	c.bw = bufio.NewWriterSize(nc, 16*1024)
+	c.bw = bufio.NewWriterSize(c.dw, 16*1024)
 	c.writeMu.Unlock()
 	return nil
 }
@@ -183,14 +240,19 @@ func (c *clientConn) writeFrame(frame []byte) error {
 		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
-	timeout := c.effectiveWriteTimeout()
-	rc := c.currentConn()
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
-	}
-	_, err := c.bw.Write(frame)
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Time{})
+	var err error
+	if c.dw != nil {
+		_, err = c.bw.Write(frame)
+	} else {
+		timeout := c.effectiveWriteTimeout()
+		rc := c.currentConn()
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+		}
+		_, err = c.bw.Write(frame)
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
 	}
 	if err != nil {
 		c.closed = true
@@ -208,14 +270,19 @@ func (c *clientConn) flush() error {
 		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
-	timeout := c.effectiveWriteTimeout()
-	rc := c.currentConn()
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
-	}
-	err := c.bw.Flush()
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Time{})
+	var err error
+	if c.dw != nil {
+		err = c.bw.Flush()
+	} else {
+		timeout := c.effectiveWriteTimeout()
+		rc := c.currentConn()
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+		}
+		err = c.bw.Flush()
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
 	}
 	if err != nil {
 		c.closed = true
@@ -237,16 +304,27 @@ func (c *clientConn) writeAndFlushWithDeadline(frame []byte, timeout time.Durati
 		c.writeMu.Unlock()
 		return net.ErrClosed
 	}
-	rc := c.currentConn()
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Now().Add(timeout))
-	}
-	_, err := c.bw.Write(frame)
-	if err == nil {
-		err = c.bw.Flush()
-	}
-	if rc != nil && timeout > 0 {
-		_ = rc.SetWriteDeadline(time.Time{})
+	var err error
+	if c.dw != nil {
+		c.dw.overrideActive = true
+		c.dw.override = timeout
+		_, err = c.bw.Write(frame)
+		if err == nil {
+			err = c.bw.Flush()
+		}
+		c.dw.overrideActive = false
+	} else {
+		rc := c.currentConn()
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Now().Add(timeout))
+		}
+		_, err = c.bw.Write(frame)
+		if err == nil {
+			err = c.bw.Flush()
+		}
+		if rc != nil && timeout > 0 {
+			_ = rc.SetWriteDeadline(time.Time{})
+		}
 	}
 	if err != nil {
 		// Prevent partial-frame wire corruption on stalled or failed peers.
@@ -265,11 +343,22 @@ func (c *clientConn) sendNotification(n Notification) error {
 		pid = c.pid
 	}
 	frame := encodeNotificationResponse(pid, n.Channel, n.Payload)
-	timeout := defaultNotifyWriteTimeout
-	if wt := c.effectiveWriteTimeout(); wt > 0 && wt < timeout {
-		timeout = wt
+	return c.writeAndFlush(frame)
+}
+
+func (c *clientConn) setConnCancel(cancel context.CancelFunc) {
+	c.cancelMu.Lock()
+	c.connCancel = cancel
+	c.cancelMu.Unlock()
+}
+
+func (c *clientConn) cancelConn() {
+	c.cancelMu.Lock()
+	cancel := c.connCancel
+	c.cancelMu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
-	return c.writeAndFlushWithDeadline(frame, timeout)
 }
 
 func (c *clientConn) setActiveCancel(cancel context.CancelFunc) {
@@ -287,16 +376,61 @@ func (c *clientConn) cancelActiveQuery() {
 	}
 }
 
+func (c *clientConn) activeStreamingPortal(excludeName string) *portal {
+	var found *portal
+	for name, p := range c.portals {
+		if name == excludeName || p == nil || p.rows == nil {
+			continue
+		}
+		if found == nil || name < found.name {
+			found = p
+		}
+	}
+	return found
+}
+
+func (c *clientConn) hasActivePortalStream() bool {
+	for _, p := range c.portals {
+		if p != nil && p.rows != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *clientConn) closeStreamingPortals(excludeName string) {
+	for name, p := range c.portals {
+		if name == excludeName || p == nil || p.rows == nil {
+			continue
+		}
+		_ = p.abort()
+		p.completed = true
+	}
+}
+
+func portalBusyError(portalName string) *wireError {
+	return &wireError{
+		Severity:         "ERROR",
+		Code:             "0A000",
+		Message:          fmt.Sprintf("cannot execute command while portal %q is suspended; drain or close it first", portalName),
+		preserveTxStatus: true,
+	}
+}
+
 func (c *clientConn) closeResources() {
+	c.cancelConn()
 	c.cancelActiveQuery()
 	for name, p := range c.portals {
-		_ = p.close()
+		_ = p.abort()
 		delete(c.portals, name)
 	}
 	for name, ps := range c.stmts {
 		ps.close()
 		delete(c.stmts, name)
 	}
+	c.rowDest = nil
+	c.rowFields = nil
+	c.frameBuf = nil
 	if c.driverConn != nil {
 		_ = c.driverConn.Close()
 		c.driverConn = nil
@@ -326,7 +460,11 @@ func (c *clientConn) recoverPanic(r any) {
 }
 
 func (c *clientConn) serve(ctx context.Context) {
+	connCtx, connCancel := context.WithCancel(ctx)
+	c.setConnCancel(connCancel)
 	defer func() {
+		connCancel()
+		c.setConnCancel(nil)
 		c.server.unregisterPreAuth(c)
 		c.closeResources()
 	}()
@@ -337,13 +475,13 @@ func (c *clientConn) serve(ctx context.Context) {
 	}()
 
 	// Wake blocked socket reads/writes and cancel active queries promptly on ctx cancellation.
-	stopCancel := context.AfterFunc(ctx, func() {
+	stopCancel := context.AfterFunc(connCtx, func() {
 		c.cancelActiveQuery()
 		c.forceClose()
 	})
 	defer stopCancel()
 
-	if ctx.Err() != nil {
+	if connCtx.Err() != nil {
 		return
 	}
 
@@ -354,7 +492,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	}
 
 	// 1. Startup negotiation (SSLRequest / GSSENCRequest / CancelRequest / StartupMessage).
-	params, isCancel, err := c.handshake(ctx)
+	params, isCancel, err := c.handshake(connCtx)
 	if err != nil {
 		if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
 			c.server.logf("pgwire: startup error from %s: %v", c.currentConn().RemoteAddr(), err)
@@ -368,7 +506,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	c.user = params["user"]
 	if c.user == "" {
 		c.user = "postgres"
-	} else if strings.TrimSpace(c.user) == "" {
+	} else if strings.TrimSpace(c.user) != c.user {
 		_ = c.writeAndFlush(encodeErrorResponse(wireError{
 			Severity: "FATAL",
 			Code:     "28000",
@@ -380,17 +518,12 @@ func (c *clientConn) serve(ctx context.Context) {
 	if c.database == "" {
 		c.database = c.user
 	}
-	c.appName = params["application_name"]
+	c.appName = ""
 	c.timeZone = "UTC"
-	if tz := params["TimeZone"]; tz != "" {
-		c.timeZone = tz
-	} else if tz := params["timezone"]; tz != "" {
-		c.timeZone = tz
-	}
 
 	// 2. Authentication (still under pre-auth slot so stalled unauthenticated
 	// clients cannot starve MaxConnections).
-	if err := c.authenticate(ctx); err != nil {
+	if err := c.authenticate(connCtx); err != nil {
 		return
 	}
 	c.preAuthDeadline = time.Time{}
@@ -408,7 +541,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	defer c.server.releaseSlot()
 
 	// 4. Open isolated SuperSQL session for this TCP connection.
-	dc, err := c.server.connector.Connect(ctx)
+	dc, err := c.server.connector.Connect(connCtx)
 	if err != nil {
 		_ = c.writeAndFlush(encodeErrorResponse(toWireError(err, "FATAL")))
 		return
@@ -416,13 +549,14 @@ func (c *clientConn) serve(ctx context.Context) {
 	c.driverConn = dc
 
 	// Fail-closed role authentication and session role binding before executing any startup SQL.
-	if err := c.bindAuthenticatedRole(ctx); err != nil {
+	if err := c.bindAuthenticatedRole(connCtx); err != nil {
 		_ = c.writeAndFlush(encodeErrorResponse(toWireError(err, "FATAL")))
 		return
 	}
 
-	// Apply safe startup session parameters (best effort).
-	c.applyStartupParams(ctx, params)
+	// Apply safe startup session parameters via parameterized set_config; only
+	// advertise c.timeZone / c.appName values that actually succeeded.
+	c.applyStartupParams(connCtx, params)
 
 	// 5. Promote from pre-auth tracking to active connection registry.
 	c.server.registerConn(c)
@@ -435,7 +569,7 @@ func (c *clientConn) serve(ctx context.Context) {
 
 	// 7. Wire optional LISTEN/NOTIFY hook, broadcast drain, and session hub push.
 	if c.server.cfg.NotifyHandler != nil {
-		if cleanup := c.server.cfg.NotifyHandler(ctx, c.pid, c.sendNotification); cleanup != nil {
+		if cleanup := c.server.cfg.NotifyHandler(connCtx, c.pid, c.sendNotification); cleanup != nil {
 			defer cleanup()
 		}
 	}
@@ -453,7 +587,7 @@ func (c *clientConn) serve(ctx context.Context) {
 				select {
 				case <-broadcastStop:
 					return
-				case <-ctx.Done():
+				case <-connCtx.Done():
 					return
 				case n := <-c.broadcastCh:
 					if err := c.sendNotification(n); err != nil {
@@ -469,8 +603,41 @@ func (c *clientConn) serve(ctx context.Context) {
 			<-broadcastDone
 		}()
 	}
-	if nc, ok := c.driverConn.(notificationDriverConn); ok {
-		watchCtx, cancelWatch := context.WithCancel(ctx)
+	if sc, ok := c.driverConn.(notificationSignalConn); ok {
+		if sig := sc.NotificationSignal(); sig != nil {
+			watchCtx, cancelWatch := context.WithCancel(connCtx)
+			watchDone := make(chan struct{})
+			go func() {
+				defer close(watchDone)
+				defer func() {
+					if r := recover(); r != nil {
+						c.server.logf("pgwire: recovered panic in notification watcher pid=%d: %v\n%s", c.pid, r, debug.Stack())
+					}
+				}()
+				for {
+					if err := c.drainDriverNotificationsLocked(sc, true); err != nil {
+						return
+					}
+					select {
+					case <-watchCtx.Done():
+						return
+					case _, open := <-sig:
+						if !open {
+							_ = c.drainDriverNotificationsLocked(sc, true)
+							return
+						}
+					}
+				}
+			}()
+			defer func() {
+				cancelWatch()
+				// Unblock any write/flush in progress on a stalled TCP peer before waiting.
+				c.forceClose()
+				<-watchDone
+			}()
+		}
+	} else if nc, ok := c.driverConn.(notificationDriverConn); ok {
+		watchCtx, cancelWatch := context.WithCancel(connCtx)
 		watchDone := make(chan struct{})
 		go func() {
 			defer close(watchDone)
@@ -488,11 +655,14 @@ func (c *clientConn) serve(ctx context.Context) {
 				if pid == 0 {
 					pid = c.pid
 				}
-				if err := c.sendNotification(Notification{
+				c.notifyMu.Lock()
+				err = c.sendNotification(Notification{
 					PID:     pid,
 					Channel: n.Channel,
 					Payload: n.Payload,
-				}); err != nil {
+				})
+				c.notifyMu.Unlock()
+				if err != nil {
 					return
 				}
 			}
@@ -506,7 +676,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	}
 
 	// 8. Main protocol command loop.
-	c.commandLoop(ctx)
+	c.commandLoop(connCtx)
 }
 
 func (c *clientConn) writeHandshakeByte(rc net.Conn, b byte) error {
@@ -668,32 +838,67 @@ func (c *clientConn) authenticateCleartext(ctx context.Context) error {
 }
 
 func (c *clientConn) applyStartupParams(ctx context.Context, params map[string]string) {
-	execer, ok := c.driverConn.(driver.ExecerContext)
-	if !ok {
-		return
-	}
-	apply := func(guc, val string) {
+	apply := func(guc, val string) (string, bool) {
 		if val == "" {
-			return
+			return "", false
 		}
-		escaped := strings.ReplaceAll(val, "'", "''")
-		_, _ = execer.ExecContext(ctx, fmt.Sprintf("SET %s = '%s'", guc, escaped), nil)
+		args := []driver.NamedValue{
+			{Ordinal: 1, Value: guc},
+			{Ordinal: 2, Value: val},
+		}
+		if queryer, ok := c.driverConn.(driver.QueryerContext); ok {
+			rows, err := queryer.QueryContext(ctx, "SELECT set_config($1, $2, false)", args)
+			if err != nil {
+				return "", false
+			}
+			dest := make([]driver.Value, 1)
+			if nextErr := rows.Next(dest); nextErr != nil {
+				_ = rows.Close()
+				return "", false
+			}
+			applied := val
+			if s, ok := dest[0].(string); ok && s != "" {
+				applied = s
+			}
+			if closeErr := rows.Close(); closeErr != nil {
+				return "", false
+			}
+			return applied, true
+		}
+		if execer, ok := c.driverConn.(driver.ExecerContext); ok {
+			if _, err := execer.ExecContext(ctx, "SELECT set_config($1, $2, false)", args); err != nil {
+				return "", false
+			}
+			return val, true
+		}
+		return "", false
 	}
-	if tz := params["TimeZone"]; tz != "" {
-		apply("TimeZone", tz)
-	} else if tz := params["timezone"]; tz != "" {
-		apply("TimeZone", tz)
+
+	tz := params["TimeZone"]
+	if tz == "" {
+		tz = params["timezone"]
+	}
+	if tz != "" {
+		if applied, ok := apply("TimeZone", tz); ok {
+			c.timeZone = applied
+		}
 	}
 	if sp := params["search_path"]; sp != "" {
-		apply("search_path", sp)
+		_, _ = apply("search_path", sp)
 	}
 	if app := params["application_name"]; app != "" {
-		apply("application_name", app)
+		if applied, ok := apply("application_name", app); ok {
+			c.appName = applied
+		}
 	}
 }
 
 func isBuiltinBootstrapSuperuser(user string) bool {
 	return user == "" || user == "postgres" || user == "supersql" || user == "embedded"
+}
+
+type authenticatedUserBinder interface {
+	BindAuthenticatedUser(context.Context, string) error
 }
 
 // bindAuthenticatedRole verifies and binds the SQL session to the authenticated
@@ -702,12 +907,12 @@ func isBuiltinBootstrapSuperuser(user string) bool {
 // rolcanlogin and rolsuper flags always take effect. Only if no matching catalog
 // role exists AND the username is a built-in bootstrap superuser alias ("",
 // "postgres", "supersql", "embedded") does it fall back to the built-in
-// bootstrap superuser. Whitespace-only usernames are rejected fail-closed with
-// FATAL 28000.
+// bootstrap superuser. Usernames with leading/trailing whitespace and reserved
+// names ("default", "none") are rejected fail-closed with FATAL 28000.
 func (c *clientConn) bindAuthenticatedRole(ctx context.Context) error {
 	c.isSuperuser = false
 	c.boundRole = ""
-	if c.user != "" && strings.TrimSpace(c.user) == "" {
+	if c.user != "" && strings.TrimSpace(c.user) != c.user {
 		return &wireError{
 			Severity: "FATAL",
 			Code:     "28000",
@@ -801,39 +1006,27 @@ func (c *clientConn) bindAuthenticatedRole(ctx context.Context) error {
 			Message:  fmt.Sprintf("role %q is not permitted to log in", c.user),
 		}
 	}
-	if user == "default" {
+	trimmedUser := strings.TrimSpace(user)
+	if trimmedUser == "default" || trimmedUser == "none" {
 		return &wireError{
 			Severity: "FATAL",
 			Code:     "28000",
 			Message:  fmt.Sprintf("role %q is not permitted to log in", c.user),
 		}
 	}
-	type sessionUserSetter interface {
-		SetSessionUser(context.Context, string) error
+	binder, ok := c.driverConn.(authenticatedUserBinder)
+	if !ok {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("cannot bind authenticated role %q", user),
+		}
 	}
-	if setter, ok := c.driverConn.(sessionUserSetter); ok {
-		if err := setter.SetSessionUser(ctx, user); err != nil {
-			return &wireError{
-				Severity: "FATAL",
-				Code:     "28000",
-				Message:  fmt.Sprintf("failed to set session user %q: %v", user, err),
-			}
-		}
-	} else {
-		execer, ok := c.driverConn.(driver.ExecerContext)
-		if !ok {
-			return &wireError{
-				Severity: "FATAL",
-				Code:     "28000",
-				Message:  fmt.Sprintf("cannot bind session role %q", user),
-			}
-		}
-		if _, err := execer.ExecContext(ctx, fmt.Sprintf("SET ROLE %s", quoteIdent(user)), nil); err != nil {
-			return &wireError{
-				Severity: "FATAL",
-				Code:     "28000",
-				Message:  fmt.Sprintf("failed to set session role %q: %v", user, err),
-			}
+	if err := binder.BindAuthenticatedUser(ctx, user); err != nil {
+		return &wireError{
+			Severity: "FATAL",
+			Code:     "28000",
+			Message:  fmt.Sprintf("failed to bind authenticated user %q: %v", user, err),
 		}
 	}
 	c.user = user
@@ -945,6 +1138,7 @@ func (c *clientConn) commandLoop(ctx context.Context) {
 			if err := c.drainDriverNotifications(); err != nil {
 				return
 			}
+			c.syncTxStatus()
 			if err := c.writeAndFlush(encodeReadyForQuery(c.txStatus)); err != nil {
 				return
 			}
@@ -1015,7 +1209,57 @@ func (c *clientConn) commandLoop(ctx context.Context) {
 
 // --- Transaction state tracking ---
 
+type txStatusReporter interface {
+	TransactionStatus() byte
+}
+
+func (c *clientConn) driverTxStatus() (byte, bool) {
+	if c.hasActivePortalStream() {
+		return 0, false
+	}
+	reporter, ok := c.driverConn.(txStatusReporter)
+	if !ok {
+		return 0, false
+	}
+	switch status := reporter.TransactionStatus(); status {
+	case txStatusIdle, txStatusInTx, txStatusFailed:
+		return status, true
+	default:
+		return 0, false
+	}
+}
+
+func (c *clientConn) syncTxStatus() bool {
+	status, ok := c.driverTxStatus()
+	if !ok {
+		return false
+	}
+	// Never downgrade a pgwire-aborted transaction ('E') back to 'T' on Sync,
+	// Close, or post-query sync; only 'I' or a successful recovery statement
+	// in updateTxStatusOnSuccess may clear 'E'.
+	if c.txStatus == txStatusFailed && status == txStatusInTx {
+		return true
+	}
+	c.txStatus = status
+	return true
+}
+
+func (c *clientConn) shouldRewriteAbortedCommit(info txStmtInfo) bool {
+	if c.txStatus != txStatusFailed || info.kind != txStmtCommit {
+		return false
+	}
+	status, ok := c.driverTxStatus()
+	return ok && status == txStatusInTx
+}
+
 func (c *clientConn) updateTxStatusOnSuccess(info txStmtInfo, tag string) {
+	if status, ok := c.driverTxStatus(); ok {
+		if c.txStatus == txStatusFailed && status == txStatusInTx && !isTxRecoveryStmt(info) {
+			return
+		}
+		c.txStatus = status
+		return
+	}
 	switch info.kind {
 	case txStmtBegin:
 		if c.txStatus == txStatusIdle {
@@ -1050,16 +1294,48 @@ func (c *clientConn) updateTxStatusOnSuccess(info txStmtInfo, tag string) {
 }
 
 func (c *clientConn) updateTxStatusOnError(info txStmtInfo, err error) {
+	var we *wireError
+	if errors.As(err, &we) && we.preserveTxStatus {
+		return
+	}
+	if status, ok := c.driverTxStatus(); ok {
+		switch status {
+		case txStatusIdle, txStatusFailed:
+			c.txStatus = status
+			return
+		case txStatusInTx:
+			// A failed COMMIT AND CHAIN rolls back the old tx and starts a fresh
+			// chained tx unless the commit outcome was indeterminate.
+			if info.kind == txStmtCommit && info.chain && !errors.Is(err, storage.ErrCommitIndeterminate) {
+				c.txStatus = txStatusInTx
+				return
+			}
+			// Any other error while inside an active transaction (including
+			// pgwire-side parse/decode/describe/encode failures before the SQL
+			// engine marks failure) must abort the transaction block ('E').
+			c.txStatus = txStatusFailed
+			return
+		}
+	}
 	state := supersql.SQLState(err)
 	if state == "25P02" {
 		c.txStatus = txStatusFailed
 		return
 	}
 	if info.kind == txStmtCommit {
-		// A failed COMMIT (e.g., 40001 serialization error or 25P01 no active
-		// transaction) ends the transaction block.
-		if state == "40001" || state == "25P01" || state == "40000" || state == "40002" {
+		if state == "25P01" {
 			c.txStatus = txStatusIdle
+			return
+		}
+		// Any failed COMMIT (deferred FK/UNIQUE/CHECK, trigger error, deadlock,
+		// serialization error, etc.) except ErrCommitIndeterminate rolls back
+		// and terminates the transaction block (or begins a chained tx if AND CHAIN).
+		if !errors.Is(err, storage.ErrCommitIndeterminate) {
+			if info.chain {
+				c.txStatus = txStatusInTx
+			} else {
+				c.txStatus = txStatusIdle
+			}
 			return
 		}
 	}
@@ -1076,6 +1352,18 @@ func isTxRecoveryStmt(info txStmtInfo) bool {
 	return info.kind == txStmtRollback || info.kind == txStmtCommit || info.kind == txStmtRollbackTo
 }
 
+type parsedPreparer interface {
+	PrepareParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult) (driver.Stmt, error)
+}
+
+type parsedExecer interface {
+	ExecParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Result, error)
+}
+
+type parsedQueryer interface {
+	QueryParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Rows, error)
+}
+
 // --- Simple Query Protocol ('Q') ---
 
 func (c *clientConn) handleSimpleQuery(ctx context.Context, body []byte) error {
@@ -1083,24 +1371,25 @@ func (c *clientConn) handleSimpleQuery(ctx context.Context, body []byte) error {
 	if !ok {
 		queryStr = string(body)
 	}
-	stmts, raws, err := splitSimpleQuery(queryStr)
+	stmts, err := splitSimpleQueryExtended(queryStr)
 	if err != nil {
 		c.updateTxStatusOnError(txStmtInfo{}, err)
 		if werr := c.writeFrame(encodeErrorResponse(toWireError(err, "ERROR"))); werr != nil {
 			return werr
 		}
+		c.syncTxStatus()
 		return c.writeAndFlush(encodeReadyForQuery(c.txStatus))
 	}
 	if len(stmts) == 0 {
 		if werr := c.writeFrame(encodeEmptyQueryResponse()); werr != nil {
 			return werr
 		}
+		c.syncTxStatus()
 		return c.writeAndFlush(encodeReadyForQuery(c.txStatus))
 	}
 
-	for i, stmtSQL := range stmts {
-		raw := raws[i]
-		txInfo := classifyTxStmt(raw)
+	for _, stmt := range stmts {
+		txInfo := classifyTxStmt(stmt.raw)
 		if c.txStatus == txStatusFailed && !isTxRecoveryStmt(txInfo) {
 			err := &wireError{
 				Severity: "ERROR",
@@ -1112,7 +1401,15 @@ func (c *clientConn) handleSimpleQuery(ctx context.Context, body []byte) error {
 			}
 			break
 		}
-		if err := c.execSimpleStatement(ctx, stmtSQL, raw, txInfo); err != nil {
+		if txInfo.kind == txStmtRollback || (c.txStatus == txStatusFailed && txInfo.kind == txStmtCommit) {
+			c.closeStreamingPortals("")
+		} else if active := c.activeStreamingPortal(""); active != nil {
+			if werr := c.writeFrame(encodeErrorResponse(*portalBusyError(active.name))); werr != nil {
+				return werr
+			}
+			break
+		}
+		if err := c.execSimpleStatement(ctx, stmt, txInfo); err != nil {
 			c.updateTxStatusOnError(txInfo, err)
 			if werr := c.writeFrame(encodeErrorResponse(toWireError(err, "ERROR"))); werr != nil {
 				return werr
@@ -1124,7 +1421,17 @@ func (c *clientConn) handleSimpleQuery(ctx context.Context, body []byte) error {
 	if err := c.drainDriverNotifications(); err != nil {
 		return err
 	}
+	c.syncTxStatus()
 	return c.writeAndFlush(encodeReadyForQuery(c.txStatus))
+}
+
+type notificationDrainer interface {
+	DrainNotifications() []supersql.Notification
+}
+
+type notificationSignalConn interface {
+	NotificationSignal() <-chan struct{}
+	DrainNotifications() []supersql.Notification
 }
 
 type notificationDriverConn interface {
@@ -1132,12 +1439,14 @@ type notificationDriverConn interface {
 	DrainNotifications() []supersql.Notification
 }
 
-func (c *clientConn) drainDriverNotifications() error {
-	nc, ok := c.driverConn.(notificationDriverConn)
-	if !ok {
+func (c *clientConn) drainDriverNotificationsLocked(nd notificationDrainer, flush bool) error {
+	c.notifyMu.Lock()
+	defer c.notifyMu.Unlock()
+	notifs := nd.DrainNotifications()
+	if len(notifs) == 0 {
 		return nil
 	}
-	for _, n := range nc.DrainNotifications() {
+	for _, n := range notifs {
 		pid := int32(n.PID)
 		if pid == 0 {
 			pid = c.pid
@@ -1146,10 +1455,21 @@ func (c *clientConn) drainDriverNotifications() error {
 			return err
 		}
 	}
+	if flush {
+		return c.flush()
+	}
 	return nil
 }
 
-func (c *clientConn) execSimpleStatement(ctx context.Context, stmtSQL string, raw *zpgparse.RawStmt, txInfo txStmtInfo) error {
+func (c *clientConn) drainDriverNotifications() error {
+	nd, ok := c.driverConn.(notificationDrainer)
+	if !ok {
+		return nil
+	}
+	return c.drainDriverNotificationsLocked(nd, false)
+}
+
+func (c *clientConn) execSimpleStatement(ctx context.Context, stmt parsedSimpleStmt, txInfo txStmtInfo) error {
 	execCtx, cancel := context.WithCancel(ctx)
 	c.setActiveCancel(cancel)
 	defer func() {
@@ -1157,12 +1477,16 @@ func (c *clientConn) execSimpleStatement(ctx context.Context, stmtSQL string, ra
 		cancel()
 	}()
 
-	if stmtReturnsRows(raw) {
-		queryer, ok := c.driverConn.(driver.QueryerContext)
-		if !ok {
+	if stmtReturnsRows(stmt.raw) {
+		var rows driver.Rows
+		var err error
+		if pq, ok := c.driverConn.(parsedQueryer); ok && stmt.parsed != nil {
+			rows, err = pq.QueryParsedContext(execCtx, stmt.sql, stmt.parsed, nil)
+		} else if queryer, ok := c.driverConn.(driver.QueryerContext); ok {
+			rows, err = queryer.QueryContext(execCtx, stmt.sql, nil)
+		} else {
 			return &wireError{Severity: "ERROR", Code: "XX000", Message: "driver connection does not support QueryContext"}
 		}
-		rows, err := queryer.QueryContext(execCtx, stmtSQL, nil)
 		if err != nil {
 			return err
 		}
@@ -1171,9 +1495,9 @@ func (c *clientConn) execSimpleStatement(ctx context.Context, stmtSQL string, ra
 			_ = rows.Close()
 			return err
 		}
-		dest := make([]driver.Value, len(cols))
 		var rowCount int64
 		for {
+			dest := c.acquireRowDest(len(cols))
 			if err := rows.Next(dest); err != nil {
 				if errors.Is(err, io.EOF) {
 					break
@@ -1181,34 +1505,54 @@ func (c *clientConn) execSimpleStatement(ctx context.Context, stmtSQL string, ra
 				_ = rows.Close()
 				return err
 			}
-			encoded, err := encodeRowFields(cols, dest)
-			if err != nil {
+			encErr, writeErr := c.writeDataRow(cols, dest)
+			if encErr != nil {
 				_ = rows.Close()
-				return err
+				return encErr
 			}
-			if err := c.writeFrame(encodeDataRow(encoded)); err != nil {
+			if writeErr != nil {
 				_ = rows.Close()
-				return err
+				return writeErr
 			}
 			rowCount++
 		}
 		if err := rows.Close(); err != nil {
 			return err
 		}
-		tag := formatRowCommandTag(stmtCommandVerb(raw), rowCount)
+		tag := formatRowCommandTag(stmtCommandVerb(stmt.raw), rowCount)
 		c.updateTxStatusOnSuccess(txInfo, tag)
 		return c.writeFrame(encodeCommandComplete(tag))
 	}
 
-	execer, ok := c.driverConn.(driver.ExecerContext)
-	if !ok {
+	if c.shouldRewriteAbortedCommit(txInfo) {
+		rollbackSQL := "ROLLBACK"
+		if txInfo.chain {
+			rollbackSQL = "ROLLBACK AND CHAIN"
+		}
+		execer, ok := c.driverConn.(driver.ExecerContext)
+		if !ok {
+			return &wireError{Severity: "ERROR", Code: "XX000", Message: "driver connection does not support ExecContext"}
+		}
+		if _, err := execer.ExecContext(execCtx, rollbackSQL, nil); err != nil {
+			return err
+		}
+		c.updateTxStatusOnSuccess(txStmtInfo{kind: txStmtRollback, chain: txInfo.chain}, "ROLLBACK")
+		return c.writeFrame(encodeCommandComplete("ROLLBACK"))
+	}
+
+	var res driver.Result
+	var err error
+	if pe, ok := c.driverConn.(parsedExecer); ok && stmt.parsed != nil {
+		res, err = pe.ExecParsedContext(execCtx, stmt.sql, stmt.parsed, nil)
+	} else if execer, ok := c.driverConn.(driver.ExecerContext); ok {
+		res, err = execer.ExecContext(execCtx, stmt.sql, nil)
+	} else {
 		return &wireError{Severity: "ERROR", Code: "XX000", Message: "driver connection does not support ExecContext"}
 	}
-	res, err := execer.ExecContext(execCtx, stmtSQL, nil)
 	if err != nil {
 		return err
 	}
-	tag := extractCommandTag(res, raw)
+	tag := extractCommandTag(res, stmt.raw)
 	c.updateTxStatusOnSuccess(txInfo, tag)
 	return c.writeFrame(encodeCommandComplete(tag))
 }
@@ -1224,7 +1568,7 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 	if !ok {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Parse message: missing query string"}
 	}
-	if pos+2 > len(body) {
+	if len(body)-pos < 2 {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Parse message: missing parameter count"}
 	}
 	numParamTypes := int(binary.BigEndian.Uint16(body[pos : pos+2]))
@@ -1232,7 +1576,7 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 		return tooManyParametersError(numParamTypes)
 	}
 	pos += 2
-	if pos+4*numParamTypes > len(body) {
+	if 4*numParamTypes > len(body)-pos {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Parse message: truncated parameter OIDs"}
 	}
 	clientOIDs := make([]uint32, numParamTypes)
@@ -1257,7 +1601,7 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 		}
 	}
 
-	raw, err := parseSingleStatement(queryStr)
+	parsed, raw, err := parseSingleStatementExtended(queryStr)
 	if err != nil {
 		c.updateTxStatusOnError(txStmtInfo{}, err)
 		return err
@@ -1279,6 +1623,7 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 		name:            stmtName,
 		sql:             queryStr,
 		raw:             raw,
+		parsed:          parsed,
 		isEmpty:         raw == nil,
 		returnsRows:     stmtReturnsRows(raw),
 		verb:            stmtCommandVerb(raw),
@@ -1298,7 +1643,19 @@ func (c *clientConn) handleParse(ctx context.Context, body []byte) error {
 	}
 
 	if !ps.isEmpty {
-		if preparer, ok := c.driverConn.(driver.ConnPrepareContext); ok {
+		if ps.txInfo.kind == txStmtRollback || (c.txStatus == txStatusFailed && ps.txInfo.kind == txStmtCommit) {
+			c.closeStreamingPortals("")
+		} else if active := c.activeStreamingPortal(""); active != nil {
+			return portalBusyError(active.name)
+		}
+		if pp, ok := c.driverConn.(parsedPreparer); ok && ps.parsed != nil {
+			dStmt, err := pp.PrepareParsedContext(ctx, queryStr, ps.parsed)
+			if err != nil {
+				c.updateTxStatusOnError(ps.txInfo, err)
+				return err
+			}
+			ps.driverStmt = dStmt
+		} else if preparer, ok := c.driverConn.(driver.ConnPrepareContext); ok {
 			dStmt, err := preparer.PrepareContext(ctx, queryStr)
 			if err != nil {
 				c.updateTxStatusOnError(ps.txInfo, err)
@@ -1350,12 +1707,12 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 		}
 	}
 
-	if pos+2 > len(body) {
+	if len(body)-pos < 2 {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: missing param format count"}
 	}
 	numParamFormats := int(binary.BigEndian.Uint16(body[pos : pos+2]))
 	pos += 2
-	if pos+2*numParamFormats > len(body) {
+	if 2*numParamFormats > len(body)-pos {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: truncated param formats"}
 	}
 	paramFormats := make([]int16, numParamFormats)
@@ -1364,7 +1721,7 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 	}
 	pos += 2 * numParamFormats
 
-	if pos+2 > len(body) {
+	if len(body)-pos < 2 {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: missing param value count"}
 	}
 	numParams := int(binary.BigEndian.Uint16(body[pos : pos+2]))
@@ -1375,7 +1732,7 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 	rawParams := make([][]byte, numParams)
 	hasBinaryParam := false
 	for i := range numParams {
-		if pos+4 > len(body) {
+		if len(body)-pos < 4 {
 			return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: truncated param length"}
 		}
 		pLen := int(int32(binary.BigEndian.Uint32(body[pos : pos+4])))
@@ -1384,7 +1741,7 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 			rawParams[i] = nil
 			continue
 		}
-		if pLen < 0 || pos+pLen > len(body) {
+		if pLen < 0 || pLen > len(body)-pos {
 			return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: truncated param payload"}
 		}
 		rawParams[i] = body[pos : pos+pLen]
@@ -1394,17 +1751,25 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 		}
 	}
 
-	if pos+2 > len(body) {
+	if len(body)-pos < 2 {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: missing result format count"}
 	}
 	numResultFormats := int(binary.BigEndian.Uint16(body[pos : pos+2]))
 	pos += 2
-	if pos+2*numResultFormats > len(body) {
+	if 2*numResultFormats > len(body)-pos {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Bind message: truncated result formats"}
 	}
 	resultFormats := make([]int16, numResultFormats)
 	for i := range numResultFormats {
-		resultFormats[i] = int16(binary.BigEndian.Uint16(body[pos+2*i : pos+2*i+2]))
+		fc := int16(binary.BigEndian.Uint16(body[pos+2*i : pos+2*i+2]))
+		if fc != formatText && fc != formatBinary {
+			return &wireError{
+				Severity: "ERROR",
+				Code:     "08P01",
+				Message:  fmt.Sprintf("unsupported result format code: %d", fc),
+			}
+		}
+		resultFormats[i] = fc
 	}
 
 	if c.txStatus == txStatusFailed && !ps.isEmpty && !isTxRecoveryStmt(ps.txInfo) {
@@ -1412,6 +1777,26 @@ func (c *clientConn) handleBind(ctx context.Context, body []byte) error {
 			Severity: "ERROR",
 			Code:     "25P02",
 			Message:  "current transaction is aborted, commands ignored until end of transaction block",
+		}
+	}
+
+	// PG semantics: unnamed Bind replaces any existing unnamed portal first,
+	// releasing its stream cleanly (without aborting an active transaction)
+	// before probing parameter types.
+	if portalName == "" {
+		if old, exists := c.portals[""]; exists {
+			_ = old.close()
+			delete(c.portals, "")
+		}
+	}
+	if ps.txInfo.kind == txStmtRollback || (c.txStatus == txStatusFailed && ps.txInfo.kind == txStmtCommit) {
+		c.closeStreamingPortals("")
+	}
+
+	if ps.described && ps.hasColumns {
+		if err := validateResultFormats(ps.columns, resultFormats); err != nil {
+			c.updateTxStatusOnError(ps.txInfo, err)
+			return err
 		}
 	}
 
@@ -1490,9 +1875,11 @@ func (c *clientConn) handleDescribe(ctx context.Context, body []byte) error {
 				Message:  fmt.Sprintf("prepared statement %q does not exist", name),
 			}
 		}
-		if err := c.describeStatement(ctx, ps, nil); err != nil {
-			c.updateTxStatusOnError(ps.txInfo, err)
-			return err
+		if !ps.described || !c.hasActivePortalStream() {
+			if err := c.describeStatement(ctx, ps, nil); err != nil {
+				c.updateTxStatusOnError(ps.txInfo, err)
+				return err
+			}
 		}
 		if err := c.writeFrame(encodeParameterDescription(ps.paramOIDs)); err != nil {
 			return err
@@ -1511,6 +1898,13 @@ func (c *clientConn) handleDescribe(ctx context.Context, body []byte) error {
 				Message:  fmt.Sprintf("portal %q does not exist", name),
 			}
 		}
+		if p.started && len(p.cols) > 0 {
+			if err := validateColumnFormats(p.cols); err != nil {
+				c.updateTxStatusOnError(p.stmt.txInfo, err)
+				return err
+			}
+			return c.writeFrame(encodeRowDescription(p.cols))
+		}
 		if !p.stmt.described {
 			if err := c.describeStatement(ctx, p.stmt, p.args); err != nil {
 				c.updateTxStatusOnError(p.stmt.txInfo, err)
@@ -1525,6 +1919,10 @@ func (c *clientConn) handleDescribe(ctx context.Context, body []byte) error {
 			col.FormatCode = p.resultFormat(i)
 			cols[i] = col
 		}
+		if err := validateColumnFormats(cols); err != nil {
+			c.updateTxStatusOnError(p.stmt.txInfo, err)
+			return err
+		}
 		return c.writeFrame(encodeRowDescription(cols))
 
 	default:
@@ -1538,7 +1936,7 @@ func (c *clientConn) handleDescribe(ctx context.Context, body []byte) error {
 
 func (c *clientConn) handleExecute(ctx context.Context, body []byte) error {
 	portalName, pos, ok := readCString(body, 0)
-	if !ok || pos+4 > len(body) {
+	if !ok || len(body)-pos < 4 {
 		return &wireError{Severity: "ERROR", Code: "08P01", Message: "malformed Execute message"}
 	}
 	maxRows := int(int32(binary.BigEndian.Uint32(body[pos : pos+4])))
@@ -1556,6 +1954,18 @@ func (c *clientConn) handleExecute(ctx context.Context, body []byte) error {
 	if p.completed {
 		return c.writeFrame(encodeCommandComplete(formatRowCommandTag(p.stmt.verb, 0)))
 	}
+	if c.txStatus == txStatusFailed && !isTxRecoveryStmt(p.stmt.txInfo) {
+		return &wireError{
+			Severity: "ERROR",
+			Code:     "25P02",
+			Message:  "current transaction is aborted, commands ignored until end of transaction block",
+		}
+	}
+	if p.stmt.txInfo.kind == txStmtRollback || (c.txStatus == txStatusFailed && p.stmt.txInfo.kind == txStmtCommit) {
+		c.closeStreamingPortals(portalName)
+	} else if active := c.activeStreamingPortal(portalName); active != nil {
+		return portalBusyError(active.name)
+	}
 
 	if !p.stmt.returnsRows {
 		execCtx, cancel := context.WithCancel(ctx)
@@ -1564,10 +1974,30 @@ func (c *clientConn) handleExecute(ctx context.Context, body []byte) error {
 			c.setActiveCancel(nil)
 			cancel()
 		}()
+		if c.shouldRewriteAbortedCommit(p.stmt.txInfo) {
+			rollbackSQL := "ROLLBACK"
+			if p.stmt.txInfo.chain {
+				rollbackSQL = "ROLLBACK AND CHAIN"
+			}
+			execer, ok := c.driverConn.(driver.ExecerContext)
+			if !ok {
+				return &wireError{Severity: "ERROR", Code: "XX000", Message: "driver connection does not support ExecContext"}
+			}
+			if _, err := execer.ExecContext(execCtx, rollbackSQL, nil); err != nil {
+				c.updateTxStatusOnError(txStmtInfo{kind: txStmtRollback, chain: p.stmt.txInfo.chain}, err)
+				return err
+			}
+			p.started = true
+			p.completed = true
+			c.updateTxStatusOnSuccess(txStmtInfo{kind: txStmtRollback, chain: p.stmt.txInfo.chain}, "ROLLBACK")
+			return c.writeFrame(encodeCommandComplete("ROLLBACK"))
+		}
 		var res driver.Result
 		var err error
 		if stmtExec, ok := p.stmt.driverStmt.(driver.StmtExecContext); ok && p.stmt.driverStmt != nil {
 			res, err = stmtExec.ExecContext(execCtx, p.args)
+		} else if pe, ok := c.driverConn.(parsedExecer); ok && p.stmt.parsed != nil {
+			res, err = pe.ExecParsedContext(execCtx, p.stmt.sql, p.stmt.parsed, p.args)
 		} else if execer, ok := c.driverConn.(driver.ExecerContext); ok {
 			res, err = execer.ExecContext(execCtx, p.stmt.sql, p.args)
 		} else {
@@ -1597,80 +2027,57 @@ func (c *clientConn) handleExecute(ctx context.Context, body []byte) error {
 		var err error
 		if stmtQuery, ok := p.stmt.driverStmt.(driver.StmtQueryContext); ok && p.stmt.driverStmt != nil {
 			rows, err = stmtQuery.QueryContext(p.ctx, p.args)
+		} else if pq, ok := c.driverConn.(parsedQueryer); ok && p.stmt.parsed != nil {
+			rows, err = pq.QueryParsedContext(p.ctx, p.stmt.sql, p.stmt.parsed, p.args)
 		} else if queryer, ok := c.driverConn.(driver.QueryerContext); ok {
 			rows, err = queryer.QueryContext(p.ctx, p.stmt.sql, p.args)
 		} else {
-			_ = p.close()
+			_ = p.abort()
 			return &wireError{Severity: "ERROR", Code: "XX000", Message: "driver connection does not support QueryContext"}
 		}
 		if err != nil {
-			_ = p.close()
+			_ = p.abort()
 			c.updateTxStatusOnError(p.stmt.txInfo, err)
 			return err
 		}
+		cols := extractRowColumns(rows, p.resultFormats)
 		p.rows = rows
-		p.cols = extractRowColumns(rows, p.resultFormats)
+		p.cols = cols
+		if err := validateColumnFormats(cols); err != nil {
+			_ = p.close()
+			p.completed = true
+			c.updateTxStatusOnError(p.stmt.txInfo, err)
+			return err
+		}
 		p.started = true
 	}
 
 	var emitted int
-	nextRow := func() ([]driver.Value, bool, error) {
-		if p.hasBuffered {
-			row := p.bufferedRow
-			p.bufferedRow = nil
-			p.hasBuffered = false
-			return row, true, nil
-		}
-		dest := make([]driver.Value, len(p.cols))
-		if err := p.rows.Next(dest); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil, false, nil
-			}
-			return nil, false, err
-		}
-		return dest, true, nil
-	}
-
 	for {
 		if maxRows > 0 && emitted >= maxRows {
-			// Peek one row ahead to distinguish PortalSuspended ('s') from
-			// CommandComplete ('C').
-			peek, ok, err := nextRow()
-			if err != nil {
-				_ = p.close()
-				p.completed = true
-				c.updateTxStatusOnError(p.stmt.txInfo, err)
-				return err
-			}
-			if ok {
-				p.bufferedRow = peek
-				p.hasBuffered = true
-				return c.writeFrame(encodePortalSuspended())
-			}
-			// Exhausted cleanly.
-			break
+			return c.writeFrame(encodePortalSuspended())
 		}
-		row, ok, err := nextRow()
-		if err != nil {
+		dest := c.acquireRowDest(len(p.cols))
+		if err := p.rows.Next(dest); err != nil {
+			if errors.Is(err, io.EOF) {
+				break
+			}
 			_ = p.close()
 			p.completed = true
 			c.updateTxStatusOnError(p.stmt.txInfo, err)
 			return err
 		}
-		if !ok {
-			break
-		}
-		encoded, err := encodeRowFields(p.cols, row)
-		if err != nil {
+		encErr, writeErr := c.writeDataRow(p.cols, dest)
+		if encErr != nil {
 			_ = p.close()
 			p.completed = true
-			c.updateTxStatusOnError(p.stmt.txInfo, err)
-			return err
+			c.updateTxStatusOnError(p.stmt.txInfo, encErr)
+			return encErr
 		}
-		if err := c.writeFrame(encodeDataRow(encoded)); err != nil {
-			_ = p.close()
+		if writeErr != nil {
+			_ = p.abort()
 			p.completed = true
-			return err
+			return writeErr
 		}
 		emitted++
 		p.totalRows++
@@ -1706,6 +2113,7 @@ func (c *clientConn) handleClose(body []byte) error {
 		if p, exists := c.portals[name]; exists {
 			_ = p.close()
 			delete(c.portals, name)
+			c.syncTxStatus()
 		}
 	default:
 		return &wireError{
@@ -1744,6 +2152,9 @@ func (c *clientConn) resolveParamOIDs(ctx context.Context, ps *preparedStmt) ([]
 		for pnum, hint := range ps.analysis.colHints {
 			if pnum < 1 || pnum > count || oids[pnum-1] != 0 {
 				continue
+			}
+			if active := c.activeStreamingPortal(""); active != nil {
+				return nil, portalBusyError(active.name)
 			}
 			key := hint.table.qualifiedSQL()
 			cols, cached := tableCache[key]
@@ -1806,30 +2217,46 @@ func (c *clientConn) describeStatement(ctx context.Context, ps *preparedStmt, bo
 		return nil
 	}
 
-	staticCols, probeSQL, ok := buildDescribeProbe(ps.raw, ps.sql)
-	if !ok {
-		ps.columns = nil
-		ps.hasColumns = false
-		ps.described = true
-		return nil
-	}
-	if staticCols != nil {
+	if staticCols, isStatic := staticDescribeColumns(ps.raw); isStatic {
 		ps.columns = staticCols
 		ps.hasColumns = len(staticCols) > 0
 		ps.described = true
 		return nil
 	}
 
-	// Only pass parameters actually referenced by probeSQL (e.g. a synthetic
-	// SELECT <returning> FROM <table> WHERE false probe for INSERT ... RETURNING
-	// usually references 0 parameters even though the INSERT has $1..$N).
-	probeParamCount := len(ps.paramOIDs)
-	if probeRaw, parseErr := parseSingleStatement(probeSQL); parseErr == nil {
-		probeAnalysis, err := analyzeParams(probeRaw)
-		if err != nil {
-			return err
+	var (
+		probeSQL        string
+		probeParamCount int
+	)
+	if _, isDescriber := c.driverConn.(queryDescriber); isDescriber {
+		var ok bool
+		probeSQL, ok = buildDirectDescribeSQL(ps.raw, ps.sql)
+		if !ok {
+			ps.columns = nil
+			ps.hasColumns = false
+			ps.described = true
+			return nil
 		}
-		probeParamCount = probeAnalysis.maxParam
+		probeParamCount = len(ps.paramOIDs)
+	} else {
+		var ok bool
+		_, probeSQL, ok = buildDescribeProbe(ps.raw, ps.sql)
+		if !ok {
+			ps.columns = nil
+			ps.hasColumns = false
+			ps.described = true
+			return nil
+		}
+		// Only pass parameters actually referenced by the synthetic fallback probe
+		// (e.g. SELECT <returning> FROM <table> WHERE false for INSERT ... RETURNING).
+		probeParamCount = len(ps.paramOIDs)
+		if probeRaw, parseErr := parseSingleStatement(probeSQL); parseErr == nil {
+			probeAnalysis, err := analyzeParams(probeRaw)
+			if err != nil {
+				return err
+			}
+			probeParamCount = probeAnalysis.maxParam
+		}
 	}
 	if probeParamCount > maxWireParams {
 		return tooManyParametersError(probeParamCount)
@@ -1891,6 +2318,9 @@ type queryDescriber interface {
 // falls back to a 0-row SELECT probe wrapped in a SAVEPOINT inside active
 // transactions.
 func (c *clientConn) runProtectedProbe(ctx context.Context, probeSQL string, args []driver.NamedValue) ([]columnDesc, error) {
+	if active := c.activeStreamingPortal(""); active != nil {
+		return nil, portalBusyError(active.name)
+	}
 	if describer, ok := c.driverConn.(queryDescriber); ok {
 		names, oids, mods, err := describer.DescribeQuery(ctx, probeSQL, args)
 		if err != nil {
@@ -2007,8 +2437,48 @@ func extractRowColumns(rows driver.Rows, resultFormats []int16) []columnDesc {
 	return cols
 }
 
-func encodeRowFields(cols []columnDesc, values []driver.Value) ([][]byte, error) {
-	fields := make([][]byte, len(cols))
+func validateColumnFormats(cols []columnDesc) error {
+	for _, col := range cols {
+		if col.FormatCode == formatBinary && !supportsBinaryOutput(col.TypeOID) {
+			return &wireError{
+				Severity: "ERROR",
+				Code:     "0A000",
+				Message:  fmt.Sprintf("binary output format not supported for column %q (type OID %d)", col.Name, col.TypeOID),
+			}
+		}
+	}
+	return nil
+}
+
+func validateResultFormats(cols []columnDesc, resultFormats []int16) error {
+	for i, col := range cols {
+		if paramFormatForIndex(resultFormats, i) == formatBinary && !supportsBinaryOutput(col.TypeOID) {
+			return &wireError{
+				Severity: "ERROR",
+				Code:     "0A000",
+				Message:  fmt.Sprintf("binary output format not supported for column %q (type OID %d)", col.Name, col.TypeOID),
+			}
+		}
+	}
+	return nil
+}
+
+func (c *clientConn) acquireRowDest(n int) []driver.Value {
+	if cap(c.rowDest) < n {
+		c.rowDest = make([]driver.Value, n)
+	} else {
+		c.rowDest = c.rowDest[:n]
+		clear(c.rowDest)
+	}
+	return c.rowDest
+}
+
+func (c *clientConn) encodeRowFieldsInto(cols []columnDesc, values []driver.Value) ([][]byte, error) {
+	if cap(c.rowFields) < len(cols) {
+		c.rowFields = make([][]byte, len(cols))
+	} else {
+		c.rowFields = c.rowFields[:len(cols)]
+	}
 	for i, col := range cols {
 		var v driver.Value
 		if i < len(values) {
@@ -2016,11 +2486,29 @@ func encodeRowFields(cols []columnDesc, values []driver.Value) ([][]byte, error)
 		}
 		enc, err := encodeResultValue(col.TypeOID, col.FormatCode, v)
 		if err != nil {
+			clear(c.rowFields)
 			return nil, err
 		}
-		fields[i] = enc
+		c.rowFields[i] = enc
 	}
-	return fields, nil
+	return c.rowFields, nil
+}
+
+func (c *clientConn) writeDataRow(cols []columnDesc, values []driver.Value) (encodeErr error, writeErr error) {
+	fields, err := c.encodeRowFieldsInto(cols, values)
+	if err != nil {
+		return err, nil
+	}
+	c.frameBuf = appendDataRow(c.frameBuf[:0], fields)
+	clear(fields)
+	if err := c.writeFrame(c.frameBuf); err != nil {
+		return nil, err
+	}
+	const maxRetainedFrameBuf = 256 * 1024
+	if cap(c.frameBuf) > maxRetainedFrameBuf {
+		c.frameBuf = nil
+	}
+	return nil, nil
 }
 
 func extractCommandTag(res driver.Result, raw *zpgparse.RawStmt) string {

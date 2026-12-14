@@ -2,10 +2,13 @@ package supersql
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/gosuda/supersql-alpha/internal/dataplane/notify"
+	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
@@ -158,9 +161,34 @@ func (c *connection) SessionID() uint64 {
 	return c.scope.id
 }
 
+// BindAuthenticatedUser binds the immutable authenticated login identity on
+// this connection so SET/RESET SESSION AUTHORIZATION, RESET ROLE, RESET ALL,
+// and PL/pgSQL DO blocks cannot escalate back to the built-in superuser.
+func (c *connection) BindAuthenticatedUser(ctx context.Context, user string) error {
+	if err := c.check(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.scope == nil || c.scope.settings == nil {
+		return ErrDatabaseClosed
+	}
+	if user == "" || strings.TrimSpace(user) != user {
+		return wrapError(&model.Error{Code: "28000", Message: fmt.Sprintf("invalid role name %q", user)})
+	}
+	normalized := strings.ToLower(user)
+	if normalized == "default" || normalized == "none" {
+		return wrapError(&model.Error{Code: "28000", Message: fmt.Sprintf("role %q is not permitted to log in", user)})
+	}
+	c.scope.settings.SetAuthenticatedUser(normalized)
+	return nil
+}
+
 // SetSessionUser binds the protected session_user identity on this connection
 // so RESET ROLE, RESET ALL, and PL/pgSQL DO blocks cannot escalate back to the
-// built-in superuser.
+// built-in superuser. Whitespace-padded names and "default" are rejected so a
+// caller cannot inadvertently map to another role or the bootstrap superuser.
 func (c *connection) SetSessionUser(ctx context.Context, role string) error {
 	if err := c.check(); err != nil {
 		return err
@@ -168,7 +196,24 @@ func (c *connection) SetSessionUser(ctx context.Context, role string) error {
 	if c.scope == nil || c.scope.settings == nil {
 		return ErrDatabaseClosed
 	}
+	if strings.TrimSpace(role) != role {
+		return wrapError(&model.Error{Code: "28000", Message: fmt.Sprintf("invalid role name %q", role)})
+	}
+	if strings.ToLower(role) == "default" {
+		return wrapError(&model.Error{Code: "28000", Message: fmt.Sprintf("role %q is not permitted", role)})
+	}
 	return wrapError(c.scope.settings.SetSessionUser(ctx, role, false))
+}
+
+// NotificationSignal returns a channel that receives a wakeup whenever a
+// committed notification is queued for this connection (or closes when the
+// session or hub closes). Callers serialize DrainNotifications and frame writes
+// under a shared mutex to preserve strict FIFO delivery order.
+func (c *connection) NotificationSignal() <-chan struct{} {
+	if c == nil || c.closed.Load() || c.database == nil || c.database.hub == nil || c.scope == nil {
+		return nil
+	}
+	return c.database.hub.EnsureSession(c.scope.id).Signal()
 }
 
 // WaitForNotification blocks until a committed notification arrives on any

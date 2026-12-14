@@ -81,7 +81,7 @@ func destinationPreExistedDir(dir string) bool {
 func cleanupRestoredDestination(dir string, preExisted bool) error {
 	cleanDir := filepath.Clean(dir)
 	if !preExisted {
-		return os.RemoveAll(cleanDir)
+		return errors.Join(os.RemoveAll(cleanDir), syncDirectory(filepath.Dir(cleanDir)))
 	}
 	entries, err := os.ReadDir(cleanDir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -94,7 +94,7 @@ func cleanupRestoredDestination(dir string, preExisted bool) error {
 	for _, entry := range entries {
 		cleanupErr = errors.Join(cleanupErr, os.RemoveAll(filepath.Join(cleanDir, entry.Name())))
 	}
-	return cleanupErr
+	return errors.Join(cleanupErr, syncDirectory(cleanDir))
 }
 
 func openRestoredDatabase(ctx context.Context, options OpenOptions, dirPreExisted bool) (*Catalog, error) {
@@ -211,7 +211,7 @@ func readBackupFenceSecret(backupDir string, encryptionKey []byte) ([nativeFence
 // missing files, and occupied destinations keep their typed causes.
 func restoreError(err error) error {
 	switch {
-	case errors.Is(err, maintenance.ErrCorrupt), errors.Is(err, neosepia.ErrIncompatibleFormat):
+	case errors.Is(err, maintenance.ErrCorrupt), errors.Is(err, neosepia.ErrIncompatibleFormat), errors.Is(err, storage.ErrCorruptStorage):
 		return errors.Join(ErrCorruptBackup, err)
 	default:
 		return err

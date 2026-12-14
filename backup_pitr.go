@@ -11,6 +11,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 // ErrInvalidEncryptionKey reports a missing, malformed, or mismatched 32-byte
@@ -346,6 +347,25 @@ func RestorePITRFromChain(ctx context.Context, chainDirs []string, walArchiveDir
 			Limits:        limits,
 			ExtraFiles:    []string{nativeFenceSecretFile},
 			EncryptionKey: options.Open.EncryptionKey,
+		},
+		VerifyPITR: func(verifyCtx context.Context, stagedDir string) error {
+			keys, keyErr := builtin.NewKeyEncoder(defaultCollation)
+			if keyErr != nil {
+				return keyErr
+			}
+			backend, openErr := neosepia.Open(verifyCtx, neosepia.Config{
+				Directory:            stagedDir,
+				Scale:                options.Open.Clock.Scale(),
+				KeyEncoder:           keys,
+				FenceVerifier:        authority,
+				Limits:               limits,
+				ExtraCheckpointFiles: []string{nativeFenceSecretFile},
+				EncryptionKey:        options.Open.EncryptionKey,
+			})
+			if openErr != nil {
+				return openErr
+			}
+			return backend.Close()
 		},
 	})
 	if err != nil {

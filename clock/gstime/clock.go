@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -176,7 +177,7 @@ func sampleError(sample gstime.AssuredNow) error {
 // WaitUntilAfter blocks until a fresh certified reading in epoch proves
 // Earliest > target, or until ctx or the provider lifetime ends.
 func (c *certifiedClock) WaitUntilAfter(ctx context.Context, target clock.Instant, epoch clock.Epoch) error {
-	if target < 0 {
+	if target < 0 || target == math.MaxInt64 {
 		return clock.ErrClockRange
 	}
 	var timer *time.Timer

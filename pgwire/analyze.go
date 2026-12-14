@@ -15,53 +15,16 @@ var parseOpts = zpgparse.ParseOptions{
 	AllowOnlineDDL:  true,
 }
 
-// splitSimpleQuery splits a PostgreSQL Simple Query ('Q') string into
-// individual non-empty statements using zpgparse.
-func splitSimpleQuery(input string) ([]string, []*zpgparse.RawStmt, error) {
-	if strings.TrimSpace(input) == "" {
-		return nil, nil, nil
-	}
-	// Try standard zpgparse.SplitWithParser first, falling back to ParseExtended
-	// when SuperSQL extensions (AS OF SYSTEM TIME, ONLINE DDL) are used.
-	ext, err := zpgparse.ParseExtended(input, parseOpts)
-	if err != nil {
-		return nil, nil, err
-	}
-	if ext == nil || ext.ParseResult == nil || len(ext.ParseResult.Stmts) == 0 {
-		return nil, nil, nil
-	}
-	if len(ext.TemporalClauses) == 0 && len(ext.OnlineDDLClauses) == 0 {
-		if split, splitErr := zpgparse.SplitWithParser(input, true); splitErr == nil && len(split) == len(ext.ParseResult.Stmts) {
-			return split, ext.ParseResult.Stmts, nil
-		}
-	}
-	stmts := make([]string, 0, len(ext.ParseResult.Stmts))
-	raws := make([]*zpgparse.RawStmt, 0, len(ext.ParseResult.Stmts))
-	for _, raw := range ext.ParseResult.Stmts {
-		if raw == nil || raw.Stmt == nil {
-			continue
-		}
-		start := int(raw.StmtLocation)
-		end := len(input)
-		if raw.StmtLen != 0 && start+int(raw.StmtLen) <= len(input) {
-			end = start + int(raw.StmtLen)
-		}
-		if start < 0 || start > len(input) || end < start {
-			continue
-		}
-		text := strings.TrimSpace(input[start:end])
-		if text == "" {
-			continue
-		}
-		stmts = append(stmts, text)
-		raws = append(raws, raw)
-	}
-	return stmts, raws, nil
+type parsedSimpleStmt struct {
+	sql    string
+	raw    *zpgparse.RawStmt
+	parsed *zpgparse.ExtendedParseResult
 }
 
-// parseSingleStatement parses an Extended Query ('P') statement string.
-// Returns (nil, nil) for an empty query string (which is valid in PostgreSQL).
-func parseSingleStatement(input string) (*zpgparse.RawStmt, error) {
+// splitSimpleQueryExtended parses a PostgreSQL Simple Query ('Q') string once
+// into individual non-empty statements, retaining single-statement pre-parsed
+// ExtendedParseResult values so the driver can skip redundant SQL re-parsing.
+func splitSimpleQueryExtended(input string) ([]parsedSimpleStmt, error) {
 	if strings.TrimSpace(input) == "" {
 		return nil, nil
 	}
@@ -72,14 +35,87 @@ func parseSingleStatement(input string) (*zpgparse.RawStmt, error) {
 	if ext == nil || ext.ParseResult == nil || len(ext.ParseResult.Stmts) == 0 {
 		return nil, nil
 	}
+	if len(ext.ParseResult.Stmts) == 1 {
+		raw := ext.ParseResult.Stmts[0]
+		if raw == nil || raw.Stmt == nil {
+			return nil, nil
+		}
+		return []parsedSimpleStmt{{
+			sql:    input,
+			raw:    raw,
+			parsed: ext,
+		}}, nil
+	}
+	hasExtensions := len(ext.TemporalClauses) > 0 || len(ext.OnlineDDLClauses) > 0
+	out := make([]parsedSimpleStmt, 0, len(ext.ParseResult.Stmts))
+	for _, raw := range ext.ParseResult.Stmts {
+		if raw == nil || raw.Stmt == nil {
+			continue
+		}
+		start := int(raw.StmtLocation)
+		if start < 0 || start > len(input) {
+			continue
+		}
+		end := len(input)
+		if raw.StmtLen > 0 && int(raw.StmtLen) <= len(input)-start {
+			end = start + int(raw.StmtLen)
+		}
+		text := strings.TrimSpace(input[start:end])
+		if text == "" {
+			continue
+		}
+		var singleParsed *zpgparse.ExtendedParseResult
+		if !hasExtensions {
+			singleParsed = &zpgparse.ExtendedParseResult{
+				ParseResult: &zpgparse.ParseResult{
+					Version: ext.ParseResult.Version,
+					Stmts: []*zpgparse.RawStmt{{
+						Stmt:         raw.Stmt,
+						StmtLocation: 0,
+						StmtLen:      int32(len(text)),
+					}},
+				},
+				LexicalPolicy: ext.LexicalPolicy,
+			}
+		}
+		out = append(out, parsedSimpleStmt{
+			sql:    text,
+			raw:    raw,
+			parsed: singleParsed,
+		})
+	}
+	return out, nil
+}
+
+// parseSingleStatementExtended parses an Extended Query ('P') statement string
+// once, returning both the full ExtendedParseResult and its single RawStmt.
+// Returns (nil, nil, nil) for an empty query string (valid in PostgreSQL).
+func parseSingleStatementExtended(input string) (*zpgparse.ExtendedParseResult, *zpgparse.RawStmt, error) {
+	if strings.TrimSpace(input) == "" {
+		return nil, nil, nil
+	}
+	ext, err := zpgparse.ParseExtended(input, parseOpts)
+	if err != nil {
+		return nil, nil, err
+	}
+	if ext == nil || ext.ParseResult == nil || len(ext.ParseResult.Stmts) == 0 {
+		return nil, nil, nil
+	}
 	if len(ext.ParseResult.Stmts) > 1 {
-		return nil, &wireError{
+		return nil, nil, &wireError{
 			Severity: "ERROR",
 			Code:     "42601",
 			Message:  "cannot insert multiple commands into a prepared statement",
 		}
 	}
-	return ext.ParseResult.Stmts[0], nil
+	return ext, ext.ParseResult.Stmts[0], nil
+}
+
+// parseSingleStatement parses an Extended Query ('P') statement string.
+// Returns (nil, nil) for an empty query string (which is valid in PostgreSQL).
+func parseSingleStatement(input string) (*zpgparse.RawStmt, error) {
+	_, raw, err := parseSingleStatementExtended(input)
+	return raw, err
 }
 
 // stmtReturnsRows reports whether a parsed statement produces a result row set
@@ -662,12 +698,9 @@ func recordColRefHint(pnum int, cr *zpgparse.ColumnRef, tables map[string]tableR
 	}
 }
 
-// buildDescribeProbe constructs a side-effect-free 0-row SELECT probe query
-// that discovers exact result column names, OIDs, and modifiers through
-// SuperSQL's binder. For SHOW and EXPLAIN it returns static columns directly.
-func buildDescribeProbe(raw *zpgparse.RawStmt, rawSQL string) (staticCols []columnDesc, probeSQL string, ok bool) {
+func staticDescribeColumns(raw *zpgparse.RawStmt) ([]columnDesc, bool) {
 	if raw == nil || raw.Stmt == nil {
-		return nil, "", false
+		return nil, false
 	}
 	n := raw.Stmt
 	if show := n.GetVariableShowStmt(); show != nil {
@@ -676,32 +709,271 @@ func buildDescribeProbe(raw *zpgparse.RawStmt, rawSQL string) (staticCols []colu
 				{Name: "name", TypeOID: oidText, TypeSize: -1, TypeMod: -1},
 				{Name: "setting", TypeOID: oidText, TypeSize: -1, TypeMod: -1},
 				{Name: "description", TypeOID: oidText, TypeSize: -1, TypeMod: -1},
-			}, "", true
+			}, true
 		}
 		return []columnDesc{
 			{Name: strings.ToLower(show.Name), TypeOID: oidText, TypeSize: -1, TypeMod: -1},
-		}, "", true
+		}, true
 	}
 	if n.GetExplainStmt() != nil {
 		return []columnDesc{
 			{Name: "QUERY PLAN", TypeOID: oidText, TypeSize: -1, TypeMod: -1},
-		}, "", true
+		}, true
 	}
+	return nil, false
+}
+
+func selectHasLockingClause(sel *zpgparse.SelectStmt) (bool, error) {
+	if sel == nil {
+		return false, nil
+	}
+	found := false
+	err := walkProtoMessage(sel.ProtoReflect(), func(msg protoreflect.Message) bool {
+		if sub, ok := msg.Interface().(*zpgparse.SelectStmt); ok && len(sub.LockingClause) > 0 {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found, err
+}
+
+func stripSelectLockingClauses(sel *zpgparse.SelectStmt) error {
+	if sel == nil {
+		return nil
+	}
+	return walkProtoMessage(sel.ProtoReflect(), func(msg protoreflect.Message) bool {
+		if sub, ok := msg.Interface().(*zpgparse.SelectStmt); ok && len(sub.LockingClause) > 0 {
+			sub.LockingClause = nil
+		}
+		return true
+	})
+}
+
+// buildDirectDescribeSQL prepares SQL for bind-only queryDescriber.DescribeQuery.
+// Unlike the fallback SELECT-wrapper probe, DescribeQuery binds SELECT,
+// data-modifying CTEs, and DML RETURNING statements directly without executing
+// or taking data locks; only SelectStmt LockingClause (FOR UPDATE/SHARE),
+// including inside nested CTEs/subqueries, needs to be stripped if present.
+// FETCH statements are excluded (ok=false).
+func buildDirectDescribeSQL(raw *zpgparse.RawStmt, rawSQL string) (string, bool) {
+	if raw == nil || raw.Stmt == nil {
+		return "", false
+	}
+	n := raw.Stmt
 	if sel := n.GetSelectStmt(); sel != nil && sel.IntoClause == nil {
-		innerSQL := strings.TrimRight(strings.TrimSpace(rawSQL), ";")
-		if len(sel.LockingClause) > 0 {
+		hasLock, err := selectHasLockingClause(sel)
+		if err != nil {
+			return "", false
+		}
+		if hasLock {
 			cloned := proto.Clone(sel).(*zpgparse.SelectStmt)
-			cloned.LockingClause = nil
-			if deparsed, err := zpgparse.Deparse(&zpgparse.ParseResult{
-				Stmts: []*zpgparse.RawStmt{{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: cloned}}}},
-			}); err == nil && deparsed != "" {
-				innerSQL = deparsed
+			if err := stripSelectLockingClauses(cloned); err != nil {
+				return "", false
 			}
+			deparsed, err := zpgparse.Deparse(&zpgparse.ParseResult{
+				Stmts: []*zpgparse.RawStmt{{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: cloned}}}},
+			})
+			if err != nil || deparsed == "" {
+				return "", false
+			}
+			return deparsed, true
+		}
+		return rawSQL, true
+	}
+	if ins := n.GetInsertStmt(); ins != nil && ins.ReturningClause != nil && len(ins.ReturningClause.Exprs) > 0 {
+		return rawSQL, true
+	}
+	if upd := n.GetUpdateStmt(); upd != nil && upd.ReturningClause != nil && len(upd.ReturningClause.Exprs) > 0 {
+		return rawSQL, true
+	}
+	if del := n.GetDeleteStmt(); del != nil && del.ReturningClause != nil && len(del.ReturningClause.Exprs) > 0 {
+		return rawSQL, true
+	}
+	if mrg := n.GetMergeStmt(); mrg != nil && mrg.ReturningClause != nil && len(mrg.ReturningClause.Exprs) > 0 {
+		return rawSQL, true
+	}
+	return "", false
+}
+
+func isSQLIdentByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b == '$' || b >= 0x80
+}
+
+func matchDollarQuoteTag(s string, start int) (string, bool) {
+	if start >= len(s) || s[start] != '$' {
+		return "", false
+	}
+	if start > 0 && isSQLIdentByte(s[start-1]) {
+		return "", false
+	}
+	end := start + 1
+	if end < len(s) && s[end] == '$' {
+		return "$$", true
+	}
+	if end >= len(s) {
+		return "", false
+	}
+	first := s[end]
+	if !((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z') || first == '_' || first >= 0x80) {
+		return "", false
+	}
+	end++
+	for end < len(s) {
+		b := s[end]
+		if b == '$' {
+			return s[start : end+1], true
+		}
+		if !((b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80) {
+			return "", false
+		}
+		end++
+	}
+	return "", false
+}
+
+// stripTrailingSemicolonsSQL strips trailing top-level ';' statement terminators
+// outside string literals, identifiers, dollar-quotes, and SQL comments while
+// preserving trailing comments (e.g. "SELECT 1; -- comment" -> "SELECT 1 -- comment").
+func stripTrailingSemicolonsSQL(s string) string {
+	var trailingSemis []int
+	for i := 0; i < len(s); {
+		b := s[i]
+		switch b {
+		case ' ', '\t', '\n', '\r', '\f', '\v':
+			i++
+		case ';':
+			trailingSemis = append(trailingSemis, i)
+			i++
+		case '-':
+			if i+1 < len(s) && s[i+1] == '-' {
+				i += 2
+				for i < len(s) && s[i] != '\n' {
+					i++
+				}
+				continue
+			}
+			trailingSemis = trailingSemis[:0]
+			i++
+		case '/':
+			if i+1 < len(s) && s[i+1] == '*' {
+				depth := 1
+				i += 2
+				for i < len(s) && depth > 0 {
+					if i+1 < len(s) && s[i] == '/' && s[i+1] == '*' {
+						depth++
+						i += 2
+					} else if i+1 < len(s) && s[i] == '*' && s[i+1] == '/' {
+						depth--
+						i += 2
+					} else {
+						i++
+					}
+				}
+				continue
+			}
+			trailingSemis = trailingSemis[:0]
+			i++
+		case '\'':
+			trailingSemis = trailingSemis[:0]
+			isEscape := i > 0 && (s[i-1] == 'E' || s[i-1] == 'e') && (i == 1 || !isSQLIdentByte(s[i-2]))
+			i++
+			for i < len(s) {
+				if isEscape && s[i] == '\\' {
+					i += 2
+					continue
+				}
+				if s[i] == '\'' {
+					if i+1 < len(s) && s[i+1] == '\'' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+		case '"':
+			trailingSemis = trailingSemis[:0]
+			i++
+			for i < len(s) {
+				if s[i] == '"' {
+					if i+1 < len(s) && s[i+1] == '"' {
+						i += 2
+						continue
+					}
+					i++
+					break
+				}
+				i++
+			}
+		case '$':
+			trailingSemis = trailingSemis[:0]
+			if tag, ok := matchDollarQuoteTag(s, i); ok {
+				i += len(tag)
+				if closeIdx := strings.Index(s[i:], tag); closeIdx >= 0 {
+					i += closeIdx + len(tag)
+				} else {
+					i = len(s)
+				}
+			} else {
+				i++
+			}
+		default:
+			trailingSemis = trailingSemis[:0]
+			i++
+		}
+	}
+	if len(trailingSemis) == 0 {
+		return strings.TrimSpace(s)
+	}
+	var out strings.Builder
+	out.Grow(len(s) - len(trailingSemis))
+	prev := 0
+	for _, pos := range trailingSemis {
+		out.WriteString(s[prev:pos])
+		prev = pos + 1
+	}
+	out.WriteString(s[prev:])
+	return strings.TrimSpace(out.String())
+}
+
+// buildDescribeProbe constructs a side-effect-free 0-row SELECT probe query
+// that discovers exact result column names, OIDs, and modifiers through
+// SuperSQL's binder for non-queryDescriber drivers. For SHOW and EXPLAIN it
+// returns static columns directly.
+func buildDescribeProbe(raw *zpgparse.RawStmt, rawSQL string) (staticCols []columnDesc, probeSQL string, ok bool) {
+	if raw == nil || raw.Stmt == nil {
+		return nil, "", false
+	}
+	if cols, isStatic := staticDescribeColumns(raw); isStatic {
+		return cols, "", true
+	}
+	n := raw.Stmt
+	if sel := n.GetSelectStmt(); sel != nil && sel.IntoClause == nil {
+		innerSQL := stripTrailingSemicolonsSQL(rawSQL)
+		hasLock, err := selectHasLockingClause(sel)
+		if err != nil {
+			return nil, "", false
+		}
+		if hasLock {
+			cloned := proto.Clone(sel).(*zpgparse.SelectStmt)
+			if err := stripSelectLockingClauses(cloned); err != nil {
+				return nil, "", false
+			}
+			deparsed, err := zpgparse.Deparse(&zpgparse.ParseResult{
+				Stmts: []*zpgparse.RawStmt{{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: cloned}}}},
+			})
+			if err != nil || deparsed == "" {
+				return nil, "", false
+			}
+			innerSQL = deparsed
 		}
 		return nil, "SELECT * FROM (" + innerSQL + "\n) AS _pgwire_desc WHERE false", true
 	}
-	// DML with RETURNING: synthesize SELECT <returning> FROM <relation> WHERE false.
+	// DML with RETURNING: synthesize SELECT <returning> FROM <relations...> WHERE false.
 	var rel *zpgparse.RangeVar
+	var extraFrom []*zpgparse.Node
 	var returning *zpgparse.ReturningClause
 	var withClause *zpgparse.WithClause
 	switch {
@@ -711,17 +983,25 @@ func buildDescribeProbe(raw *zpgparse.RawStmt, rawSQL string) (staticCols []colu
 	case n.GetUpdateStmt() != nil:
 		s := n.GetUpdateStmt()
 		rel, returning, withClause = s.Relation, s.ReturningClause, s.WithClause
+		extraFrom = s.FromClause
 	case n.GetDeleteStmt() != nil:
 		s := n.GetDeleteStmt()
 		rel, returning, withClause = s.Relation, s.ReturningClause, s.WithClause
+		extraFrom = s.UsingClause
 	case n.GetMergeStmt() != nil:
 		s := n.GetMergeStmt()
 		rel, returning, withClause = s.Relation, s.ReturningClause, s.WithClause
+		if s.SourceRelation != nil {
+			extraFrom = []*zpgparse.Node{s.SourceRelation}
+		}
 	}
 	if rel != nil && returning != nil && len(returning.Exprs) > 0 {
+		fromClause := make([]*zpgparse.Node, 0, 1+len(extraFrom))
+		fromClause = append(fromClause, &zpgparse.Node{Node: &zpgparse.Node_RangeVar{RangeVar: rel}})
+		fromClause = append(fromClause, extraFrom...)
 		synth := &zpgparse.SelectStmt{
 			TargetList: returning.Exprs,
-			FromClause: []*zpgparse.Node{{Node: &zpgparse.Node_RangeVar{RangeVar: rel}}},
+			FromClause: fromClause,
 			WithClause: withClause,
 			WhereClause: &zpgparse.Node{
 				Node: &zpgparse.Node_AConst{

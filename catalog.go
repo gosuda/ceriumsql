@@ -98,10 +98,11 @@ type Catalog struct {
 	slowQueriesTotal   atomic.Uint64
 	autoAnalyze        *autoAnalyzeTracker
 	textSearchRegistry *textSearchAnalyzerRegistry
+	hierarchyTargets   *hierarchyTargetCache
 
-	mu       sync.Mutex
-	closed   bool
-	closeErr error
+	closed    atomic.Bool
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // Open composes the native session stack over Directory and returns the owning
@@ -181,6 +182,7 @@ func Open(ctx context.Context, options OpenOptions) (*Catalog, error) {
 		onSlowQuery:            options.OnSlowQuery,
 		autoAnalyze:            newAutoAnalyzeTracker(),
 		textSearchRegistry:     textSearchRegistry,
+		hierarchyTargets:       newHierarchyTargetCache(),
 	}
 	database.workerCtx, database.workerStop = context.WithCancel(context.Background())
 	database.schedulerErr = make(chan error, 1)
@@ -372,9 +374,9 @@ func (database *Catalog) compose(ctx context.Context) error {
 		Runner: schema.IndexJobRunnerOptions{
 			Manager: database.manager, Policies: database.policies, Jobs: database.indexJobs,
 			Lifecycle: database.lifecycle, Protections: database.protections, Transaction: options,
-			Scan:       schema.BackfillScanLimits{BatchRows: 64, MaxKeyBytes: 4096, WorkBytes: 8 << 20},
+			Scan:       schema.BackfillScanLimits{BatchRows: 1024, MaxKeyBytes: 4096, WorkBytes: 8 << 20},
 			Backfill:   schema.BackfillLimits{MaxRows: 1 << 30, MaxKeyBytes: 4 << 20, WorkBytes: 512 << 20},
-			Validation: schema.IndexValidationLimits{BatchRows: 64, MaxRows: 1 << 30, MaxBytes: 32 << 20},
+			Validation: schema.IndexValidationLimits{BatchRows: 1024, MaxRows: 1 << 30, MaxBytes: 32 << 20},
 			MaxRetries: 8, RetryDelay: 10 * time.Millisecond, MaxRetryDelay: time.Second,
 		},
 		MaxRunning: 4, MemoryBytes: 32 << 20, PollInterval: 5 * time.Second,
@@ -436,9 +438,7 @@ func (database *Catalog) compose(ctx context.Context) error {
 }
 
 func (database *Catalog) checkOpen() error {
-	database.mu.Lock()
-	defer database.mu.Unlock()
-	if database.closed {
+	if database == nil || database.closed.Load() {
 		return ErrDatabaseClosed
 	}
 	return nil
@@ -454,13 +454,10 @@ func (database *Catalog) Close() error {
 	if database == nil {
 		return nil
 	}
-	database.mu.Lock()
-	defer database.mu.Unlock()
-	if database.closed {
-		return database.closeErr
-	}
-	database.closed = true
-	database.closeErr = database.closeAll()
+	database.closeOnce.Do(func() {
+		database.closed.Store(true)
+		database.closeErr = database.closeAll()
+	})
 	return database.closeErr
 }
 

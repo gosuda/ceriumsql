@@ -324,16 +324,19 @@ func (database *Catalog) RunAutoAnalyze(ctx context.Context) (int, error) {
 }
 
 // runAutoAnalyzeIfEnabled runs one auto-ANALYZE pass from the background
-// maintenance loop without taking database.mu. Benign per-table SQL failures
-// (such as concurrent DDL or lock contention) are ignored so they never abort
-// the maintenance loop; context cancellation is propagated immediately.
+// maintenance loop. Benign per-table SQL failures (such as concurrent DDL or
+// lock contention) are ignored so they never abort the maintenance loop;
+// context cancellation is propagated immediately.
 func (database *Catalog) runAutoAnalyzeIfEnabled(ctx context.Context) error {
-	if database == nil || database.readOnly || database.maintenance.AutoAnalyzeDisabled {
+	if database == nil || database.readOnly || database.maintenance.AutoAnalyzeDisabled || database.closed.Load() {
 		return nil
 	}
 	_, err := database.runAutoAnalyze(ctx)
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if errors.Is(err, ErrDatabaseClosed) || database.closed.Load() {
+		return nil
 	}
 	if err != nil && !autoAnalyzeBenignContention(err) && transientMaintenance(err) {
 		return err
@@ -358,7 +361,7 @@ func autoAnalyzeBenignContention(err error) bool {
 }
 
 // runAutoAnalyze executes ANALYZE on due tables using a dedicated short-lived
-// session without taking database.mu, making it safe to invoke from the
+// session without blocking on Close, making it safe to invoke from the
 // background maintenance loop while Close is running.
 func (database *Catalog) runAutoAnalyze(ctx context.Context) (int, error) {
 	if database == nil || database.readOnly || database.autoAnalyze == nil {
@@ -667,7 +670,9 @@ func resolveEventSQL(ctx context.Context, statement *zpgparse.RawStmt, fallback 
 }
 
 type queryScanObserver struct {
-	blocksRead atomic.Uint64
+	blocksRead  atomic.Uint64
+	cacheHits   atomic.Uint64
+	cacheMisses atomic.Uint64
 }
 
 func (o *queryScanObserver) ObserveScan(observation storage.ScanObservation) {
@@ -676,6 +681,12 @@ func (o *queryScanObserver) ObserveScan(observation storage.ScanObservation) {
 	}
 	if observation.BlocksRead.Known {
 		o.blocksRead.Add(observation.BlocksRead.Value)
+	}
+	if observation.CacheHits > 0 {
+		o.cacheHits.Add(observation.CacheHits)
+	}
+	if observation.CacheMisses > 0 {
+		o.cacheMisses.Add(observation.CacheMisses)
 	}
 }
 

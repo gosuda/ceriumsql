@@ -233,10 +233,11 @@ func (connector *Connector) Close() error {
 // connection is one driver.Conn bound to its own sessionScope. done closes on
 // Close so an abandoned streaming Rows cannot park its pump goroutine forever.
 type connection struct {
-	database *Catalog
-	scope    *sessionScope
-	closed   atomic.Bool
-	done     chan struct{}
+	database         *Catalog
+	scope            *sessionScope
+	closed           atomic.Bool
+	hasResetBaseline atomic.Bool
+	done             chan struct{}
 }
 
 var (
@@ -274,10 +275,10 @@ func (c *connection) execSQL(ctx context.Context, text string, args []driver.Nam
 	if err != nil {
 		return outcome{}, wrapError(err)
 	}
-	return c.execParsed(ctx, parsed, args)
+	return c.execParsed(ctx, text, parsed, args)
 }
 
-func (c *connection) execParsed(ctx context.Context, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (outcome, error) {
+func (c *connection) execParsed(ctx context.Context, rawSQL string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (outcome, error) {
 	if parsed == nil || parsed.ParseResult == nil || len(parsed.ParseResult.Stmts) == 0 {
 		return outcome{}, ErrMissingStatement
 	}
@@ -289,13 +290,97 @@ func (c *connection) execParsed(ctx context.Context, parsed *zpgparse.ExtendedPa
 		return outcome{}, wrapError(err)
 	}
 	var out outcome
+	needsEvent := c.database.needsQueryEvent()
 	for index := range parsed.ParseResult.Stmts {
 		stmtParsed := c.scope.rewriteCompatIsolation(parsed, index)
-		if out, err = c.database.execStatement(ctx, c.scope, stmtParsed, index, parameters, 0, nil, nil); err != nil {
+		stmtCtx := ctx
+		if rawSQL != "" && needsEvent {
+			stmtCtx = withRawSQL(ctx, statementSQLSlice(rawSQL, parsed.ParseResult.Stmts[index]))
+		}
+		if out, err = c.database.execStatement(stmtCtx, c.scope, stmtParsed, index, parameters, 0, discardRowStream, nil); err != nil {
 			return out, wrapError(err)
 		}
 	}
 	return out, nil
+}
+
+// canReuseDefaultParsed reports whether a caller-supplied ExtendedParseResult
+// parsed under PostgreSQL's default lexical settings matches this session's
+// current lexical settings and can skip a second parse pass.
+func (c *connection) canReuseDefaultParsed(parsed *zpgparse.ExtendedParseResult) bool {
+	if c == nil || c.scope == nil || c.scope.settings == nil || parsed == nil || parsed.ParseResult == nil || len(parsed.ParseResult.Stmts) == 0 {
+		return false
+	}
+	sem := c.scope.settings.Semantics()
+	return sem.StandardConformingStrings && sem.EscapeStringWarning && sem.BackslashQuote == "safe_encoding"
+}
+
+// PrepareParsedContext prepares a statement using a pre-parsed AST when the
+// session's lexical settings match PostgreSQL defaults, falling back to
+// PrepareContext otherwise.
+func (c *connection) PrepareParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult) (driver.Stmt, error) {
+	if err := c.check(); err != nil {
+		return nil, err
+	}
+	if c.canReuseDefaultParsed(parsed) && len(parsed.ParseResult.Stmts) == 1 {
+		return &statement{conn: c, query: query, parsed: parsed}, nil
+	}
+	return c.PrepareContext(ctx, query)
+}
+
+// ExecParsedContext executes a statement using a pre-parsed AST when the
+// session's lexical settings match PostgreSQL defaults, falling back to
+// ExecContext otherwise.
+func (c *connection) ExecParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Result, error) {
+	if err := c.check(); err != nil {
+		return nil, err
+	}
+	if !c.canReuseDefaultParsed(parsed) {
+		return c.ExecContext(ctx, query, args)
+	}
+	out, err := c.execParsed(ctx, query, parsed, args)
+	if err != nil {
+		return nil, err
+	}
+	return driverResult{
+		tag:          formatCommandTag(out.Tag, out.RowsAffected),
+		rowsAffected: int64(out.RowsAffected),
+	}, nil
+}
+
+// QueryParsedContext streams a query using a pre-parsed AST when the session's
+// lexical settings match PostgreSQL defaults, falling back to QueryContext
+// otherwise.
+func (c *connection) QueryParsedContext(ctx context.Context, query string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Rows, error) {
+	if err := c.check(); err != nil {
+		return nil, err
+	}
+	if !c.canReuseDefaultParsed(parsed) {
+		return c.QueryContext(ctx, query, args)
+	}
+	return c.queryParsed(ctx, query, parsed, args)
+}
+
+// TransactionStatus returns the PostgreSQL ReadyForQuery transaction status
+// indicator byte ('I' idle, 'T' in transaction block, 'E' failed transaction
+// block) directly from the underlying session.
+func (c *connection) TransactionStatus() byte {
+	if c == nil || c.closed.Load() || c.scope == nil || c.scope.txns == nil {
+		return 'I'
+	}
+	return c.scope.txns.TxStatusByte()
+}
+
+// CaptureResetBaseline records this connection's current session settings,
+// custom GUCs, active role, and session_user as the reset baseline for
+// ResetSession (used by connection pools after one-time setup hooks such as
+// pgx.PoolConfig.AfterConnect).
+func (c *connection) CaptureResetBaseline() {
+	if c == nil || c.closed.Load() || c.scope == nil || c.scope.settings == nil {
+		return
+	}
+	c.hasResetBaseline.Store(true)
+	c.scope.settings.CaptureResetBaseline()
 }
 
 func (c *connection) Prepare(query string) (driver.Stmt, error) {
@@ -313,7 +398,7 @@ func (c *connection) PrepareContext(ctx context.Context, query string) (driver.S
 	if parsed == nil || parsed.ParseResult == nil || len(parsed.ParseResult.Stmts) != 1 {
 		return nil, wrapError(&model.Error{Code: "42601", Message: "a prepared statement must contain exactly one statement"})
 	}
-	return &statement{conn: c, parsed: parsed}, nil
+	return &statement{conn: c, query: query, parsed: parsed}, nil
 }
 
 func (c *connection) Close() error {
@@ -544,7 +629,7 @@ func (c *connection) QueryContext(ctx context.Context, query string, args []driv
 	if err != nil {
 		return nil, wrapError(err)
 	}
-	return c.queryParsed(ctx, parsed, args)
+	return c.queryParsed(ctx, query, parsed, args)
 }
 
 // DescribeQuery binds a single statement against the session's current catalog
@@ -597,7 +682,7 @@ func (c *connection) DescribeQuery(ctx context.Context, query string, args []dri
 // queryParsed streams statements through a per-statement pump. Single-statement
 // queries stream directly; multi-statement queries advance through result sets
 // via driver.RowsNextResultSet while skipping intermediate non-row statements.
-func (c *connection) queryParsed(ctx context.Context, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Rows, error) {
+func (c *connection) queryParsed(ctx context.Context, rawSQL string, parsed *zpgparse.ExtendedParseResult, args []driver.NamedValue) (driver.Rows, error) {
 	if parsed == nil || parsed.ParseResult == nil || len(parsed.ParseResult.Stmts) == 0 {
 		return nil, ErrMissingStatement
 	}
@@ -611,6 +696,7 @@ func (c *connection) queryParsed(ctx context.Context, parsed *zpgparse.ExtendedP
 	rows := &queryRows{
 		conn:       c,
 		ctx:        ctx,
+		rawSQL:     rawSQL,
 		parsed:     parsed,
 		parameters: parameters,
 		builtins:   c.scope.builtins(),
@@ -623,15 +709,21 @@ func (c *connection) queryParsed(ctx context.Context, parsed *zpgparse.ExtendedP
 }
 
 // queryPrepared streams a cached *session.Prepared directly through queryRows.
-func (c *connection) queryPrepared(ctx context.Context, prepared *session.Prepared, parameters []expr.ParameterValue) (*queryRows, error) {
+func (c *connection) queryPrepared(ctx context.Context, rawSQL string, prepared *session.Prepared, parameters []expr.ParameterValue) (*queryRows, error) {
 	rows := &queryRows{
 		conn:     c,
 		ctx:      ctx,
+		rawSQL:   rawSQL,
 		builtins: c.scope.builtins(),
 		connDone: c.done,
 	}
-	if err := rows.startStream(func(pumpCtx context.Context, stream rowStream) error {
-		_, runErr := c.database.runPreparedCore(pumpCtx, c.scope, prepared, parameters, 0, stream)
+	cancelOnClose := !preparedHasWrites(prepared)
+	if err := rows.startStream(cancelOnClose, func(pumpCtx context.Context, stream rowStream) error {
+		runCtx := pumpCtx
+		if rawSQL != "" && c.database.needsQueryEvent() {
+			runCtx = withRawSQL(pumpCtx, rawSQL)
+		}
+		_, runErr := c.database.runPreparedCore(runCtx, c.scope, prepared, parameters, 0, stream)
 		return runErr
 	}); err != nil {
 		return nil, wrapError(err)
@@ -647,10 +739,11 @@ func (c *connection) Ping(ctx context.Context) error {
 }
 
 // ResetSession sanitizes a pooled connection before reuse: an active or failed
-// transaction replaces the entire session scope, while a clean session resets
-// all session settings, custom GUCs, active role, session_user, sequence
-// currval/lastval state, held cursors, SQL prepared statements, temporary
-// objects, and session advisory locks so state never leaks across callers.
+// transaction discards a baseline/authenticated connection (so pool dialer
+// re-runs setup hooks) or replaces an unconfigured session scope, while a clean
+// session resets all session settings, custom GUCs, active role, session_user,
+// sequence currval/lastval state, held cursors, SQL prepared statements,
+// temporary objects, and session advisory locks back to the captured baseline.
 func (c *connection) ResetSession(ctx context.Context) error {
 	if c == nil || c.closed.Load() || c.database == nil || c.database.checkOpen() != nil {
 		return driver.ErrBadConn
@@ -668,6 +761,13 @@ func (c *connection) ResetSession(ctx context.Context) error {
 			return driver.ErrBadConn
 		}
 		return nil
+	}
+	// Never replace a connection that has an AfterConnect reset baseline, an
+	// authenticated login user, or a non-bootstrap session user with a fresh
+	// unconfigured bootstrap superuser session; returning ErrBadConn forces
+	// database/sql to discard and re-dial.
+	if c.hasResetBaseline.Load() || c.scope.settings.AuthenticatedUser() != "" || c.scope.settings.SessionUser() != "" {
+		return driver.ErrBadConn
 	}
 	fresh, err := c.database.newSession(ctx)
 	if err != nil {
@@ -726,23 +826,26 @@ func (tx *transaction) Rollback() error {
 }
 
 type cachedStatementPlan struct {
-	prepared     *session.Prepared
-	identity     txn.CatalogReadIdentity
-	ddlSeq       uint64
-	tempVersion  uint64
-	currentRole  string
-	sessionUser  string
-	searchPath   []string
-	builtins     builtin.ResolveOptions
-	paramLayouts []model.TypeLayout
+	prepared          *session.Prepared
+	identity          txn.CatalogReadIdentity
+	ddlSeq            uint64
+	tempVersion       uint64
+	currentRole       string
+	sessionUser       string
+	rowSecurity       bool
+	textSearchVersion uint64
+	searchPath        []string
+	builtins          builtin.ResolveOptions
+	paramLayouts      []model.TypeLayout
 }
 
 // statement is one driver.Stmt: a syntax-checked single statement that caches
 // bound/planned state keyed by CatalogReadIdentity, role, search_path, semantic
-// settings, and declared parameter types, invalidating automatically on DDL or
-// session context changes.
+// settings, row_security, text-search registry version, and declared parameter
+// types, invalidating automatically on DDL or session context changes.
 type statement struct {
 	conn   *connection
+	query  string
 	parsed *zpgparse.ExtendedParseResult
 	closed atomic.Bool
 
@@ -787,7 +890,11 @@ func (s *statement) ExecContext(ctx context.Context, args []driver.NamedValue) (
 		return nil, wrapError(err)
 	}
 	if prepared, ok := s.resolveCachedPlan(ctx, parameters); ok {
-		out, runErr := s.conn.database.runPreparedCore(ctx, s.conn.scope, prepared, parameters, 0, nil)
+		execCtx := ctx
+		if s.query != "" && s.conn.database.needsQueryEvent() {
+			execCtx = withRawSQL(ctx, s.query)
+		}
+		out, runErr := s.conn.database.runPreparedCore(execCtx, s.conn.scope, prepared, parameters, 0, discardRowStream)
 		if runErr == nil {
 			return driverResult{
 				tag:          formatCommandTag(out.Tag, out.RowsAffected),
@@ -799,7 +906,7 @@ func (s *statement) ExecContext(ctx context.Context, args []driver.NamedValue) (
 		}
 		s.evictCachedPlan()
 	}
-	out, err := s.conn.execParsed(ctx, s.parsed, args)
+	out, err := s.conn.execParsed(ctx, s.query, s.parsed, args)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -825,7 +932,7 @@ func (s *statement) QueryContext(ctx context.Context, args []driver.NamedValue) 
 		return nil, wrapError(err)
 	}
 	if prepared, ok := s.resolveCachedPlan(ctx, parameters); ok {
-		rows, runErr := s.conn.queryPrepared(ctx, prepared, parameters)
+		rows, runErr := s.conn.queryPrepared(ctx, s.query, prepared, parameters)
 		if runErr == nil {
 			return rows, nil
 		}
@@ -834,7 +941,7 @@ func (s *statement) QueryContext(ctx context.Context, args []driver.NamedValue) 
 		}
 		s.evictCachedPlan()
 	}
-	return s.conn.queryParsed(ctx, s.parsed, args)
+	return s.conn.queryParsed(ctx, s.query, s.parsed, args)
 }
 
 func (s *statement) evictCachedPlan() {
@@ -855,6 +962,9 @@ func cacheablePreparedStmt(parsed *zpgparse.ExtendedParseResult) bool {
 		return false
 	}
 	node := raw.Stmt
+	if bind.ContainsCurrentOf(node) {
+		return false
+	}
 	return node.GetSelectStmt() != nil ||
 		node.GetInsertStmt() != nil ||
 		node.GetUpdateStmt() != nil ||
@@ -932,7 +1042,9 @@ func (s *statement) resolveCachedPlan(ctx context.Context, parameters []expr.Par
 	defer func() { _ = view.Close() }()
 
 	var identity txn.CatalogReadIdentity
-	if identified, ok := view.(interface{ CatalogIdentity() txn.CatalogReadIdentity }); ok {
+	if identified, ok := view.(interface {
+		CatalogIdentity() txn.CatalogReadIdentity
+	}); ok {
 		identity = identified.CatalogIdentity()
 	}
 	if identity == (txn.CatalogReadIdentity{}) {
@@ -942,6 +1054,8 @@ func (s *statement) resolveCachedPlan(ctx context.Context, parameters []expr.Par
 	ddlSeq := c.scope.ddlSeq.Load()
 	currentRole := c.scope.settings.CurrentRole()
 	sessionUser := c.scope.settings.SessionUser()
+	rowSecurity := c.scope.settings.RowSecurity()
+	textSearchVersion := c.database.textSearchRegistry.Version()
 	baseBuiltins := c.scope.builtins()
 	declaredLayouts := declaredParameterLayouts(parameters)
 
@@ -951,6 +1065,8 @@ func (s *statement) resolveCachedPlan(ctx context.Context, parameters []expr.Par
 		cached.tempVersion == tempVersion &&
 		cached.currentRole == currentRole &&
 		cached.sessionUser == sessionUser &&
+		cached.rowSecurity == rowSecurity &&
+		cached.textSearchVersion == textSearchVersion &&
 		slices.Equal(cached.searchPath, searchPath) &&
 		baseBuiltins.SameSemantics(cached.builtins) &&
 		equalTypeLayouts(cached.paramLayouts, declaredLayouts) {
@@ -1002,15 +1118,17 @@ func (s *statement) resolveCachedPlan(ctx context.Context, parameters []expr.Par
 	}
 
 	entry := &cachedStatementPlan{
-		prepared:     prepared,
-		identity:     identity,
-		ddlSeq:       ddlSeq,
-		tempVersion:  tempVersion,
-		currentRole:  currentRole,
-		sessionUser:  sessionUser,
-		searchPath:   slices.Clone(searchPath),
-		builtins:     baseBuiltins,
-		paramLayouts: slices.Clone(declaredLayouts),
+		prepared:          prepared,
+		identity:          identity,
+		ddlSeq:            ddlSeq,
+		tempVersion:       tempVersion,
+		currentRole:       currentRole,
+		sessionUser:       sessionUser,
+		rowSecurity:       rowSecurity,
+		textSearchVersion: textSearchVersion,
+		searchPath:        slices.Clone(searchPath),
+		builtins:          baseBuiltins,
+		paramLayouts:      slices.Clone(declaredLayouts),
 	}
 	s.mu.Lock()
 	s.cached = entry
@@ -1042,15 +1160,101 @@ func (r driverResult) RowsAffected() (int64, error) { return r.rowsAffected, nil
 
 func (r driverResult) CommandTag() string { return r.tag }
 
-// rowStreamState owns the channel lifecycle for one streaming statement inside
-// queryRows, keeping multi-statement NextResultSet transitions race-free.
+// discardRowStream drains a statement's row source without copying values into
+// Go heap memory, letting DML ... RETURNING and SELECT run through ExecContext
+// with O(1) memory while still executing every mutation and counting rows.
+func discardRowStream(ctx context.Context, _ []bind.ResultColumn, _ builtin.ResolveOptions, source rowSource) error {
+	if source == nil {
+		return nil
+	}
+	var batch columnar.Batch
+	for {
+		if err := source.Next(ctx, &batch); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return err
+		}
+	}
+}
+
+func preparedHasWrites(prepared *session.Prepared) bool {
+	if prepared == nil || prepared.Graph() == nil || prepared.Graph().Plan() == nil {
+		return false
+	}
+	plan := prepared.Graph().Plan()
+	for index := uint32(1); index <= plan.NodeCount(); index++ {
+		node, ok := plan.Node(physical.NodeID(index))
+		if ok && node.Metadata().Algorithm == physical.Modify {
+			return true
+		}
+	}
+	return false
+}
+
+func withClauseHasDML(wc *zpgparse.WithClause) bool {
+	if wc == nil {
+		return false
+	}
+	for _, cteNode := range wc.Ctes {
+		cte := cteNode.GetCommonTableExpr()
+		if cte != nil && nodeHasDML(cte.Ctequery) {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeHasDML(node *zpgparse.Node) bool {
+	if node == nil {
+		return false
+	}
+	if node.GetInsertStmt() != nil || node.GetUpdateStmt() != nil || node.GetDeleteStmt() != nil || node.GetMergeStmt() != nil ||
+		node.GetCallStmt() != nil || node.GetDoStmt() != nil {
+		return true
+	}
+	if sel := node.GetSelectStmt(); sel != nil {
+		if withClauseHasDML(sel.WithClause) {
+			return true
+		}
+		if sel.Larg != nil && nodeHasDML(&zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: sel.Larg}}) {
+			return true
+		}
+		if sel.Rarg != nil && nodeHasDML(&zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: sel.Rarg}}) {
+			return true
+		}
+	}
+	if exp := node.GetExplainStmt(); exp != nil && exp.Query != nil {
+		return nodeHasDML(exp.Query)
+	}
+	return false
+}
+
+func statementHasDML(raw *zpgparse.RawStmt) bool {
+	if raw == nil || raw.Stmt == nil {
+		return false
+	}
+	return nodeHasDML(raw.Stmt)
+}
+
+// rowStreamState owns the single-slot pull channel lifecycle for one streaming
+// statement inside queryRows, keeping multi-statement NextResultSet transitions
+// race-free and strictly bounded to a single active budgeted columnar.Batch.
 type rowStreamState struct {
-	incoming     chan [][]model.Value
-	ready        chan []bind.ResultColumn
-	done         chan struct{}
-	closed       chan struct{}
-	closeOnce    sync.Once
-	cancel       context.CancelFunc
+	pull          chan struct{}
+	batchCh       chan *columnar.Batch
+	ready         chan []bind.ResultColumn
+	done          chan struct{}
+	closed        chan struct{}
+	closeOnce     sync.Once
+	cancel        context.CancelFunc
+	cancelOnClose bool
+
+	mu             sync.Mutex
+	isClosed       bool
+	inNext         bool
+	closedByCancel bool
+
 	err          error
 	errDelivered atomic.Bool
 }
@@ -1060,7 +1264,17 @@ func (s *rowStreamState) finish() {
 		return
 	}
 	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.isClosed = true
+		shouldCancel := s.cancelOnClose && s.inNext
+		if shouldCancel {
+			s.closedByCancel = true
+		}
+		s.mu.Unlock()
 		close(s.closed)
+		if shouldCancel && s.cancel != nil {
+			s.cancel()
+		}
 		<-s.done
 		if s.cancel != nil {
 			s.cancel()
@@ -1068,14 +1282,49 @@ func (s *rowStreamState) finish() {
 	})
 }
 
+func (s *rowStreamState) cancelAndFinish() {
+	if s == nil {
+		return
+	}
+	s.closeOnce.Do(func() {
+		s.mu.Lock()
+		s.isClosed = true
+		s.closedByCancel = true
+		s.mu.Unlock()
+		close(s.closed)
+		if s.cancel != nil {
+			s.cancel()
+		}
+		<-s.done
+	})
+}
+
+func (s *rowStreamState) shouldSuppressCancelErr(callerCtx context.Context) bool {
+	if s == nil || s.err == nil {
+		return false
+	}
+	s.mu.Lock()
+	canceledByClose := s.closedByCancel
+	s.mu.Unlock()
+	if !canceledByClose {
+		return false
+	}
+	if callerCtx != nil && callerCtx.Err() != nil {
+		return false
+	}
+	return errors.Is(s.err, context.Canceled) || SQLState(s.err) == "57014"
+}
+
 // queryRows is a streaming driver.Rows: a pump goroutine runs the statement
-// invocation and hands copied row batches across a bounded channel, so Next
-// pulls rows instead of reading a materialized result. Close stops the row
-// feed, waits for the session to unwind its portal, and surfaces any deferred
-// statement or write-draining error (e.g. from INSERT ... RETURNING).
+// invocation and hands a single budgeted columnar.Batch on demand across an
+// unbuffered single-slot pull channel, converting each row lazily in Next.
+// Close stops the row feed (canceling an in-flight non-mutating source.Next
+// immediately), waits for the session to unwind its portal, and surfaces any
+// deferred statement or write-draining error (e.g. from INSERT ... RETURNING).
 type queryRows struct {
 	conn       *connection
 	ctx        context.Context
+	rawSQL     string
 	parsed     *zpgparse.ExtendedParseResult
 	parameters []expr.ParameterValue
 	nextStmt   int
@@ -1087,11 +1336,13 @@ type queryRows struct {
 	mu        sync.Mutex
 	state     *rowStreamState
 	closedAll bool
+	closeOnce sync.Once
 	closeErr  error
 
-	current [][]model.Value
-	pos     int
-	codecs  []builtin.TypeTextCodec
+	batch  *columnar.Batch
+	pos    int
+	rowBuf []model.Value
+	codecs []builtin.TypeTextCodec
 }
 
 var (
@@ -1249,27 +1500,34 @@ func pgDatabaseTypeName(id model.TypeID) string {
 	}
 }
 
-func (rows *queryRows) startStream(run func(pumpCtx context.Context, stream rowStream) error) error {
-	pumpCtx, cancel := context.WithCancel(rows.ctx)
+func (rows *queryRows) startStream(cancelOnClose bool, run func(pumpCtx context.Context, stream rowStream) error) error {
+	parentCtx := rows.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	pumpCtx, cancel := context.WithCancel(parentCtx)
 	state := &rowStreamState{
-		incoming: make(chan [][]model.Value, 4),
-		ready:    make(chan []bind.ResultColumn, 1),
-		done:     make(chan struct{}),
-		closed:   make(chan struct{}),
-		cancel:   cancel,
+		pull:          make(chan struct{}),
+		batchCh:       make(chan *columnar.Batch),
+		ready:         make(chan []bind.ResultColumn, 1),
+		done:          make(chan struct{}),
+		closed:        make(chan struct{}),
+		cancel:        cancel,
+		cancelOnClose: cancelOnClose,
 	}
 	rows.mu.Lock()
 	rows.state = state
-	rows.mu.Unlock()
-	rows.current = nil
+	rows.batch = nil
 	rows.pos = 0
+	rows.mu.Unlock()
 	rows.codecs = nil
 
 	go func() {
-		// LIFO: incoming closes after err is set and before done, so a Next
-		// that drains the channel observes the terminal error deterministically.
+		// LIFO: batchCh closes after err is set and before done, so a Next
+		// observing closed batchCh sees the terminal error deterministically.
+		defer cancel()
 		defer close(state.done)
-		defer close(state.incoming)
+		defer close(state.batchCh)
 		state.err = run(pumpCtx, func(ctx context.Context, columns []bind.ResultColumn, builtins builtin.ResolveOptions, source rowSource) error {
 			return rows.streamToState(state, ctx, columns, builtins, source)
 		})
@@ -1291,8 +1549,7 @@ func (rows *queryRows) startStream(run func(pumpCtx context.Context, stream rowS
 		}
 		return nil
 	case <-rows.connDone:
-		cancel()
-		<-state.done
+		state.cancelAndFinish()
 		return driver.ErrBadConn
 	}
 }
@@ -1302,6 +1559,7 @@ func (rows *queryRows) advanceToNextResultSet(initial bool) error {
 		return io.EOF
 	}
 	stmts := rows.parsed.ParseResult.Stmts
+	needsEvent := rows.conn.database.needsQueryEvent()
 	for rows.nextStmt < len(stmts) {
 		index := rows.nextStmt
 		rows.nextStmt++
@@ -1310,8 +1568,17 @@ func (rows *queryRows) advanceToNextResultSet(initial bool) error {
 			params = rows.parameters
 		}
 		stmtParsed := rows.conn.scope.rewriteCompatIsolation(rows.parsed, index)
-		err := rows.startStream(func(pumpCtx context.Context, stream rowStream) error {
-			_, runErr := rows.conn.database.execStatement(pumpCtx, rows.conn.scope, stmtParsed, index, params, 0, stream, nil)
+		cancelOnClose := !statementHasDML(stmts[index])
+		stmtSQL := ""
+		if rows.rawSQL != "" && needsEvent {
+			stmtSQL = statementSQLSlice(rows.rawSQL, stmts[index])
+		}
+		err := rows.startStream(cancelOnClose, func(pumpCtx context.Context, stream rowStream) error {
+			runCtx := pumpCtx
+			if stmtSQL != "" {
+				runCtx = withRawSQL(pumpCtx, stmtSQL)
+			}
+			_, runErr := rows.conn.database.execStatement(runCtx, rows.conn.scope, stmtParsed, index, params, 0, stream, nil)
 			return runErr
 		})
 		if err != nil {
@@ -1325,9 +1592,10 @@ func (rows *queryRows) advanceToNextResultSet(initial bool) error {
 		}
 		rows.mu.Lock()
 		state := rows.state
+		rows.batch = nil
 		rows.mu.Unlock()
 		state.finish()
-		if state != nil && state.err != nil {
+		if state != nil && state.err != nil && !state.shouldSuppressCancelErr(rows.ctx) {
 			return state.err
 		}
 	}
@@ -1348,13 +1616,15 @@ func (rows *queryRows) NextResultSet() error {
 	rows.mu.Lock()
 	closed := rows.closedAll
 	prev := rows.state
+	rows.batch = nil
+	rows.pos = 0
 	rows.mu.Unlock()
 	if closed {
 		return io.EOF
 	}
 	if prev != nil {
 		prev.finish()
-		if prev.err != nil && !prev.errDelivered.Swap(true) {
+		if prev.err != nil && !prev.errDelivered.Swap(true) && !prev.shouldSuppressCancelErr(rows.ctx) {
 			return wrapError(prev.err)
 		}
 	}
@@ -1369,9 +1639,10 @@ func (rows *queryRows) NextResultSet() error {
 }
 
 // streamToState is the session-side consume callback: it publishes the result
-// columns once, then forwards each batch's copied rows to the driver side. An
-// early Close returns nil so SELECT completes cleanly while write statements
-// (e.g. INSERT ... RETURNING) still drain remaining mutations to completion.
+// columns once, then pulls and hands off one budgeted columnar.Batch at a time
+// on demand via state.pull / state.batchCh. An early Close returns nil so
+// SELECT completes cleanly without aborting explicit transactions, while write
+// statements (e.g. INSERT ... RETURNING) still drain remaining mutations.
 func (rows *queryRows) streamToState(state *rowStreamState, ctx context.Context, columns []bind.ResultColumn, builtins builtin.ResolveOptions, source rowSource) error {
 	// The statement's own resolve options carry the declared-type resolver, so
 	// driver-side rendering of enum and domain columns stays valid after the
@@ -1388,31 +1659,44 @@ func (rows *queryRows) streamToState(state *rowStreamState, ctx context.Context,
 	}
 	var batch columnar.Batch
 	for {
+		// Wait until Next requests a batch (and has finished reading any
+		// previously handed-off batch), or Close/cancel stops the stream.
 		select {
+		case <-state.pull:
 		case <-state.closed:
 			return nil
-		default:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-rows.connDone:
+			return driver.ErrBadConn
 		}
-		if err := source.Next(ctx, &batch); err != nil {
-			if errors.Is(err, io.EOF) {
+		for {
+			state.mu.Lock()
+			if state.isClosed {
+				state.mu.Unlock()
 				return nil
 			}
-			return err
-		}
-		out := make([][]model.Value, 0, batch.Rows())
-		for lane := range batch.Rows() {
-			row := make([]model.Value, len(batch.Columns))
-			for index := range batch.Columns {
-				value, _, copyErr := columnar.CopyValue(ctx, &batch.Columns[index], batch.Lane(lane), 32<<20)
-				if copyErr != nil {
-					return copyErr
+			state.inNext = true
+			state.mu.Unlock()
+
+			err := source.Next(ctx, &batch)
+
+			state.mu.Lock()
+			state.inNext = false
+			state.mu.Unlock()
+
+			if err != nil {
+				if errors.Is(err, io.EOF) {
+					return nil
 				}
-				row[index] = value
+				return err
 			}
-			out = append(out, row)
+			if batch.Rows() > 0 {
+				break
+			}
 		}
 		select {
-		case state.incoming <- out:
+		case state.batchCh <- &batch:
 		case <-state.closed:
 			return nil
 		case <-ctx.Done():
@@ -1424,36 +1708,33 @@ func (rows *queryRows) streamToState(state *rowStreamState, ctx context.Context,
 }
 
 func (rows *queryRows) Close() error {
-	rows.mu.Lock()
-	if rows.closedAll {
-		err := rows.closeErr
+	rows.closeOnce.Do(func() {
+		rows.mu.Lock()
+		rows.closedAll = true
+		rows.batch = nil
+		rows.pos = 0
+		state := rows.state
 		rows.mu.Unlock()
-		return err
-	}
-	rows.closedAll = true
-	state := rows.state
-	rows.mu.Unlock()
 
-	var closeErr error
-	if state != nil {
-		state.finish()
-		if state.err != nil && !state.errDelivered.Swap(true) {
-			closeErr = wrapError(state.err)
+		var closeErr error
+		if state != nil {
+			state.finish()
+			if state.err != nil && !state.errDelivered.Swap(true) && !state.shouldSuppressCancelErr(rows.ctx) {
+				closeErr = wrapError(state.err)
+			}
 		}
-	}
-
-	rows.mu.Lock()
-	rows.closeErr = closeErr
-	rows.mu.Unlock()
-	return closeErr
+		rows.closeErr = closeErr
+	})
+	return rows.closeErr
 }
 
 func (rows *queryRows) Next(dest []driver.Value) error {
-	rows.mu.Lock()
-	state := rows.state
-	rows.mu.Unlock()
 	if rows.ctx != nil {
 		if err := rows.ctx.Err(); err != nil {
+			rows.mu.Lock()
+			state := rows.state
+			rows.batch = nil
+			rows.mu.Unlock()
 			if state != nil {
 				state.finish()
 				state.errDelivered.Store(true)
@@ -1461,16 +1742,78 @@ func (rows *queryRows) Next(dest []driver.Value) error {
 			return err
 		}
 	}
-	if state == nil {
-		return io.EOF
-	}
 	var ctxDone <-chan struct{}
+	copyCtx := context.Background()
 	if rows.ctx != nil {
 		ctxDone = rows.ctx.Done()
+		copyCtx = rows.ctx
 	}
-	for rows.pos >= len(rows.current) {
+	for {
+		rows.mu.Lock()
+		if rows.closedAll {
+			rows.mu.Unlock()
+			return io.EOF
+		}
+		state := rows.state
+		if rows.batch != nil && rows.pos < rows.batch.Rows() {
+			lane := rows.batch.Lane(rows.pos)
+			colCount := len(rows.batch.Columns)
+			if cap(rows.rowBuf) < colCount {
+				rows.rowBuf = make([]model.Value, colCount)
+			} else {
+				rows.rowBuf = rows.rowBuf[:colCount]
+			}
+			for index := range colCount {
+				value, _, copyErr := columnar.CopyValue(copyCtx, &rows.batch.Columns[index], lane, 32<<20)
+				if copyErr != nil {
+					rows.mu.Unlock()
+					return wrapError(copyErr)
+				}
+				rows.rowBuf[index] = value
+			}
+			rows.pos++
+			if rows.pos >= rows.batch.Rows() {
+				rows.batch = nil
+			}
+			rows.mu.Unlock()
+			for index, value := range rows.rowBuf {
+				if index >= len(dest) {
+					break
+				}
+				converted, err := rows.driverValue(index, value)
+				if err != nil {
+					return wrapError(err)
+				}
+				dest[index] = converted
+			}
+			return nil
+		}
+		rows.batch = nil
+		rows.mu.Unlock()
+
+		if state == nil {
+			return io.EOF
+		}
 		select {
-		case batch, ok := <-state.incoming:
+		case state.pull <- struct{}{}:
+		case <-state.closed:
+			return io.EOF
+		case <-state.done:
+			if state.err != nil {
+				state.errDelivered.Store(true)
+				return wrapError(state.err)
+			}
+			return io.EOF
+		case <-ctxDone:
+			state.finish()
+			state.errDelivered.Store(true)
+			return rows.ctx.Err()
+		case <-rows.connDone:
+			state.cancelAndFinish()
+			return driver.ErrBadConn
+		}
+		select {
+		case batch, ok := <-state.batchCh:
 			if !ok {
 				<-state.done
 				if state.err != nil {
@@ -1479,38 +1822,38 @@ func (rows *queryRows) Next(dest []driver.Value) error {
 				}
 				return io.EOF
 			}
-			rows.current = batch
+			rows.mu.Lock()
+			if rows.closedAll {
+				rows.mu.Unlock()
+				return io.EOF
+			}
+			rows.batch = batch
 			rows.pos = 0
+			rows.mu.Unlock()
+		case <-state.closed:
+			return io.EOF
 		case <-ctxDone:
 			state.finish()
 			state.errDelivered.Store(true)
 			return rows.ctx.Err()
 		case <-rows.connDone:
-			if state.cancel != nil {
-				state.cancel()
-			}
-			<-state.done
+			state.cancelAndFinish()
 			return driver.ErrBadConn
 		}
 	}
-	row := rows.current[rows.pos]
-	rows.pos++
-	for index, value := range row {
-		if index >= len(dest) {
-			break
-		}
-		converted, err := rows.driverValue(index, value)
-		if err != nil {
-			return wrapError(err)
-		}
-		dest[index] = converted
-	}
-	return nil
 }
 
 // postgresEpochMicros is 2000-01-01 UTC in Unix microseconds: SQL timestamp
 // values count microseconds from it, never certified clock units.
-const postgresEpochMicros = int64(946684800000000)
+const (
+	postgresEpochMicros = int64(946684800000000)
+	// 0001-01-01 UTC is -730119 days from 2000-01-01; BC values have no year 0
+	// in PostgreSQL and delegate to textCodec for canonical PG output.
+	minGoDateDays        = int64(-730119)
+	maxGoDateDays        = (math.MaxInt64 - postgresEpochMicros) / (86400 * 1_000_000)
+	minGoTimestampMicros = minGoDateDays * 86400 * 1_000_000
+	maxGoTimestampMicros = math.MaxInt64 - postgresEpochMicros
+)
 
 var postgresEpoch = time.UnixMicro(postgresEpochMicros).UTC()
 
@@ -1538,9 +1881,25 @@ func (rows *queryRows) driverValue(index int, value model.Value) (driver.Value, 
 	case 700, 701:
 		return value.FloatVal, nil // float4, float8
 	case 1082:
-		return postgresEpoch.AddDate(0, 0, int(value.IntVal)), nil // date: days since epoch
+		if value.IntVal == math.MaxInt32 {
+			return "infinity", nil
+		}
+		if value.IntVal == math.MinInt32 {
+			return "-infinity", nil
+		}
+		if value.IntVal >= minGoDateDays && value.IntVal <= maxGoDateDays {
+			return postgresEpoch.AddDate(0, 0, int(value.IntVal)), nil // date: days since epoch
+		}
 	case 1114, 1184:
-		return time.UnixMicro(value.IntVal + postgresEpochMicros).UTC(), nil // timestamp[tz]: micros
+		if value.IntVal == math.MaxInt64 {
+			return "infinity", nil
+		}
+		if value.IntVal == math.MinInt64 {
+			return "-infinity", nil
+		}
+		if value.IntVal >= minGoTimestampMicros && value.IntVal <= maxGoTimestampMicros {
+			return time.UnixMicro(value.IntVal + postgresEpochMicros).UTC(), nil // timestamp[tz]: micros
+		}
 	}
 	codec, err := rows.textCodec(index, layout)
 	if err != nil {
@@ -1554,8 +1913,10 @@ func (rows *queryRows) driverValue(index int, value model.Value) (driver.Value, 
 }
 
 func (rows *queryRows) textCodec(index int, layout model.TypeLayout) (builtin.TypeTextCodec, error) {
-	if rows.codecs == nil {
-		rows.codecs = make([]builtin.TypeTextCodec, len(rows.columns))
+	if len(rows.codecs) <= index {
+		grown := make([]builtin.TypeTextCodec, max(len(rows.columns), index+1))
+		copy(grown, rows.codecs)
+		rows.codecs = grown
 	}
 	if codec := rows.codecs[index]; codec.Output != nil {
 		return codec, nil
@@ -1605,7 +1966,20 @@ func driverParameterValue(value driver.Value) (model.Value, model.TypeLayout, er
 	case []byte:
 		return model.BytesVal(typed), declaredParameterLayout(17, model.TypeBytes), nil
 	case time.Time:
-		return model.Value{Type: model.TypeTimestamp, IntVal: typed.UTC().UnixMicro() - postgresEpochMicros}, declaredParameterLayout(1184, model.TypeTimestamp), nil
+		utc := typed.UTC()
+		sec := utc.Unix()
+		if sec < math.MinInt64/1_000_000+1 || sec > math.MaxInt64/1_000_000-1 {
+			return model.Value{}, model.TypeLayout{}, &model.Error{Code: "22008", Message: "timestamp out of range"}
+		}
+		unixMicro := utc.UnixMicro()
+		if unixMicro < math.MinInt64+postgresEpochMicros {
+			return model.Value{}, model.TypeLayout{}, &model.Error{Code: "22008", Message: "timestamp out of range"}
+		}
+		pgMicros := unixMicro - postgresEpochMicros
+		if pgMicros == math.MinInt64 || pgMicros == math.MaxInt64 {
+			return model.Value{}, model.TypeLayout{}, &model.Error{Code: "22008", Message: "timestamp out of range"}
+		}
+		return model.Value{Type: model.TypeTimestamp, IntVal: pgMicros}, declaredParameterLayout(1184, model.TypeTimestamp), nil
 	default:
 		return model.Value{}, model.TypeLayout{}, &model.Error{Code: "0A000", Message: fmt.Sprintf("unsupported parameter type %T", value)}
 	}

@@ -48,15 +48,16 @@ type columnDesc struct {
 
 // wireError represents a PostgreSQL ErrorResponse ('E') diagnostic.
 type wireError struct {
-	Severity   string
-	Code       string
-	Message    string
-	Detail     string
-	Hint       string
-	Position   int
-	Table      string
-	Column     string
-	Constraint string
+	Severity         string
+	Code             string
+	Message          string
+	Detail           string
+	Hint             string
+	Position         int
+	Table            string
+	Column           string
+	Constraint       string
+	preserveTxStatus bool
 }
 
 func toWireError(err error, severity string) wireError {
@@ -412,25 +413,37 @@ func encodeRowDescription(cols []columnDesc) []byte {
 	return appendMessage(make([]byte, 0, 5+len(body)), 'T', body)
 }
 
-func encodeDataRow(fields [][]byte) []byte {
+func appendDataRow(dst []byte, fields [][]byte) []byte {
 	size := 2
 	for _, f := range fields {
 		size += 4 + len(f)
 	}
-	body := make([]byte, 2, size)
-	binary.BigEndian.PutUint16(body[0:2], uint16(len(fields)))
+	total := 5 + size
+	if cap(dst)-len(dst) < total {
+		grown := make([]byte, len(dst), max(len(dst)+total, cap(dst)*2))
+		copy(grown, dst)
+		dst = grown
+	}
+	start := len(dst)
+	dst = append(dst, 'D', 0, 0, 0, 0, 0, 0)
+	binary.BigEndian.PutUint32(dst[start+1:start+5], uint32(4+size))
+	binary.BigEndian.PutUint16(dst[start+5:start+7], uint16(len(fields)))
 	var lenBuf [4]byte
 	for _, f := range fields {
 		if f == nil {
 			binary.BigEndian.PutUint32(lenBuf[:], 0xFFFFFFFF) // -1 = NULL
-			body = append(body, lenBuf[:]...)
+			dst = append(dst, lenBuf[:]...)
 			continue
 		}
 		binary.BigEndian.PutUint32(lenBuf[:], uint32(len(f)))
-		body = append(body, lenBuf[:]...)
-		body = append(body, f...)
+		dst = append(dst, lenBuf[:]...)
+		dst = append(dst, f...)
 	}
-	return appendMessage(make([]byte, 0, 5+len(body)), 'D', body)
+	return dst
+}
+
+func encodeDataRow(fields [][]byte) []byte {
+	return appendDataRow(nil, fields)
 }
 
 func encodeErrorResponse(e wireError) []byte {

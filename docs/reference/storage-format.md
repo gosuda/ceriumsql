@@ -36,9 +36,9 @@ A database directory contains:
 | databaseStateName | "database.state" | internal/dataplane/storage/neosepia/backend_state.go:19 |
 | databaseStatePending | "database.state.pending" | internal/dataplane/storage/neosepia/backend_state.go:20 |
 | databaseStateHeader | 184 | internal/dataplane/storage/neosepia/backend_state.go:21 |
-| commitMagic | "NSTXBEG2" | internal/dataplane/storage/neosepia/commit_store.go:21 |
-| commitEndMagic | "NSTXCMT2" | internal/dataplane/storage/neosepia/commit_store.go:22 |
-| commitHeaderSize | 128 | internal/dataplane/storage/neosepia/commit_store.go:20 |
+| commitMagic | "NSTXBEG2" | internal/dataplane/storage/neosepia/commit_store.go:45 |
+| commitEndMagic | "NSTXCMT2" | internal/dataplane/storage/neosepia/commit_store.go:46 |
+| commitHeaderSize | 128 | internal/dataplane/storage/neosepia/commit_store.go:44 |
 | runManifestMagic | "NSRUNS01" | internal/dataplane/storage/neosepia/run_manifest.go:21 |
 | runManifestHeaderBytes | 160 | internal/dataplane/storage/neosepia/run_manifest.go:23 |
 | runManifestEntryBytes | 80 | internal/dataplane/storage/neosepia/run_manifest.go:24 |
@@ -61,8 +61,8 @@ A database directory contains:
 
 | Constructor | Format | Location |
 | --- | --- | --- |
-| commitName | `%020d.wal` | internal/dataplane/storage/neosepia/commit_store.go:155 |
-| pendingCommitName | `.%020d.pending` | internal/dataplane/storage/neosepia/commit_store.go:156 |
+| commitName | `%020d.wal` | internal/dataplane/storage/neosepia/commit_store.go:188 |
+| pendingCommitName | `.%020d.pending` | internal/dataplane/storage/neosepia/commit_store.go:189 |
 | runManifestName | `%020d.runs` | internal/dataplane/storage/neosepia/run_manifest.go:92 |
 | preparedRunName | `%020d-%08x.sst` | internal/dataplane/storage/neosepia/run_manifest.go:96 |
 | baseManifestName | `base-%020d.runs` | internal/dataplane/storage/neosepia/base_manifest.go:59 |

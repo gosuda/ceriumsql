@@ -90,32 +90,32 @@ The root package fixes its own envelope when it opens a database; the table list
 
 | Location | Fields |
 | --- | --- |
-| catalog.go:168 | MaxBytes=8 << 20 MaxDepth=64 MaxItems=65536 |
+| catalog.go:169 | MaxBytes=8 << 20 MaxDepth=64 MaxItems=65536 |
 | internal/controlplane/schema/column_policy.go:67 | MaxBytes=options.MetadataBytes MaxDepth=64 MaxItems=int(options.MetadataBytes) |
-| internal/controlplane/schema/constraint_validation.go:127 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
+| internal/controlplane/schema/constraint_validation.go:127 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(p.limits.MetadataBytes) |
 | internal/controlplane/schema/constraint_validation.go:168 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
 | internal/controlplane/schema/constraint_validation.go:32 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
 | internal/controlplane/schema/constraint_validation.go:43 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
 | internal/controlplane/schema/constraint_validation.go:75 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
-| internal/controlplane/schema/generation_plan.go:81 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=int(min(limits.MetadataBytes, uint64(math.MaxInt))) |
-| internal/controlplane/schema/index_plan.go:127 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=int(limits.MetadataBytes) |
-| internal/controlplane/schema/index_policy.go:311 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=int(p.limits.MetadataBytes) |
-| internal/controlplane/schema/index_resolver.go:193 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=max(s.limits.MaxColumns, len(s.indexes)) |
-| internal/controlplane/schema/index_resolver.go:246 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=max(s.limits.MaxColumns, len(s.indexes)) |
+| internal/controlplane/schema/generation_plan.go:83 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=int(min(limits.MetadataBytes, uint64(math.MaxInt))) |
+| internal/controlplane/schema/index_plan.go:155 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(limits.MetadataBytes) |
+| internal/controlplane/schema/index_policy.go:496 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(p.limits.MetadataBytes) |
+| internal/controlplane/schema/index_resolver.go:193 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
+| internal/controlplane/schema/index_resolver.go:246 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
 | internal/controlplane/schema/job_definition.go:63 | MaxBytes=maximum MaxDepth=64 MaxItems=int(min(maximum, uint64(math.MaxInt))) |
-| internal/controlplane/schema/mutation_policy.go:89 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=p.limits.MaxColumns |
-| internal/controlplane/schema/relational_loader.go:289 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=max(limits.MaxColumns, len(seed.indexes)) |
-| internal/controlplane/schema/relational_loader.go:362 | MaxBytes=remaining - fixed MaxDepth=64 MaxItems=max(limits.MaxColumns, int((remaining-fixed)/uint64(unsafe.Sizeof(model.ConstraintDescriptor{}))+1)) |
-| internal/controlplane/schema/relational_policy.go:203 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=max(s.limits.MaxColumns, len(s.indexes)) |
-| internal/controlplane/schema/relational_policy.go:244 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=s.limits.MaxColumns |
-| internal/controlplane/schema/relational_policy.go:68 | MaxBytes=maxBytes - fixed MaxDepth=64 MaxItems=max(set.limits.MaxColumns, len(set.indexes)) |
+| internal/controlplane/schema/mutation_policy.go:126 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(p.limits.MetadataBytes) |
+| internal/controlplane/schema/relational_loader.go:312 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(limits.MetadataBytes) |
+| internal/controlplane/schema/relational_loader.go:385 | MaxBytes=remaining - fixed MaxDepth=64 MaxItems=max(limits.MaxColumns, int((remaining-fixed)/uint64(unsafe.Sizeof(model.ConstraintDescriptor{}))+1)) |
+| internal/controlplane/schema/relational_policy.go:207 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
+| internal/controlplane/schema/relational_policy.go:248 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
+| internal/controlplane/schema/relational_policy.go:69 | MaxBytes=maxBytes - fixed MaxDepth=64 MaxItems=metadataMaxItems(maxBytes - fixed) |
 | internal/query/bind/bind_limits.go:80 | MaxBytes=limits.MaxBytes MaxDepth=int(min(limits.MaxDepth, 64)) MaxItems=int(limits.MaxOperands) |
-| internal/query/catalogrel/rows.go:307 | MaxBytes=options.MaxDescriptorBytes MaxDepth=options.MaxDescriptorDepth MaxItems=options.MaxDescriptorItems |
+| internal/query/catalogrel/rows.go:356 | MaxBytes=options.MaxDescriptorBytes MaxDepth=options.MaxDescriptorDepth MaxItems=options.MaxDescriptorItems |
 | internal/query/exec/modify/options.go:302 | MaxBytes=c.metadata / 2 MaxDepth=64 MaxItems=int(c.metadata / 64) |
 | internal/query/exec/modify_compile.go:53 | MaxBytes=c.portal.env.Limits.MetadataBytes MaxDepth=64 MaxItems=c.portal.env.Limits.Expressions.MaxRegisters |
-| internal/query/procedural/compile.go:439 | MaxBytes=c.options.Bind.Limits.MaxBytes MaxDepth=int(min(c.options.Bind.Limits.MaxDepth, 64)) MaxItems=int(c.options.Bind.Limits.MaxOperands) |
-| internal/query/procedural/trigger.go:287 | MaxBytes=maxBytes MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
-| internal/query/procedural/trigger.go:339 | MaxBytes=max(maxBytes, runtime.limits.MaxResultBytes) MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
+| internal/query/procedural/compile.go:446 | MaxBytes=c.options.Bind.Limits.MaxBytes MaxDepth=int(min(c.options.Bind.Limits.MaxDepth, 64)) MaxItems=int(c.options.Bind.Limits.MaxOperands) |
+| internal/query/procedural/trigger.go:297 | MaxBytes=maxBytes MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
+| internal/query/procedural/trigger.go:349 | MaxBytes=max(maxBytes, runtime.limits.MaxResultBytes) MaxDepth=64 MaxItems=runtime.limits.MaxStatements |
 | internal/query/session/catalog_access.go:124 | MaxBytes=budget.remaining MaxDepth=64 MaxItems=int(budget.remaining) |
 | internal/query/session/declaration.go:981 | MaxBytes=options.Limits.MetadataBytes MaxDepth=64 MaxItems=options.Limits.MaxColumns |
 | internal/query/session/native_catalog.go:452 | MaxBytes=1 << 16 MaxDepth=8 MaxItems=8 |
@@ -174,13 +174,13 @@ Constants declared alongside the type:
 
 | Constant | Value | Location |
 | --- | --- | --- |
-| DefaultMaintenanceInterval | 30 * time.Second | maintenance.go:52 |
-| MinMaintenanceInterval | 100 * time.Millisecond | maintenance.go:54 |
-| DefaultWALThreshold | 64 | maintenance.go:57 |
-| DefaultRunThreshold | 64 | maintenance.go:60 |
-| DefaultMaxRetiredTargets | 1024 | maintenance.go:62 |
-| DefaultAutoAnalyzeMinRows | 50 | maintenance.go:65 |
-| DefaultAutoAnalyzeScaleFactor | 0.2 | maintenance.go:68 |
+| DefaultMaintenanceInterval | 30 * time.Second | maintenance.go:54 |
+| MinMaintenanceInterval | 100 * time.Millisecond | maintenance.go:56 |
+| DefaultWALThreshold | 64 | maintenance.go:59 |
+| DefaultRunThreshold | 64 | maintenance.go:62 |
+| DefaultMaxRetiredTargets | 1024 | maintenance.go:64 |
+| DefaultAutoAnalyzeMinRows | 50 | maintenance.go:67 |
+| DefaultAutoAnalyzeScaleFactor | 0.2 | maintenance.go:70 |
 
 ## Internal limit structs
 

@@ -11,9 +11,11 @@ import (
 	"github.com/gosuda/supersql-alpha/clock"
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/ordered"
 )
 
 // MaintenanceConfig bounds the background maintenance loop started by Open.
@@ -106,9 +108,9 @@ func (database *Catalog) MaintenanceError() error {
 	return nil
 }
 
-// maintenanceLoop probes the backend backlog and reclaims on a fixed period. The
-// loop never takes database.mu: Close holds it for the whole of closeAll, and
-// Close joins this loop through maintenanceErr.
+// maintenanceLoop probes the backend backlog and reclaims on a fixed period.
+// Close cancels ctx and joins this loop through maintenanceErr without holding
+// any lock checked by checkOpen.
 func (database *Catalog) maintenanceLoop(ctx context.Context) error {
 	ticker := time.NewTicker(database.maintenance.Interval)
 	defer ticker.Stop()
@@ -118,12 +120,17 @@ func (database *Catalog) maintenanceLoop(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 		}
+		if database.closed.Load() {
+			return context.Canceled
+		}
 		err := database.maintainOnce(ctx)
 		switch {
 		case err == nil:
 			database.maintenanceLast.Store(nil)
 		case ctx.Err() != nil:
 			return ctx.Err()
+		case database.closed.Load():
+			return context.Canceled
 		case transientMaintenance(err):
 			database.maintenanceLast.Store(&err)
 		default:
@@ -137,6 +144,9 @@ func (database *Catalog) maintenanceLoop(ctx context.Context) error {
 // floor-preserving collection reclaims commit segments and obsolete run files
 // without moving the history boundary that the retention policy owns.
 func (database *Catalog) maintainOnce(ctx context.Context) error {
+	if database.closed.Load() {
+		return context.Canceled
+	}
 	wal, runs, err := database.backend.MaintenanceBacklog(ctx)
 	if err != nil {
 		return err
@@ -148,32 +158,70 @@ func (database *Catalog) maintainOnce(ctx context.Context) error {
 	if wal < database.maintenance.WALThreshold && uncompacted < database.maintenance.RunThreshold {
 		return nil
 	}
+	var advanceErr error
 	if err := database.retention.Advance(ctx); err != nil {
-		return err
+		if !budgetMaintenanceError(err) {
+			return err
+		}
+		advanceErr = err
 	}
 	wal, runs, err = database.backend.MaintenanceBacklog(ctx)
 	if err != nil {
-		return err
+		return combineMaintenanceError(advanceErr, err)
 	}
 	uncompacted = min(runs, database.backend.UncompactedRunFiles())
-	if wal < database.maintenance.WALThreshold && uncompacted < database.maintenance.RunThreshold {
+	if advanceErr == nil && wal < database.maintenance.WALThreshold && uncompacted < database.maintenance.RunThreshold {
 		return nil
 	}
 	state, err := database.backend.RetentionState(ctx)
 	if err != nil {
+		return combineMaintenanceError(advanceErr, err)
+	}
+	if err := database.backend.Collect(ctx, storage.GCRequest{Boundary: state.HistoryFloor}); err != nil {
+		return combineMaintenanceError(advanceErr, err)
+	}
+	if advanceErr != nil {
+		// Collection may have reclaimed covered transaction state that caused
+		// retention.Advance to hit a budget limit; retry once on the same tick.
+		return database.retention.Advance(ctx)
+	}
+	return nil
+}
+
+func combineMaintenanceError(advanceErr, err error) error {
+	if err == nil {
+		return advanceErr
+	}
+	if advanceErr == nil || !transientMaintenance(err) {
 		return err
 	}
-	return database.backend.Collect(ctx, storage.GCRequest{Boundary: state.HistoryFloor})
+	return errors.Join(advanceErr, err)
+}
+
+func budgetMaintenanceError(err error) bool {
+	if errors.Is(err, ordered.ErrBudget) ||
+		errors.Is(err, runtime.ErrBudget) ||
+		errors.Is(err, model.ErrValueBudget) ||
+		errors.Is(err, columnar.ErrBatchBudget) {
+		return true
+	}
+	switch SQLState(err) {
+	case "53200", "54000":
+		return true
+	}
+	return false
 }
 
 // transientMaintenance reports failures a later pass can retry: contention with a
 // live reader or writer, an unresolved commit, a resource limit, an unavailable
 // clock and filesystem errors. Every other failure is fatal to the loop.
 func transientMaintenance(err error) bool {
+	if budgetMaintenanceError(err) {
+		return true
+	}
 	switch {
 	case errors.Is(err, storage.ErrSnapshotPinned),
 		errors.Is(err, storage.ErrCommitIndeterminate),
-		errors.Is(err, columnar.ErrBatchBudget),
 		errors.Is(err, schema.ErrJobLimit),
 		errors.Is(err, txn.ErrManagerCapacity),
 		errors.Is(err, clock.ErrClockUnavailable),
