@@ -168,6 +168,7 @@ func (b *binder) bindOrderKey(sort *zpgparse.SortBy, value expression) (orderKey
 		nulls = ir.NullsFirst
 		opName = ">"
 	}
+	opSchema := ""
 	if sort.SortbyDir == zpgparse.SortByDir_SORTBY_USING {
 		parts, err := names(sort.UseOp)
 		if err != nil {
@@ -179,9 +180,12 @@ func (b *binder) bindOrderKey(sort *zpgparse.SortBy, value expression) (orderKey
 		if len(parts) > 2 || (len(parts) == 2 && parts[0] != "pg_catalog") {
 			return orderKeyBinding{}, missing("qualified custom ordering operator", position)
 		}
+		if len(parts) == 2 {
+			opSchema = parts[0]
+		}
 		opName = parts[len(parts)-1]
 	}
-	op, err := b.resolveOperator(opName, []expression{value, value}, position)
+	op, err := b.resolveOperatorInSchema(opSchema, opName, []expression{value, value}, position)
 	if err != nil {
 		return orderKeyBinding{}, err
 	}
@@ -208,6 +212,12 @@ func (b *binder) bindOrderKey(sort *zpgparse.SortBy, value expression) (orderKey
 	}
 	if family == 0 {
 		return orderKeyBinding{}, bindError("42809", "operator is not a valid ordering operator", position)
+	}
+	if b.options.qualifyAST && sort.SortbyDir == zpgparse.SortByDir_SORTBY_USING && len(sort.UseOp) == 1 {
+		sort.UseOp = []*zpgparse.Node{
+			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+			sort.UseOp[0],
+		}
 	}
 	if sort.SortbyNulls == zpgparse.SortByNulls_SORTBY_NULLS_FIRST {
 		nulls = ir.NullsFirst

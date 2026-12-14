@@ -278,7 +278,14 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 			}
 			rows[i] = expression{record: recordConstructor, rowArgs: fields, rowSyntax: true, position: pos}
 		}
-		return b.syntaxOperator(s, name, rows[:], pos)
+		expr, err := b.rowComparisonInSchema(s, opSchema, name, rows[0].rowArgs, rows[1].rowArgs, pos)
+		if err == nil && b.options.qualifyAST && n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && len(n.Name) == 1 {
+			n.Name = []*zpgparse.Node{
+				{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+				n.Name[0],
+			}
+		}
+		return expr, err
 	}
 	var args []expression
 	if n.Lexpr != nil {
@@ -296,13 +303,36 @@ func (b *binder) operatorExpression(n *zpgparse.A_Expr, s *scope) (expression, e
 		args = append(args, arg)
 	}
 	if len(args) == 2 && args[0].rowSyntax && args[1].rowSyntax {
-		return b.rowComparison(s, name, args[0].rowArgs, args[1].rowArgs, pos)
+		expr, err := b.rowComparisonInSchema(s, opSchema, name, args[0].rowArgs, args[1].rowArgs, pos)
+		if err == nil && b.options.qualifyAST && n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && len(n.Name) == 1 {
+			n.Name = []*zpgparse.Node{
+				{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: "pg_catalog"}}},
+				n.Name[0],
+			}
+		}
+		return expr, err
 	}
 	expr, resolvedSchema, err := b.operatorInSchema(s, opSchema, name, args, pos)
-	if err == nil && b.options.qualifyAST && n.Kind == zpgparse.A_Expr_Kind_AEXPR_OP && len(n.Name) == 1 && resolvedSchema != "" {
-		n.Name = []*zpgparse.Node{
-			{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: resolvedSchema}}},
-			n.Name[0],
+	if err == nil && b.options.qualifyAST && len(n.Name) == 1 && resolvedSchema != "" {
+		switch n.Kind {
+		case zpgparse.A_Expr_Kind_AEXPR_OP:
+			n.Name = []*zpgparse.Node{
+				{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: resolvedSchema}}},
+				n.Name[0],
+			}
+		case zpgparse.A_Expr_Kind_AEXPR_LIKE, zpgparse.A_Expr_Kind_AEXPR_ILIKE, zpgparse.A_Expr_Kind_AEXPR_SIMILAR:
+			if resolvedSchema != "pg_catalog" {
+				// PostgreSQL/zpgparse LIKE/ILIKE/SIMILAR syntax cannot carry a
+				// schema qualifier; rewrite user-schema pattern operators to
+				// AEXPR_OP (OPERATOR(schema.op)) so stored views/policies
+				// preserve the user-schema binding under definerSearchPath
+				// while keeping pg_catalog LIKE/ILIKE/SIMILAR deparsing clean.
+				n.Kind = zpgparse.A_Expr_Kind_AEXPR_OP
+				n.Name = []*zpgparse.Node{
+					{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: resolvedSchema}}},
+					n.Name[0],
+				}
+			}
 		}
 	}
 	return expr, err

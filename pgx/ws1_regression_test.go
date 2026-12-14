@@ -430,6 +430,11 @@ func TestWS1NumericBoundsAndStringSafety(t *testing.T) {
 		{Numeric{Int: big.NewInt(1), Exp: math.MaxInt32, Valid: true}, "1e+2147483647"},
 		{Numeric{Int: big.NewInt(123), Exp: -16384, Valid: true}, "123e-16384"},
 		{Numeric{Int: big.NewInt(123), Exp: 131070, Valid: true}, "123e+131070"},
+		{Numeric{Int: big.NewInt(0), Exp: 0, Valid: true}, "0"},
+		{Numeric{Int: big.NewInt(0), Exp: 5, Valid: true}, "0"},
+		{Numeric{Int: big.NewInt(0), Exp: maxNumericIntDigits - 1, Valid: true}, "0"},
+		{Numeric{Int: big.NewInt(0), Exp: math.MaxInt32, Valid: true}, "0"},
+		{Numeric{Int: big.NewInt(0), Exp: -2, Valid: true}, "0.00"},
 	}
 	for _, tc := range extremeCases {
 		if got := tc.num.String(); got != tc.want {
@@ -699,5 +704,251 @@ func TestWS1CustomScanDestPointerRecursionAndArrayDepthCap(t *testing.T) {
 	deep := strings.Repeat("{", 10000) + "1" + strings.Repeat("}", 10000)
 	if _, err := parsePGArrayTree(deep); err == nil {
 		t.Fatal("deeply nested array literal should fail without stack overflow")
+	}
+}
+
+// TestWS1PoolAcquireHookPanicReclaimsSlot verifies that panics in AfterConnect,
+// BeforeAcquire (both fresh and reused connections), and AfterRelease discard
+// and close the physical connection instead of leaking a MaxConns=1 pool slot.
+func TestWS1PoolAcquireHookPanicReclaimsSlot(t *testing.T) {
+	ctx := t.Context()
+
+	t.Run("after_connect_panic", func(t *testing.T) {
+		var panicOnce atomic.Bool
+		panicOnce.Store(true)
+		var afterConnectCalls atomic.Int32
+
+		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
+			OpenOptions: supersql.OpenOptions{
+				Directory:   t.TempDir(),
+				Clock:       newWS1TestClock(),
+				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			},
+			MaxConns: 1,
+			MinConns: 1,
+			AfterConnect: func(_ context.Context, _ *Conn) error {
+				afterConnectCalls.Add(1)
+				if panicOnce.CompareAndSwap(true, false) {
+					panic("ws1 afterConnect panic")
+				}
+				return nil
+			},
+		})
+		if err != nil {
+			t.Fatalf("OpenPoolWithConfig: %v", err)
+		}
+		defer pool.Close()
+
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			_, _ = pool.Acquire(ctx)
+		}()
+		if recovered != "ws1 afterConnect panic" {
+			t.Fatalf("recovered = %v, want %q", recovered, "ws1 afterConnect panic")
+		}
+		if got := pool.Stat().AcquiredConns(); got != 0 {
+			t.Fatalf("AcquiredConns after AfterConnect panic = %d, want 0", got)
+		}
+
+		acquireCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		pc, err := pool.Acquire(acquireCtx)
+		if err != nil {
+			t.Fatalf("Acquire after AfterConnect panic failed (slot leaked?): %v", err)
+		}
+		defer pc.Release()
+		var v int64
+		if err := pc.QueryRow(acquireCtx, `SELECT 1`).Scan(&v); err != nil || v != 1 {
+			t.Fatalf("SELECT 1 after AfterConnect panic = %d, err=%v; want 1", v, err)
+		}
+		if got := afterConnectCalls.Load(); got != 2 {
+			t.Fatalf("afterConnectCalls = %d, want 2 (panicked conn must be discarded)", got)
+		}
+	})
+
+	t.Run("before_acquire_panic_new_and_reused", func(t *testing.T) {
+		var panicNext atomic.Bool
+		var afterConnectCalls atomic.Int32
+
+		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
+			OpenOptions: supersql.OpenOptions{
+				Directory:   t.TempDir(),
+				Clock:       newWS1TestClock(),
+				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			},
+			MaxConns: 1,
+			MinConns: 1,
+			AfterConnect: func(_ context.Context, _ *Conn) error {
+				afterConnectCalls.Add(1)
+				return nil
+			},
+			BeforeAcquire: func(_ context.Context, _ *Conn) bool {
+				if panicNext.CompareAndSwap(true, false) {
+					panic("ws1 beforeAcquire panic")
+				}
+				return true
+			},
+		})
+		if err != nil {
+			t.Fatalf("OpenPoolWithConfig: %v", err)
+		}
+		defer pool.Close()
+
+		// 1. Panic on a brand-new connection.
+		panicNext.Store(true)
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			_, _ = pool.Acquire(ctx)
+		}()
+		if recovered != "ws1 beforeAcquire panic" {
+			t.Fatalf("new-conn recovered = %v, want %q", recovered, "ws1 beforeAcquire panic")
+		}
+		if got := pool.Stat().AcquiredConns(); got != 0 {
+			t.Fatalf("AcquiredConns after new-conn BeforeAcquire panic = %d, want 0", got)
+		}
+
+		// Re-acquire succeeds on a fresh connection, then release it to idle.
+		acquireCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		pc1, err := pool.Acquire(acquireCtx)
+		if err != nil {
+			t.Fatalf("Acquire after new-conn BeforeAcquire panic failed: %v", err)
+		}
+		if got := afterConnectCalls.Load(); got != 2 {
+			pc1.Release()
+			t.Fatalf("afterConnectCalls after new-conn panic = %d, want 2", got)
+		}
+		pc1.Release()
+
+		// 2. Panic on a reused idle connection; panicked conn must be discarded.
+		panicNext.Store(true)
+		recovered = nil
+		func() {
+			defer func() { recovered = recover() }()
+			_, _ = pool.Acquire(ctx)
+		}()
+		if recovered != "ws1 beforeAcquire panic" {
+			t.Fatalf("reused-conn recovered = %v, want %q", recovered, "ws1 beforeAcquire panic")
+		}
+		if got := pool.Stat().AcquiredConns(); got != 0 {
+			t.Fatalf("AcquiredConns after reused-conn BeforeAcquire panic = %d, want 0", got)
+		}
+
+		pc2, err := pool.Acquire(acquireCtx)
+		if err != nil {
+			t.Fatalf("Acquire after reused-conn BeforeAcquire panic failed: %v", err)
+		}
+		defer pc2.Release()
+		var v int64
+		if err := pc2.QueryRow(acquireCtx, `SELECT 2`).Scan(&v); err != nil || v != 2 {
+			t.Fatalf("SELECT 2 after reused-conn BeforeAcquire panic = %d, err=%v; want 2", v, err)
+		}
+		if got := afterConnectCalls.Load(); got != 3 {
+			t.Fatalf("afterConnectCalls after reused-conn panic = %d, want 3 (panicked conn must be discarded)", got)
+		}
+	})
+
+	t.Run("after_release_panic", func(t *testing.T) {
+		var panicOnce atomic.Bool
+		panicOnce.Store(true)
+		var afterConnectCalls atomic.Int32
+
+		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
+			OpenOptions: supersql.OpenOptions{
+				Directory:   t.TempDir(),
+				Clock:       newWS1TestClock(),
+				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			},
+			MaxConns: 1,
+			MinConns: 1,
+			AfterConnect: func(_ context.Context, _ *Conn) error {
+				afterConnectCalls.Add(1)
+				return nil
+			},
+			AfterRelease: func(_ *Conn) bool {
+				if panicOnce.CompareAndSwap(true, false) {
+					panic("ws1 afterRelease panic")
+				}
+				return true
+			},
+		})
+		if err != nil {
+			t.Fatalf("OpenPoolWithConfig: %v", err)
+		}
+		defer pool.Close()
+
+		pc1, err := pool.Acquire(ctx)
+		if err != nil {
+			t.Fatalf("Acquire #1: %v", err)
+		}
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			pc1.Release()
+		}()
+		if recovered != "ws1 afterRelease panic" {
+			t.Fatalf("recovered = %v, want %q", recovered, "ws1 afterRelease panic")
+		}
+		if got := pool.Stat().AcquiredConns(); got != 0 {
+			t.Fatalf("AcquiredConns after AfterRelease panic = %d, want 0", got)
+		}
+
+		acquireCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		pc2, err := pool.Acquire(acquireCtx)
+		if err != nil {
+			t.Fatalf("Acquire #2 after AfterRelease panic failed: %v", err)
+		}
+		defer pc2.Release()
+		if got := afterConnectCalls.Load(); got != 2 {
+			t.Fatalf("afterConnectCalls = %d, want 2 (panicked release must discard conn)", got)
+		}
+	})
+}
+
+// TestWS1AssignScanValueCyclicPointerCap verifies that assignScanValue enforces
+// maxCustomScanPointerDepth so scanning into a cyclic pointer type returns an
+// error instead of overflowing the goroutine stack.
+func TestWS1AssignScanValueCyclicPointerCap(t *testing.T) {
+	type selfPtr *selfPtr
+	var cycle selfPtr
+
+	// Direct non-nil scan into cyclic pointer must fail with depth error.
+	err := assignScanValue(int64(42), &cycle)
+	if err == nil || !strings.Contains(err.Error(), "maximum depth") {
+		t.Fatalf("assignScanValue(42, &cycle) err = %v, want maximum depth error", err)
+	}
+
+	// NULL scan into cyclic pointer zeroes the pointer cleanly without recursing.
+	if err := assignScanValue(nil, &cycle); err != nil {
+		t.Fatalf("assignScanValue(nil, &cycle): %v", err)
+	}
+	if cycle != nil {
+		t.Fatalf("cycle after NULL scan = %v, want nil", cycle)
+	}
+
+	// Exact boundary check matching maxCustomScanPointerDepth (8 pointer unwraps allowed, 9 rejected).
+	var depth8 ********int32
+	if err := assignScanValue(int64(7), &depth8); err != nil {
+		t.Fatalf("assignScanValue at depth %d failed: %v", maxCustomScanPointerDepth, err)
+	}
+	if depth8 == nil || ********depth8 != 7 {
+		t.Fatalf("depth8 value mismatch: %v", depth8)
+	}
+	var depth9 *********int32
+	if err := assignScanValue(int64(7), &depth9); err == nil || !strings.Contains(err.Error(), "maximum depth") {
+		t.Fatalf("assignScanValue at depth %d err = %v, want maximum depth error", maxCustomScanPointerDepth+1, err)
+	}
+
+	// End-to-end QueryRow.Scan combining a custom dest (triggers assignScanValue)
+	// with a cyclic selfPtr destination must return an error cleanly.
+	ctx := t.Context()
+	pool := openWS1TestPool(t, 1)
+	var customI32 int32
+	scanErr := pool.QueryRow(ctx, `SELECT 1::int4, 2::int4`).Scan(&customI32, &cycle)
+	if scanErr == nil || !strings.Contains(scanErr.Error(), "maximum depth") {
+		t.Fatalf("QueryRow.Scan(&int32, &cycle) err = %v, want maximum depth error", scanErr)
 	}
 }

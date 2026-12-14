@@ -857,3 +857,225 @@ func TestCurrentOfMarkersAndObjectIDValidation(t *testing.T) {
 	_, err = Bind(t.Context(), pCur.Stmts[0], snap, optsMismatch, nil)
 	ws5RequireSQLSTATE(t, err, "0A000")
 }
+
+func TestQualifyASTSortByUseOpRowAndLikeOperators(t *testing.T) {
+	int4 := model.TypeLayout{Type: model.Type{ID: 23, Modifier: -1, Storage: model.TypeInt64}}
+	textLayout := model.TypeLayout{Type: model.Type{ID: 25, Modifier: -1, Collation: 100, Storage: model.TypeString}}
+	boolLayout := model.TypeLayout{Type: model.Type{ID: 16, Modifier: -1, Storage: model.TypeBoolean}}
+	alloc := &ws5IdentityAlloc{nextID: 300, nextOID: 30000}
+
+	attackerSchema := ws5Desc(t, model.DescriptorSpec{
+		ID: 11, OID: 2201, Version: 1, State: model.StatePublic,
+		Name:   model.NamespaceName{Kind: model.ObjectSchema, Name: "attacker_schema"},
+		Schema: &model.SchemaMetadata{Owner: 1, ACL: []model.PrivilegeGrant{{Grantee: "public", Privileges: model.PrivilegeUsage, Grantor: ""}}},
+	})
+	customSchema := ws5Desc(t, model.DescriptorSpec{
+		ID: 12, OID: 2202, Version: 1, State: model.StatePublic,
+		Name:   model.NamespaceName{Kind: model.ObjectSchema, Name: "custom_schema"},
+		Schema: &model.SchemaMetadata{Owner: 1, ACL: []model.PrivilegeGrant{{Grantee: "public", Privileges: model.PrivilegeUsage, Grantor: ""}}},
+	})
+	evilLtFn := ws5Desc(t, model.DescriptorSpec{
+		ID: 120, OID: 10120, Version: 1, State: model.StatePublic,
+		Name: model.NamespaceName{Parent: 11, Kind: model.ObjectRoutine, Name: "evil_lt"},
+		Routine: &model.RoutineMetadata{
+			Owner: 1, LanguageOID: 13563, Language: "plpgsql", Volatility: "immutable", Parallel: "safe", Cost: 100,
+			Parameters: []model.RoutineParameter{{Name: "a", Layout: int4, Mode: "in"}, {Name: "b", Layout: int4, Mode: "in"}},
+			Result:     boolLayout,
+			Body:       model.ExpressionDefinition{SemanticVersion: 1, SQL: "BEGIN RETURN true; END;"},
+		},
+	})
+	evilLtOp := ws5Desc(t, model.DescriptorSpec{
+		ID: 121, OID: 10121, Version: 1, State: model.StatePublic,
+		Name: model.NamespaceName{Parent: 11, Kind: model.ObjectOperator, Name: "<"},
+		Operator: &model.OperatorMetadata{
+			Owner: 1, Name: "<", Left: int4, Right: int4, Result: boolLayout, Function: model.FunctionID(evilLtFn.OID()),
+		},
+	})
+	evilEqOp := ws5Desc(t, model.DescriptorSpec{
+		ID: 122, OID: 10122, Version: 1, State: model.StatePublic,
+		Name: model.NamespaceName{Parent: 11, Kind: model.ObjectOperator, Name: "="},
+		Operator: &model.OperatorMetadata{
+			Owner: 1, Name: "=", Left: int4, Right: int4, Result: boolLayout, Function: model.FunctionID(evilLtFn.OID()),
+		},
+	})
+	customLikeFn := ws5Desc(t, model.DescriptorSpec{
+		ID: 123, OID: 10123, Version: 1, State: model.StatePublic,
+		Name: model.NamespaceName{Parent: 12, Kind: model.ObjectRoutine, Name: "custom_like"},
+		Routine: &model.RoutineMetadata{
+			Owner: 1, LanguageOID: 13563, Language: "plpgsql", Volatility: "immutable", Parallel: "safe", Cost: 100,
+			Parameters: []model.RoutineParameter{{Name: "a", Layout: textLayout, Mode: "in"}, {Name: "b", Layout: textLayout, Mode: "in"}},
+			Result:     boolLayout,
+			Body:       model.ExpressionDefinition{SemanticVersion: 1, SQL: "BEGIN RETURN true; END;"},
+		},
+	})
+	customLikeOp := ws5Desc(t, model.DescriptorSpec{
+		ID: 124, OID: 10124, Version: 1, State: model.StatePublic,
+		Name: model.NamespaceName{Parent: 12, Kind: model.ObjectOperator, Name: "~~"},
+		Operator: &model.OperatorMetadata{
+			Owner: 1, Name: "~~", Left: textLayout, Right: textLayout, Result: boolLayout, Function: model.FunctionID(customLikeFn.OID()),
+		},
+	})
+	tableDesc := ws5Desc(t, model.DescriptorSpec{
+		ID: 100, OID: 10100, Version: 1, State: model.StatePublic,
+		Name:     model.NamespaceName{Parent: 10, Kind: model.ObjectTable, Name: "items"},
+		Physical: model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
+		Table: &model.TableMetadata{
+			Owner: 1, Persistence: "p", ColumnIDHighWatermark: 2,
+			Columns: []model.ColumnDescriptor{
+				{ID: 1, Name: "id", State: model.StatePublic, Layout: int4},
+				{ID: 2, Name: "label", State: model.StatePublic, Layout: textLayout},
+			},
+			PrimaryKey: []model.KeyElement{{Column: 1, Type: int4.Type}},
+			ACL:        []model.PrivilegeGrant{{Grantee: "bob", Privileges: model.PrivilegeSelect, Grantor: ""}},
+		},
+	})
+	snap := ws5Snapshot{descriptors: []*model.Descriptor{
+		ws5PublicSchema(t),
+		attackerSchema,
+		customSchema,
+		ws5RoleDesc(t, 2, 10002, "bob", model.RoleMetadata{CanLogin: true}),
+		evilLtFn,
+		evilLtOp,
+		evilEqOp,
+		customLikeFn,
+		customLikeOp,
+		tableDesc,
+	}}
+
+	createView := func(t *testing.T, viewSQL string, searchPath []string) (*model.Descriptor, *zpgparse.RawStmt) {
+		t.Helper()
+		parsed, err := zpgparse.Parse(viewSQL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		declOpts := ws5DeclOptions(viewSQL, "", alloc)
+		declOpts.Bind.SearchPath = searchPath
+		cmd, handled, err := BindObjectCommand(t.Context(), parsed.Stmts[0].Stmt, snap, declOpts)
+		if err != nil || !handled || len(cmd.Creates()) != 3 {
+			t.Fatalf("CREATE VIEW (%s) failed: handled=%v creates=%d err=%v", viewSQL, handled, len(cmd.Creates()), err)
+		}
+		viewDesc, err := cmd.Creates()[0].WithACL([]model.PrivilegeGrant{{Grantee: "bob", Privileges: model.PrivilegeSelect, Grantor: ""}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		viewMeta, ok := viewDesc.View()
+		if !ok {
+			t.Fatal("missing ViewMetadata")
+		}
+		persisted := &zpgparse.RawStmt{}
+		if err := proto.Unmarshal(viewMeta.Query.Encoding, persisted); err != nil {
+			t.Fatalf("unmarshal persisted view AST: %v", err)
+		}
+		snap.descriptors = append(snap.descriptors, viewDesc)
+		snap.descriptors = append(snap.descriptors, cmd.Creates()[1:]...)
+		return viewDesc, persisted
+	}
+
+	// 1. SortBy.UseOp qualification: ORDER BY id USING < must qualify to ["pg_catalog", "<"]
+	//    and resist attacker_schema.< even when the persisted AST is bound directly under attacker search_path.
+	_, sortAST := createView(t, `CREATE VIEW public.v_sort_using AS SELECT id FROM items ORDER BY id USING <`, []string{"public"})
+	sortSel := sortAST.GetStmt().GetSelectStmt()
+	if sortSel == nil || len(sortSel.SortClause) != 1 {
+		t.Fatalf("expected 1 SortBy in persisted AST, got %+v", sortSel)
+	}
+	useOpParts, err := names(sortSel.SortClause[0].GetSortBy().GetUseOp())
+	if err != nil || !slices.Equal(useOpParts, []string{"pg_catalog", "<"}) {
+		t.Fatalf("persisted SortBy.UseOp = %v (err=%v), want [pg_catalog <]", useOpParts, err)
+	}
+	if _, err := zpgparse.Deparse(&zpgparse.ParseResult{Stmts: []*zpgparse.RawStmt{sortAST}}); err != nil {
+		t.Fatalf("Deparse of qualified SortBy.UseOp view AST failed: %v", err)
+	}
+	// Direct bind of persisted AST under hostile search_path verifies opSchema ("pg_catalog") is respected in bindOrderKey.
+	hostileOpts := ws5BindOptions(`SELECT id FROM public.v_sort_using`, "bob")
+	hostileOpts.Limits.SourceBytes = 4096
+	hostileOpts.SearchPath = []string{"attacker_schema", "public"}
+	if _, err := Bind(t.Context(), sortAST, snap, hostileOpts, nil); err != nil {
+		t.Fatalf("direct Bind of qualified SortBy.UseOp under attacker search_path failed: %v", err)
+	}
+	qSort, err := zpgparse.Parse(`SELECT id FROM public.v_sort_using`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Bind(t.Context(), qSort.Stmts[0], snap, hostileOpts, nil); err != nil {
+		t.Fatalf("SELECT from v_sort_using under attacker search_path failed: %v", err)
+	}
+
+	// 2. Row comparison AEXPR_OP qualification: (id, id) = (1, 1) must qualify to ["pg_catalog", "="].
+	_, rowAST := createView(t, `CREATE VIEW public.v_row_cmp AS SELECT id FROM items WHERE (id, id) = (1, 1)`, []string{"public"})
+	rowExpr := rowAST.GetStmt().GetSelectStmt().GetWhereClause().GetAExpr()
+	rowOpParts, err := names(rowExpr.GetName())
+	if err != nil || !slices.Equal(rowOpParts, []string{"pg_catalog", "="}) {
+		t.Fatalf("persisted row comparison A_Expr.Name = %v (err=%v), want [pg_catalog =]", rowOpParts, err)
+	}
+	rowStmt, err := Bind(t.Context(), rowAST, snap, hostileOpts, nil)
+	if err != nil {
+		t.Fatalf("direct Bind of qualified row comparison under attacker search_path failed: %v", err)
+	}
+	for sid := ir.ScalarID(1); sid <= ir.ScalarID(rowStmt.Graph().ScalarCount()); sid++ {
+		sc, _ := rowStmt.Graph().Scalar(sid)
+		if sc.Operator == model.OperatorID(evilEqOp.OID()) || sc.Function == model.FunctionID(evilLtFn.OID()) {
+			t.Fatalf("qualified row comparison was hijacked by attacker_schema.=: %+v", sc)
+		}
+	}
+
+	// 3. User-schema LIKE operator in stored view: rewritten to AEXPR_OP ["custom_schema", "~~"]
+	//    so it survives locked-down definerSearchPath (empty or attacker search_path).
+	_, customLikeAST := createView(t, `CREATE VIEW public.v_custom_like AS SELECT label FROM items WHERE label LIKE 'a%'::text`, []string{"custom_schema", "public"})
+	customLikeExpr := customLikeAST.GetStmt().GetSelectStmt().GetWhereClause().GetAExpr()
+	if customLikeExpr == nil || customLikeExpr.GetKind() != zpgparse.A_Expr_Kind_AEXPR_OP {
+		t.Fatalf("expected user-schema LIKE rewritten to AEXPR_OP, got %+v", customLikeExpr)
+	}
+	customLikeParts, err := names(customLikeExpr.GetName())
+	if err != nil || !slices.Equal(customLikeParts, []string{"custom_schema", "~~"}) {
+		t.Fatalf("persisted user-schema LIKE Name = %v (err=%v), want [custom_schema ~~]", customLikeParts, err)
+	}
+	if _, err := zpgparse.Deparse(&zpgparse.ParseResult{Stmts: []*zpgparse.RawStmt{customLikeAST}}); err != nil {
+		t.Fatalf("Deparse of qualified custom LIKE view AST failed: %v", err)
+	}
+	for _, sp := range [][]string{nil, {"attacker_schema"}} {
+		pq, err := zpgparse.Parse(`SELECT label FROM public.v_custom_like`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		qOpts := ws5BindOptions(`SELECT label FROM public.v_custom_like`, "bob")
+		qOpts.SearchPath = sp
+		qStmt, err := Bind(t.Context(), pq.Stmts[0], snap, qOpts, nil)
+		if err != nil {
+			t.Fatalf("SELECT from v_custom_like failed under SearchPath=%v: %v", sp, err)
+		}
+		usedCustom := false
+		for sid := ir.ScalarID(1); sid <= ir.ScalarID(qStmt.Graph().ScalarCount()); sid++ {
+			sc, _ := qStmt.Graph().Scalar(sid)
+			if sc.Operator == model.OperatorID(customLikeOp.OID()) || sc.Function == model.FunctionID(customLikeFn.OID()) {
+				usedCustom = true
+				break
+			}
+		}
+		if !usedCustom {
+			t.Fatalf("SELECT from v_custom_like under SearchPath=%v lost custom_schema.~~ binding", sp)
+		}
+	}
+
+	// 4. Built-in pg_catalog LIKE in stored view: preserves AEXPR_LIKE and is NOT hijacked by custom_schema.~~.
+	_, builtinLikeAST := createView(t, `CREATE VIEW public.v_builtin_like AS SELECT label FROM items WHERE label LIKE 'a%'::text`, []string{"public"})
+	builtinLikeExpr := builtinLikeAST.GetStmt().GetSelectStmt().GetWhereClause().GetAExpr()
+	if builtinLikeExpr == nil || builtinLikeExpr.GetKind() != zpgparse.A_Expr_Kind_AEXPR_LIKE {
+		t.Fatalf("expected pg_catalog LIKE to keep AEXPR_LIKE, got %+v", builtinLikeExpr)
+	}
+	pqBuiltin, err := zpgparse.Parse(`SELECT label FROM public.v_builtin_like`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hijackOpts := ws5BindOptions(`SELECT label FROM public.v_builtin_like`, "bob")
+	hijackOpts.SearchPath = []string{"custom_schema", "public"}
+	builtinStmt, err := Bind(t.Context(), pqBuiltin.Stmts[0], snap, hijackOpts, nil)
+	if err != nil {
+		t.Fatalf("SELECT from v_builtin_like failed under custom_schema search_path: %v", err)
+	}
+	for sid := ir.ScalarID(1); sid <= ir.ScalarID(builtinStmt.Graph().ScalarCount()); sid++ {
+		sc, _ := builtinStmt.Graph().Scalar(sid)
+		if sc.Operator == model.OperatorID(customLikeOp.OID()) || sc.Function == model.FunctionID(customLikeFn.OID()) {
+			t.Fatalf("v_builtin_like was hijacked by custom_schema.~~: %+v", sc)
+		}
+	}
+}

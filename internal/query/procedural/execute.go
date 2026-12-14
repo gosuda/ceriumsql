@@ -926,7 +926,7 @@ func (f *frame) runQueryLoop(ctx context.Context, stmt statement, result SQLResu
 			return signal{}, err
 		}
 		iterated = true
-		if err := f.assign(stmt.Target-1, model.Value{}, row); err != nil {
+		if err := f.assignWithColumns(stmt.Target-1, model.Value{}, row, result.Columns); err != nil {
 			return signal{}, err
 		}
 		again, sig, err := runBody()
@@ -1092,7 +1092,7 @@ func (f *frame) executeStatement(ctx context.Context, stmt statement) (SQLResult
 	if len(result.Rows) == 0 {
 		return result, f.assign(stmt.Target-1, model.NullVal(f.layouts[stmt.Target-1].Type.Storage), nil)
 	}
-	return result, f.assign(stmt.Target-1, model.Value{}, result.Rows[0])
+	return result, f.assignWithColumns(stmt.Target-1, model.Value{}, result.Rows[0], result.Columns)
 }
 
 func (f *frame) openCursor(ctx context.Context, stmt statement) error {
@@ -1235,7 +1235,7 @@ func (f *frame) fetchCursor(ctx context.Context, stmt statement) error {
 	if !found {
 		return f.assign(target, model.NullVal(f.layouts[target].Type.Storage), nil)
 	}
-	return f.assign(target, model.Value{}, state.rows[state.position-1])
+	return f.assignWithColumns(target, model.Value{}, state.rows[state.position-1], state.columns)
 }
 
 func (f *frame) closeCursor(number int) error {
@@ -1632,6 +1632,10 @@ func (f *frame) setRecordLayout(index int, columns []model.TypeLayout, names []s
 }
 
 func (f *frame) assign(index int, value model.Value, row []model.Value) error {
+	return f.assignWithColumns(index, value, row, nil)
+}
+
+func (f *frame) assignWithColumns(index int, value model.Value, row []model.Value, rowColumns []model.TypeLayout) error {
 	if index < 0 || index >= len(f.values) {
 		return ErrInvalidProgram
 	}
@@ -1680,14 +1684,25 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 			// just to the anonymous row.
 			if len(d.Fields) == 1 && f.layouts[d.Fields[0]].Type.Storage == model.TypeComposite {
 				// A %ROWTYPE target is a single-field row whose field is the
-				// composite variable itself: assign a single composite/NULL
-				// value directly, or pack multi-column rows as one record.
-				if len(row) == 1 && (row[0].IsNull || row[0].Type == model.TypeComposite) {
+				// composite variable itself: assign a matching outer composite
+				// or composite NULL directly, or pack field values (including
+				// a 1-column nested composite or 1-column scalar NULL) into a
+				// composite record matching the target's layout.
+				targetLayout := f.layouts[d.Fields[0]]
+				var colLayout model.TypeLayout
+				hasColLayout := len(rowColumns) == 1
+				if hasColLayout {
+					colLayout = rowColumns[0]
+				}
+				if len(row) == 1 && shouldAssignSingleRowCompositeDirectly(row[0], targetLayout, colLayout, hasColLayout) {
 					return f.assign(d.Fields[0], row[0], nil)
 				}
 				fields := make([]model.Value, len(row))
 				for i := range row {
 					fields[i] = row[i].Clone()
+					if fields[i].IsNull && i < len(targetLayout.Children) {
+						fields[i].Type = targetLayout.Children[i].Type.Storage
+					}
 				}
 				return f.assign(d.Fields[0], model.Value{Type: model.TypeComposite, ArrayVal: fields}, nil)
 			}
@@ -1730,6 +1745,128 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 	}
 	f.values[index], f.assigned[index] = value.Clone(), true
 	return nil
+}
+
+func shouldAssignSingleRowCompositeDirectly(val model.Value, targetLayout, colLayout model.TypeLayout, hasColLayout bool) bool {
+	if len(targetLayout.Children) != 1 {
+		return val.IsNull || val.Type == model.TypeComposite
+	}
+	fieldLayout := targetLayout.Children[0]
+	if val.IsNull {
+		if val.Type != model.TypeComposite {
+			// A 1-column row carrying a non-composite NULL into a 1-column
+			// %ROWTYPE populates the single field as NULL, producing a 1-field
+			// composite `(NULL)` rather than a top-level NULL row.
+			return false
+		}
+		if fieldLayout.Type.Storage != model.TypeComposite {
+			// Single field is scalar, so a composite NULL belongs to the outer
+			// %ROWTYPE itself (e.g. SELECT NULL::one_col INTO r).
+			return true
+		}
+		if hasColLayout && colLayout.Type.Storage == model.TypeComposite {
+			if direct, decided := classifyCompositeColumnLayout(colLayout, targetLayout, fieldLayout); decided {
+				return direct
+			}
+		}
+		return true
+	}
+	if val.Type != model.TypeComposite {
+		return false
+	}
+	if fieldLayout.Type.Storage != model.TypeComposite {
+		return true
+	}
+	if hasColLayout && colLayout.Type.Storage == model.TypeComposite {
+		if direct, decided := classifyCompositeColumnLayout(colLayout, targetLayout, fieldLayout); decided {
+			return direct
+		}
+	}
+	matchesTarget := compositeValueMatchesLayout(val, targetLayout)
+	matchesField := compositeValueMatchesLayout(val, fieldLayout)
+	if !matchesTarget && matchesField {
+		return false
+	}
+	return true
+}
+
+func classifyCompositeColumnLayout(colLayout, targetLayout, fieldLayout model.TypeLayout) (direct bool, decided bool) {
+	if colLayout.Type.ID != 0 && colLayout.Type.ID != 2249 {
+		if targetLayout.Type.ID != 0 && targetLayout.Type.ID != 2249 && colLayout.Type.ID == targetLayout.Type.ID {
+			return true, true
+		}
+		if fieldLayout.Type.ID != 0 && fieldLayout.Type.ID != 2249 && colLayout.Type.ID == fieldLayout.Type.ID {
+			return false, true
+		}
+	}
+	if model.TypeLayoutsEqual(colLayout, targetLayout) {
+		return true, true
+	}
+	if model.TypeLayoutsEqual(colLayout, fieldLayout) {
+		return false, true
+	}
+	if len(colLayout.Children) != 0 {
+		matchesTarget := compositeLayoutStructurallyMatches(colLayout, targetLayout)
+		matchesField := compositeLayoutStructurallyMatches(colLayout, fieldLayout)
+		if matchesTarget && !matchesField {
+			return true, true
+		}
+		if !matchesTarget && matchesField {
+			return false, true
+		}
+	}
+	return false, false
+}
+
+func compositeLayoutStructurallyMatches(src, dst model.TypeLayout) bool {
+	if src.Type.ID == 705 || src.Type.Storage == model.TypeAny {
+		return true
+	}
+	if src.Type.Storage != dst.Type.Storage {
+		return false
+	}
+	if src.Type.Storage != model.TypeComposite {
+		return true
+	}
+	if src.Type.ID != 0 && src.Type.ID != 2249 && dst.Type.ID != 0 && dst.Type.ID != 2249 && src.Type.ID != dst.Type.ID {
+		return false
+	}
+	if len(dst.Children) == 0 {
+		return true
+	}
+	if len(src.Children) != len(dst.Children) {
+		return false
+	}
+	for i := range src.Children {
+		if !compositeLayoutStructurallyMatches(src.Children[i], dst.Children[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func compositeValueMatchesLayout(val model.Value, layout model.TypeLayout) bool {
+	if val.IsNull {
+		return val.Type == model.TypeAny || val.Type == layout.Type.Storage
+	}
+	if val.Type != layout.Type.Storage {
+		return false
+	}
+	if layout.Type.Storage != model.TypeComposite {
+		return true
+	}
+	if len(layout.Children) == 0 {
+		return true
+	}
+	if len(val.ArrayVal) != len(layout.Children) {
+		return false
+	}
+	for i := range val.ArrayVal {
+		if !compositeValueMatchesLayout(val.ArrayVal[i], layout.Children[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 func (f *frame) raise(ctx context.Context, stmt statement) error {

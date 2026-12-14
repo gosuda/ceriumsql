@@ -551,8 +551,11 @@ func (s sessionMutationTargets) ResolveMutationTarget(ctx context.Context, ref s
 }
 
 func widenCatalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, discovery catalogDiscovery, base []txn.ReadDependency, maximum uint64) ([]txn.ReadDependency, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	widened, err := catalogDiscoveryDependencies(ctx, transaction, store, discovery, base, maximum)
-	if err != nil && errors.Is(err, model.ErrValueBudget) {
+	if err != nil && errors.Is(err, model.ErrValueBudget) && ctx.Err() == nil {
 		return append(slices.Clone(base), catalogLayoutDependencies(store)...), nil
 	}
 	return widened, err

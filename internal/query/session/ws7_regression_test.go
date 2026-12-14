@@ -8,12 +8,15 @@ import (
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/notify"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 	"github.com/gosuda/supersql-alpha/internal/query/exec"
+	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"github.com/gosuda/supersql-alpha/internal/query/procedural"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
@@ -636,4 +639,309 @@ func TestWS7CachesUnlockDuringIOAndDedupDependencies(t *testing.T) {
 	if gotTarget.Descriptor == nil || gotTarget.Descriptor.ID() != 777 {
 		t.Fatalf("dynamic target descriptor = %+v, want ID=777", gotTarget.Descriptor)
 	}
+}
+
+type ws7InlineCompilerStub struct {
+	err error
+}
+
+func (s ws7InlineCompilerStub) Compile(context.Context, *zpgparse.CreateFunctionStmt, model.RoutineMetadata, bind.CatalogSnapshot, bind.Options, bool) (model.RoutineMetadata, error) {
+	return model.RoutineMetadata{}, s.err
+}
+
+func (s ws7InlineCompilerStub) CompileInline(ctx context.Context, _ *zpgparse.DoStmt, snapshot bind.CatalogSnapshot, _ bind.Options) (*procedural.Program, []model.Dependency, error) {
+	if _, err := snapshot.Resolve(ctx, model.NamespaceName{Kind: model.ObjectSchema, Name: "public"}); err != nil {
+		return nil, nil, err
+	}
+	return nil, nil, s.err
+}
+
+// TestWS7WidenCatalogDiscoveryDependenciesFallback verifies that
+// widenCatalogDiscoveryDependencies falls back to catalogLayoutDependencies on
+// model.ErrValueBudget without swallowing ctx.Err() or non-budget errors, and
+// covers all 4 call sites: inline_routine, routine_execution TransactionControl,
+// read_dependencies namedStatementPlanView, and cursor declareCursor.
+func TestWS7WidenCatalogDiscoveryDependenciesFallback(t *testing.T) {
+	ctx := t.Context()
+
+	t.Run("direct_helper", func(t *testing.T) {
+		f := newWS3Fixture(t, 0, 0)
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		tx := f.session.transaction
+
+		if _, err := catalogDiscoveryDependencies(ctx, tx, f.catalog, catalogDiscovery{}, nil, 1); !errors.Is(err, model.ErrValueBudget) {
+			t.Fatalf("catalogDiscoveryDependencies(max=1) err = %v, want ErrValueBudget", err)
+		}
+
+		base := []txn.ReadDependency{{Target: f.tableTarget}}
+		widened, err := widenCatalogDiscoveryDependencies(ctx, tx, f.catalog, catalogDiscovery{}, base, 1)
+		requireSuccess(t, err)
+		layoutDeps := catalogLayoutDependencies(f.catalog)
+		if len(widened) != len(base)+len(layoutDeps) || widened[0].Target != f.tableTarget {
+			t.Fatalf("widened deps len=%d (first=%v), want %d (first=%v)", len(widened), widened[0].Target, len(base)+len(layoutDeps), f.tableTarget)
+		}
+
+		// Canceled context must never be swallowed even when budget would overflow.
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, err := widenCatalogDiscoveryDependencies(canceled, tx, f.catalog, catalogDiscovery{}, base, 1); !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled widenCatalogDiscoveryDependencies err = %v, want context.Canceled", err)
+		}
+
+		// Non-budget errors (zero budget or nil store) must propagate untouched.
+		if _, err := widenCatalogDiscoveryDependencies(ctx, tx, f.catalog, catalogDiscovery{}, base, 0); !errors.Is(err, errPreparedInvocation) {
+			t.Fatalf("zero-budget widenCatalogDiscoveryDependencies err = %v, want errPreparedInvocation", err)
+		}
+		if _, err := widenCatalogDiscoveryDependencies(ctx, tx, nil, catalogDiscovery{}, base, 1); !errors.Is(err, errPreparedInvocation) {
+			t.Fatalf("nil-store widenCatalogDiscoveryDependencies err = %v, want errPreparedInvocation", err)
+		}
+	})
+
+	t.Run("inline_routine", func(t *testing.T) {
+		f := newWS3Fixture(t, 0, 0)
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		tx := f.session.transaction
+
+		env := f.baseEnvironment(nil)
+		env.Limits.MetadataBytes = 1
+		sentinel := errors.New("ws7 inline discovery fallback reached compiler")
+		opts := PreparedExecution{
+			Catalog:     f.catalog,
+			Environment: env,
+			Routines:    &RoutineExecutionOptions{},
+			RoutineDDL:  &RoutineCommandOptions{Compiler: ws7InlineCompilerStub{err: sentinel}},
+		}
+		_, err := runInlineRoutineStatement(ctx, f.session, tx, bind.InlineRoutineCommand{Statement: &zpgparse.DoStmt{}}, opts, &env, false)
+		if !errors.Is(err, sentinel) {
+			t.Fatalf("runInlineRoutineStatement(MetadataBytes=1) err = %v, want %v", err, sentinel)
+		}
+
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, err := runInlineRoutineStatement(canceled, f.session, tx, bind.InlineRoutineCommand{Statement: &zpgparse.DoStmt{}}, opts, &env, false); !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled runInlineRoutineStatement err = %v, want context.Canceled", err)
+		}
+	})
+
+	t.Run("routine_transaction_control", func(t *testing.T) {
+		f := newWS3Fixture(t, 0, 0)
+		registry := nativeCatalogTestRegistry(t)
+		seqAllocator := &sessionSequenceAllocator{}
+		seqSession := newSequenceSessionTest(t, seqAllocator, 8)
+		builtins := f.settings.BuiltinOptions(950, 950)
+
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		oldTx := f.session.transaction
+		frameView, err := oldTx.ReadView(ctx, catalogLayoutDependencies(f.catalog))
+		requireSuccess(t, err)
+
+		scope := &preparedMutationScope{transaction: oldTx, ambient: false}
+		scope.active.Store(true)
+		defer scope.active.Store(false)
+		execCtx := context.WithValue(ctx, preparedScopeKey{}, scope)
+
+		baseQuery := f.newQuery(t, 16<<20)
+		env := f.baseEnvironment(baseQuery)
+		env.Settings = f.session.settingRuntime(execCtx)
+		typeRuntimeOpts := &DeclaredTypeRuntimeOptions{
+			Descriptors: ws3DescriptorLimits(),
+			Expressions: ColumnExpressionOptions{
+				Binding:     ws3IRLimits(),
+				Evaluation:  expr.DefaultLimits(),
+				InputBytes:  1 << 20,
+				ResultBytes: 1 << 20,
+				Builtin:     builtins,
+				Functions:   ws3UnresolvedFunctions{},
+			},
+			Routines: procedural.DefaultLimits(),
+		}
+		routineOpts := &RoutineExecutionOptions{
+			Planning: func(_ context.Context, snapshot *catalog.CatalogSnapshot, reader storage.SnapshotReader, _ *zpgparse.RawStmt, _ []model.TypeLayout) (PrepareOptions, error) {
+				return f.prepareOptions(snapshot, reader, 16, nil, nil)
+			},
+			NewQuery: func(qCtx context.Context) (*runtime.Query, error) {
+				return runtime.NewQuery(qCtx, f.pool, f.budget, runtime.OSFileSystem{}, runtime.QueryConfig{
+					WorkBytes:   16 << 20,
+					OutputBytes: 4 << 20,
+					SpillBytes:  32 << 20,
+					Directory:   f.spillDir,
+					MaxFiles:    16,
+					MaxReaders:  8,
+				})
+			},
+			Limits: procedural.DefaultLimits(),
+			Capabilities: RoutineTransactionCapabilities{
+				Sequence:         seqSession,
+				CatalogRelations: registry,
+				BaseFunctions:    ws3UnresolvedFunctions{},
+				BaseBuiltin:      builtins,
+				BaseKeys:         f.encoder,
+				PathBytes:        1 << 20,
+			},
+		}
+		preparedExec := PreparedExecution{
+			Catalog:     f.catalog,
+			Environment: env,
+			TypeRuntime: typeRuntimeOpts,
+			Routines:    routineOpts,
+		}
+		execCtx, executor, err := attachRoutineExecutionState(execCtx, f.session, oldTx, frameView, scope, &env, ws3CatalogScanner{}, f.catalog, preparedExec, routineOpts, nil, true)
+		requireSuccess(t, err)
+		defer func() {
+			if closeErr := executor.closeCapabilities(); closeErr != nil {
+				t.Error(closeErr)
+			}
+		}()
+
+		executor.controlAllowed = true
+		executor.routineDepth = 1
+		executor.environment.Limits.MetadataBytes = 1
+
+		requireSuccess(t, executor.TransactionControl(execCtx, procedural.TransactionCommand{}))
+		if f.session.transaction == nil || f.session.transaction == oldTx {
+			t.Fatal("TransactionControl did not begin a replacement transaction")
+		}
+		if executor.transaction != f.session.transaction || executor.view == nil {
+			t.Fatal("TransactionControl did not install replacement transaction and view")
+		}
+	})
+
+	t.Run("named_plan_view_and_declare_cursor", func(t *testing.T) {
+		f := newWS3Fixture(t, 0, 0)
+		builtins := f.settings.BuiltinOptions(950, 950)
+
+		// Add 4 extra schemas so catalog discovery requires > 42 KiB while
+		// compiling SELECT 1 inside declareCursor fits comfortably inside 32 KiB.
+		ddlTx, err := f.manager.Begin(ctx, txn.TransactionOptions{
+			Mode:         txn.ReadWrite,
+			MemoryBytes:  8 << 20,
+			DisableSpill: true,
+			MaxViews:     16,
+			Resolver:     ws3PolicyResolver(f.normalizers),
+			KeyEncoder:   f.encoder,
+		})
+		requireSuccess(t, err)
+		requireSuccess(t, ddlTx.Statement(ctx, func(stmtCtx context.Context) error {
+			ddlView, viewErr := ddlTx.ReadView(stmtCtx, catalogLayoutDependencies(f.catalog))
+			if viewErr != nil {
+				return viewErr
+			}
+			defer func() { _ = ddlView.Close() }()
+			ddlSnap, snapErr := f.catalog.TransactionSnapshot(ddlView, catalog.BorrowReader)
+			if snapErr != nil {
+				return snapErr
+			}
+			defer func() { _ = ddlSnap.Close() }()
+			for i := range 4 {
+				schemaDesc := ws7MustDescriptor(t, model.DescriptorSpec{
+					ID:      model.ObjectID(90 + i),
+					OID:     model.OID(10090 + i),
+					Name:    model.NamespaceName{Kind: model.ObjectSchema, Name: "ws7_disc_" + string(rune('a'+i))},
+					Version: 1,
+					State:   model.StatePublic,
+					Schema:  &model.SchemaMetadata{Owner: 1},
+				})
+				change, createErr := f.catalog.Create(stmtCtx, ddlSnap, schemaDesc)
+				if createErr != nil {
+					return createErr
+				}
+				if applyErr := ddlTx.ApplyMutations(stmtCtx, change.Mutations); applyErr != nil {
+					return applyErr
+				}
+			}
+			return nil
+		}))
+		_, err = ddlTx.Commit(ctx)
+		requireSuccess(t, err)
+
+		newQueryFn := func(qCtx context.Context) (*runtime.Query, error) {
+			return runtime.NewQuery(qCtx, f.pool, f.budget, runtime.OSFileSystem{}, runtime.QueryConfig{
+				WorkBytes:   16 << 20,
+				OutputBytes: 4 << 20,
+				SpillBytes:  32 << 20,
+				Directory:   f.spillDir,
+				MaxFiles:    16,
+				MaxReaders:  8,
+			})
+		}
+		f.session.named, err = newSessionNamedObjects(SessionNamedObjectOptions{
+			NewQuery:                   newQueryFn,
+			MaxPrepared:                4,
+			MaxCursors:                 4,
+			MetadataBytes:              1 << 20,
+			PlanningCostUnitsPerSecond: 1000,
+		})
+		requireSuccess(t, err)
+
+		planningOpts := func(_ context.Context, view txn.ReadView, _ builtin.ResolveOptions) (*catalog.CatalogSnapshot, PrepareOptions, error) {
+			snap, snapErr := f.catalog.TransactionSnapshot(view, catalog.BorrowReader)
+			if snapErr != nil {
+				return nil, PrepareOptions{}, snapErr
+			}
+			prep, prepErr := f.prepareOptions(snap, view, 16, nil, nil)
+			if prepErr != nil {
+				return nil, PrepareOptions{}, errors.Join(prepErr, snap.Close())
+			}
+			return snap, prep, nil
+		}
+		stmtPlanner := func(stmtCtx context.Context, view txn.ReadView, b builtin.ResolveOptions, parsed *zpgparse.RawStmt, params []model.TypeLayout) (*Prepared, error) {
+			snap, prep, prepErr := planningOpts(stmtCtx, view, b)
+			if prepErr != nil {
+				return nil, prepErr
+			}
+			defer func() { _ = snap.Close() }()
+			return Prepare(stmtCtx, parsed, snap, prep, params)
+		}
+		analyzedPlanner := func(stmtCtx context.Context, view txn.ReadView, b builtin.ResolveOptions, analyzed *Prepared, _ []expr.ParameterValue) (*Prepared, error) {
+			snap, prep, prepErr := planningOpts(stmtCtx, view, b)
+			if prepErr != nil {
+				return nil, prepErr
+			}
+			defer func() { _ = snap.Close() }()
+			return prepareBound(stmtCtx, analyzed.bound, prep)
+		}
+
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		f.session.temporal = temporalFrame{
+			transaction: sqlMoment{value: 1},
+			statement:   sqlMoment{value: 1},
+		}
+		const tightCursorBudget = uint64(32 << 10)
+		if _, err := catalogDiscoveryDependencies(ctx, f.session.transaction, f.catalog, catalogDiscovery{}, nil, tightCursorBudget); !errors.Is(err, model.ErrValueBudget) {
+			t.Fatalf("expected catalogDiscoveryDependencies(max=%d) to hit ErrValueBudget, got %v", tightCursorBudget, err)
+		}
+
+		// 1. Direct namedStatementPlanView with MetadataBytes=1 (read_dependencies.go:321).
+		envTight := f.baseEnvironment(nil)
+		envTight.Limits.MetadataBytes = 1
+		planViewOpts := PreparedExecution{
+			Catalog:         f.catalog,
+			Environment:     envTight,
+			planningOptions: planningOpts,
+		}
+		planView, bound, _, err := f.session.namedStatementPlanView(ctx, planViewOpts, builtins, parseSingleStmt(t, "SELECT 1"), nil)
+		requireSuccess(t, err)
+		if bound == nil || planView == nil {
+			t.Fatalf("namedStatementPlanView returned view=%v bound=%v", planView, bound)
+		}
+		requireSuccess(t, planView.Close())
+
+		// 2. Full declareCursor hitting ErrValueBudget in both namedStatementPlanView and cursor.go:306.
+		envCursor := f.baseEnvironment(nil)
+		envCursor.Limits.BatchRows = 4
+		envCursor.Limits.MetadataBytes = tightCursorBudget
+		cursorOpts := PreparedExecution{
+			Catalog:          f.catalog,
+			Environment:      envCursor,
+			planningOptions:  planningOpts,
+			statementPlanner: stmtPlanner,
+			analyzedPlanner:  analyzedPlanner,
+		}
+		decl := parseSingleStmt(t, "DECLARE ws7_cur CURSOR FOR SELECT 1").Stmt.GetDeclareCursorStmt()
+		requireSuccess(t, f.session.declareCursor(ctx, bind.DeclareCursorCommand{Statement: decl}, cursorOpts))
+		if f.session.named.cursors["ws7_cur"] == nil {
+			t.Fatal("declareCursor did not register ws7_cur after ErrValueBudget fallback")
+		}
+		requireSuccess(t, f.session.closeCursor(bind.CloseCursorCommand{Name: "ws7_cur"}))
+	})
 }

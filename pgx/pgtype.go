@@ -308,6 +308,9 @@ func (n Numeric) String() string {
 	}
 	switch {
 	case exp >= 0:
+		if n.Int.Sign() == 0 {
+			return "0"
+		}
 		if exp > maxNumericIntDigits || dLen > maxNumericIntDigits-exp {
 			b.WriteString(digits)
 			b.WriteString("e+")

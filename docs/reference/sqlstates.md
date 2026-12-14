@@ -19,7 +19,7 @@
 | 22001 | 22 | data exception | 4 | internal/query/builtin/bit_string.go:183 | sqlError call |
 | 22003 | 22 | data exception | 117 | internal/controlplane/schema/identity.go:132 | bindError call, model.Error Code field, sqlError call |
 | 22004 | 22 | data exception | 26 | internal/query/builtin/aggregate_collection_scalar.go:89 | model.Error Code field, sqlError call |
-| 22005 | 22 | data exception | 2 | internal/query/procedural/execute.go:1640 | sqlError call |
+| 22005 | 22 | data exception | 2 | internal/query/procedural/execute.go:1644 | sqlError call |
 | 22007 | 22 | data exception | 4 | internal/query/builtin/interval_input.go:51 | sqlError call |
 | 22008 | 22 | data exception | 103 | connector.go:1972 | model.Error Code field, sqlError call |
 | 22009 | 22 | data exception | 4 | internal/query/builtin/temporal_input.go:107 | sqlError call |
@@ -89,7 +89,7 @@
 | 42725 | 42 | syntax error or access rule violation | 12 | internal/query/bind/aggregate_invocation.go:60 | bindError call, model.Error Code field, sqlError call |
 | 42803 | 42 | syntax error or access rule violation | 11 | internal/query/bind/aggregate_scope.go:56 | bindError call |
 | 42804 | 42 | syntax error or access rule violation | 414 | internal/controlplane/schema/index_encoding.go:362 | bindError call, model.Error Code field, sqlError call |
-| 42809 | 42 | syntax error or access rule violation | 93 | internal/query/bind/aggregate_order.go:198 | bindError call, model.Error Code field, sqlError call |
+| 42809 | 42 | syntax error or access rule violation | 93 | internal/query/bind/aggregate_order.go:202 | bindError call, model.Error Code field, sqlError call |
 | 42830 | 42 | syntax error or access rule violation | 5 | internal/query/bind/declaration_constraint.go:238 | bindError call |
 | 42846 | 42 | syntax error or access rule violation | 5 | internal/query/bind/record_coerce.go:11 | bindError call |
 | 42883 | 42 | syntax error or access rule violation | 96 | internal/query/bind/aggregate_invocation.go:109 | bindError call, model.Error Code field, sqlError call |
@@ -152,7 +152,7 @@ None.
 | internal/query/copy/plan.go:260 | model.Error Code field | `code` |
 | internal/query/exec/compile.go:825 | model.Error Code field | `code` |
 | internal/query/procedural/execute.go:1088 | sqlError call | `code` |
-| internal/query/procedural/execute.go:1800 | model.Error Code field | `code` |
+| internal/query/procedural/execute.go:1937 | model.Error Code field | `code` |
 | internal/query/procedural/types.go:150 | model.Error Code field | `code` |
 | internal/query/session/parse.go:39 | model.Error Code field | `code` |
 | internal/query/session/sequence.go:74 | model.Error Code field | `code` |

@@ -303,7 +303,7 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 			return errors.Join(runErr, spool.Close(), spoolQuery.Close(), sourceQuery.Close())
 		}
 		if options.Catalog != nil {
-			discovery, depErr := catalogDiscoveryDependencies(statementContext, transactions.transaction, options.Catalog, catalogDiscovery{}, options.Dependencies, options.Environment.Limits.MetadataBytes)
+			discovery, depErr := widenCatalogDiscoveryDependencies(statementContext, transactions.transaction, options.Catalog, catalogDiscovery{}, options.Dependencies, options.Environment.Limits.MetadataBytes)
 			if depErr != nil {
 				return errors.Join(depErr, spool.Close(), spoolQuery.Close(), sourceQuery.Close())
 			}

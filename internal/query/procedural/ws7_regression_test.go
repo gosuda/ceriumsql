@@ -1061,6 +1061,242 @@ func TestAssignCompositeRowAndFields(t *testing.T) {
 	}
 }
 
+// TestAssignOneColNestedCompositeAndTypedNullRowtype verifies disambiguation
+// when assigning a 1-column row into a 1-field %ROWTYPE/composite target:
+//   - Outer composite value / NULL assigns directly without double-wrapping.
+//   - Nested inner composite value / NULL wraps as the single field of outer_t.
+//   - Typed or untyped non-composite NULL into a 1-col %ROWTYPE produces a
+//     1-field composite `(NULL)` rather than a top-level NULL row, while an
+//     empty (0-row) result still produces a top-level NULL row.
+//   - Covers executeStatement, runQueryLoop, fetchCursor, and direct assign.
+func TestAssignOneColNestedCompositeAndTypedNullRowtype(t *testing.T) {
+	int4Layout := model.TypeLayout{Type: model.Type{ID: 23, Storage: model.TypeInt64, Modifier: -1}}
+	textLayout := model.TypeLayout{Type: model.Type{ID: 25, Storage: model.TypeString, Modifier: -1, Collation: 950}}
+	unknownLayout := model.TypeLayout{Type: model.Type{ID: 705, Storage: model.TypeString, Modifier: -1}}
+	refcursorLayout := model.TypeLayout{Type: model.Type{ID: 1790, Storage: model.TypeString, Modifier: -1, Collation: 950}}
+
+	innerLayout := model.TypeLayout{
+		Type:       model.Type{ID: 50010, Storage: model.TypeComposite, Modifier: -1},
+		Children:   []model.TypeLayout{int4Layout},
+		FieldNames: []string{"a"},
+	}
+	outerLayout := model.TypeLayout{
+		Type:       model.Type{ID: 50020, Storage: model.TypeComposite, Modifier: -1},
+		Children:   []model.TypeLayout{innerLayout},
+		FieldNames: []string{"x"},
+	}
+	inner2Layout := model.TypeLayout{
+		Type:       model.Type{ID: 50011, Storage: model.TypeComposite, Modifier: -1},
+		Children:   []model.TypeLayout{int4Layout, textLayout},
+		FieldNames: []string{"a", "b"},
+	}
+	outer2Layout := model.TypeLayout{
+		Type:       model.Type{ID: 50021, Storage: model.TypeComposite, Modifier: -1},
+		Children:   []model.TypeLayout{inner2Layout},
+		FieldNames: []string{"x"},
+	}
+	oneIntLayout := model.TypeLayout{
+		Type:       model.Type{ID: 50030, Storage: model.TypeComposite, Modifier: -1},
+		Children:   []model.TypeLayout{int4Layout},
+		FieldNames: []string{"a"},
+	}
+	anonInnerLayout := model.TypeLayout{
+		Type:     model.Type{ID: 2249, Storage: model.TypeComposite, Modifier: -1},
+		Children: []model.TypeLayout{int4Layout},
+	}
+	anonOuterLayout := model.TypeLayout{
+		Type:     model.Type{ID: 2249, Storage: model.TypeComposite, Modifier: -1},
+		Children: []model.TypeLayout{innerLayout},
+	}
+
+	parsedSel, err := zpgparse.Parse("SELECT 1")
+	if err != nil || len(parsedSel.Stmts) != 1 {
+		t.Fatalf("Parse SELECT 1: %v", err)
+	}
+
+	var nextResult SQLResult
+	exec := &ws7Executor{
+		onSQL: func(context.Context, SQLRequest) (SQLResult, error) {
+			return nextResult, nil
+		},
+	}
+
+	program := &Program{
+		datums: []datum{
+			{Kind: datumScalar, Name: "outer_var", Layout: outerLayout, FieldNames: []string{"x"}},   // 0
+			{Kind: datumRow, Name: "row_outer", Layout: outerLayout, Fields: []int{0}},               // 1
+			{Kind: datumScalar, Name: "outer2_var", Layout: outer2Layout, FieldNames: []string{"x"}}, // 2
+			{Kind: datumRow, Name: "row_outer2", Layout: outer2Layout, Fields: []int{2}},             // 3
+			{Kind: datumScalar, Name: "one_int", Layout: oneIntLayout, FieldNames: []string{"a"}},    // 4
+			{Kind: datumRow, Name: "row_one_int", Layout: oneIntLayout, Fields: []int{4}},            // 5
+			{Kind: datumScalar, Name: "cur", Layout: refcursorLayout},                                // 6
+		},
+		queries: []queryPlan{{node: parsedSel.Stmts[0].Stmt}},
+		limits:  DefaultLimits(),
+	}
+	f := program.newTestFrame(exec)
+
+	innerVal := model.Value{Type: model.TypeComposite, ArrayVal: []model.Value{model.Int64Val(7)}}
+	outerVal := model.Value{Type: model.TypeComposite, ArrayVal: []model.Value{innerVal.Clone()}}
+
+	// 1a. Outer composite assigned directly via executeStatement (no double-wrap).
+	nextResult = SQLResult{Columns: []model.TypeLayout{outerLayout}, ColumnNames: []string{"o"}, Rows: [][]model.Value{{outerVal}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 2}); err != nil {
+		t.Fatalf("executeStatement outer into outer_var: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("outer into outer_var = %+v, want ((7))", f.values[0])
+	}
+
+	// 1b. Nested inner_t wrapped as single field of outer_var via executeStatement.
+	nextResult = SQLResult{Columns: []model.TypeLayout{innerLayout}, ColumnNames: []string{"x"}, Rows: [][]model.Value{{innerVal}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 2}); err != nil {
+		t.Fatalf("executeStatement inner into outer_var: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("inner into outer_var = %+v, want wrapped ((7))", f.values[0])
+	}
+
+	// 1c. NULL::outer_t produces top-level NULL composite.
+	nextResult = SQLResult{Columns: []model.TypeLayout{outerLayout}, ColumnNames: []string{"o"}, Rows: [][]model.Value{{model.NullVal(model.TypeComposite)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 2}); err != nil {
+		t.Fatalf("executeStatement NULL::outer_t into outer_var: %v", err)
+	}
+	if !f.values[0].IsNull || f.values[0].Type != model.TypeComposite {
+		t.Fatalf("NULL::outer_t into outer_var = %+v, want top-level NULL composite", f.values[0])
+	}
+
+	// 1d. NULL::inner_t wraps into 1-field composite (NULL::inner_t).
+	nextResult = SQLResult{Columns: []model.TypeLayout{innerLayout}, ColumnNames: []string{"x"}, Rows: [][]model.Value{{model.NullVal(model.TypeComposite)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 2}); err != nil {
+		t.Fatalf("executeStatement NULL::inner_t into outer_var: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || !f.values[0].ArrayVal[0].IsNull || f.values[0].ArrayVal[0].Type != model.TypeComposite {
+		t.Fatalf("NULL::inner_t into outer_var = %+v, want (NULL::inner_t)", f.values[0])
+	}
+
+	// 1e. Anonymous ROW(7) wraps into outer_var, while anonymous ROW(ROW(7)::inner_t) assigns directly.
+	if err := f.assignWithColumns(1, model.Value{}, []model.Value{innerVal}, []model.TypeLayout{anonInnerLayout}); err != nil {
+		t.Fatalf("assignWithColumns anon inner: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("anon ROW(7) into outer_var = %+v, want ((7))", f.values[0])
+	}
+	if err := f.assignWithColumns(1, model.Value{}, []model.Value{outerVal}, []model.TypeLayout{anonOuterLayout}); err != nil {
+		t.Fatalf("assignWithColumns anon outer: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("anon ROW(ROW(7)::inner_t) into outer_var = %+v, want ((7))", f.values[0])
+	}
+
+	// 1f. Direct assign without column layouts still disambiguates via value structure.
+	if err := f.assign(1, model.Value{}, []model.Value{innerVal}); err != nil {
+		t.Fatalf("direct assign inner into outer_var: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("direct assign inner into outer_var = %+v, want ((7))", f.values[0])
+	}
+	if err := f.assign(1, model.Value{}, []model.Value{outerVal}); err != nil {
+		t.Fatalf("direct assign outer into outer_var: %v", err)
+	}
+	if f.values[0].IsNull || len(f.values[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[0].ArrayVal[0].ArrayVal) != 1 || f.values[0].ArrayVal[0].ArrayVal[0].IntVal != 7 {
+		t.Fatalf("direct assign outer into outer_var = %+v, want ((7))", f.values[0])
+	}
+
+	// 1g. Multi-field nested composite inner2_t(a int, b text) wrapped into 1-col outer2_t(x inner2_t)
+	// via FOR-over-query (runQueryLoop) and FETCH (fetchCursor).
+	inner2Val := model.Value{Type: model.TypeComposite, ArrayVal: []model.Value{model.Int64Val(1), model.StringVal("ok")}}
+	loopRes := SQLResult{Columns: []model.TypeLayout{inner2Layout}, ColumnNames: []string{"x"}, Rows: [][]model.Value{{inner2Val}}}
+	if _, err := f.runQueryLoop(t.Context(), statement{Target: 4}, loopRes, func() (bool, signal, error) {
+		return true, signal{}, nil
+	}); err != nil {
+		t.Fatalf("runQueryLoop inner2 into outer2_var: %v", err)
+	}
+	if f.values[2].IsNull || len(f.values[2].ArrayVal) != 1 || f.values[2].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[2].ArrayVal[0].ArrayVal) != 2 || f.values[2].ArrayVal[0].ArrayVal[1].StrVal != "ok" {
+		t.Fatalf("runQueryLoop inner2 into outer2_var = %+v, want ((1, ok))", f.values[2])
+	}
+
+	f.cursors = map[int]*routineCursor{
+		6: {
+			columns: []model.TypeLayout{inner2Layout},
+			names:   []string{"x"},
+			rows:    [][]model.Value{{inner2Val}},
+			name:    "cur",
+		},
+	}
+	f.values[2] = model.NullVal(model.TypeComposite)
+	if err := f.fetchCursor(t.Context(), statement{Cursor: 7, Target: 4, Count: 1}); err != nil {
+		t.Fatalf("fetchCursor inner2 into outer2_var: %v", err)
+	}
+	if f.values[2].IsNull || len(f.values[2].ArrayVal) != 1 || f.values[2].ArrayVal[0].Type != model.TypeComposite ||
+		len(f.values[2].ArrayVal[0].ArrayVal) != 2 || f.values[2].ArrayVal[0].ArrayVal[0].IntVal != 1 {
+		t.Fatalf("fetchCursor inner2 into outer2_var = %+v, want ((1, ok))", f.values[2])
+	}
+
+	// 2a. Typed scalar NULL::int into 1-col %ROWTYPE one_int(a int) produces 1-field composite (NULL::int).
+	nextResult = SQLResult{Columns: []model.TypeLayout{int4Layout}, ColumnNames: []string{"a"}, Rows: [][]model.Value{{model.NullVal(model.TypeInt64)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement NULL::int into one_int: %v", err)
+	}
+	if f.values[4].IsNull || f.values[4].Type != model.TypeComposite || len(f.values[4].ArrayVal) != 1 ||
+		!f.values[4].ArrayVal[0].IsNull || f.values[4].ArrayVal[0].Type != model.TypeInt64 {
+		t.Fatalf("NULL::int into one_int = %+v, want (NULL::int4)", f.values[4])
+	}
+
+	// 2b. Untyped NULL (OID 705) into 1-col %ROWTYPE one_int(a int) produces (NULL::int) with normalized storage tag.
+	nextResult = SQLResult{Columns: []model.TypeLayout{unknownLayout}, ColumnNames: []string{"a"}, Rows: [][]model.Value{{model.NullVal(model.TypeString)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement untyped NULL into one_int: %v", err)
+	}
+	if f.values[4].IsNull || f.values[4].Type != model.TypeComposite || len(f.values[4].ArrayVal) != 1 ||
+		!f.values[4].ArrayVal[0].IsNull || f.values[4].ArrayVal[0].Type != model.TypeInt64 {
+		t.Fatalf("untyped NULL into one_int = %+v, want (NULL::int4)", f.values[4])
+	}
+
+	// 2c. Composite NULL::one_int into one_int stays top-level NULL.
+	nextResult = SQLResult{Columns: []model.TypeLayout{oneIntLayout}, ColumnNames: []string{"r"}, Rows: [][]model.Value{{model.NullVal(model.TypeComposite)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement NULL::one_int into one_int: %v", err)
+	}
+	if !f.values[4].IsNull || f.values[4].Type != model.TypeComposite {
+		t.Fatalf("NULL::one_int into one_int = %+v, want top-level NULL composite", f.values[4])
+	}
+
+	// 2d. Non-null composite ROW(42)::one_int assigns directly without double-wrapping,
+	// while scalar 42 wraps as (42), and 0-row query produces top-level NULL.
+	oneIntVal := model.Value{Type: model.TypeComposite, ArrayVal: []model.Value{model.Int64Val(42)}}
+	nextResult = SQLResult{Columns: []model.TypeLayout{oneIntLayout}, ColumnNames: []string{"r"}, Rows: [][]model.Value{{oneIntVal}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement ROW(42)::one_int into one_int: %v", err)
+	}
+	if f.values[4].IsNull || len(f.values[4].ArrayVal) != 1 || f.values[4].ArrayVal[0].Type != model.TypeInt64 || f.values[4].ArrayVal[0].IntVal != 42 {
+		t.Fatalf("ROW(42)::one_int into one_int = %+v, want (42)", f.values[4])
+	}
+
+	nextResult = SQLResult{Columns: []model.TypeLayout{int4Layout}, ColumnNames: []string{"a"}, Rows: [][]model.Value{{model.Int64Val(99)}}}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement 99 into one_int: %v", err)
+	}
+	if f.values[4].IsNull || len(f.values[4].ArrayVal) != 1 || f.values[4].ArrayVal[0].IntVal != 99 {
+		t.Fatalf("99 into one_int = %+v, want (99)", f.values[4])
+	}
+
+	nextResult = SQLResult{Columns: []model.TypeLayout{int4Layout}, ColumnNames: []string{"a"}, Rows: nil}
+	if _, err := f.executeStatement(t.Context(), statement{Kind: stmtExecute, Query: 1, Target: 6}); err != nil {
+		t.Fatalf("executeStatement 0 rows into one_int: %v", err)
+	}
+	if !f.values[4].IsNull || f.values[4].Type != model.TypeComposite {
+		t.Fatalf("0 rows into one_int = %+v, want top-level NULL composite", f.values[4])
+	}
+}
+
 // WS7-26: Program.validate and validateStatements must enforce MaxDatums,
 // MaxDepth, MaxStatements, stmtRaise option/param lengths, and stmtLoop invariants.
 func TestProgramValidateEnforcesLimitsAndStatementInvariants(t *testing.T) {

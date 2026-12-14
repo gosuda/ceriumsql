@@ -1037,52 +1037,63 @@ func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 		return nil, supersql.ErrDatabaseClosed
 	}
 	for attempt := 0; attempt < 4; attempt++ {
-		sqlConn, err := p.db.Conn(ctx)
+		pc, retry, err := p.acquireOnce(ctx)
 		if err != nil {
-			return nil, wrapPgError(err)
+			return nil, err
 		}
-		var hc *hookConn
-		_ = sqlConn.Raw(func(driverConn any) error {
-			hc, _ = driverConn.(*hookConn)
-			return nil
-		})
-		if err := sqlConn.PingContext(ctx); err != nil {
-			if hc != nil {
-				hc.discarded.Store(true)
-			}
-			_ = sqlConn.Close()
-			if errors.Is(err, driver.ErrBadConn) && ctx.Err() == nil {
-				continue
-			}
-			return nil, wrapPgError(err)
+		if pc != nil {
+			return pc, nil
 		}
-		c := &Conn{sqlConn: sqlConn, pool: p, hc: hc}
-		isNew := hc != nil && hc.isNew.CompareAndSwap(true, false)
-		if isNew && p.afterConnect != nil {
-			if err := p.afterConnect(ctx, c); err != nil {
-				if hc != nil {
-					hc.discarded.Store(true)
-				}
-				_ = sqlConn.Close()
-				return nil, wrapPgError(err)
-			}
-			if capturer, ok := hc.inner.(resetBaselineCapturer); ok {
-				capturer.CaptureResetBaseline()
-			}
+		if !retry {
+			break
 		}
-		if p.beforeAcquire != nil && !p.beforeAcquire(ctx, c) {
-			if hc != nil {
-				hc.discarded.Store(true)
-			}
-			_ = sqlConn.Close()
-			if !isNew && ctx.Err() == nil {
-				continue
-			}
-			return nil, errors.New("pgx: connection rejected by BeforeAcquire")
-		}
-		return &PoolConn{conn: c}, nil
 	}
 	return nil, errors.New("pgx: connection rejected by BeforeAcquire")
+}
+
+func (p *Pool) acquireOnce(ctx context.Context) (*PoolConn, bool, error) {
+	sqlConn, err := p.db.Conn(ctx)
+	if err != nil {
+		return nil, false, wrapPgError(err)
+	}
+	var hc *hookConn
+	acquired := false
+	defer func() {
+		if !acquired {
+			if hc != nil {
+				hc.discarded.Store(true)
+			}
+			_ = sqlConn.Close()
+		}
+	}()
+	_ = sqlConn.Raw(func(driverConn any) error {
+		hc, _ = driverConn.(*hookConn)
+		return nil
+	})
+	if err := sqlConn.PingContext(ctx); err != nil {
+		if errors.Is(err, driver.ErrBadConn) && ctx.Err() == nil {
+			return nil, true, nil
+		}
+		return nil, false, wrapPgError(err)
+	}
+	c := &Conn{sqlConn: sqlConn, pool: p, hc: hc}
+	isNew := hc != nil && hc.isNew.CompareAndSwap(true, false)
+	if isNew && p.afterConnect != nil {
+		if err := p.afterConnect(ctx, c); err != nil {
+			return nil, false, wrapPgError(err)
+		}
+		if capturer, ok := hc.inner.(resetBaselineCapturer); ok {
+			capturer.CaptureResetBaseline()
+		}
+	}
+	if p.beforeAcquire != nil && !p.beforeAcquire(ctx, c) {
+		if !isNew && ctx.Err() == nil {
+			return nil, true, nil
+		}
+		return nil, false, errors.New("pgx: connection rejected by BeforeAcquire")
+	}
+	acquired = true
+	return &PoolConn{conn: c}, false, nil
 }
 
 // AcquireFunc acquires a connection, runs fn, and releases the connection.
@@ -1182,8 +1193,9 @@ func (pc *PoolConn) Release() {
 		return
 	}
 	if pc.conn != nil && pc.conn.sqlConn != nil {
-		if pc.conn.pool != nil && pc.conn.pool.afterRelease != nil {
-			if !pc.conn.pool.afterRelease(pc.conn) {
+		keep := true
+		defer func() {
+			if !keep {
 				if pc.conn.hc != nil {
 					pc.conn.hc.discarded.Store(true)
 				} else {
@@ -1195,8 +1207,12 @@ func (pc *PoolConn) Release() {
 					})
 				}
 			}
+			_ = pc.conn.sqlConn.Close()
+		}()
+		if pc.conn.pool != nil && pc.conn.pool.afterRelease != nil {
+			keep = false
+			keep = pc.conn.pool.afterRelease(pc.conn)
 		}
-		_ = pc.conn.sqlConn.Close()
 	}
 }
 
@@ -2204,6 +2220,10 @@ func scanSrcBytes(src any) []byte {
 }
 
 func assignScanValue(src any, dest any) error {
+	return assignScanValueDepth(src, dest, 0)
+}
+
+func assignScanValueDepth(src any, dest any, depth int) error {
 	if dest == nil {
 		return nil
 	}
@@ -2425,8 +2445,11 @@ func assignScanValue(src any, dest any) error {
 		return fmt.Errorf("cannot scan NULL into %T", dest)
 	}
 	if elem.Kind() == reflect.Pointer {
+		if depth >= maxCustomScanPointerDepth {
+			return fmt.Errorf("cannot scan into %T: pointer indirection exceeds maximum depth (%d)", dest, maxCustomScanPointerDepth)
+		}
 		ptr := reflect.New(elem.Type().Elem())
-		if err := assignScanValue(src, ptr.Interface()); err != nil {
+		if err := assignScanValueDepth(src, ptr.Interface(), depth+1); err != nil {
 			return err
 		}
 		elem.Set(ptr)

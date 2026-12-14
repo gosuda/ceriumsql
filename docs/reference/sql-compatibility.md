@@ -749,8 +749,8 @@ No resolved catalog objects.
 | internal/query/bind/routine_default_reference.go:133 | `routine default sequence identity changed` |
 | internal/query/bind/routine_default_reference.go:149 | `routine default dependency version changed` |
 | internal/query/bind/row_lock.go:215 | `row locking cannot be applied to the nullable side of an outer join` |
-| internal/query/bind/row_order.go:22 | `cannot compare rows of zero length` |
-| internal/query/bind/row_order.go:54 | `row comparison operators must belong to compatible btree families` |
+| internal/query/bind/row_order.go:26 | `cannot compare rows of zero length` |
+| internal/query/bind/row_order.go:58 | `row comparison operators must belong to compatible btree families` |
 | internal/query/bind/scalar.go:139 | `WHERE CURRENT OF requires a cursor name` |
 | internal/query/bind/scalar.go:142 | `WHERE CURRENT OF is only supported in UPDATE and DELETE` |
 | internal/query/bind/scalar.go:152 | `` |

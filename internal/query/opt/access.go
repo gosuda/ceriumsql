@@ -111,9 +111,88 @@ type scanAccess struct {
 	pathStatistics      []pathStatistic
 }
 
+func (o *optimizer) scanPredicateCount(id ir.RelID) int {
+	count := 0
+	if int(id) < len(o.predicates) && o.predicates[id] != 0 {
+		count++
+	}
+	if int(id) < len(o.extraPredicates) {
+		count += len(o.extraPredicates[id])
+	}
+	return count
+}
+
+func (o *optimizer) forEachScanPredicate(id ir.RelID, fn func(predicate ir.ScalarID, slots []model.SlotID) bool) {
+	if int(id) < len(o.predicates) && o.predicates[id] != 0 {
+		var slots []model.SlotID
+		if int(id) < len(o.predicateSlots) {
+			slots = o.predicateSlots[id]
+		}
+		if !fn(o.predicates[id], slots) {
+			return
+		}
+	}
+	if int(id) < len(o.extraPredicates) {
+		for _, entry := range o.extraPredicates[id] {
+			if !fn(entry.predicate, entry.slots) {
+				return
+			}
+		}
+	}
+}
+
+func (o *optimizer) scanPredicateImplies(id ir.RelID, object model.ObjectID, slots []model.SlotID, required AccessExpression) bool {
+	count := o.scanPredicateCount(id)
+	if count == 0 || required.Graph == nil || required.Root == 0 {
+		return false
+	}
+	if count == 1 {
+		return o.predicateImplies(object, slots, o.predicates[id], required)
+	}
+	return o.scanPredicateImpliesNode(id, object, slots, required, required.Root, 0)
+}
+
+func (o *optimizer) scanPredicateImpliesNode(id ir.RelID, object model.ObjectID, slots []model.SlotID, required AccessExpression, consequentID ir.ScalarID, depth uint32) bool {
+	if depth >= o.options.IR.MaxDepth || !o.step(1) {
+		if depth >= o.options.IR.MaxDepth {
+			o.err = ErrLimit
+		}
+		return false
+	}
+	node, ok := required.Graph.Scalar(consequentID)
+	if ok && accessConjunction(node) {
+		for i := range node.OperandCount() {
+			child, _ := required.Graph.Operand(consequentID, i)
+			if !o.scanPredicateImpliesNode(id, object, slots, required, child, depth+1) {
+				return false
+			}
+		}
+		return true
+	}
+	sub := required
+	sub.Root = consequentID
+	proved := false
+	o.forEachScanPredicate(id, func(predicate ir.ScalarID, _ []model.SlotID) bool {
+		if o.predicateImplies(object, slots, predicate, sub) {
+			proved = true
+			return false
+		}
+		return o.err == nil
+	})
+	return proved
+}
+
 func (o *optimizer) scanAllowedSlots(id ir.RelID, outputs []physical.Slot) []model.SlotID {
-	predSlots := o.predicateSlots[id]
-	slots := allocate[model.SlotID](o, uint64(len(outputs)+len(predSlots)))
+	total := uint64(len(outputs))
+	if int(id) < len(o.predicateSlots) {
+		total += uint64(len(o.predicateSlots[id]))
+	}
+	if int(id) < len(o.extraPredicates) {
+		for _, entry := range o.extraPredicates[id] {
+			total += uint64(len(entry.slots))
+		}
+	}
+	slots := allocate[model.SlotID](o, total)
 	if o.err != nil {
 		return nil
 	}
@@ -123,22 +202,29 @@ func (o *optimizer) scanAllowedSlots(id ir.RelID, outputs []physical.Slot) []mod
 			slots = append(slots, output.ID)
 		}
 	}
-	for _, slot := range predSlots {
-		if slot != 0 && !slices.Contains(slots, slot) {
-			slots = append(slots, slot)
+	if int(id) < len(o.predicateSlots) {
+		for _, slot := range o.predicateSlots[id] {
+			if slot != 0 && !slices.Contains(slots, slot) {
+				slots = append(slots, slot)
+			}
+		}
+	}
+	if int(id) < len(o.extraPredicates) {
+		for _, entry := range o.extraPredicates[id] {
+			for _, slot := range entry.slots {
+				if slot != 0 && !slices.Contains(slots, slot) {
+					slots = append(slots, slot)
+				}
+			}
 		}
 	}
 	return slots
 }
 
-func (o *optimizer) predicateSpans(id ir.RelID, object model.ObjectID, outputs []physical.Slot, allowedSlots []model.SlotID, columns []storage.KeyColumn, expressions []AccessExpression, columnMap []physical.ScanColumn, unpruned []storage.KeySpan) ([]storage.KeySpan, bool) {
-	predicate := o.predicates[id]
-	if predicate == 0 || len(columns) == 0 {
-		return unpruned, false
-	}
+func (o *optimizer) buildSpanKeys(object model.ObjectID, predicate ir.ScalarID, predSlots []model.SlotID, outputs []physical.Slot, allowedSlots []model.SlotID, columns []storage.KeyColumn, expressions []AccessExpression, columnMap []physical.ScanColumn) []span.Key {
 	keys := allocate[span.Key](o, uint64(len(columns)))
 	if o.err != nil {
-		return nil, false
+		return nil
 	}
 	for i, column := range columns {
 		if i < len(expressions) && expressions[i].Graph != nil {
@@ -153,8 +239,8 @@ func (o *optimizer) predicateSpans(id ir.RelID, object model.ObjectID, outputs [
 		}
 		slot := o.outputColumnSlot(outputs, (physical.ScanSpec{ColumnMap: columnMap}).LogicalColumn(column.ColumnID)).ID
 		for j, output := range outputs {
-			if output.ID == slot && j < len(o.predicateSlots[id]) && o.predicateSlots[id][j] != 0 {
-				slot = o.predicateSlots[id][j]
+			if output.ID == slot && j < len(predSlots) && predSlots[j] != 0 {
+				slot = predSlots[j]
 				break
 			}
 		}
@@ -164,7 +250,80 @@ func (o *optimizer) predicateSpans(id ir.RelID, object model.ObjectID, outputs [
 			break
 		}
 	}
-	if len(keys) == 0 {
+	return keys
+}
+
+func (o *optimizer) predicateSpans(id ir.RelID, object model.ObjectID, outputs []physical.Slot, allowedSlots []model.SlotID, columns []storage.KeyColumn, expressions []AccessExpression, columnMap []physical.ScanColumn, unpruned []storage.KeySpan) ([]storage.KeySpan, bool) {
+	count := o.scanPredicateCount(id)
+	if count == 0 || len(columns) == 0 {
+		return unpruned, false
+	}
+	if count == 1 {
+		predicate := o.predicates[id]
+		var predSlots []model.SlotID
+		if int(id) < len(o.predicateSlots) {
+			predSlots = o.predicateSlots[id]
+		}
+		keys := o.buildSpanKeys(object, predicate, predSlots, outputs, allowedSlots, columns, expressions, columnMap)
+		if o.err != nil {
+			return nil, false
+		}
+		if len(keys) == 0 {
+			return unpruned, false
+		}
+		if o.bytes >= o.options.MaxBytes || o.work >= o.options.MaxWork {
+			o.err = ErrLimit
+			return nil, false
+		}
+		remaining := min(o.options.MaxBytes-o.bytes, o.options.IR.MaxBytes)
+		work := min((o.options.MaxWork-o.work)/4, uint64(o.options.IR.MaxNodes)*uint64(o.options.Plan.MaxOperands))
+		if remaining == 0 || work == 0 {
+			o.err = ErrLimit
+			return nil, false
+		}
+		if !o.charge(remaining, 1) {
+			return nil, false
+		}
+		if !o.step(work) {
+			return nil, false
+		}
+		limits := span.Limits{MaxSpans: min(1024, int(o.options.Plan.MaxOperands)), MaxNodes: o.options.IR.MaxNodes, MaxWork: work, MaxBytes: remaining, DefaultCollation: o.options.DefaultCollation}
+		var bounds span.Result
+		var err error
+		if o.options.Parameters == nil {
+			bounds, err = span.ExtractStatic(o.ctx, o.graph, predicate, keys, limits)
+		} else {
+			bounds, err = span.Extract(o.ctx, o.graph, predicate, keys, o.options.Parameters, limits)
+		}
+		if err != nil {
+			o.err = err
+			return nil, false
+		}
+		o.bytes -= remaining - bounds.UsedBytes
+		o.work -= work - bounds.UsedWork
+		return bounds.Spans, bounds.Empty
+	}
+	conjuncts := allocate[span.Conjunct](o, uint64(count))
+	if o.err != nil {
+		return nil, false
+	}
+	conjuncts = conjuncts[:0]
+	hasKeys := false
+	o.forEachScanPredicate(id, func(predicate ir.ScalarID, predSlots []model.SlotID) bool {
+		keys := o.buildSpanKeys(object, predicate, predSlots, outputs, allowedSlots, columns, expressions, columnMap)
+		if o.err != nil {
+			return false
+		}
+		if len(keys) > 0 {
+			hasKeys = true
+		}
+		conjuncts = append(conjuncts, span.Conjunct{Predicate: predicate, Keys: keys})
+		return true
+	})
+	if o.err != nil {
+		return nil, false
+	}
+	if !hasKeys {
 		return unpruned, false
 	}
 	if o.bytes >= o.options.MaxBytes || o.work >= o.options.MaxWork {
@@ -187,9 +346,9 @@ func (o *optimizer) predicateSpans(id ir.RelID, object model.ObjectID, outputs [
 	var bounds span.Result
 	var err error
 	if o.options.Parameters == nil {
-		bounds, err = span.ExtractStatic(o.ctx, o.graph, predicate, keys, limits)
+		bounds, err = span.ExtractStaticConjuncts(o.ctx, o.graph, conjuncts, limits)
 	} else {
-		bounds, err = span.Extract(o.ctx, o.graph, predicate, keys, o.options.Parameters, limits)
+		bounds, err = span.ExtractConjuncts(o.ctx, o.graph, conjuncts, o.options.Parameters, limits)
 	}
 	if err != nil {
 		o.err = err
@@ -385,7 +544,7 @@ func (o *optimizer) scans(id ir.RelID, node physical.NodeSpec) []*expression {
 		if slices.Contains(o.lockedOccurrences, r.Occurrence) && (path.Algorithm == physical.SecondaryScan || path.Lookup.Enabled) {
 			continue
 		}
-		if path.Predicate.Graph != nil && !o.predicateImplies(r.Object, allowedSlots, o.predicates[id], path.Predicate) {
+		if path.Predicate.Graph != nil && !o.scanPredicateImplies(id, r.Object, allowedSlots, path.Predicate) {
 			if o.err != nil {
 				return nil
 			}
@@ -409,7 +568,7 @@ func (o *optimizer) scans(id ir.RelID, node physical.NodeSpec) []*expression {
 			}
 		}
 		if path.Target != available.Target {
-			o.loadPathStatistics(id, r.Object, allowedSlots, o.predicates[id], path)
+			o.loadPathStatistics(id, r.Object, allowedSlots, path)
 			if o.err != nil {
 				return nil
 			}
@@ -942,7 +1101,7 @@ func (o *optimizer) validatePathStatistic(path AccessPath, table *statistics.Tab
 	return true
 }
 
-func (o *optimizer) loadPathStatistics(id ir.RelID, object model.ObjectID, allowedSlots []model.SlotID, predicate ir.ScalarID, path AccessPath) {
+func (o *optimizer) loadPathStatistics(id ir.RelID, object model.ObjectID, allowedSlots []model.SlotID, path AccessPath) {
 	if o.options.Statistics == nil || o.err != nil {
 		return
 	}
@@ -955,10 +1114,15 @@ func (o *optimizer) loadPathStatistics(id ir.RelID, object model.ObjectID, allow
 		if !o.validatePathStatistic(path, table) {
 			return
 		}
-		entry.selectivity = o.accessPathSelectivity(object, allowedSlots, predicate, path, table)
+		selectivity := 1.0
+		o.forEachScanPredicate(id, func(predicate ir.ScalarID, _ []model.SlotID) bool {
+			selectivity *= o.accessPathSelectivity(object, allowedSlots, predicate, path, table)
+			return o.err == nil
+		})
 		if o.err != nil {
 			return
 		}
+		entry.selectivity = min(1, max(0, selectivity))
 	}
 	o.access[id].pathStatistics = append(o.access[id].pathStatistics, entry)
 }

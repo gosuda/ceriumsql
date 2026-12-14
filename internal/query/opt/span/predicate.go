@@ -90,7 +90,7 @@ func (e *extractor) orderPreservingRelabel(inner, outer model.Type) bool {
 }
 
 func (e *extractor) key(id ir.ScalarID) (int, model.Type, bool) {
-	for i, key := range e.keys {
+	for i, key := range e.activeKeys {
 		if !e.step() {
 			return 0, model.Type{}, false
 		}
@@ -137,7 +137,7 @@ func (e *extractor) key(id ir.ScalarID) (int, model.Type, bool) {
 	if !ok || n.Kind != ir.Slot {
 		return 0, model.Type{}, false
 	}
-	for i, key := range e.keys {
+	for i, key := range e.activeKeys {
 		if !e.step() {
 			return 0, model.Type{}, false
 		}

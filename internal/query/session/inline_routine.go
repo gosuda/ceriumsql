@@ -29,7 +29,7 @@ func runInlineRoutineStatement(ctx context.Context, owner *Transactions, transac
 	// catalog objects by name. Declare the discovery read set as well, so those
 	// bind-time scans are covered instead of failing as undeclared reads. The
 	// caller's dependencies describe the outer statement, not the routine body.
-	discovery, err := catalogDiscoveryDependencies(ctx, transaction, options.Catalog, catalogDiscovery{}, options.Dependencies, options.Environment.Limits.MetadataBytes)
+	discovery, err := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, catalogDiscovery{}, options.Dependencies, options.Environment.Limits.MetadataBytes)
 	if err != nil {
 		return 0, err
 	}

@@ -107,6 +107,11 @@ type group struct {
 	seed         *expression
 	active       bool
 }
+type scanPredicateEntry struct {
+	predicate ir.ScalarID
+	slots     []model.SlotID
+}
+
 type optimizer struct {
 	ctx               context.Context
 	graph             *ir.Graph
@@ -121,6 +126,7 @@ type optimizer struct {
 	access            []scanAccess
 	predicates        []ir.ScalarID
 	predicateSlots    [][]model.SlotID
+	extraPredicates   [][]scanPredicateEntry
 	ginPredicates     []ir.ScalarID
 	ginPredicateSlots [][]model.SlotID
 	producers         []*expression
@@ -180,6 +186,7 @@ func optimize(ctx context.Context, graph *ir.Graph, options Options, reorder boo
 	o.access = allocate[scanAccess](&o, uint64(graph.RelCount())+1)
 	o.predicates = allocate[ir.ScalarID](&o, uint64(graph.RelCount())+1)
 	o.predicateSlots = allocate[[]model.SlotID](&o, uint64(graph.RelCount())+1)
+	o.extraPredicates = allocate[[]scanPredicateEntry](&o, uint64(graph.RelCount())+1)
 	o.ginPredicates = allocate[ir.ScalarID](&o, uint64(graph.RelCount())+1)
 	o.ginPredicateSlots = allocate[[]model.SlotID](&o, uint64(graph.RelCount())+1)
 	o.producers = allocate[*expression](&o, uint64(graph.CTECount())+1)

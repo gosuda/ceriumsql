@@ -64,22 +64,50 @@ func (o *optimizer) inventory() {
 		if r.SecurityBarrier {
 			// Phase 2A safe RLS pushdown: a security barrier's own level-0
 			// Immutable && !MayError conjuncts may seed scan/GIN/partition
-			// access paths below the barrier without crossing any inner
-			// barrier, while predicates above this barrier remain blocked by
-			// relation.SecurityBarrier in propagate*Predicate.
-			safePred := o.filterPredicateForOutputs(r.Predicate, outputs, 0)
-			if safePred == 0 && r.Effects.Volatility == ir.Immutable && !r.Effects.MayError {
-				if ps, ok := o.graph.Scalar(r.Predicate); ok && ps.Kind == ir.Const {
-					safePred = r.Predicate
+			// access paths below the barrier. Non-leakproof barrier conjuncts
+			// remain blocked from crossing any inner barrier, while certified
+			// leakproof conjuncts may cross inner barriers as well.
+			matched := false
+			o.visitPredicatesForOutputs(r.Predicate, outputs, false, false, 0, func(sub ir.ScalarID) {
+				matched = true
+				subLeakproof := o.isLeakproofScalar(sub, 0)
+				blocked := o.propagateScanPredicate(child, sub, outputs, parents, 0, subLeakproof)
+				if blocked && !subLeakproof {
+					o.visitPredicatesForOutputs(sub, outputs, true, false, 0, func(lp ir.ScalarID) {
+						o.propagateScanPredicate(child, lp, outputs, parents, 0, true)
+					})
 				}
-			}
-			if safePred != 0 {
-				o.propagateScanPredicate(child, safePred, outputs, parents, 0)
+			})
+			if !matched && r.Effects.Volatility == ir.Immutable && !r.Effects.MayError {
+				if ps, ok := o.graph.Scalar(r.Predicate); ok && ps.Kind == ir.Const {
+					o.propagateScanPredicate(child, r.Predicate, outputs, parents, 0, true)
+				}
 			}
 			continue
 		}
+		wholeLeakproof := r.Predicate != 0 && o.isLeakproofScalar(r.Predicate, 0)
 		if r.Effects.Volatility == ir.Immutable && !r.Effects.MayError {
-			o.propagateScanPredicate(child, r.Predicate, outputs, parents, 0)
+			blocked := o.propagateScanPredicate(child, r.Predicate, outputs, parents, 0, wholeLeakproof)
+			if blocked && !wholeLeakproof {
+				o.visitPredicatesForOutputs(r.Predicate, outputs, true, true, 0, func(sub ir.ScalarID) {
+					o.propagateScanPredicate(child, sub, outputs, parents, 0, true)
+				})
+			}
+		} else if r.Predicate != 0 && r.Effects.Volatility != ir.Volatile {
+			// Phase 2B certified leakproof pushdown: an outer filter above a
+			// Stable/MayError SecurityBarrier (e.g. current_user / current_setting
+			// RLS policies) or alongside non-leakproof sibling conjuncts inherits
+			// those effects on Rel.Effects, yet its certified leakproof conjuncts
+			// may safely cross non-volatile SecurityBarrier Filters to seed scan
+			// bounds and partition pruning while keeping the SecurityBarrier
+			// Filter intact.
+			if wholeLeakproof {
+				o.propagateScanPredicate(child, r.Predicate, outputs, parents, 0, true)
+			} else {
+				o.visitPredicatesForOutputs(r.Predicate, outputs, true, true, 0, func(sub ir.ScalarID) {
+					o.propagateScanPredicate(child, sub, outputs, parents, 0, true)
+				})
+			}
 		}
 		if r.Effects.Volatility != ir.Volatile {
 			o.propagateGINPredicate(child, r.Predicate, outputs, parents, 0)
@@ -87,7 +115,7 @@ func (o *optimizer) inventory() {
 	}
 	for id := ir.RelID(1); id <= ir.RelID(o.graph.RelCount()) && o.step(1); id++ {
 		r, _ := o.graph.Rel(id)
-		if r.Kind != ir.Join || r.Predicate == 0 || r.InputCount() != 2 || r.SecurityBarrier || r.Effects.Volatility != ir.Immutable || r.Effects.MayError {
+		if r.Kind != ir.Join || r.Predicate == 0 || r.InputCount() != 2 || r.SecurityBarrier || r.Effects.Volatility == ir.Volatile {
 			continue
 		}
 		pushLeft, pushRight := false, false
@@ -99,16 +127,17 @@ func (o *optimizer) inventory() {
 		case ir.RightJoin:
 			pushLeft = true
 		}
+		requireLeakproof := r.Effects.Volatility != ir.Immutable || r.Effects.MayError
 		if pushLeft {
-			o.propagateJoinOnPredicate(id, 0, r.Predicate, parents, 0)
+			o.propagateJoinOnPredicate(id, 0, r.Predicate, parents, 0, requireLeakproof)
 		}
 		if pushRight {
-			o.propagateJoinOnPredicate(id, 1, r.Predicate, parents, 0)
+			o.propagateJoinOnPredicate(id, 1, r.Predicate, parents, 0, requireLeakproof)
 		}
 	}
 }
 
-func (o *optimizer) propagateJoinOnPredicate(joinID ir.RelID, inputIndex uint32, predicate ir.ScalarID, parents []uint32, depth uint32) {
+func (o *optimizer) propagateJoinOnPredicate(joinID ir.RelID, inputIndex uint32, predicate ir.ScalarID, parents []uint32, depth uint32, requireLeakproof bool) {
 	child, ok := o.graph.Input(joinID, inputIndex)
 	if !ok || child == 0 || parents[child] != 1 {
 		return
@@ -121,17 +150,21 @@ func (o *optimizer) propagateJoinOnPredicate(joinID ir.RelID, inputIndex uint32,
 	for i := range childSlots {
 		childSlots[i], _ = o.graph.Output(child, uint32(i))
 	}
-	childPredicate := o.filterPredicateForOutputs(predicate, childSlots, 0)
-	if childPredicate == 0 {
-		return
-	}
-	o.propagateScanPredicate(child, childPredicate, childSlots, parents, depth+1)
+	o.visitPredicatesForOutputs(predicate, childSlots, requireLeakproof, false, 0, func(sub ir.ScalarID) {
+		subLeakproof := requireLeakproof || o.isLeakproofScalar(sub, 0)
+		blocked := o.propagateScanPredicate(child, sub, childSlots, parents, depth+1, subLeakproof)
+		if blocked && !subLeakproof {
+			o.visitPredicatesForOutputs(sub, childSlots, true, false, 0, func(lp ir.ScalarID) {
+				o.propagateScanPredicate(child, lp, childSlots, parents, depth+1, true)
+			})
+		}
+	})
 }
 
-func (o *optimizer) propagateJoinChildPredicate(joinID ir.RelID, inputIndex uint32, predicate ir.ScalarID, outputs []model.SlotID, parents []uint32, depth uint32) {
+func (o *optimizer) propagateJoinChildPredicate(joinID ir.RelID, inputIndex uint32, predicate ir.ScalarID, outputs []model.SlotID, parents []uint32, depth uint32, leakproof bool) bool {
 	child, ok := o.graph.Input(joinID, inputIndex)
 	if !ok || child == 0 || parents[child] != 1 {
-		return
+		return false
 	}
 	leftID, _ := o.graph.Input(joinID, 0)
 	leftRel, _ := o.graph.Rel(leftID)
@@ -141,20 +174,23 @@ func (o *optimizer) propagateJoinChildPredicate(joinID ir.RelID, inputIndex uint
 		offset = leftRel.OutputCount()
 	}
 	if uint64(offset)+uint64(childRel.OutputCount()) > uint64(len(outputs)) {
-		return
+		return false
 	}
 	mapped := allocate[model.SlotID](o, uint64(childRel.OutputCount()))
 	if o.err != nil {
-		return
+		return false
 	}
 	for k := range childRel.OutputCount() {
 		mapped[k] = outputs[offset+k]
 	}
-	childPredicate := o.filterPredicateForOutputs(predicate, mapped, 0)
-	if childPredicate == 0 {
-		return
-	}
-	o.propagateScanPredicate(child, childPredicate, mapped, parents, depth)
+	blocked := false
+	o.visitPredicatesForOutputs(predicate, mapped, leakproof, false, 0, func(sub ir.ScalarID) {
+		subLeakproof := leakproof || o.isLeakproofScalar(sub, 0)
+		if o.propagateScanPredicate(child, sub, mapped, parents, depth, subLeakproof) {
+			blocked = true
+		}
+	})
+	return blocked
 }
 
 func (o *optimizer) scalarUsesOnlySlots(id ir.ScalarID, allowed []model.SlotID, depth uint32) (usesOnly bool, refsSlot bool) {
@@ -182,59 +218,97 @@ func (o *optimizer) scalarUsesOnlySlots(id ir.ScalarID, allowed []model.SlotID, 
 	return true, refsSlot
 }
 
-func (o *optimizer) filterPredicateForOutputs(predicate ir.ScalarID, allowed []model.SlotID, depth uint32) ir.ScalarID {
+func (o *optimizer) visitPredicatesForOutputs(predicate ir.ScalarID, allowed []model.SlotID, requireLeakproof, allowConst bool, depth uint32, visit func(ir.ScalarID)) {
 	if predicate == 0 || depth >= o.options.IR.MaxDepth || !o.step(1) {
-		return 0
+		return
 	}
-	if usesOnly, refsSlot := o.scalarUsesOnlySlots(predicate, allowed, 0); usesOnly && refsSlot {
-		return predicate
+	if usesOnly, refsSlot := o.scalarUsesOnlySlots(predicate, allowed, 0); usesOnly && (refsSlot || allowConst) {
+		if !requireLeakproof || o.isLeakproofScalar(predicate, 0) {
+			visit(predicate)
+			return
+		}
 	}
 	s, ok := o.graph.Scalar(predicate)
 	if !ok || s.Kind != ir.Bool || s.BoolOp != ir.And {
-		return 0
+		return
 	}
-	var match ir.ScalarID
 	for i := range s.OperandCount() {
 		child, _ := o.graph.Operand(predicate, i)
-		sub := o.filterPredicateForOutputs(child, allowed, depth+1)
-		if sub != 0 && match == 0 {
-			match = sub
-		}
+		o.visitPredicatesForOutputs(child, allowed, requireLeakproof, allowConst, depth+1, visit)
 	}
-	return match
 }
 
-func (o *optimizer) propagateScanPredicate(id ir.RelID, predicate ir.ScalarID, outputs []model.SlotID, parents []uint32, depth uint32) {
-	if id == 0 || parents[id] != 1 || depth >= o.options.IR.MaxDepth || !o.step(1) {
+func (o *optimizer) recordScanPredicate(id ir.RelID, predicate ir.ScalarID, outputs []model.SlotID) {
+	if predicate == 0 {
 		return
+	}
+	if o.predicates[id] == 0 {
+		o.predicates[id] = predicate
+		o.predicateSlots[id] = outputs
+		return
+	}
+	if o.predicates[id] == predicate && slices.Equal(o.predicateSlots[id], outputs) {
+		return
+	}
+	if int(id) >= len(o.extraPredicates) {
+		return
+	}
+	for _, existing := range o.extraPredicates[id] {
+		if existing.predicate == predicate && slices.Equal(existing.slots, outputs) {
+			return
+		}
+	}
+	if !o.charge(1, uint64(unsafe.Sizeof(scanPredicateEntry{}))) {
+		return
+	}
+	o.extraPredicates[id] = append(o.extraPredicates[id], scanPredicateEntry{predicate: predicate, slots: outputs})
+}
+
+func (o *optimizer) propagateScanPredicate(id ir.RelID, predicate ir.ScalarID, outputs []model.SlotID, parents []uint32, depth uint32, leakproof bool) bool {
+	if id == 0 || parents[id] != 1 || depth >= o.options.IR.MaxDepth || !o.step(1) {
+		return false
 	}
 	relation, _ := o.graph.Rel(id)
-	if relation.SecurityBarrier || relation.Effects.Volatility != ir.Immutable || relation.Effects.MayError {
-		return
+	if relation.Effects.Volatility == ir.Volatile {
+		return false
+	}
+	if relation.SecurityBarrier {
+		// Certified leakproof predicates may cross a non-volatile
+		// SecurityBarrier Filter (RLS policy) to seed scan/partition bounds
+		// while leaving the SecurityBarrier Filter intact in the physical plan.
+		// SecurityBarrier Projects (security_barrier views and predicateJoin
+		// subquery barriers) remain strict pushdown boundaries.
+		if !leakproof || relation.Kind != ir.Filter {
+			return true
+		}
+	} else if !leakproof && (relation.Effects.Volatility != ir.Immutable || relation.Effects.MayError) {
+		return false
 	}
 	if int(relation.OutputCount()) != len(outputs) {
-		return
+		return false
 	}
 	switch relation.Kind {
 	case ir.Scan:
-		if o.predicates[id] == 0 {
-			o.predicates[id] = predicate
-			o.predicateSlots[id] = outputs
-		}
+		o.recordScanPredicate(id, predicate, outputs)
+		return false
 	case ir.Filter:
 		child, _ := o.graph.Input(id, 0)
-		o.propagateScanPredicate(child, predicate, outputs, parents, depth+1)
+		return o.propagateScanPredicate(child, predicate, outputs, parents, depth+1, leakproof)
 	case ir.SetOp:
+		blocked := false
 		for i := range relation.InputCount() {
 			child, _ := o.graph.Input(id, i)
-			o.propagateScanPredicate(child, predicate, outputs, parents, depth+1)
+			if o.propagateScanPredicate(child, predicate, outputs, parents, depth+1, leakproof) {
+				blocked = true
+			}
 		}
+		return blocked
 	case ir.Project:
 		child, _ := o.graph.Input(id, 0)
 		input, _ := o.graph.Rel(child)
 		mapped := allocate[model.SlotID](o, uint64(input.OutputCount()))
 		if o.err != nil {
-			return
+			return false
 		}
 		for i := range outputs {
 			output, _ := o.graph.Output(id, uint32(i))
@@ -257,10 +331,10 @@ func (o *optimizer) propagateScanPredicate(id ir.RelID, predicate ir.ScalarID, o
 				break
 			}
 		}
-		o.propagateScanPredicate(child, predicate, mapped, parents, depth+1)
+		return o.propagateScanPredicate(child, predicate, mapped, parents, depth+1, leakproof)
 	case ir.Join:
 		if relation.InputCount() != 2 {
-			return
+			return false
 		}
 		// Only push predicates from above a join onto sides preserved without
 		// NULL-extension by the join semantics.
@@ -273,13 +347,20 @@ func (o *optimizer) propagateScanPredicate(id ir.RelID, predicate ir.ScalarID, o
 		case ir.RightJoin:
 			pushRight = true
 		}
+		blocked := false
 		if pushLeft {
-			o.propagateJoinChildPredicate(id, 0, predicate, outputs, parents, depth+1)
+			if o.propagateJoinChildPredicate(id, 0, predicate, outputs, parents, depth+1, leakproof) {
+				blocked = true
+			}
 		}
 		if pushRight {
-			o.propagateJoinChildPredicate(id, 1, predicate, outputs, parents, depth+1)
+			if o.propagateJoinChildPredicate(id, 1, predicate, outputs, parents, depth+1, leakproof) {
+				blocked = true
+			}
 		}
+		return blocked
 	}
+	return false
 }
 func (o *optimizer) base(id ir.RelID) physical.NodeSpec {
 	r, _ := o.graph.Rel(id)

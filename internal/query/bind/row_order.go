@@ -15,6 +15,10 @@ type rowComparisonPair struct {
 }
 
 func (b *binder) rowComparison(s *scope, name string, left, right []expression, pos int) (expression, error) {
+	return b.rowComparisonInSchema(s, "", name, left, right, pos)
+}
+
+func (b *binder) rowComparisonInSchema(s *scope, schema, name string, left, right []expression, pos int) (expression, error) {
 	if len(left) != len(right) {
 		return expression{}, bindError("42601", "unequal number of entries in row expressions", pos)
 	}
@@ -31,7 +35,7 @@ func (b *binder) rowComparison(s *scope, name string, left, right []expression, 
 			return expression{}, err
 		}
 		var err error
-		pairs[i], err = b.rowComparisonPair(s, name, left[i], right[i], pos)
+		pairs[i], err = b.rowComparisonPair(s, schema, name, left[i], right[i], pos)
 		if err != nil {
 			return expression{}, err
 		}
@@ -98,9 +102,9 @@ func (b *binder) rowComparison(s *scope, name string, left, right []expression, 
 	return b.addScalar(s, expression{typ: b.primitive(16), nullable: nullable, position: pos, effects: ir.Effects{MayError: true}}, ir.Scalar{Kind: ir.RowCompare, RowComparison: ir.RowComparisonKind(strategy)}, comparisons)
 }
 
-func (b *binder) rowComparisonPair(s *scope, name string, left, right expression, pos int) (rowComparisonPair, error) {
+func (b *binder) rowComparisonPair(s *scope, schema, name string, left, right expression, pos int) (rowComparisonPair, error) {
 	pair := rowComparisonPair{arguments: [2]expression{left, right}}
-	selected, err := b.resolveOperator(name, pair.arguments[:], pos)
+	selected, err := b.resolveOperatorInSchema(schema, name, pair.arguments[:], pos)
 	if err != nil {
 		return pair, err
 	}

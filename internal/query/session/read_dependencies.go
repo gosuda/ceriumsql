@@ -110,7 +110,9 @@ func dependencyBudgetError() error {
 }
 
 func readViewCatalogIdentity(view txn.ReadView) txn.CatalogReadIdentity {
-	if identified, ok := view.(interface{ CatalogIdentity() txn.CatalogReadIdentity }); ok {
+	if identified, ok := view.(interface {
+		CatalogIdentity() txn.CatalogReadIdentity
+	}); ok {
 		return identified.CatalogIdentity()
 	}
 	return txn.CatalogReadIdentity{}
@@ -318,7 +320,7 @@ func (transactions *Transactions) namedStatementPlanView(statement context.Conte
 	if options.Catalog == nil || options.planningOptions == nil {
 		return nil, nil, nil, errPreparedInvocation
 	}
-	discovery, err := catalogDiscoveryDependencies(statement, transactions.transaction, options.Catalog, catalogDiscovery{}, nil, options.Environment.Limits.MetadataBytes)
+	discovery, err := widenCatalogDiscoveryDependencies(statement, transactions.transaction, options.Catalog, catalogDiscovery{}, nil, options.Environment.Limits.MetadataBytes)
 	if err != nil {
 		return nil, nil, nil, err
 	}

@@ -23,6 +23,14 @@ type Key struct {
 	Column     storage.KeyColumn
 }
 
+// Conjunct pairs one Boolean predicate scalar with its key-column bindings so
+// multiple predicates targeting the same scan (for example an RLS barrier
+// predicate and an outer leakproof user predicate) can intersect key bounds.
+type Conjunct struct {
+	Predicate ir.ScalarID
+	Keys      []Key
+}
+
 type Parameter struct {
 	Number uint32
 	Layout model.TypeLayout
@@ -57,6 +65,7 @@ type extractor struct {
 	ctx               context.Context
 	graph             *ir.Graph
 	keys              []Key
+	activeKeys        []Key
 	keyBPChar         []bool
 	keyEnum           []bool
 	parameters        []Parameter
@@ -106,35 +115,69 @@ func ExtractStatic(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, 
 	return extract(ctx, graph, predicate, keys, nil, limits, false)
 }
 
+// ExtractConjuncts intersects key bounds across multiple Boolean conjuncts
+// sharing one key-column prefix layout.
+func ExtractConjuncts(ctx context.Context, graph *ir.Graph, conjuncts []Conjunct, parameters []Parameter, limits Limits) (Result, error) {
+	return extractConjuncts(ctx, graph, conjuncts, parameters, limits, true)
+}
+
+// ExtractStaticConjuncts derives parameter-independent bounds across multiple
+// Boolean conjuncts sharing one key-column prefix layout.
+func ExtractStaticConjuncts(ctx context.Context, graph *ir.Graph, conjuncts []Conjunct, limits Limits) (Result, error) {
+	return extractConjuncts(ctx, graph, conjuncts, nil, limits, false)
+}
+
 func extract(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, keys []Key, parameters []Parameter, limits Limits, requireParameters bool) (Result, error) {
+	return extractConjuncts(ctx, graph, []Conjunct{{Predicate: predicate, Keys: keys}}, parameters, limits, requireParameters)
+}
+
+func extractConjuncts(ctx context.Context, graph *ir.Graph, conjuncts []Conjunct, parameters []Parameter, limits Limits, requireParameters bool) (Result, error) {
 	if ctx == nil {
 		return Result{}, ErrInvalid
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	if graph == nil || limits.MaxSpans <= 0 || limits.MaxNodes == 0 || limits.MaxWork == 0 || limits.MaxBytes == 0 {
+	if graph == nil || len(conjuncts) == 0 || limits.MaxSpans <= 0 || limits.MaxNodes == 0 || limits.MaxWork == 0 || limits.MaxBytes == 0 {
 		return Result{}, ErrInvalid
 	}
-	n, ok := graph.Scalar(predicate)
-	typ, _ := graph.Type(n.Layout)
-	if !ok || typ.ID != 16 {
-		return Result{}, ErrInvalid
+	var baseKeys []Key
+	for _, c := range conjuncts {
+		n, ok := graph.Scalar(c.Predicate)
+		typ, _ := graph.Type(n.Layout)
+		if !ok || typ.ID != 16 {
+			return Result{}, ErrInvalid
+		}
+		if len(c.Keys) > len(baseKeys) {
+			baseKeys = c.Keys
+		}
+	}
+	for _, c := range conjuncts {
+		for i := range c.Keys {
+			if !storage.KeyLayoutsEqual([]storage.KeyColumn{c.Keys[i].Column}, []storage.KeyColumn{baseKeys[i].Column}) {
+				return Result{}, ErrInvalid
+			}
+		}
 	}
 	if graph.ScalarCount() > limits.MaxNodes {
 		return Result{}, ErrLimit
 	}
-	e := extractor{ctx: ctx, graph: graph, keys: keys, parameters: parameters, limits: limits, requireParameters: requireParameters}
-	if !e.validate() {
-		return Result{}, e.err
-	}
-	if len(keys) != 0 {
-		if !e.charge(uint64(len(keys)), 2) {
+	e := extractor{ctx: ctx, graph: graph, keys: baseKeys, activeKeys: baseKeys, parameters: parameters, limits: limits, requireParameters: requireParameters}
+	for _, c := range conjuncts {
+		if !e.validateKeys(c.Keys) {
 			return Result{}, e.err
 		}
-		e.keyBPChar = make([]bool, len(keys))
-		e.keyEnum = make([]bool, len(keys))
-		for i, key := range keys {
+	}
+	if !e.validateParameters() {
+		return Result{}, e.err
+	}
+	if len(baseKeys) != 0 {
+		if !e.charge(uint64(len(baseKeys)), 2) {
+			return Result{}, e.err
+		}
+		e.keyBPChar = make([]bool, len(baseKeys))
+		e.keyEnum = make([]bool, len(baseKeys))
+		for i, key := range baseKeys {
 			if key.Column.Type.ID == 1042 {
 				e.keyBPChar[i] = true
 			}
@@ -146,6 +189,39 @@ func extract(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, keys [
 	}
 	facts := make([]fact, int(count))
 	reachable := make([]bool, int(count))
+	combined := full(true)
+	for i, c := range conjuncts {
+		if i > 0 {
+			clear(reachable[:c.Predicate+1])
+			clear(facts[:c.Predicate+1])
+		}
+		e.activeKeys = c.Keys
+		f := e.evalPredicate(c.Predicate, reachable, facts)
+		if e.err != nil {
+			return Result{}, e.err
+		}
+		if i == 0 {
+			combined = f
+		} else {
+			combined = e.combine(combined, f, ir.And)
+			if e.err != nil {
+				return Result{}, e.err
+			}
+		}
+	}
+	e.activeKeys = baseKeys
+	result := e.result(conjuncts[0].Predicate, combined)
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
+	if e.err != nil {
+		return Result{}, e.err
+	}
+	result.UsedBytes, result.UsedWork = e.bytes, e.work
+	return result, nil
+}
+
+func (e *extractor) evalPredicate(predicate ir.ScalarID, reachable []bool, facts []fact) fact {
 	reachable[predicate] = true
 	// IR operands precede their users; reverse marking and forward evaluation
 	// visit shared Boolean DAG nodes once without recursive stack growth.
@@ -153,12 +229,12 @@ func extract(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, keys [
 		if !reachable[id] {
 			continue
 		}
-		n, _ := graph.Scalar(id)
+		n, _ := e.graph.Scalar(id)
 		if n.Kind != ir.Bool || (n.BoolOp != ir.And && n.BoolOp != ir.Or) {
 			continue
 		}
 		for i := uint32(0); i < n.OperandCount() && e.step(); i++ {
-			child, _ := graph.Operand(id, i)
+			child, _ := e.graph.Operand(id, i)
 			if child >= id || child == 0 {
 				e.err = ErrInvalid
 				break
@@ -170,7 +246,7 @@ func extract(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, keys [
 		if !reachable[id] {
 			continue
 		}
-		n, _ := graph.Scalar(id)
+		n, _ := e.graph.Scalar(id)
 		if n.Kind != ir.Bool || (n.BoolOp != ir.And && n.BoolOp != ir.Or) {
 			facts[id] = e.atom(id, n)
 			continue
@@ -180,23 +256,12 @@ func extract(ctx context.Context, graph *ir.Graph, predicate ir.ScalarID, keys [
 			f = full(true)
 		}
 		for i := uint32(0); i < n.OperandCount() && e.step(); i++ {
-			child, _ := graph.Operand(id, i)
+			child, _ := e.graph.Operand(id, i)
 			f = e.combine(f, facts[child], n.BoolOp)
 		}
 		facts[id] = f
 	}
-	if e.err != nil {
-		return Result{}, e.err
-	}
-	result := e.result(predicate, facts[predicate])
-	if err := ctx.Err(); err != nil {
-		return Result{}, err
-	}
-	if e.err != nil {
-		return Result{}, e.err
-	}
-	result.UsedBytes, result.UsedWork = e.bytes, e.work
-	return result, nil
+	return facts[predicate]
 }
 
 func (e *extractor) invalid(message string) bool {
@@ -207,8 +272,8 @@ func (e *extractor) invalid(message string) bool {
 	return false
 }
 
-func (e *extractor) validate() bool {
-	for i, key := range e.keys {
+func (e *extractor) validateKeys(keys []Key) bool {
+	for i, key := range keys {
 		if !e.step() {
 			return false
 		}
@@ -232,7 +297,7 @@ func (e *extractor) validate() bool {
 		if key.Column.ColumnID == 0 || !e.sameLayout(layout, model.TypeLayout{Type: key.Column.Type, Children: key.Column.Children}, 0) {
 			return e.invalid("key differs from graph expression")
 		}
-		for _, previous := range e.keys[:i] {
+		for _, previous := range keys[:i] {
 			if !e.step() {
 				return false
 			}
@@ -241,6 +306,10 @@ func (e *extractor) validate() bool {
 			}
 		}
 	}
+	return e.err == nil
+}
+
+func (e *extractor) validateParameters() bool {
 	for i, p := range e.parameters {
 		if !e.step() {
 			return false

@@ -820,7 +820,7 @@ func (executor *routineExecutor) TransactionControl(ctx context.Context, command
 	// bound against this view, and binding resolves catalog objects by name, so the
 	// declaration must also cover the discovery scans binding performs. The outer
 	// CALL's dependencies describe the CALL itself, not the routine body.
-	dependencies, err := catalogDiscoveryDependencies(ctx, transaction, executor.catalog, catalogDiscovery{}, executor.execution.Dependencies, executor.environment.Limits.MetadataBytes)
+	dependencies, err := widenCatalogDiscoveryDependencies(ctx, transaction, executor.catalog, catalogDiscovery{}, executor.execution.Dependencies, executor.environment.Limits.MetadataBytes)
 	if err != nil {
 		return err
 	}

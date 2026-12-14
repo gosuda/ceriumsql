@@ -11,32 +11,75 @@ import (
 const maxStoragePredicateNodes = 2048
 
 type storagePredicateBuilder struct {
-	optimizer *optimizer
-	relation  ir.RelID
-	outputs   []physical.Slot
-	mapping   []physical.ScanColumn
-	nodes     []storage.PredicateNode
-	constants []model.Value
-	nodeCount int
+	optimizer     *optimizer
+	relation      ir.RelID
+	slots         []model.SlotID
+	outputs       []physical.Slot
+	mapping       []physical.ScanColumn
+	nodes         []storage.PredicateNode
+	constants     []model.Value
+	nodeCount     int
 	constantCount int
 }
 
 func (o *optimizer) scanPredicate(relation ir.RelID, outputs []physical.Slot, mapping []physical.ScanColumn) storage.Predicate {
-	root := o.predicates[relation]
-	if root == 0 {
+	count := o.scanPredicateCount(relation)
+	if count == 0 {
 		return storage.Predicate{}
 	}
-	capacity := min(uint64(root)*2, uint64(o.options.Plan.MaxOperands), uint64(maxStoragePredicateNodes))
+	var estimate uint64
+	o.forEachScanPredicate(relation, func(pred ir.ScalarID, _ []model.SlotID) bool {
+		estimate += uint64(pred) * 2
+		return true
+	})
+	if count > 1 {
+		estimate += uint64(count - 1)
+	}
+	capacity := min(estimate, uint64(o.options.Plan.MaxOperands), uint64(maxStoragePredicateNodes))
 	builder := storagePredicateBuilder{
 		optimizer: o, relation: relation, outputs: outputs, mapping: mapping,
-		nodes: allocate[storage.PredicateNode](o, capacity),
+		nodes:     allocate[storage.PredicateNode](o, capacity),
 		constants: allocate[model.Value](o, capacity),
 	}
 	if o.err != nil {
 		return storage.Predicate{}
 	}
-	_, supported := builder.lower(root, true, 0)
-	if !supported || builder.nodeCount == 0 || o.err != nil {
+	var combinedRoot uint32
+	combinedCount := 0
+	o.forEachScanPredicate(relation, func(pred ir.ScalarID, slots []model.SlotID) bool {
+		builder.slots = slots
+		startNodes, startConstants := builder.nodeCount, builder.constantCount
+		child, supported := builder.lower(pred, true, 0)
+		if o.err != nil {
+			return false
+		}
+		if !supported {
+			builder.rollback(startNodes, startConstants)
+			return true
+		}
+		if combinedCount == 0 {
+			combinedRoot = child
+			combinedCount++
+			return true
+		}
+		andRoot, appended := builder.append(storage.PredicateNode{
+			Kind:  storage.PredicateAnd,
+			Type:  builder.nodes[combinedRoot].Type,
+			Left:  combinedRoot,
+			Right: child,
+		})
+		if o.err != nil {
+			return false
+		}
+		if !appended {
+			builder.rollback(startNodes, startConstants)
+			return true
+		}
+		combinedRoot = andRoot
+		combinedCount++
+		return true
+	})
+	if combinedCount == 0 || builder.nodeCount == 0 || o.err != nil {
 		return storage.Predicate{}
 	}
 	predicate, err := storage.NewPredicate(builder.nodes[:builder.nodeCount], nil, builder.constants[:builder.constantCount])
@@ -71,8 +114,8 @@ func (b *storagePredicateBuilder) scalarType(scalar ir.Scalar) (model.Type, bool
 func (b *storagePredicateBuilder) column(slot model.SlotID) (model.ColumnID, bool) {
 	for i, output := range b.outputs {
 		predicateSlot := output.ID
-		if i < len(b.optimizer.predicateSlots[b.relation]) && b.optimizer.predicateSlots[b.relation][i] != 0 {
-			predicateSlot = b.optimizer.predicateSlots[b.relation][i]
+		if i < len(b.slots) && b.slots[i] != 0 {
+			predicateSlot = b.slots[i]
 		}
 		if slot != output.ID && slot != predicateSlot {
 			continue
