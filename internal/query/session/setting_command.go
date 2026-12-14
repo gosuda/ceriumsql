@@ -159,7 +159,7 @@ func (transactions *Transactions) executeRoleCommand(ctx context.Context, comman
 		return result, settingError("0A000", fmt.Sprintf("cannot set parameter %q within security-definer function", param))
 	}
 	if command.Action == bind.ResetSessionAuthorization {
-		if err := transactions.settings.SetSessionUser(ctx, "", command.Local); err != nil {
+		if err := transactions.settings.ResetSessionUser(ctx, command.Local); err != nil {
 			return result, err
 		}
 		return result, nil
@@ -174,6 +174,7 @@ func (transactions *Transactions) executeRoleCommand(ctx context.Context, comman
 		return result, settingError("55000", "catalog store is not configured for SET ROLE")
 	}
 	sessionUser := transactions.settings.SessionUser()
+	authenticatedUser := transactions.settings.AuthenticatedUser()
 	var authorizedTarget string
 	authorizeInView := func(readCtx context.Context) error {
 		view, err := transactions.transaction.ReadView(readCtx, catalogLayoutDependencies(store))
@@ -187,7 +188,7 @@ func (transactions *Transactions) executeRoleCommand(ctx context.Context, comman
 		var target string
 		var authErr error
 		if isSessionAuth {
-			target, authErr = bind.CheckSetSessionAuthorization(readCtx, snapshot, command.Target, 4096)
+			target, authErr = bind.CheckSetSessionAuthorizationForCaller(readCtx, snapshot, authenticatedUser, command.Target, 4096)
 		} else {
 			target, authErr = bind.CheckSetRoleAuthorization(readCtx, snapshot, sessionUser, command.Target, 4096)
 		}

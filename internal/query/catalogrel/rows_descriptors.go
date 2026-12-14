@@ -529,6 +529,8 @@ func emitSequences(ctx context.Context, snapshot Snapshot, view ReadView, relati
 	}
 	var cachedRoles map[string]model.RoleMetadata
 	rolesLoaded := false
+	var cachedRoleNames map[model.OID]string
+	roleNamesLoaded := false
 	return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectSequence}, func(object objectDescriptor) error {
 		sequence := object.spec.Sequence
 		if sequence == nil {
@@ -539,7 +541,7 @@ func emitSequences(ctx context.Context, snapshot Snapshot, view ReadView, relati
 				fv("seqrelid", oidValue(object.spec.OID)), fv("seqtypid", intValue(int64(sequence.Type.ID))), fv("seqstart", intValue(sequence.Start)),
 				fv("seqincrement", intValue(sequence.Increment)), fv("seqmax", intValue(sequence.Max)), fv("seqmin", intValue(sequence.Min)), fv("seqcache", intValue(sequence.Cache)), fv("seqcycle", boolValue(sequence.Cycle)))
 		}
-		owner, err := principalName(sequence.Owner)
+		owner, err := resolveOwnerName(ctx, snapshot, options, sequence.Owner, sequence.OwnerName, &cachedRoleNames, &roleNamesLoaded)
 		if err != nil {
 			return err
 		}
@@ -599,7 +601,6 @@ func emitLogicalPGViews(relation Relation, options SourceOptions, emit rowEmitte
 	return nil
 }
 
-
 func emitPGViews(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	var kinds []model.ObjectKind
 	switch relation.ID {
@@ -616,28 +617,30 @@ func emitPGViews(ctx context.Context, snapshot Snapshot, relation Relation, opti
 	case IDPgMatviews:
 		kinds = []model.ObjectKind{model.ObjectMaterializedView}
 	}
+	var cachedRoleNames map[model.OID]string
+	roleNamesLoaded := false
 	return scanObjects(ctx, snapshot, options, kinds, func(object objectDescriptor) error {
 		if object.spec.Table != nil && object.spec.View != nil && object.spec.Table.Owner != object.spec.View.Owner {
 			return &model.Error{Code: "XX000", Message: "materialized view owners do not match"}
 		}
 		var ownerOID model.OID
+		var ownerName string
 		switch {
 		case object.spec.Table != nil:
 			ownerOID = object.spec.Table.Owner
+			ownerName = object.spec.Table.OwnerName
+			if ownerName == "" && object.spec.View != nil {
+				ownerName = object.spec.View.OwnerName
+			}
 		case object.spec.View != nil:
 			ownerOID = object.spec.View.Owner
+			ownerName = object.spec.View.OwnerName
 		default:
 			return &model.Error{Code: "XX000", Message: "relation metadata is unavailable"}
 		}
-		var owner string
-		var err error
-		if object.spec.Table != nil && object.spec.Table.OwnerName != "" {
-			owner = object.spec.Table.OwnerName
-		} else {
-			owner, err = principalName(ownerOID)
-			if err != nil {
-				return err
-			}
+		owner, err := resolveOwnerName(ctx, snapshot, options, ownerOID, ownerName, &cachedRoleNames, &roleNamesLoaded)
+		if err != nil {
+			return err
 		}
 		switch relation.ID {
 		case IDPgTables:
@@ -659,7 +662,7 @@ func emitPGViews(ctx context.Context, snapshot Snapshot, relation Relation, opti
 	})
 }
 
-func catalogIndexDefinition(index objectDescriptor, table model.DescriptorSpec, metadata *model.IndexMetadata) (string, error) {
+func catalogIndexDefinition(ctx context.Context, collations *catalogCollationLookup, index objectDescriptor, table model.DescriptorSpec, metadata *model.IndexMetadata) (string, error) {
 	if table.Table == nil || metadata == nil || len(metadata.Keys) == 0 {
 		return "", &model.Error{Code: "XX000", Message: "index definition metadata is unavailable"}
 	}
@@ -670,6 +673,9 @@ func catalogIndexDefinition(index objectDescriptor, table model.DescriptorSpec, 
 		if !ok && key.OperatorClass == 0 {
 			if metadata.OpClass != "" {
 				operatorClass, ok = builtin.LookupOperatorClassName("gin", metadata.OpClass)
+			}
+			if !ok && metadata.IsGIN() {
+				operatorClass, ok = builtin.LookupDefaultOperatorClass("gin", key.Type.ID)
 			}
 			if !ok {
 				lookupID := key.Type.ID
@@ -741,22 +747,31 @@ func catalogIndexDefinition(index objectDescriptor, table model.DescriptorSpec, 
 			}
 		}
 		if key.Collation != 0 {
-			collation, ok := builtin.LookupCollation(key.Collation)
-			if !ok {
+			collSchema, collName, known, err := collations.lookup(ctx, key.Collation)
+			if err != nil {
+				return "", err
+			}
+			if !known {
 				return "", &model.Error{Code: "55000", Message: "index collation metadata is unavailable"}
 			}
-			text += " COLLATE pg_catalog." + quoteIdentifier(collation.Name)
+			if collSchema == "pg_catalog" {
+				text += " COLLATE pg_catalog." + quoteIdentifier(collName)
+			} else {
+				text += " COLLATE " + quoteIdentifier(collSchema) + "." + quoteIdentifier(collName)
+			}
 		}
 		if !operatorClass.Default {
 			text += " pg_catalog." + quoteIdentifier(operatorClass.Name)
 		}
-		if key.Descending {
-			text += " DESC"
-		}
-		if key.NullsFirst {
-			text += " NULLS FIRST"
-		} else {
-			text += " NULLS LAST"
+		if method == "btree" {
+			if key.Descending {
+				text += " DESC"
+			}
+			if key.NullsFirst {
+				text += " NULLS FIRST"
+			} else {
+				text += " NULLS LAST"
+			}
 		}
 		keys[i] = text
 	}

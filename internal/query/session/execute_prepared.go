@@ -22,6 +22,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/exec"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
 	qexplain "github.com/gosuda/supersql-alpha/internal/query/explain"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 	"github.com/gosuda/supersql-alpha/internal/query/physical"
 	"github.com/gosuda/supersql-alpha/internal/query/procedural"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
@@ -63,9 +64,9 @@ func isOnlyImplicitReadOnlyUpgrade(err error) bool {
 // Query on every outcome. Reader and Modify's transaction/constraint ownership
 // collaborators must be empty: the session supplies them from its transaction.
 type RoutineExecutionOptions struct {
-	Planning         func(context.Context, *catalog.CatalogSnapshot, storage.SnapshotReader, *zpgparse.RawStmt, []model.TypeLayout) (PrepareOptions, error)
-	NewQuery         func(context.Context) (*runtime.Query, error)
-	Report           func(context.Context, model.Error)
+	Planning     func(context.Context, *catalog.CatalogSnapshot, storage.SnapshotReader, *zpgparse.RawStmt, []model.TypeLayout) (PrepareOptions, error)
+	NewQuery     func(context.Context) (*runtime.Query, error)
+	Report       func(context.Context, model.Error)
 	Limits       procedural.Limits
 	Capabilities RoutineTransactionCapabilities
 }
@@ -514,34 +515,170 @@ func (transactions *Transactions) recordUncommittedTargets(targets []exec.Mutati
 	}
 }
 
-type uncommittedMutationTargets struct {
-	targets  []exec.MutationTarget
+type sessionMutationTargets struct {
+	owner    *Transactions
 	fallback exec.MutationTargets
 }
 
-func (u uncommittedMutationTargets) ResolveMutationTarget(ctx context.Context, ref storage.ObjectRef) (exec.MutationTarget, error) {
+func wrapSessionMutationTargets(owner *Transactions, base exec.MutationTargets) exec.MutationTargets {
+	if owner == nil {
+		return base
+	}
+	if existing, ok := base.(sessionMutationTargets); ok && existing.owner == owner {
+		return base
+	}
+	return sessionMutationTargets{owner: owner, fallback: base}
+}
+
+func (s sessionMutationTargets) ResolveMutationTarget(ctx context.Context, ref storage.ObjectRef) (exec.MutationTarget, error) {
 	if err := ctx.Err(); err != nil {
 		return exec.MutationTarget{}, err
 	}
-	for i := len(u.targets) - 1; i >= 0; i-- {
-		if target, err := u.targets[i].ResolveMutationTarget(ctx, ref); err == nil {
-			return target, nil
+	if s.owner != nil {
+		if target, ok := s.owner.named.temporaryTarget(ref.ObjectID); ok {
+			return target.ResolveMutationTarget(ctx, ref)
+		}
+		for i := len(s.owner.uncommittedTargets) - 1; i >= 0; i-- {
+			if target, err := s.owner.uncommittedTargets[i].ResolveMutationTarget(ctx, ref); err == nil {
+				return target, nil
+			}
 		}
 	}
-	if u.fallback == nil {
+	if s.fallback == nil {
 		return exec.MutationTarget{}, storage.ErrInvalidTarget
 	}
-	return u.fallback.ResolveMutationTarget(ctx, ref)
+	return s.fallback.ResolveMutationTarget(ctx, ref)
+}
+
+func widenCatalogDiscoveryDependencies(ctx context.Context, transaction *txn.Transaction, store *catalog.Store, discovery catalogDiscovery, base []txn.ReadDependency, maximum uint64) ([]txn.ReadDependency, error) {
+	widened, err := catalogDiscoveryDependencies(ctx, transaction, store, discovery, base, maximum)
+	if err != nil && errors.Is(err, model.ErrValueBudget) {
+		return append(slices.Clone(base), catalogLayoutDependencies(store)...), nil
+	}
+	return widened, err
+}
+
+func isCatalogLookupTypeID(id model.TypeID) bool {
+	switch id {
+	case 24, 2202, 2203, 2204, 2205, 2206, 3614, 3615, 3734, 3769, 4089, 4096, 4191:
+		return true
+	default:
+		return false
+	}
+}
+
+func boundStaticCatalogNeeds(bound *bind.BoundStatement) (needsDiscovery bool, needsLayout bool, writes bool) {
+	if bound == nil || bound.ProcedureCall() || bound.Command() != nil {
+		return true, true, false
+	}
+	graph := bound.Graph()
+	if graph == nil {
+		return true, true, false
+	}
+	for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
+		rel, ok := graph.Rel(id)
+		if !ok {
+			continue
+		}
+		switch rel.Kind {
+		case ir.Modify:
+			writes = true
+		case ir.CatalogScan:
+			needsLayout = true
+		case ir.ProjectSet, ir.RowsFrom:
+			needsDiscovery = true
+		}
+	}
+	for id := ir.LayoutID(1); uint32(id) <= graph.LayoutCount(); id++ {
+		typ, ok := graph.Type(id)
+		if !ok {
+			continue
+		}
+		if typ.ID == 3614 || typ.ID == 3615 {
+			needsDiscovery = true
+			needsLayout = true
+		} else if isCatalogLookupTypeID(typ.ID) {
+			needsLayout = true
+		}
+	}
+	for id := ir.ScalarID(1); uint32(id) <= graph.ScalarCount(); id++ {
+		sc, ok := graph.Scalar(id)
+		if !ok {
+			continue
+		}
+		if sc.Kind == ir.Call && sc.Effects.Volatility != ir.Immutable {
+			needsLayout = true
+		}
+	}
+	return needsDiscovery, needsLayout, writes
+}
+
+func boundDependenciesNeedCatalogDiscovery(ctx context.Context, store *catalog.Store, view txn.ReadView, temporary []*model.Descriptor, bound *bind.BoundStatement, writes bool) (bool, error) {
+	depCount := bound.DependencyCount()
+	if depCount == 0 {
+		return false, nil
+	}
+	if store == nil || view == nil {
+		return true, nil
+	}
+	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = snapshot.Close() }()
+	if len(temporary) != 0 {
+		if err := snapshot.AddSessionOverlay(temporary); err != nil {
+			return false, err
+		}
+	}
+	for i := range depCount {
+		dep, ok := bound.Dependency(i)
+		if !ok || dep.Object == 0 {
+			continue
+		}
+		published, err := snapshot.Descriptor(ctx, dep.Object)
+		if err != nil {
+			if errors.Is(err, catalog.ErrUnknownObject) {
+				return true, nil
+			}
+			return false, err
+		}
+		desc := published.Descriptor
+		if desc == nil {
+			continue
+		}
+		switch desc.Kind() {
+		case model.ObjectRoutine, model.ObjectType, model.ObjectOperator, model.ObjectCast:
+			return true, nil
+		case model.ObjectTable:
+			spec, specErr := desc.Spec(ctx)
+			if specErr != nil {
+				return false, specErr
+			}
+			if spec.Table != nil {
+				if len(spec.Table.Triggers) != 0 {
+					return true, nil
+				}
+				if writes && (spec.Table.PartitionStrategy != 0 || spec.Table.InheritanceChildren != 0) {
+					return true, nil
+				}
+			}
+		case model.ObjectView:
+			spec, specErr := desc.Spec(ctx)
+			if specErr != nil {
+				return false, specErr
+			}
+			if spec.View != nil && len(spec.View.Triggers) != 0 {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 func runPreparedStatement(ctx context.Context, owner *Transactions, transaction *txn.Transaction, execution statementExecution, options PreparedExecution, consume func(context.Context, *Prepared, *Rows) error, nonAtomic bool) (affected uint64, err error) {
 	environment := options.Environment
-	if len(owner.uncommittedTargets) != 0 {
-		environment.MutationTargets = uncommittedMutationTargets{targets: owner.uncommittedTargets, fallback: environment.MutationTargets}
-	}
-	if len(owner.named.temporary) != 0 {
-		environment.MutationTargets = temporaryMutationTargets{named: &owner.named, fallback: environment.MutationTargets}
-	}
+	environment.MutationTargets = wrapSessionMutationTargets(owner, environment.MutationTargets)
 	owner.sampleSerial++
 	environment.SampleSeed = invocationSampleSeed(transaction.ID(), owner.sampleSerial)
 	transferred := false
@@ -565,17 +702,8 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 	}
 	plainExplain := options.explain != nil && !options.explain.command.Options.Analyze
 	deriveDependencies := options.Dependencies == nil
-	if options.Routines != nil {
-		// The routine body is bound against this statement's view, and binding
-		// resolves catalog objects by name. Widen the declaration to the catalog
-		// discovery set so those bind-time scans are covered; the prepared
-		// dependencies describe the CALL itself, not the statements the routine runs.
-		widened, discoveryErr := catalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
-		if discoveryErr != nil {
-			return 0, discoveryErr
-		}
-		options.Dependencies = widened
-	}
+	_, inRoutine := owner.routineReentry(ctx)
+	needsDiscovery := inRoutine || ctx.Value(routineInvocationKey{}) != nil
 	prepared := execution.prepared
 	preparedHere := execution.bind != nil
 	if prepared != nil {
@@ -605,16 +733,17 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		if bindErr == nil && owner.implicitReadOnly && !owner.settings.TransactionPolicy().ReadOnly && owner.historical == 0 && !isBoundReadOnlySelect(bound) {
 			bindErr = errImplicitReadOnlyUpgrade
 		}
-		if bindErr == nil && deriveDependencies {
-			var scans []txn.ReadDependency
-			scans, trialPrepared, bindErr = owner.statementScanDependenciesWithTrial(ctx, bindingView, bound, options, options.planningOptions, environment.Builtin)
-			if bindErr == nil {
-				dependencies := append(slices.Clone(options.Dependencies), scans...)
-				if len(catalogReadDependencies(options.Catalog, dependencies)) == 0 {
-					dependencies = append(slices.Clone(bindingDependencies), dependencies...)
-				}
-				options.Dependencies = dependencies
+		if bindErr == nil && options.Routines != nil && !plainExplain && !needsDiscovery {
+			staticDiscovery, _, writes := boundStaticCatalogNeeds(bound)
+			if staticDiscovery {
+				needsDiscovery = true
+			} else {
+				needsDiscovery, bindErr = boundDependenciesNeedCatalogDiscovery(ctx, options.Catalog, bindingView, owner.named.temporaryDescriptors(), bound, writes)
 			}
+		}
+		var scans []txn.ReadDependency
+		if bindErr == nil && deriveDependencies {
+			scans, trialPrepared, bindErr = owner.statementScanDependenciesWithTrial(ctx, bindingView, bound, options, options.planningOptions, environment.Builtin)
 		}
 		bindErr = errors.Join(bindErr, bindingView.Close())
 		if bindErr != nil {
@@ -627,6 +756,25 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		}
 		if bound == nil {
 			return 0, errPreparedInvocation
+		}
+		if options.Routines != nil && !plainExplain && needsDiscovery {
+			// Statements that invoke routines, triggers, or dynamic SQL bind
+			// routine bodies against this statement's view; widen to the
+			// catalog discovery set only when proven needed.
+			widened, discoveryErr := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
+			if discoveryErr != nil {
+				return 0, discoveryErr
+			}
+			options.Dependencies = widened
+		}
+		if deriveDependencies {
+			dependencies := append(slices.Clone(options.Dependencies), scans...)
+			if !needsDiscovery && len(bindingDependencies) != 0 {
+				dependencies = append(slices.Clone(bindingDependencies), dependencies...)
+			} else if len(catalogReadDependencies(options.Catalog, dependencies)) == 0 {
+				dependencies = append(slices.Clone(bindingDependencies), dependencies...)
+			}
+			options.Dependencies = dependencies
 		}
 		options.Dependencies = bindScanOccurrences(bound, options.Dependencies)
 		if plainExplain {
@@ -655,6 +803,23 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		}
 		execution.prepared, execution.bind, execution.prepareBound = prepared, nil, nil
 	} else {
+		var writes bool
+		if options.Routines != nil && !plainExplain && prepared != nil && prepared.bound != nil {
+			staticDiscovery, needsLayout, boundWrites := boundStaticCatalogNeeds(prepared.bound)
+			writes = boundWrites
+			if staticDiscovery {
+				needsDiscovery = true
+			}
+			if needsDiscovery {
+				widened, discoveryErr := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
+				if discoveryErr != nil {
+					return 0, discoveryErr
+				}
+				options.Dependencies = widened
+			} else if needsLayout || (options.TypeRuntime != nil && prepared.builtins.Types == nil) {
+				options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
+			}
+		}
 		if plainExplain {
 			view, err = transaction.ReadView(ctx, options.Dependencies)
 		} else {
@@ -662,6 +827,27 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		}
 		if err != nil {
 			return 0, err
+		}
+		if options.Routines != nil && !plainExplain && !needsDiscovery && prepared != nil && prepared.bound != nil {
+			depNeeds, depErr := boundDependenciesNeedCatalogDiscovery(ctx, options.Catalog, view, owner.named.temporaryDescriptors(), prepared.bound, writes)
+			if depErr != nil {
+				return 0, errors.Join(depErr, view.Close())
+			}
+			if depNeeds {
+				if closeErr := view.Close(); closeErr != nil {
+					return 0, closeErr
+				}
+				needsDiscovery = true
+				widened, discoveryErr := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
+				if discoveryErr != nil {
+					return 0, discoveryErr
+				}
+				options.Dependencies = widened
+				view, err = openPreparedReadView(ctx, transaction, execution, options)
+				if err != nil {
+					return 0, err
+				}
+			}
 		}
 	}
 	environment.Reader = view
@@ -690,7 +876,7 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 	if err = validateCopyExecution(prepared, options.Copy, consume != nil || options.explain != nil); err != nil {
 		return 0, err
 	}
-	environment.Native.TypeInput = newTypeInputRuntime(environment.Relations, environment.Builtin, environment.Temporal, environment.Native)
+	environment.Native.TypeInput = newTypeInputRuntime(environment.Relations, environment.Builtin, environment.Temporal, environment.Native, owner.settings.CurrentRole)
 	copyPlan := prepared.Copy()
 	var copyWriter *qcopy.Writer
 	if copyPlan != nil {
@@ -733,7 +919,11 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 	scope.active.Store(true)
 	defer scope.active.Store(false)
 	ctx = context.WithValue(ctx, preparedScopeKey{}, scope)
-	ctx, closeCapabilities, attachErr := attachRoutineExecution(ctx, owner, transaction, view, scope, &environment, options.Environment.Catalog, options.Catalog, options, options.Routines, prepared.Dependencies(), nonAtomic)
+	var reuseTypes builtin.TypeResolver
+	if !needsDiscovery && prepared.builtins.Types != nil {
+		reuseTypes = prepared.builtins.Types
+	}
+	ctx, closeCapabilities, attachErr := attachRoutineExecutionWithTypes(ctx, owner, transaction, view, scope, &environment, options.Environment.Catalog, options.Catalog, options, options.Routines, prepared.Dependencies(), nonAtomic, reuseTypes)
 	if attachErr != nil {
 		return 0, attachErr
 	}
@@ -908,4 +1098,3 @@ func reconcileBoundParameters(ctx context.Context, bound *bind.BoundStatement, p
 	}
 	return reconciled, nil
 }
-

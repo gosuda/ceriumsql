@@ -1,13 +1,16 @@
 package session
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
+	"math"
 	"slices"
 
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
@@ -224,10 +227,16 @@ func (transactions *Transactions) namedPreparedPlanningDependencies(entry *named
 }
 
 func (transactions *Transactions) namedPreparedStale(ctx context.Context, entry *namedPreparedStatement, view txn.ReadView, options PreparedExecution) (bool, error) {
+	if entry == nil || entry.analysis == nil || entry.analysis.bound == nil {
+		return true, nil
+	}
+	if entry.analysis.bound.UsesCurrentOf() {
+		return true, nil
+	}
 	if len(entry.analysis.statistics) != 0 && (options.Statistics == nil || options.Statistics.Store == nil) {
 		return false, errPreparedDependency
 	}
-	if namedPreparedSettingsChanged(entry, transactions.settings.SearchPath(), transactions.settings.CurrentRole(), options.Environment.Builtin) {
+	if namedPreparedSettingsChanged(entry, transactions.searchPath(), transactions.settings.CurrentRole(), transactions.settings.SessionUser(), transactions.settings.RowSecurity(), transactions.named.overlayVersion(), options.Environment.Builtin) {
 		return true, nil
 	}
 	if err := entry.analysis.validatePublication(transactions.transaction.PublicationOwner()); err != nil {
@@ -290,8 +299,8 @@ func (transactions *Transactions) validateNamedAnalysisDependencies(ctx context.
 	return nil
 }
 
-func namedPreparedSettingsChanged(entry *namedPreparedStatement, path []string, currentRole string, current builtin.ResolveOptions) bool {
-	if entry == nil || entry.currentRole != currentRole || !slices.Equal(entry.searchPath, path) {
+func namedPreparedSettingsChanged(entry *namedPreparedStatement, path []string, currentRole, sessionUser string, rowSecurity bool, temporaryVersion uint64, current builtin.ResolveOptions) bool {
+	if entry == nil || entry.currentRole != currentRole || entry.sessionUser != sessionUser || entry.rowSecurity != rowSecurity || entry.temporaryVersion != temporaryVersion || !slices.Equal(entry.searchPath, path) {
 		return true
 	}
 	current.Types = nil
@@ -339,10 +348,13 @@ func (transactions *Transactions) reanalyzeNamedPrepared(ctx context.Context, en
 	if !sameResultShape(entry.resultColumns, compiled.Columns()) {
 		return nil, &model.Error{Code: "0A000", Message: "cached plan must not change result type"}
 	}
-	binding := make([]txn.ReadDependency, 0, len(entry.dependencies)+len(options.Dependencies))
-	binding = append(binding, entry.dependencies...)
-	binding = append(binding, options.Dependencies...)
-	replacement, err := transactions.copyPreparedMetadata(ctx, entry.name, entry.statement, transactions.settings.SearchPath(), entry.preparedAt, compiled, binding, entry.metadataBytes)
+	var binding []txn.ReadDependency
+	if len(options.Dependencies) != 0 {
+		binding = dedupReadDependencies(options.Dependencies)
+	} else {
+		binding = dedupReadDependencies(entry.dependencies)
+	}
+	replacement, err := transactions.copyPreparedMetadata(ctx, entry.name, entry.statement, transactions.searchPath(), entry.preparedAt, compiled, binding, entry.metadataBytes)
 	if err != nil {
 		return nil, err
 	}
@@ -360,9 +372,80 @@ func (transactions *Transactions) reanalyzeNamedPrepared(ctx context.Context, en
 	return replacement, nil
 }
 
+func dedupReadDependencies(dependencies []txn.ReadDependency) []txn.ReadDependency {
+	if len(dependencies) <= 1 {
+		return dependencies
+	}
+	out := make([]txn.ReadDependency, 0, len(dependencies))
+	for _, candidate := range dependencies {
+		duplicate := false
+		for _, existing := range out {
+			if existing.Target == candidate.Target && existing.Occurrence == candidate.Occurrence && storage.KeyLayoutsEqual(existing.KeyLayout, candidate.KeyLayout) && slices.EqualFunc(existing.Spans, candidate.Spans, sameKeySpan) {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			out = append(out, candidate)
+		}
+	}
+	return out
+}
+
+func sameKeySpan(a, b storage.KeySpan) bool {
+	return sameKeyBound(a.Lower, b.Lower) && sameKeyBound(a.Upper, b.Upper)
+}
+
+func sameKeyBound(a, b storage.KeyBound) bool {
+	if a.Unbounded != b.Unbounded || a.Inclusive != b.Inclusive || len(a.Values) != len(b.Values) {
+		return false
+	}
+	for i := range a.Values {
+		if !sameKeyBoundValue(a.Values[i], b.Values[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameKeyBoundValue(a, b model.Value) bool {
+	if a.Type != b.Type || a.IsNull != b.IsNull {
+		return false
+	}
+	if a.IsNull {
+		return true
+	}
+	if a.IntVal != b.IntVal || math.Float64bits(a.FloatVal) != math.Float64bits(b.FloatVal) || a.StrVal != b.StrVal || a.IntervalVal != b.IntervalVal {
+		return false
+	}
+	if !bytes.Equal(a.BytesVal, b.BytesVal) || !slices.Equal(a.Dimensions, b.Dimensions) {
+		return false
+	}
+	if len(a.VectorVal) != len(b.VectorVal) {
+		return false
+	}
+	for i := range a.VectorVal {
+		if math.Float32bits(a.VectorVal[i]) != math.Float32bits(b.VectorVal[i]) {
+			return false
+		}
+	}
+	if len(a.ArrayVal) != len(b.ArrayVal) {
+		return false
+	}
+	for i := range a.ArrayVal {
+		if !sameKeyBoundValue(a.ArrayVal[i], b.ArrayVal[i]) {
+			return false
+		}
+	}
+	return true
+}
+
 func (transactions *Transactions) selectNamedPrepared(ctx context.Context, entry *namedPreparedStatement, view txn.ReadView, builtins builtin.ResolveOptions, parameters []expr.ParameterValue, options PreparedExecution) (*Prepared, error) {
 	if entry == nil || entry.analysis == nil {
 		return nil, errPreparedInvocation
+	}
+	if entry.analysis.bound != nil && entry.analysis.bound.UsesCurrentOf() {
+		return transactions.planNamedCustom(ctx, entry, view, builtins, parameters, options)
 	}
 	if len(entry.parameterLayouts) != 0 && entry.policyCustomPlans < 5 {
 		return transactions.planNamedCustom(ctx, entry, view, builtins, parameters, options)
@@ -460,7 +543,7 @@ func (transactions *Transactions) evaluatePreparedArguments(ctx context.Context,
 		// argument plan's exact read set so its execution view stays declared.
 		planDependencies, _, err := prepared.ReadDependencies(ctx, options.Catalog, options.Environment.Limits.MetadataBytes)
 		if err != nil {
-			return nil, err
+			return nil, errors.Join(err, query.Close())
 		}
 		argumentOptions.Dependencies = append(slices.Clone(dependencies), planDependencies...)
 	}

@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"math"
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
@@ -46,6 +47,7 @@ type routineCapabilityFrame struct {
 	borrowers   uint32
 	retired     bool
 	definitions []procedural.Definition
+	functions   *procedural.Resolver
 	environment exec.Environment
 }
 
@@ -97,20 +99,24 @@ func (executor *routineExecutor) buildCapabilityFrame(ctx context.Context, view 
 		return nil, err
 	}
 	configured := executor.options.Capabilities
-	path := executor.transactions.settings.SearchPath()
+	path := executor.transactions.searchPath()
 	builtins := executor.transactions.settings.BuiltinOptions(executor.baseBuiltin.Collation, executor.baseBuiltin.DefaultCollation)
 	builtins.Types = executor.baseBuiltin.Types
 	builtins.InformationSchemaFunctions = configured.CatalogRelations
 	builtins.InformationSchemaTypes = configured.CatalogRelations
-	typeOptions := *executor.execution.TypeRuntime
-	typeOptions.Expressions.Builtin = builtins
-	typeOptions.Expressions.Functions = executor.baseFunctions
-	typeOptions.Routines = executor.options.Limits
-	types, err := executor.transactions.declaredTypeRuntime(ctx, snapshot, typeOptions)
-	if err != nil {
-		return nil, err
+	if executor.reuseTypes != nil && len(executor.definitions) == 0 {
+		builtins.Types = executor.reuseTypes
+	} else {
+		typeOptions := *executor.execution.TypeRuntime
+		typeOptions.Expressions.Builtin = builtins
+		typeOptions.Expressions.Functions = executor.baseFunctions
+		typeOptions.Routines = executor.options.Limits
+		types, err := executor.transactions.declaredTypeRuntime(ctx, snapshot, typeOptions)
+		if err != nil {
+			return nil, err
+		}
+		builtins.Types = types
 	}
-	builtins.Types = types
 	relations, err := NewRelationRuntime(snapshot, configured.CatalogRelations, path, configured.PathBytes)
 	if err != nil {
 		return nil, err
@@ -142,11 +148,22 @@ func (executor *routineExecutor) buildCapabilityFrame(ctx context.Context, view 
 	if err != nil {
 		return nil, err
 	}
-	triggers, err := procedural.NewTriggerRuntime(functions, executor.options.Limits)
-	if err != nil {
-		return nil, err
+	triggers := executor.triggers
+	if triggers == nil {
+		triggers, err = procedural.NewTriggerRuntime(functions, executor.options.Limits)
+		if err != nil {
+			return nil, err
+		}
 	}
-	aggregates := newAggregateRuntime(snapshot, functions, builtins)
+	outputBudget := int64(min(executor.template.Limits.Expressions.MaxOutputBytes, uint64(math.MaxInt64)))
+	memoryBudget := executor.template.Limits.Expressions.MaxBytes
+	if outputBudget == 0 {
+		outputBudget = int64(min(executor.options.Limits.MaxResultBytes, uint64(math.MaxInt64)))
+	}
+	if memoryBudget == 0 {
+		memoryBudget = executor.options.Limits.MaxResultBytes
+	}
+	aggregates := newAggregateRuntime(ctx, snapshot, functions, builtins, outputBudget, memoryBudget)
 	scanner, err := catalogrel.AttachSettings(executor.sourceCatalog, executor.catalogSettings)
 	if err != nil {
 		return nil, err
@@ -168,15 +185,22 @@ func (executor *routineExecutor) buildCapabilityFrame(ctx context.Context, view 
 	environment.Settings = executor.settings
 	environment.Temporal = executor.transactions.temporal
 	environment.Advisory = executor.transactions.advisoryRuntime()
+	environment.MutationTargets = wrapSessionMutationTargets(executor.transactions, environment.MutationTargets)
 	environment.Native.Random = executor.transactions
 	environment.Native.Database, _ = environment.Catalog.(model.DatabaseRuntime)
-	environment.Native.TypeInput = newTypeInputRuntime(relations, builtins, environment.Temporal, environment.Native)
+	environment.Native.TypeInput = newTypeInputRuntime(relations, builtins, environment.Temporal, environment.Native, executor.transactions.settings.CurrentRole)
 	environment.Native.Triggers = triggers
 	environment.Aggregate.Aggregates = aggregates
-	return &routineCapabilityFrame{view: view, snapshot: snapshot, ownedView: ownedView, definitions: definitions, environment: environment}, nil
+	return &routineCapabilityFrame{view: view, snapshot: snapshot, ownedView: ownedView, definitions: definitions, functions: functions, environment: environment}, nil
 }
 
 func (executor *routineExecutor) installFrame(frame *routineCapabilityFrame) {
+	if triggers, ok := frame.environment.Triggers.(*procedural.TriggerRuntime); ok && triggers != nil {
+		executor.triggers = triggers
+		if frame.functions != nil {
+			_ = triggers.SetResolver(frame.functions)
+		}
+	}
 	executor.frame = frame
 	executor.definitions = frame.definitions
 	executor.view = frame.view
@@ -187,6 +211,7 @@ func (executor *routineExecutor) installFrame(frame *routineCapabilityFrame) {
 
 func (executor *routineExecutor) replaceFrame(ctx context.Context, view txn.ReadView, ownedView bool) error {
 	current := executor.frame
+	executor.reuseTypes = nil
 	frame, err := executor.buildCapabilityFrame(ctx, view, ownedView)
 	if err != nil {
 		if ownedView && (current == nil || current.view != view) {

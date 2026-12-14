@@ -60,6 +60,16 @@ func NewTriggerRuntime(resolver *Resolver, limits Limits) (*TriggerRuntime, erro
 	return &TriggerRuntime{resolver: resolver, limits: limits}, nil
 }
 
+// SetResolver swaps the compiled routine resolver used for subsequent trigger
+// invocations while preserving active trigger depth and statement stack state.
+func (runtime *TriggerRuntime) SetResolver(resolver *Resolver) error {
+	if runtime == nil || resolver == nil {
+		return ErrInvalidProgram
+	}
+	runtime.resolver = resolver
+	return nil
+}
+
 func (runtime *TriggerRuntime) BeginStatement(ctx context.Context, table *model.Descriptor, event model.TriggerEvent, updated []model.ColumnID) error {
 	if err := ctx.Err(); err != nil {
 		return err

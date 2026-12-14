@@ -38,6 +38,9 @@ type namedPreparedStatement struct {
 	statement         string
 	searchPath        []string
 	currentRole       string
+	sessionUser       string
+	rowSecurity       bool
+	temporaryVersion  uint64
 	semantics         builtin.ResolveOptions
 	parameterLayouts  []model.TypeLayout
 	analysis          *Prepared
@@ -139,7 +142,7 @@ func (named *sessionNamedObjects) release(bytes uint64) {
 }
 
 func namedPreparedBytes(statement *namedPreparedStatement) uint64 {
-	bytes := uint64(unsafe.Sizeof(namedPreparedStatement{})) + uint64(len(statement.name)+len(statement.statement))
+	bytes := uint64(unsafe.Sizeof(namedPreparedStatement{})) + uint64(len(statement.name)+len(statement.statement)+len(statement.currentRole)+len(statement.sessionUser))
 	bytes += uint64(cap(statement.searchPath)) * uint64(unsafe.Sizeof(""))
 	for _, name := range statement.searchPath {
 		bytes += uint64(len(name))
@@ -254,6 +257,9 @@ func (transactions *Transactions) closeNamedObjects() error {
 		delete(transactions.named.cursors, name)
 	}
 	clear(transactions.named.prepared)
+	if len(transactions.named.temporary) == 0 && len(transactions.named.temporaryChanges) == 0 {
+		clear(transactions.named.temporaryIDs)
+	}
 	transactions.named.metadataBytes = 0
 	return err
 }

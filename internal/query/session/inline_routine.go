@@ -42,10 +42,14 @@ func runInlineRoutineStatement(ctx context.Context, owner *Transactions, transac
 	if err != nil {
 		return 0, err
 	}
+	if err := addTemporaryOverlay(snapshot, &owner.named); err != nil {
+		return 0, errors.Join(err, snapshot.Close())
+	}
 	binding := owner.commandBindOptions()
-	binding.SearchPath = owner.settings.SearchPath()
+	binding.SearchPath = owner.searchPath()
 	binding.CurrentRole = owner.settings.CurrentRole()
 	binding.SessionUser = owner.settings.SessionUser()
+	binding.RowSecurityOff = !owner.settings.RowSecurity()
 	binding.Builtin = environment.Builtin
 	binding.Temporal = owner.temporal
 	program, dependencies, compileErr := compiler.CompileInline(ctx, command.Statement, snapshot, binding)
@@ -71,10 +75,6 @@ func runInlineRoutineStatement(ctx context.Context, owner *Transactions, transac
 	}
 	ctx, closeCapabilities, attachErr := attachRoutineExecution(ctx, owner, transaction, view, scope, environment, options.Environment.Catalog, options.Catalog, options, options.Routines, dependencies, nonAtomic)
 	if attachErr != nil {
-		var detail *model.Error
-		if errors.As(attachErr, &detail) {
-		} else {
-		}
 		return 0, attachErr
 	}
 	defer func() { err = errors.Join(err, closeCapabilities()) }()

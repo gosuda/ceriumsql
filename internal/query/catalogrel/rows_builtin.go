@@ -9,6 +9,97 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
+type catalogCollationName struct {
+	schema string
+	name   string
+}
+
+type catalogCollationLookup struct {
+	snapshot Snapshot
+	options  SourceOptions
+	loaded   bool
+	byID     map[model.CollationID]catalogCollationName
+}
+
+func loadCatalogCollations(ctx context.Context, snapshot Snapshot, options SourceOptions) (map[model.CollationID]catalogCollationName, error) {
+	result := make(map[model.CollationID]catalogCollationName)
+	if snapshot == nil {
+		return result, nil
+	}
+	err := scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectCollation}, func(object objectDescriptor) error {
+		if object.spec.Collation != nil && object.spec.OID != 0 {
+			result[model.CollationID(object.spec.OID)] = catalogCollationName{
+				schema: object.schema.name,
+				name:   object.spec.Name.Name,
+			}
+		}
+		return nil
+	})
+	return result, err
+}
+
+func (l *catalogCollationLookup) lookup(ctx context.Context, id model.CollationID) (schema, name string, ok bool, err error) {
+	if info, known := builtin.LookupCollation(id); known {
+		return "pg_catalog", info.Name, true, nil
+	}
+	if l == nil || l.snapshot == nil {
+		return "", "", false, nil
+	}
+	if !l.loaded {
+		byID, loadErr := loadCatalogCollations(ctx, l.snapshot, l.options)
+		if loadErr != nil {
+			return "", "", false, loadErr
+		}
+		l.byID = byID
+		l.loaded = true
+	}
+	info, known := l.byID[id]
+	return info.schema, info.name, known, nil
+}
+
+func emitCollations(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
+	if err := emitBuiltinCollations(relation, options, emit); err != nil {
+		return err
+	}
+	if snapshot == nil {
+		return nil
+	}
+	return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectCollation}, func(object objectDescriptor) error {
+		collation := object.spec.Collation
+		if collation == nil {
+			return nil
+		}
+		encoding := int64(-1)
+		if collation.Provider == 'b' {
+			encoding = 6
+		}
+		fields := []fieldValue{
+			fv("oid", oidValue(object.spec.OID)),
+			fv("collname", stringValue(object.spec.Name.Name)),
+			fv("collnamespace", oidValue(object.schema.oid)),
+			fv("collowner", oidValue(collation.Owner)),
+			fv("collprovider", charValue(collation.Provider)),
+			fv("collisdeterministic", boolValue(collation.Deterministic)),
+			fv("collencoding", intValue(encoding)),
+		}
+		switch collation.Provider {
+		case 'c':
+			if collation.Locale != "" {
+				fields = append(fields, fv("collcollate", stringValue(collation.Locale)), fv("collctype", stringValue(collation.Locale)))
+			}
+		case 'b':
+			if collation.Locale != "" {
+				fields = append(fields, fv("colllocale", stringValue(collation.Locale)), fv("collversion", stringValue("1")))
+			}
+		case 'i':
+			if collation.Locale != "" {
+				fields = append(fields, fv("colllocale", stringValue(collation.Locale)))
+			}
+		}
+		return emitCatalogRow(relation, emit, fields...)
+	})
+}
+
 func emitBuiltinCollations(relation Relation, options SourceOptions, emit rowEmitter) error {
 	for info := range builtin.Collations() {
 		fields := []fieldValue{
@@ -57,7 +148,6 @@ func builtinCollationDetails(info builtin.CollationInfo) (collate, characterType
 	}
 	return collate, characterType, locale, version
 }
-
 
 func emitOperators(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	if err := emitBuiltinOperators(relation, options, emit); err != nil {
@@ -318,6 +408,7 @@ func emitTypeRow(relation Relation, emit rowEmitter, owner, oid model.OID, name 
 		fv("typmodin", intValue(int64(modifierInput))), fv("typmodout", intValue(int64(modifierOutput))), fv("typanalyze", intValue(int64(analyze))), fv("typnotnull", boolValue(notNull)), fv("typbasetype", intValue(int64(base))),
 		fv("typtypmod", intValue(int64(typeModifier))), fv("typndims", intValue(0)), fv("typcollation", intValue(int64(collation))))
 }
+
 type typeCatalogFunctions struct {
 	input     model.OID
 	output    model.OID
@@ -373,7 +464,16 @@ func typeRelationCatalogOID(ctx context.Context, snapshot Snapshot, options Sour
 	return spec.OID, nil
 }
 
+const maxDomainCatalogDepth = 64
+
 func customTypeCatalogFunctions(ctx context.Context, snapshot Snapshot, options SourceOptions, metadata *model.TypeMetadata) (typeCatalogFunctions, error) {
+	return customTypeCatalogFunctionsDepth(ctx, snapshot, options, metadata, 0)
+}
+
+func customTypeCatalogFunctionsDepth(ctx context.Context, snapshot Snapshot, options SourceOptions, metadata *model.TypeMetadata, depth int) (typeCatalogFunctions, error) {
+	if depth > maxDomainCatalogDepth {
+		return typeCatalogFunctions{}, &model.Error{Code: "54000", Message: "domain base type nesting limit exceeded"}
+	}
 	switch metadata.DeclaredKind() {
 	case model.TypeKindDomain:
 		functions := typeCatalogFunctions{input: 2597, receive: 2598}
@@ -383,14 +483,27 @@ func customTypeCatalogFunctions(ctx context.Context, snapshot Snapshot, options 
 			functions.analyze = model.OID(base.Analyze)
 			return functions, nil
 		}
+		if options.Registry != nil {
+			if infoDomain, ok := options.Registry.InformationDomainByType(metadata.BaseLayout.Type.ID); ok {
+				if base, ok := builtin.LookupType(infoDomain.Definition.Base.Type.ID); ok {
+					functions.output = model.OID(base.Output)
+					functions.send = model.OID(base.Send)
+					functions.analyze = model.OID(base.Analyze)
+					return functions, nil
+				}
+			}
+		}
+		if metadata.Base == 0 {
+			return typeCatalogFunctions{}, &model.Error{Code: "55000", Message: "domain base type has no catalog functions"}
+		}
 		base, public, err := objectByID(ctx, snapshot, options, metadata.Base)
 		if err != nil {
 			return typeCatalogFunctions{}, err
 		}
-		if !public || base.spec.Type == nil || base.spec.Type.Kind == model.TypeKindDomain {
+		if !public || base.spec.Type == nil {
 			return typeCatalogFunctions{}, &model.Error{Code: "55000", Message: "domain base type has no catalog functions"}
 		}
-		baseFunctions, err := customTypeCatalogFunctions(ctx, snapshot, options, base.spec.Type)
+		baseFunctions, err := customTypeCatalogFunctionsDepth(ctx, snapshot, options, base.spec.Type, depth+1)
 		if err != nil {
 			return typeCatalogFunctions{}, err
 		}
@@ -550,7 +663,7 @@ func emitRoutineProcedure(ctx context.Context, snapshot Snapshot, relation Relat
 	allModes := make([]string, len(routine.Parameters))
 	allNames := make([]string, len(routine.Parameters))
 	defaults := make([]string, 0, len(routine.Parameters))
-	hasOutput, hasNames := false, false
+	hasNonInputMode, hasNames := false, false
 	var variadic model.TypeID
 	for i, parameter := range routine.Parameters {
 		allTypes[i] = int64(parameter.Layout.Type.ID)
@@ -558,7 +671,7 @@ func emitRoutineProcedure(ctx context.Context, snapshot Snapshot, relation Relat
 		allNames[i] = parameter.Name
 		hasNames = hasNames || parameter.Name != ""
 		input := parameter.Mode == "in" || parameter.Mode == "inout" || parameter.Mode == "variadic"
-		hasOutput = hasOutput || !input || parameter.Mode == "inout"
+		hasNonInputMode = hasNonInputMode || parameter.Mode != "in"
 		if input {
 			inputTypes = append(inputTypes, int64(parameter.Layout.Type.ID))
 		}
@@ -595,7 +708,7 @@ func emitRoutineProcedure(ctx context.Context, snapshot Snapshot, relation Relat
 		fv("provolatile", charValue(routineVolatility(routine.Volatility))), fv("proparallel", charValue(routineParallel(routine.Parallel))), fv("pronargs", intValue(int64(len(inputTypes)))), fv("pronargdefaults", intValue(int64(len(defaults)))),
 		fv("prorettype", intValue(int64(routine.Result.Type.ID))), fv("proargtypes", intArray(inputTypes)), fv("prosrc", stringValue(source)),
 	}
-	if hasOutput {
+	if hasNonInputMode {
 		fields = append(fields, fv("proallargtypes", oidArray(allTypes)), fv("proargmodes", stringArray(allModes)))
 	}
 	if hasNames {
@@ -880,7 +993,6 @@ func emitOperatorFamilies(relation Relation, options SourceOptions, emit rowEmit
 	return nil
 }
 
-
 func emitAccessMethodOperators(relation Relation, emit rowEmitter) error {
 	if !builtin.AccessMethodCatalogReady() {
 		return &model.Error{Code: "55000", Message: "access method catalog metadata requires regeneration"}
@@ -895,7 +1007,6 @@ func emitAccessMethodOperators(relation Relation, emit rowEmitter) error {
 	}
 	return nil
 }
-
 
 func emitAccessMethodProcedures(relation Relation, emit rowEmitter) error {
 	if !builtin.AccessMethodCatalogReady() {
@@ -913,16 +1024,22 @@ func emitAccessMethodProcedures(relation Relation, emit rowEmitter) error {
 
 func accessMethodOID(method string) model.OID {
 	switch method {
-	case "btree": return 403
-	case "hash": return 405
-	case "gist": return 783
-	case "gin": return 2742
-	case "spgist": return 4000
-	case "brin": return 3580
-	default: return 0
+	case "btree":
+		return 403
+	case "hash":
+		return 405
+	case "gist":
+		return 783
+	case "gin":
+		return 2742
+	case "spgist":
+		return 4000
+	case "brin":
+		return 3580
+	default:
+		return 0
 	}
 }
-
 
 func emitSettings(ctx context.Context, relation Relation, options SourceOptions, emit rowEmitter) error {
 	if options.Settings == nil {
@@ -950,28 +1067,52 @@ func emitSettings(ctx context.Context, relation Relation, options SourceOptions,
 			fv("short_desc", stringValue(setting.Description)), fv("context", stringValue(contextName)), fv("vartype", stringValue(setting.ValueType)), fv("source", stringValue(setting.Source)),
 			fv("boot_val", stringValue(setting.BootValue)), fv("reset_val", stringValue(setting.ResetValue)), fv("pending_restart", boolValue(setting.PendingRestart)),
 		}
-		if setting.Unit != "" { fields = append(fields, fv("unit", stringValue(setting.Unit))) }
-		if setting.ExtraDescription != "" { fields = append(fields, fv("extra_desc", stringValue(setting.ExtraDescription))) }
-		if setting.MinValue != "" { fields = append(fields, fv("min_val", stringValue(setting.MinValue))) }
-		if setting.MaxValue != "" { fields = append(fields, fv("max_val", stringValue(setting.MaxValue))) }
-		if setting.EnumValues != nil { fields = append(fields, fv("enumvals", stringArray(setting.EnumValues))) }
-		if setting.SourceFile != "" { fields = append(fields, fv("sourcefile", stringValue(setting.SourceFile))) }
-		if setting.SourceLine != nil { fields = append(fields, fv("sourceline", intValue(int64(*setting.SourceLine)))) }
-		if err := emitCatalogRow(relation, emit, fields...); err != nil { return err }
+		if setting.Unit != "" {
+			fields = append(fields, fv("unit", stringValue(setting.Unit)))
+		}
+		if setting.ExtraDescription != "" {
+			fields = append(fields, fv("extra_desc", stringValue(setting.ExtraDescription)))
+		}
+		if setting.MinValue != "" {
+			fields = append(fields, fv("min_val", stringValue(setting.MinValue)))
+		}
+		if setting.MaxValue != "" {
+			fields = append(fields, fv("max_val", stringValue(setting.MaxValue)))
+		}
+		if setting.EnumValues != nil {
+			fields = append(fields, fv("enumvals", stringArray(setting.EnumValues)))
+		}
+		if setting.SourceFile != "" {
+			fields = append(fields, fv("sourcefile", stringValue(setting.SourceFile)))
+		}
+		if setting.SourceLine != nil {
+			fields = append(fields, fv("sourceline", intValue(int64(*setting.SourceLine))))
+		}
+		if err := emitCatalogRow(relation, emit, fields...); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 func formatSettingValue(value model.Value) string {
-	if value.IsNull { return "" }
+	if value.IsNull {
+		return ""
+	}
 	switch value.Type {
-	case model.TypeString: return value.StrVal
-	case model.TypeInt64: return strconv.FormatInt(value.IntVal, 10)
-	case model.TypeFloat64: return strconv.FormatFloat(value.FloatVal, 'g', -1, 64)
+	case model.TypeString:
+		return value.StrVal
+	case model.TypeInt64:
+		return strconv.FormatInt(value.IntVal, 10)
+	case model.TypeFloat64:
+		return strconv.FormatFloat(value.FloatVal, 'g', -1, 64)
 	case model.TypeBoolean:
-		if value.IntVal != 0 { return "on" }
+		if value.IntVal != 0 {
+			return "on"
+		}
 		return "off"
-	default: return ""
+	default:
+		return ""
 	}
 }
 
@@ -995,14 +1136,26 @@ func emitSQLFeatures(ctx context.Context, relation Relation, options SourceOptio
 		return &model.Error{Code: "55000", Message: "fixed feature catalog is not configured"}
 	}
 	features, err := options.Features.CatalogFeatures(ctx)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	for _, feature := range features {
 		fields := []fieldValue{fv("feature_id", stringValue(feature.ID)), fv("feature_name", stringValue(feature.Name)), fv("is_supported", stringValue(yesNo(feature.Supported)))}
-		if feature.SubfeatureID != "" { fields = append(fields, fv("sub_feature_id", stringValue(feature.SubfeatureID))) }
-		if feature.SubfeatureName != "" { fields = append(fields, fv("sub_feature_name", stringValue(feature.SubfeatureName))) }
-		if feature.VerifiedBy != "" { fields = append(fields, fv("is_verified_by", stringValue(feature.VerifiedBy))) }
-		if feature.Comment != "" { fields = append(fields, fv("comments", stringValue(feature.Comment))) }
-		if err := emitCatalogRow(relation, emit, fields...); err != nil { return err }
+		if feature.SubfeatureID != "" {
+			fields = append(fields, fv("sub_feature_id", stringValue(feature.SubfeatureID)))
+		}
+		if feature.SubfeatureName != "" {
+			fields = append(fields, fv("sub_feature_name", stringValue(feature.SubfeatureName)))
+		}
+		if feature.VerifiedBy != "" {
+			fields = append(fields, fv("is_verified_by", stringValue(feature.VerifiedBy)))
+		}
+		if feature.Comment != "" {
+			fields = append(fields, fv("comments", stringValue(feature.Comment)))
+		}
+		if err := emitCatalogRow(relation, emit, fields...); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -1051,13 +1204,22 @@ func emitSQLStandards(ctx context.Context, relation Relation, options SourceOpti
 	return nil
 }
 
-func yesNo(value bool) string { if value { return "YES" }; return "NO" }
+func yesNo(value bool) string {
+	if value {
+		return "YES"
+	}
+	return "NO"
+}
 
 func emitImplementationInfo(relation Relation, emit rowEmitter) error {
 	rows := [][]fieldValue{
 		{fv("implementation_info_id", stringValue("17")), fv("implementation_info_name", stringValue("DBMS NAME")), fv("character_value", stringValue("SuperSQL"))},
 		{fv("implementation_info_id", stringValue("18")), fv("implementation_info_name", stringValue("DBMS VERSION")), fv("character_value", stringValue("18.4"))},
 	}
-	for _, row := range rows { if err := emitCatalogRow(relation, emit, row...); err != nil { return err } }
+	for _, row := range rows {
+		if err := emitCatalogRow(relation, emit, row...); err != nil {
+			return err
+		}
+	}
 	return nil
 }

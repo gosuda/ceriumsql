@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	routineStatementCacheMaxEntries = 64
+	routineStatementCacheMaxEntries  = 64
 	routineStatementCacheMaxASTBytes = 64 << 10
 )
 
@@ -30,6 +30,8 @@ type routineStatementCacheKey struct {
 	temporary        uint64
 	searchPath       []string
 	currentRole      string
+	sessionUser      string
+	rowSecurity      bool
 	semantics        builtin.ResolveOptions
 	workingMemory    uint64
 	parameterLayouts []model.TypeLayout
@@ -56,8 +58,11 @@ type routineStatementCache struct {
 	entries []routineStatementCacheEntry
 }
 
-func makeRoutineStatementCacheKey(statement *zpgparse.RawStmt, allowControl bool, identity txn.CatalogReadIdentity, temporary uint64, searchPath []string, currentRole string, semantics builtin.ResolveOptions, workingMemory uint64, parameterLayouts []model.TypeLayout) (routineStatementCacheKey, bool) {
+func makeRoutineStatementCacheKey(statement *zpgparse.RawStmt, allowControl bool, identity txn.CatalogReadIdentity, temporary uint64, searchPath []string, currentRole, sessionUser string, rowSecurity bool, semantics builtin.ResolveOptions, workingMemory uint64, parameterLayouts []model.TypeLayout) (routineStatementCacheKey, bool) {
 	if statement == nil || statement.Stmt == nil || identity == (txn.CatalogReadIdentity{}) {
+		return routineStatementCacheKey{}, false
+	}
+	if bind.ContainsCurrentOf(statement.Stmt) {
 		return routineStatementCacheKey{}, false
 	}
 	astBytes, err := (proto.MarshalOptions{Deterministic: true}).Marshal(statement.Stmt)
@@ -73,6 +78,8 @@ func makeRoutineStatementCacheKey(statement *zpgparse.RawStmt, allowControl bool
 		temporary:        temporary,
 		searchPath:       slices.Clone(searchPath),
 		currentRole:      currentRole,
+		sessionUser:      sessionUser,
+		rowSecurity:      rowSecurity,
 		semantics:        semantics,
 		workingMemory:    workingMemory,
 		parameterLayouts: cloneTypeLayouts(parameterLayouts),
@@ -80,7 +87,7 @@ func makeRoutineStatementCacheKey(statement *zpgparse.RawStmt, allowControl bool
 }
 
 func (a routineStatementCacheKey) equal(b routineStatementCacheKey) bool {
-	if a.hash != b.hash || a.allowControl != b.allowControl || a.identity != b.identity || a.temporary != b.temporary || a.currentRole != b.currentRole || a.workingMemory != b.workingMemory {
+	if a.hash != b.hash || a.allowControl != b.allowControl || a.identity != b.identity || a.temporary != b.temporary || a.currentRole != b.currentRole || a.sessionUser != b.sessionUser || a.rowSecurity != b.rowSecurity || a.workingMemory != b.workingMemory {
 		return false
 	}
 	if len(a.parameterLayouts) != len(b.parameterLayouts) || !slices.Equal(a.searchPath, b.searchPath) {

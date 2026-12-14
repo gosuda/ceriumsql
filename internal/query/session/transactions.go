@@ -149,6 +149,9 @@ type Transactions struct {
 	// declaredRoutines reuses the routine definitions discovered for declared-type
 	// runtimes that read the same catalog content, seeds, and limits.
 	declaredRoutines declaredRoutineCache
+	// declaredCollations reuses the catalog collation table scanned for a
+	// statement reading the same catalog content, overlay, and limits.
+	declaredCollations catalogCollationCache
 	// discoveries reuses the catalog discovery suffixes of statements that read
 	// the same catalog content; locks are still acquired per statement.
 	discoveries      catalogDiscoveryCache
@@ -398,6 +401,24 @@ func (transactions *Transactions) Failed() bool {
 	return transactions.failed()
 }
 
+// TxStatusByte returns the PostgreSQL ReadyForQuery transaction status
+// indicator byte: 'I' (idle), 'T' (in transaction block), or 'E' (in failed
+// transaction block).
+func (transactions *Transactions) TxStatusByte() byte {
+	if transactions == nil {
+		return 'I'
+	}
+	transactions.gate <- struct{}{}
+	defer func() { <-transactions.gate }()
+	if !transactions.active {
+		return 'I'
+	}
+	if transactions.failed() {
+		return 'E'
+	}
+	return 'T'
+}
+
 func (transactions *Transactions) failed() bool {
 	return transactions.active && (transactions.failure != nil || transactions.fence != nil || transactions.transaction == nil || transactions.transaction.State() != txn.Active)
 }
@@ -511,8 +532,10 @@ func (transactions *Transactions) begin(ctx context.Context, start TransactionSt
 	}
 	// Writes to session-temporary relations resolve their row normalizer from
 	// the session: a temporary descriptor is never published, so the durable
-	// policy chain cannot rebuild it.
-	if len(transactions.named.temporary) != 0 {
+	// policy chain cannot rebuild it. Always wrap when a base resolver exists
+	// (or temporary relations already exist) so temporary tables created
+	// mid-transaction or inside routines/DO blocks resolve immediately.
+	if options.Resolver != nil || len(transactions.named.temporary) != 0 {
 		options.Resolver = temporaryMutationResolver{named: &transactions.named, base: options.Resolver}
 	}
 	options.Mode, options.Timestamp = txn.ReadWrite, 0
@@ -988,6 +1011,147 @@ func (transactions *Transactions) rollbackTo(ctx context.Context, name string) e
 	return cleanupErr
 }
 
+type sessionSubtransactionMark struct {
+	hasSavepoint            bool
+	savepoint               txn.Savepoint
+	advisory                locks.AdvisorySavepoint
+	settings                settingState
+	sequenceMark            int
+	temporaryMark           int
+	deferredMark            int
+	deferredConstraintMark  int
+	deferredConstraintBytes uint64
+	cursorSerial            uint64
+	constraintModes         constraintModeState
+	notifyMark              int
+	listenMark              int
+	uncommittedTargetMark   int
+	failure                 error
+}
+
+func (transactions *Transactions) captureSubtransactionMark() (sessionSubtransactionMark, error) {
+	advisoryMark, err := transactions.advisoryStatementMark()
+	if err != nil {
+		return sessionSubtransactionMark{}, err
+	}
+	transactions.settingMu.Lock()
+	settingsState := transactions.settings.snapshotState()
+	transactions.settingMu.Unlock()
+	sequenceMark := 0
+	if transactions.sequences != nil {
+		sequenceMark = len(transactions.sequences.changes)
+	}
+	return sessionSubtransactionMark{
+		advisory:                advisoryMark,
+		settings:                settingsState,
+		sequenceMark:            sequenceMark,
+		temporaryMark:           len(transactions.named.temporaryChanges),
+		deferredMark:            len(transactions.deferredTriggers),
+		deferredConstraintMark:  len(transactions.deferredConstraints),
+		deferredConstraintBytes: transactions.deferredConstraintBytes,
+		cursorSerial:            transactions.named.cursorSerial,
+		constraintModes:         cloneConstraintModes(transactions.constraintModes),
+		notifyMark:              len(transactions.pendingNotifications),
+		listenMark:              len(transactions.pendingListenOps),
+		uncommittedTargetMark:   len(transactions.uncommittedTargets),
+		failure:                 transactions.failure,
+	}, nil
+}
+
+func (transactions *Transactions) rollbackSubtransactionMark(ctx context.Context, mark sessionSubtransactionMark, restoreFailure bool) error {
+	transactions.settingMu.Lock()
+	transactions.settings.restoreStatementSettings(mark.settings)
+	transactions.settingMu.Unlock()
+	var cleanupErr error
+	if transactions.sequences != nil && mark.sequenceMark >= 0 && mark.sequenceMark <= len(transactions.sequences.changes) {
+		transactions.sequences.abandon(mark.sequenceMark)
+		cleanupErr = errors.Join(cleanupErr, transactions.sequences.clean(context.WithoutCancel(ctx)))
+	}
+	transactions.named.rollbackTemporary(mark.temporaryMark)
+	if mark.deferredMark >= 0 && mark.deferredMark <= len(transactions.deferredTriggers) {
+		clear(transactions.deferredTriggers[mark.deferredMark:])
+		transactions.deferredTriggers = transactions.deferredTriggers[:mark.deferredMark]
+	}
+	if mark.deferredConstraintMark >= 0 && mark.deferredConstraintMark <= len(transactions.deferredConstraints) {
+		clear(transactions.deferredConstraints[mark.deferredConstraintMark:])
+		transactions.deferredConstraints = transactions.deferredConstraints[:mark.deferredConstraintMark]
+		transactions.deferredConstraintBytes = mark.deferredConstraintBytes
+	}
+	cleanupErr = errors.Join(cleanupErr, transactions.rollbackCursorsTo(mark.cursorSerial))
+	transactions.constraintModes = cloneConstraintModes(mark.constraintModes)
+	if mark.notifyMark >= 0 && mark.notifyMark <= len(transactions.pendingNotifications) {
+		clear(transactions.pendingNotifications[mark.notifyMark:])
+		transactions.pendingNotifications = transactions.pendingNotifications[:mark.notifyMark]
+	}
+	if mark.listenMark >= 0 && mark.listenMark <= len(transactions.pendingListenOps) {
+		clear(transactions.pendingListenOps[mark.listenMark:])
+		transactions.pendingListenOps = transactions.pendingListenOps[:mark.listenMark]
+	}
+	if mark.uncommittedTargetMark >= 0 && mark.uncommittedTargetMark <= len(transactions.uncommittedTargets) {
+		clear(transactions.uncommittedTargets[mark.uncommittedTargetMark:])
+		transactions.uncommittedTargets = transactions.uncommittedTargets[:mark.uncommittedTargetMark]
+	}
+	cleanupErr = errors.Join(cleanupErr, transactions.rollbackAdvisoryStatement(mark.advisory))
+	if restoreFailure {
+		transactions.failure = mark.failure
+	}
+	return cleanupErr
+}
+
+func (transactions *Transactions) beginInternalSavepoint(ctx context.Context) (sessionSubtransactionMark, error) {
+	operation, finish, err := transactions.enter(ctx)
+	if err != nil {
+		return sessionSubtransactionMark{}, err
+	}
+	defer finish()
+	if err := transactions.ordinary(); err != nil {
+		return sessionSubtransactionMark{}, err
+	}
+	savepoint, err := transactions.transaction.Savepoint(operation)
+	if err != nil {
+		return sessionSubtransactionMark{}, transactions.fail(err)
+	}
+	mark, err := transactions.captureSubtransactionMark()
+	if err != nil {
+		releaseErr := transactions.transaction.ReleaseSavepoint(context.WithoutCancel(operation), savepoint)
+		return sessionSubtransactionMark{}, errors.Join(err, releaseErr)
+	}
+	mark.hasSavepoint = true
+	mark.savepoint = savepoint
+	return mark, nil
+}
+
+func (transactions *Transactions) rollbackInternalSavepoint(ctx context.Context, mark sessionSubtransactionMark, cause error) error {
+	operation, finish, err := transactions.enterOperation(ctx, true)
+	if err != nil {
+		return err
+	}
+	defer finish()
+	var rollbackErr error
+	if mark.hasSavepoint && transactions.active && transactions.transaction != nil && transactions.transaction.State() == txn.Active && transactions.fence == nil {
+		rollbackErr = transactions.transaction.RollbackTo(operation, mark.savepoint)
+		rollbackErr = errors.Join(rollbackErr, transactions.transaction.ReleaseSavepoint(operation, mark.savepoint))
+		rollbackErr = errors.Join(rollbackErr, transactions.rollbackSubtransactionMark(operation, mark, false))
+	}
+	transactions.markFailed(cause)
+	return rollbackErr
+}
+
+func (transactions *Transactions) releaseInternalSavepoint(ctx context.Context, mark sessionSubtransactionMark) error {
+	if !mark.hasSavepoint {
+		return nil
+	}
+	operation, finish, err := transactions.enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer finish()
+	if !transactions.active || transactions.transaction == nil {
+		return nil
+	}
+	return transactions.transaction.ReleaseSavepoint(operation, mark.savepoint)
+}
+
 func (transactions *Transactions) Release(ctx context.Context, name string) error {
 	operation, finish, err := transactions.enter(ctx)
 	if err != nil {
@@ -1179,7 +1343,8 @@ func (transactions *Transactions) closeActive(ctx context.Context) error {
 	if !transactions.active {
 		var temporaryErr error
 		if len(transactions.named.temporary) != 0 {
-			if temporaryErr = transactions.begin(ctx, TransactionStart{}); temporaryErr == nil {
+			readWrite := false
+			if temporaryErr = transactions.begin(ctx, TransactionStart{Characteristics: BeginOptions{ReadOnly: &readWrite}}); temporaryErr == nil {
 				temporaryErr = transactions.transaction.Statement(ctx, func(statement context.Context) error {
 					return transactions.discardSessionTemporary(statement)
 				})
@@ -1250,6 +1415,9 @@ func (transactions *Transactions) ResetSessionObjects(ctx context.Context) error
 	}
 	transactions.resetNotify()
 	hasTemporary := len(transactions.named.temporary) != 0 || transactions.named.options.DiscardTemporary != nil
+	if !hasTemporary {
+		clear(transactions.named.temporaryIDs)
+	}
 	<-transactions.gate
 	if !hasTemporary {
 		return resetErr
@@ -1263,6 +1431,9 @@ func (transactions *Transactions) ResetSessionObjects(ctx context.Context) error
 		return errors.Join(resetErr, errSessionTransactionState)
 	}
 	_, temporaryErr := transactions.discardTemporary(operation)
+	if temporaryErr == nil && len(transactions.named.temporary) == 0 && len(transactions.named.temporaryChanges) == 0 {
+		clear(transactions.named.temporaryIDs)
+	}
 	return errors.Join(resetErr, temporaryErr)
 }
 

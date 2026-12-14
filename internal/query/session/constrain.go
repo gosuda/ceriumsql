@@ -30,7 +30,6 @@ func constrainEnvironment(environment *exec.Environment, workBytes, spillBytes i
 	environment.Join.WorkBytes = scaleWorkBudget(environment.Join.WorkBytes, work)
 	environment.Join.HashBytes = scaleWorkBudget(environment.Join.HashBytes, max(work/2, 1))
 	environment.Join.MemoryBytes = scaleWorkBudget(environment.Join.MemoryBytes, max(work/16, 1))
-	environment.Join.PartitionBytes = scaleWorkBudget(environment.Join.PartitionBytes, work)
 	environment.Aggregate.WorkBytes = scaleWorkBudget(environment.Aggregate.WorkBytes, work)
 	environment.Aggregate.GroupBytes = scaleWorkBudget(environment.Aggregate.GroupBytes, max(work/4, 1))
 	environment.Aggregate.PartitionMemoryBytes = scaleWorkBudget(environment.Aggregate.PartitionMemoryBytes, max(work/32, 1))
@@ -39,7 +38,6 @@ func constrainEnvironment(environment *exec.Environment, workBytes, spillBytes i
 	environment.Set.PartitionMemoryBytes = scaleWorkBudget(environment.Set.PartitionMemoryBytes, max(work/16, 1))
 	environment.Window.WorkBytes = scaleWorkBudget(environment.Window.WorkBytes, work)
 	environment.Window.PartitionMemoryBytes = scaleWorkBudget(environment.Window.PartitionMemoryBytes, max(work/4, 1))
-	environment.Window.MaxPartitionBytes = scaleWorkBudget(environment.Window.MaxPartitionBytes, work)
 	environment.Apply.WorkBytes = scaleWorkBudget(environment.Apply.WorkBytes, max(work/4, 1))
 	environment.Recursive.Spool.MemoryBytes = scaleWorkBudget(environment.Recursive.Spool.MemoryBytes, max(work/4, 1))
 	environment.Recursive.Seen.MemoryBytes = scaleWorkBudget(environment.Recursive.Seen.MemoryBytes, max(work/8, 1))
@@ -69,7 +67,17 @@ func constrainEnvironment(environment *exec.Environment, workBytes, spillBytes i
 		environment.Window.MaxRecordBytes = maxRecordCap
 	}
 
-	// Spill capacity is a separate session limit; only lower it.
+	// Spill capacity is a separate session limit; only lower it. On-disk
+	// partition caps (Join.PartitionBytes, Window.MaxPartitionBytes) track the
+	// spill budget rather than work_mem, while staying at least as large as
+	// their in-memory partition allowance so spill == 0 still permits in-memory
+	// execution.
+	if environment.Join.PartitionBytes > 0 {
+		environment.Join.PartitionBytes = min(environment.Join.PartitionBytes, max(spill, environment.Join.MemoryBytes, 1))
+	}
+	if environment.Window.MaxPartitionBytes > 0 {
+		environment.Window.MaxPartitionBytes = min(environment.Window.MaxPartitionBytes, max(spill, environment.Window.PartitionMemoryBytes, 1))
+	}
 	environment.Set.MaxSpillBytes = min(environment.Set.MaxSpillBytes, spill)
 	environment.Spool.MaxBytes = min(environment.Spool.MaxBytes, spill)
 	if spill == 0 {
@@ -83,4 +91,3 @@ func scaleWorkBudget(current, target uint64) uint64 {
 	}
 	return max(target, 1)
 }
-

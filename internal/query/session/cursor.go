@@ -11,7 +11,10 @@ import (
 	"time"
 	"unsafe"
 
+	"google.golang.org/protobuf/proto"
+
 	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
@@ -20,6 +23,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/catalogrel"
 	"github.com/gosuda/supersql-alpha/internal/query/exec"
 	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
+	"github.com/gosuda/supersql-alpha/internal/query/ir"
 	"github.com/gosuda/supersql-alpha/internal/zpgparse"
 )
 
@@ -30,32 +34,42 @@ const (
 	cursorOptionHold     int32 = 1 << 5
 )
 
+type cursorKeyColumn struct {
+	columnID model.ColumnID
+	pos      int
+	layout   model.TypeLayout
+}
+
 type namedCursor struct {
-	name              string
-	statement         string
-	createdAt         time.Time
-	holdable          bool
-	binary            bool
-	scrollable        bool
-	transaction       *txn.Transaction
-	serial            uint64
-	prepared          *Prepared
-	layouts           []model.TypeLayout
-	portal            *exec.Portal
-	closeCapabilities func() error
-	scope             *preparedMutationScope
-	spool             *rowstore.Spool
-	spoolQuery        *runtime.Query
-	position          int64
-	lastMoved         uint64
-	batchRows         int
-	batchBytes        uint64
-	metadataBytes     uint64
-	sealed            bool
-	failed            bool
+	name                string
+	statement           string
+	createdAt           time.Time
+	holdable            bool
+	binary              bool
+	scrollable          bool
+	transaction         *txn.Transaction
+	serial              uint64
+	prepared            *Prepared
+	visiblePrepared     *Prepared
+	layouts             []model.TypeLayout
+	visibleCols         int
+	portal              *exec.Portal
+	closeCapabilities   func() error
+	scope               *preparedMutationScope
+	spool               *rowstore.Spool
+	spoolReader         *rowstore.Reader
+	spoolReaderOrdinal  int64
+	spoolQuery          *runtime.Query
+	position            int64
+	lastMoved           uint64
+	batchRows           int
+	batchBytes          uint64
+	metadataBytes       uint64
+	sealed              bool
+	failed              bool
 	currentOfSimple     bool
-	currentOfTable      string
-	currentOfOccurrence int
+	currentOfObjectID   model.ObjectID
+	currentOfKeyColumns []cursorKeyColumn
 	currentOfRow        []model.Value
 	currentOfOnRow      bool
 }
@@ -80,8 +94,19 @@ func (cursor *namedCursor) closeSource() error {
 	return err
 }
 
+func (cursor *namedCursor) closeSpoolReader() error {
+	if cursor.spoolReader == nil {
+		return nil
+	}
+	err := cursor.spoolReader.Close()
+	cursor.spoolReader = nil
+	cursor.spoolReaderOrdinal = 0
+	return err
+}
+
 func (cursor *namedCursor) close() error {
 	err := cursor.closeSource()
+	err = errors.Join(err, cursor.closeSpoolReader())
 	if cursor.spool != nil {
 		err = errors.Join(err, cursor.spool.Close())
 		cursor.spool = nil
@@ -91,6 +116,7 @@ func (cursor *namedCursor) close() error {
 		cursor.spoolQuery = nil
 	}
 	cursor.prepared = nil
+	cursor.visiblePrepared = nil
 	cursor.layouts = nil
 	cursor.transaction = nil
 	return err
@@ -207,6 +233,44 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 		} else {
 			compiled, runErr = options.statementPlanner(statementContext, planningView, builtins, parsed, nil)
 		}
+		visibleCompiled := compiled
+		var currentOfObjectID model.ObjectID
+		var currentOfKeyColumns []cursorKeyColumn
+		var currentOfSimple bool
+		if runErr == nil && compiled != nil && compiled.bound != nil && options.Catalog != nil {
+			rangeVars, matchedIdx, targetSimple := cursorCurrentOfTarget(declaration.Query.GetSelectStmt())
+			if targetSimple {
+				targetRangeVar := rangeVars[matchedIdx]
+				var missingPK []model.ColumnDescriptor
+				currentOfObjectID, currentOfKeyColumns, missingPK, currentOfSimple = transactions.resolveCursorCurrentOfMeta(statementContext, options.Catalog, planningView, compiled.bound, declaration.Query.GetSelectStmt(), rangeVars, matchedIdx)
+				if currentOfSimple && len(missingPK) != 0 {
+					// Append missing explicit primary key columns as hidden trailing
+					// projections so WHERE CURRENT OF always binds the exact physical
+					// PK even when the cursor's SELECT list omits or aliases it.
+					augmented := appendHiddenCursorPKColumns(declaration.Query.GetSelectStmt(), targetRangeVar, missingPK)
+					if augmented != nil {
+						augRaw := &zpgparse.RawStmt{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: augmented}}}
+						augCompiled, augErr := options.statementPlanner(statementContext, planningView, builtins, augRaw, nil)
+						if augErr == nil && augCompiled != nil && augCompiled.bound != nil && len(augCompiled.Columns()) == len(compiled.Columns())+len(missingPK) {
+							augObjID, augKeys, augMissing, augSimple := transactions.resolveCursorCurrentOfMeta(statementContext, options.Catalog, planningView, augCompiled.bound, augmented, rangeVars, matchedIdx)
+							if augSimple && augObjID == currentOfObjectID && len(augMissing) == 0 && len(augKeys) != 0 {
+								compiled = augCompiled
+								currentOfKeyColumns = augKeys
+							} else {
+								currentOfSimple = false
+								currentOfKeyColumns = nil
+							}
+						} else {
+							currentOfSimple = false
+							currentOfKeyColumns = nil
+						}
+					} else {
+						currentOfSimple = false
+						currentOfKeyColumns = nil
+					}
+				}
+			}
+		}
 		runErr = errors.Join(runErr, planningView.Close())
 		if runErr != nil {
 			return runErr
@@ -229,6 +293,7 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 			return errors.Join(runErr, sourceQuery.Close(), spoolQuery.Close())
 		}
 		layouts := preparedLayouts(compiled)
+		visibleCols := len(visibleCompiled.Columns())
 		spool, runErr := rowstore.New(statementContext, spoolQuery, layouts, options.Environment.Spool)
 		if runErr != nil {
 			return errors.Join(runErr, sourceQuery.Close(), spoolQuery.Close())
@@ -297,16 +362,16 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 		}
 		transactions.named.cursorSerial++
 		flags := declaration.Options
-		currentOfTable, currentOfOccurrence, currentOfSimple := cursorCurrentOfTarget(declaration.Query.GetSelectStmt())
 		cursor = &namedCursor{
 			name: declaration.Portalname, statement: statementSQL, createdAt: createdAt,
 			holdable: flags&cursorOptionHold != 0, binary: flags&cursorOptionBinary != 0,
 			scrollable:  flags&cursorOptionScroll != 0 && flags&cursorOptionNoScroll == 0,
 			transaction: transactions.transaction, serial: transactions.named.cursorSerial,
-			prepared: compiled, layouts: layouts, portal: portal, closeCapabilities: closeCapabilities, scope: scope, spool: spool, spoolQuery: spoolQuery,
+			prepared: compiled, visiblePrepared: visibleCompiled, layouts: layouts, visibleCols: visibleCols,
+			portal: portal, closeCapabilities: closeCapabilities, scope: scope, spool: spool, spoolQuery: spoolQuery,
 			metadataBytes: metadataBytes, batchRows: options.Environment.Limits.BatchRows,
-			batchBytes: options.Environment.Limits.BatchBytes,
-			currentOfSimple: currentOfSimple, currentOfTable: currentOfTable, currentOfOccurrence: currentOfOccurrence,
+			batchBytes:      options.Environment.Limits.BatchBytes,
+			currentOfSimple: currentOfSimple, currentOfObjectID: currentOfObjectID, currentOfKeyColumns: currentOfKeyColumns,
 		}
 		return nil
 	})
@@ -465,7 +530,15 @@ func (transactions *Transactions) fetchCursor(ctx context.Context, command bind.
 	}
 	if cursor.transaction != nil && cursor.transaction != transactions.transaction {
 		err = &model.Error{Code: "34000", Message: "cursor does not exist in this transaction"}
+	} else if valErr := cursor.validateFetchCommand(command, consume != nil); valErr != nil {
+		// Pre-fetch validation errors (e.g. FETCH PRIOR on NO SCROLL) fail the
+		// current statement/subtransaction without destroying the cursor source
+		// so pre-savepoint cursors remain usable across ROLLBACK TO SAVEPOINT.
+		err = valErr
 	} else {
+		if cursor.prepared != nil {
+			transactions.statementTypes = cursor.prepared.builtins.Types
+		}
 		err = transactions.routineAtomicStatement(txn.WithLockTimeout(ctx, transactions.settings.Resources().LockTimeout), func(statementContext context.Context) error {
 			source, sourceErr := cursor.newFetchSource(statementContext, command)
 			if sourceErr != nil {
@@ -494,7 +567,11 @@ func (transactions *Transactions) fetchCursor(ctx context.Context, command bind.
 			if consume == nil {
 				return errPreparedInvocation
 			}
-			consumerErr := consume(statementContext, cursor.prepared, rows)
+			reportPrepared := cursor.visiblePrepared
+			if reportPrepared == nil {
+				reportPrepared = cursor.prepared
+			}
+			consumerErr := consume(statementContext, reportPrepared, rows)
 			rows.mu.Lock()
 			if rows.terminal != nil && rows.terminal != io.EOF {
 				consumerErr = errors.Join(consumerErr, rows.terminal)
@@ -540,6 +617,28 @@ func fetchMagnitude(value int64) uint64 {
 		return uint64(value)
 	}
 	return uint64(-(value + 1)) + 1
+}
+
+func (cursor *namedCursor) validateFetchCommand(command bind.FetchCursorCommand, hasConsumer bool) error {
+	if cursor.failed {
+		return &model.Error{Code: "55000", Message: fmt.Sprintf("portal %q cannot be run", cursor.name)}
+	}
+	direction, count := command.Direction, command.Count
+	if direction == zpgparse.FetchDirection_FETCH_DIRECTION_UNDEFINED {
+		direction = zpgparse.FetchDirection_FETCH_FORWARD
+	}
+	switch direction {
+	case zpgparse.FetchDirection_FETCH_FORWARD, zpgparse.FetchDirection_FETCH_BACKWARD, zpgparse.FetchDirection_FETCH_ABSOLUTE, zpgparse.FetchDirection_FETCH_RELATIVE:
+	default:
+		return errPreparedInvocation
+	}
+	if !cursor.scrollable && (direction != zpgparse.FetchDirection_FETCH_FORWARD || count < 0) {
+		return &model.Error{Code: "55000", Message: "cursor can only scan forward"}
+	}
+	if !command.Move && !hasConsumer {
+		return errPreparedInvocation
+	}
+	return nil
 }
 
 // lastMoved is updated only after rows are published or deliberately moved.
@@ -691,7 +790,11 @@ func (source *cursorFetchSource) Next(ctx context.Context, out *columnar.Batch) 
 	if source.live {
 		return source.nextLive(ctx, out, count)
 	}
-	builder, err := columnar.NewBuilder(source.cursor.layouts, columnar.BuilderOptions{MaxRows: count, MaxBytes: source.cursor.batchBytes})
+	visibleLayouts := source.cursor.layouts
+	if vis := source.cursor.visibleColumnCount(); vis < len(visibleLayouts) {
+		visibleLayouts = visibleLayouts[:vis]
+	}
+	builder, err := columnar.NewBuilder(visibleLayouts, columnar.BuilderOptions{MaxRows: count, MaxBytes: source.cursor.batchBytes})
 	if err != nil {
 		return err
 	}
@@ -720,6 +823,13 @@ func (source *cursorFetchSource) Next(ctx context.Context, out *columnar.Batch) 
 		source.cursor.currentOfRow = nil
 	}
 	return nil
+}
+
+func (cursor *namedCursor) visibleColumnCount() int {
+	if cursor.visiblePrepared != nil && cursor.visibleCols < len(cursor.layouts) {
+		return cursor.visibleCols
+	}
+	return len(cursor.layouts)
 }
 
 func (source *cursorFetchSource) nextLive(ctx context.Context, out *columnar.Batch, count int) error {
@@ -766,12 +876,18 @@ func (source *cursorFetchSource) nextLive(ctx context.Context, out *columnar.Bat
 		if copyOK {
 			source.cursor.currentOfRow = rowCopy
 			source.cursor.currentOfOnRow = true
+		} else {
+			source.cursor.currentOfRow = nil
+			source.cursor.currentOfOnRow = false
 		}
 	}
 	source.remaining -= rows
 	source.cursor.position += int64(rows)
 	source.cursor.lastMoved += rows
 	if !source.move {
+		if vis := source.cursor.visibleColumnCount(); vis < len(batch.Columns) {
+			batch.Columns = batch.Columns[:vis]
+		}
 		*out = batch
 		out.MaxRows = request
 	} else {
@@ -785,37 +901,69 @@ func (cursor *namedCursor) readRange(ctx context.Context, first, step int64, cou
 	if count <= 0 || (step != 1 && step != -1) {
 		return errPreparedInvocation
 	}
-	reader, err := cursor.spool.Reader(ctx)
-	if err != nil {
-		return err
+	if cursor.spoolReader == nil {
+		reader, openErr := cursor.spool.Reader(ctx)
+		if openErr != nil {
+			return openErr
+		}
+		cursor.spoolReader = reader
+		cursor.spoolReaderOrdinal = 0
 	}
-	defer func() { err = errors.Join(err, reader.Close()) }()
-	positions := make([]rowstore.Position, count)
+	reader := cursor.spoolReader
 	last := first + step*int64(count-1)
 	lower, upper := min(first, last), max(first, last)
-	for ordinal := int64(1); ordinal <= upper; ordinal++ {
+	if lower <= cursor.spoolReaderOrdinal {
+		if seekErr := reader.Seek(ctx, 0); seekErr != nil {
+			_ = cursor.closeSpoolReader()
+			return seekErr
+		}
+		cursor.spoolReaderOrdinal = 0
+	}
+	visibleCount := cursor.visibleColumnCount()
+	if step == 1 {
+		for cursor.spoolReaderOrdinal < upper {
+			_, row, nextErr := reader.NextRow(ctx)
+			if nextErr != nil {
+				_ = cursor.closeSpoolReader()
+				return nextErr
+			}
+			cursor.spoolReaderOrdinal++
+			if cursor.spoolReaderOrdinal < lower {
+				continue
+			}
+			if cursor.spoolReaderOrdinal == upper {
+				cursor.currentOfRow = slices.Clone(row)
+			}
+			if appendErr := builder.Append(ctx, row[:visibleCount]); appendErr != nil {
+				return appendErr
+			}
+		}
+		return nil
+	}
+	positions := make([]rowstore.Position, count)
+	for cursor.spoolReaderOrdinal < upper {
 		position, _, nextErr := reader.NextRow(ctx)
 		if nextErr != nil {
+			_ = cursor.closeSpoolReader()
 			return nextErr
 		}
-		if ordinal < lower {
+		cursor.spoolReaderOrdinal++
+		if cursor.spoolReaderOrdinal < lower {
 			continue
 		}
-		index := ordinal - first
-		if step < 0 {
-			index = first - ordinal
-		}
+		index := first - cursor.spoolReaderOrdinal
 		positions[index] = position
 	}
 	for idx, position := range positions {
 		row, readErr := reader.Read(ctx, position)
 		if readErr != nil {
+			_ = cursor.closeSpoolReader()
 			return readErr
 		}
 		if idx == len(positions)-1 {
 			cursor.currentOfRow = slices.Clone(row)
 		}
-		if appendErr := builder.Append(ctx, row); appendErr != nil {
+		if appendErr := builder.Append(ctx, row[:visibleCount]); appendErr != nil {
 			return appendErr
 		}
 	}
@@ -835,7 +983,7 @@ func (transactions *Transactions) ResolveCurrentOf(cursorName string, target *mo
 	if cursor.transaction != nil && cursor.transaction != transactions.transaction {
 		return bind.CurrentOfRow{}, &model.Error{Code: "34000", Message: fmt.Sprintf("cursor %q does not exist", cursorName)}
 	}
-	if !cursor.currentOfSimple || target == nil || !strings.EqualFold(target.Name().Name, cursor.currentOfTable) {
+	if !cursor.currentOfSimple || target == nil || cursor.currentOfObjectID == 0 || target.ID() != cursor.currentOfObjectID {
 		tableName := ""
 		if target != nil {
 			tableName = target.Name().Name
@@ -845,80 +993,315 @@ func (transactions *Transactions) ResolveCurrentOf(cursorName string, target *mo
 	if !cursor.currentOfOnRow || len(cursor.currentOfRow) == 0 {
 		return bind.CurrentOfRow{}, &model.Error{Code: "55000", Message: fmt.Sprintf("cursor %q is not positioned on a row", cursorName)}
 	}
-	table, ok := target.Table()
-	if !ok {
+	if _, ok := target.Table(); !ok {
 		return bind.CurrentOfRow{}, &model.Error{Code: "0A000", Message: fmt.Sprintf("cursor %q is not a simply updatable scan of table %q", cursorName, target.Name().Name)}
 	}
-	cursorCols := cursor.prepared.Columns()
-	if len(cursorCols) != len(cursor.currentOfRow) {
+	if len(cursor.layouts) != len(cursor.currentOfRow) {
 		return bind.CurrentOfRow{}, &model.Error{Code: "55000", Message: fmt.Sprintf("cursor %q row layout mismatch", cursorName)}
 	}
-	colSeen := make(map[string]int, len(cursorCols))
-	colByName := make(map[string]int, len(cursorCols))
-	for i, c := range cursorCols {
-		n := colSeen[c.Name]
-		if n == 0 || n == cursor.currentOfOccurrence {
-			colByName[c.Name] = i
-		}
-		colSeen[c.Name] = n + 1
-	}
-	// Prefer matching non-system primary key columns if all are projected by the cursor.
-	var pkCols []model.ColumnID
-	var pkVals []model.Value
-	var pkLayouts []model.TypeLayout
-	allPKFound := len(table.PrimaryKey) > 0
-	for _, key := range table.PrimaryKey {
-		colIdx := slices.IndexFunc(table.Columns, func(c model.ColumnDescriptor) bool { return c.ID == key.Column })
-		if colIdx < 0 || table.Columns[colIdx].SystemIdentity {
-			allPKFound = false
-			break
-		}
-		col := table.Columns[colIdx]
-		pos, found := colByName[col.Name]
-		if !found {
-			allPKFound = false
-			break
-		}
-		pkCols = append(pkCols, col.ID)
-		pkVals = append(pkVals, cursor.currentOfRow[pos])
-		pkLayouts = append(pkLayouts, col.Layout)
-	}
-	if allPKFound && len(pkCols) > 0 {
-		return bind.CurrentOfRow{Columns: pkCols, Values: pkVals, Layouts: pkLayouts}, nil
-	}
-	var res bind.CurrentOfRow
-	for _, col := range table.Columns {
-		if col.State != model.StatePublic || col.SystemIdentity {
-			continue
-		}
-		if pos, found := colByName[col.Name]; found {
-			res.Columns = append(res.Columns, col.ID)
-			res.Values = append(res.Values, cursor.currentOfRow[pos])
-			res.Layouts = append(res.Layouts, col.Layout)
-		}
-	}
-	if len(res.Columns) == 0 {
+	if len(cursor.currentOfKeyColumns) == 0 {
 		return bind.CurrentOfRow{}, &model.Error{Code: "0A000", Message: fmt.Sprintf("cursor %q is not a simply updatable scan of table %q", cursorName, target.Name().Name)}
+	}
+	res := bind.CurrentOfRow{
+		ObjectID: cursor.currentOfObjectID,
+		Columns:  make([]model.ColumnID, 0, len(cursor.currentOfKeyColumns)),
+		Values:   make([]model.Value, 0, len(cursor.currentOfKeyColumns)),
+		Layouts:  make([]model.TypeLayout, 0, len(cursor.currentOfKeyColumns)),
+	}
+	for _, keyCol := range cursor.currentOfKeyColumns {
+		if keyCol.pos < 0 || keyCol.pos >= len(cursor.currentOfRow) {
+			return bind.CurrentOfRow{}, &model.Error{Code: "55000", Message: fmt.Sprintf("cursor %q row layout mismatch", cursorName)}
+		}
+		res.Columns = append(res.Columns, keyCol.columnID)
+		res.Values = append(res.Values, cursor.currentOfRow[keyCol.pos])
+		res.Layouts = append(res.Layouts, keyCol.layout)
 	}
 	return res, nil
 }
 
-func cursorCurrentOfTarget(sel *zpgparse.SelectStmt) (string, int, bool) {
+func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context, store *catalog.Store, view txn.ReadView, bound *bind.BoundStatement, sel *zpgparse.SelectStmt, rangeVars []*zpgparse.RangeVar, matchedIdx int) (model.ObjectID, []cursorKeyColumn, []model.ColumnDescriptor, bool) {
+	if bound == nil || sel == nil || matchedIdx < 0 || matchedIdx >= len(rangeVars) || rangeVars[matchedIdx] == nil || store == nil || view == nil {
+		return 0, nil, nil, false
+	}
+	targetRangeVar := rangeVars[matchedIdx]
+	graph := bound.Graph()
+	if graph == nil {
+		return 0, nil, nil, false
+	}
+	// Collect base table scans reachable from the root through simple query
+	// operators; disallow aggregation, windowing, set-ops, or distinct.
+	type scanEntry struct {
+		relID  ir.RelID
+		object model.ObjectID
+	}
+	var scans []scanEntry
+	valid := true
+	var collectScans func(relID ir.RelID, depth int)
+	collectScans = func(relID ir.RelID, depth int) {
+		if !valid || relID == 0 || depth > 128 {
+			valid = false
+			return
+		}
+		rel, ok := graph.Rel(relID)
+		if !ok {
+			valid = false
+			return
+		}
+		switch rel.Kind {
+		case ir.Scan:
+			if rel.Object == 0 {
+				valid = false
+				return
+			}
+			scans = append(scans, scanEntry{relID: relID, object: rel.Object})
+		case ir.Project, ir.Filter, ir.Sort, ir.Limit, ir.LockRows, ir.Join, ir.Apply:
+			for i := range rel.InputCount() {
+				child, ok := graph.Input(relID, i)
+				if !ok {
+					valid = false
+					return
+				}
+				collectScans(child, depth+1)
+			}
+		default:
+			valid = false
+		}
+	}
+	collectScans(graph.Root(), 0)
+	if !valid || len(scans) == 0 {
+		return 0, nil, nil, false
+	}
+	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
+	if err != nil {
+		return 0, nil, nil, false
+	}
+	defer func() { _ = snapshot.Close() }()
+	if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
+		return 0, nil, nil, false
+	}
+	// Always resolve targetRangeVar strictly to a base table (ObjectTable) so
+	// views expanding to Project(Scan(t)) never bind WHERE CURRENT OF to t.
+	resolvedID, ok := transactions.resolveCursorRangeVarID(ctx, snapshot, targetRangeVar)
+	if !ok {
+		return 0, nil, nil, false
+	}
+	var targetScan scanEntry
+	if len(sel.FromClause) == 1 && len(scans) == 1 {
+		if scans[0].object != resolvedID {
+			return 0, nil, nil, false
+		}
+		targetScan = scans[0]
+	} else {
+		occurrence := 0
+		for i := 0; i < matchedIdx; i++ {
+			if priorID, priorOK := transactions.resolveCursorRangeVarID(ctx, snapshot, rangeVars[i]); priorOK && priorID == resolvedID {
+				occurrence++
+			}
+		}
+		seen := 0
+		found := false
+		for _, candidate := range scans {
+			if candidate.object != resolvedID {
+				continue
+			}
+			if seen == occurrence {
+				targetScan = candidate
+				found = true
+				break
+			}
+			seen++
+		}
+		if !found {
+			return 0, nil, nil, false
+		}
+	}
+	published, err := snapshot.Descriptor(ctx, targetScan.object)
+	if err != nil || published.Descriptor == nil || published.Descriptor.Kind() != model.ObjectTable {
+		return 0, nil, nil, false
+	}
+	table, ok := published.Descriptor.Table()
+	if !ok {
+		return 0, nil, nil, false
+	}
+	// Map targetScan's direct output slots to their physical ColumnID so we can
+	// trace each cursor output column strictly back to this scan (never by
+	// output alias name or another join arm).
+	scanSlots := make(map[model.SlotID]model.ColumnID)
+	scanRel, _ := graph.Rel(targetScan.relID)
+	for i := range scanRel.OutputCount() {
+		slot, ok := graph.Output(targetScan.relID, i)
+		if !ok {
+			continue
+		}
+		if info, ok := graph.Slot(slot); ok && info.Object == targetScan.object && info.Column != 0 {
+			scanSlots[slot] = info.Column
+		}
+	}
+	// Build reverse lookup for Project pass-through slot bindings.
+	slotForward := make(map[model.SlotID]model.SlotID)
+	for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
+		rel, ok := graph.Rel(id)
+		if !ok || rel.Kind != ir.Project {
+			continue
+		}
+		for i := range rel.BindingCount() {
+			binding, ok := graph.Binding(id, i)
+			if !ok {
+				continue
+			}
+			if expr, ok := graph.UnwrapRelabel(binding.Expr); ok && expr.Kind == ir.Slot {
+				slotForward[binding.Slot] = expr.Slot
+			}
+		}
+	}
+	traceColumn := func(slot model.SlotID) (model.ColumnID, bool) {
+		for range 64 {
+			if colID, ok := scanSlots[slot]; ok {
+				return colID, true
+			}
+			next, ok := slotForward[slot]
+			if !ok || next == slot {
+				return 0, false
+			}
+			slot = next
+		}
+		return 0, false
+	}
+	colPos := make(map[model.ColumnID]int)
+	for i, col := range bound.Columns() {
+		if colID, ok := traceColumn(col.Slot); ok {
+			if _, exists := colPos[colID]; !exists {
+				colPos[colID] = i
+			}
+		}
+	}
+	// Check whether the table has an explicit non-SystemIdentity primary key.
+	var explicitPK []model.ColumnDescriptor
+	hasExplicitPK := len(table.PrimaryKey) > 0
+	for _, key := range table.PrimaryKey {
+		idx := slices.IndexFunc(table.Columns, func(c model.ColumnDescriptor) bool { return c.ID == key.Column })
+		if idx < 0 || table.Columns[idx].SystemIdentity {
+			hasExplicitPK = false
+			break
+		}
+		explicitPK = append(explicitPK, table.Columns[idx])
+	}
+	if hasExplicitPK && len(explicitPK) > 0 {
+		var keyCols []cursorKeyColumn
+		var missing []model.ColumnDescriptor
+		for _, col := range explicitPK {
+			if pos, found := colPos[col.ID]; found {
+				keyCols = append(keyCols, cursorKeyColumn{columnID: col.ID, pos: pos, layout: col.Layout})
+			} else {
+				missing = append(missing, col)
+			}
+		}
+		return targetScan.object, keyCols, missing, true
+	}
+	// Keyless table (uses hidden SystemIdentity): require ALL public
+	// non-system non-virtual columns to be bound via true scan slot origins
+	// (no partial projections, no alias spoofing).
+	var allCols []cursorKeyColumn
+	for _, col := range table.Columns {
+		if col.State != model.StatePublic || col.SystemIdentity {
+			continue
+		}
+		if col.Generated != nil && !col.GeneratedStored {
+			continue
+		}
+		pos, found := colPos[col.ID]
+		if !found {
+			return 0, nil, nil, false
+		}
+		allCols = append(allCols, cursorKeyColumn{columnID: col.ID, pos: pos, layout: col.Layout})
+	}
+	if len(allCols) == 0 {
+		return 0, nil, nil, false
+	}
+	return targetScan.object, allCols, nil, true
+}
+
+func (transactions *Transactions) resolveCursorRangeVarID(ctx context.Context, snapshot *catalog.CatalogSnapshot, rv *zpgparse.RangeVar) (model.ObjectID, bool) {
+	if rv == nil || rv.Relname == "" || rv.Catalogname != "" {
+		return 0, false
+	}
+	var parts []string
+	if rv.Schemaname != "" {
+		parts = []string{rv.Schemaname, rv.Relname}
+	} else {
+		parts = []string{rv.Relname}
+	}
+	path := transactions.searchPath()
+	resolvedPath := make([]string, 0, len(path))
+	for _, schemaName := range path {
+		if schemaName == "$user" {
+			role := transactions.settings.CurrentRole()
+			if role == "" {
+				continue
+			}
+			resolvedPath = append(resolvedPath, role)
+			continue
+		}
+		resolvedPath = append(resolvedPath, schemaName)
+	}
+	descriptor, _, err := bind.ResolveRelationName(ctx, snapshot, resolvedPath, parts)
+	if err != nil || descriptor == nil || descriptor.Kind() != model.ObjectTable {
+		return 0, false
+	}
+	return descriptor.ID(), true
+}
+
+func appendHiddenCursorPKColumns(sel *zpgparse.SelectStmt, target *zpgparse.RangeVar, missing []model.ColumnDescriptor) *zpgparse.SelectStmt {
+	if sel == nil || target == nil || len(missing) == 0 {
+		return nil
+	}
+	cloned, ok := proto.Clone(sel).(*zpgparse.SelectStmt)
+	if !ok || cloned == nil {
+		return nil
+	}
+	for _, col := range missing {
+		var fields []*zpgparse.Node
+		if target.Alias != nil && target.Alias.Aliasname != "" {
+			fields = append(fields, &zpgparse.Node{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: target.Alias.Aliasname}}})
+		} else {
+			if target.Schemaname != "" {
+				fields = append(fields, &zpgparse.Node{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: target.Schemaname}}})
+			}
+			fields = append(fields, &zpgparse.Node{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: target.Relname}}})
+		}
+		fields = append(fields, &zpgparse.Node{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: col.Name}}})
+		cloned.TargetList = append(cloned.TargetList, &zpgparse.Node{
+			Node: &zpgparse.Node_ResTarget{
+				ResTarget: &zpgparse.ResTarget{
+					Val: &zpgparse.Node{
+						Node: &zpgparse.Node_ColumnRef{
+							ColumnRef: &zpgparse.ColumnRef{Fields: fields},
+						},
+					},
+				},
+			},
+		})
+	}
+	return cloned
+}
+
+func cursorCurrentOfTarget(sel *zpgparse.SelectStmt) ([]*zpgparse.RangeVar, int, bool) {
 	if sel == nil ||
 		sel.Op != zpgparse.SetOperation_SETOP_NONE ||
 		len(sel.FromClause) == 0 ||
 		len(sel.GroupClause) != 0 ||
 		len(sel.DistinctClause) != 0 ||
+		len(sel.WindowClause) != 0 ||
 		sel.HavingClause != nil {
-		return "", 0, false
+		return nil, -1, false
 	}
 	if len(sel.FromClause) == 1 {
 		if rv := sel.FromClause[0].GetRangeVar(); rv != nil && rv.Relname != "" {
-			return rv.Relname, 0, true
+			return []*zpgparse.RangeVar{rv}, 0, true
 		}
 	}
 	if len(sel.LockingClause) == 0 {
-		return "", 0, false
+		return nil, -1, false
 	}
 	var rangeVars []*zpgparse.RangeVar
 	var collect func(node *zpgparse.Node)
@@ -939,18 +1322,18 @@ func cursorCurrentOfTarget(sel *zpgparse.SelectStmt) (string, int, bool) {
 		collect(item)
 	}
 	if len(rangeVars) == 0 {
-		return "", 0, false
+		return nil, -1, false
 	}
 	matchedIdx := -1
 	for _, lockNode := range sel.LockingClause {
 		clause := lockNode.GetLockingClause()
 		if clause == nil || len(clause.LockedRels) == 0 {
-			return "", 0, false
+			return nil, -1, false
 		}
 		for _, lockedNode := range clause.LockedRels {
 			locked := lockedNode.GetRangeVar()
 			if locked == nil || locked.Relname == "" || locked.Catalogname != "" {
-				return "", 0, false
+				return nil, -1, false
 			}
 			found := -1
 			for i, rv := range rangeVars {
@@ -966,25 +1349,18 @@ func cursorCurrentOfTarget(sel *zpgparse.SelectStmt) (string, int, bool) {
 					continue
 				}
 				if found >= 0 {
-					return "", 0, false
+					return nil, -1, false
 				}
 				found = i
 			}
 			if found < 0 || (matchedIdx >= 0 && matchedIdx != found) {
-				return "", 0, false
+				return nil, -1, false
 			}
 			matchedIdx = found
 		}
 	}
 	if matchedIdx < 0 {
-		return "", 0, false
+		return nil, -1, false
 	}
-	target := rangeVars[matchedIdx]
-	occurrence := 0
-	for i := 0; i < matchedIdx; i++ {
-		if strings.EqualFold(rangeVars[i].Relname, target.Relname) {
-			occurrence++
-		}
-	}
-	return target.Relname, occurrence, true
+	return rangeVars, matchedIdx, true
 }

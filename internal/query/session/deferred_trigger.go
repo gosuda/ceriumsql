@@ -13,12 +13,12 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/query/procedural"
 )
 
-func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) (err error) {
+func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) (flushed int, err error) {
 	if len(transactions.deferredTriggers) == 0 {
-		return nil
+		return 0, nil
 	}
 	if transactions.transaction == nil || transactions.transaction.State() != txn.Active {
-		return errSessionTransactionState
+		return 0, errSessionTransactionState
 	}
 	originalCount := len(transactions.deferredTriggers)
 	selected := make([]deferredRoutineTrigger, 0, originalCount)
@@ -36,14 +36,34 @@ func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context,
 	}
 	for _, mark := range transactions.deferredMarks {
 		if mark < 0 || mark > originalCount {
-			return errSessionTransactionState
+			return 0, errSessionTransactionState
 		}
 	}
 	if len(selected) == 0 {
-		return nil
+		return 0, nil
 	}
-	if err := transactions.transaction.Statement(ctx, func(statement context.Context) (runErr error) {
-		view, err := transactions.transaction.ReadView(statement, nil)
+	var store *catalog.Store
+	var maxMetadata uint64
+	for _, pending := range selected {
+		if store == nil && pending.catalog != nil {
+			store = pending.catalog
+		}
+		if pending.environment.Limits.MetadataBytes > maxMetadata {
+			maxMetadata = pending.environment.Limits.MetadataBytes
+		}
+	}
+	if maxMetadata == 0 {
+		maxMetadata = 8 << 20
+	}
+	if err := transactions.routineAtomicStatement(ctx, func(statement context.Context) (runErr error) {
+		var dependencies []txn.ReadDependency
+		if store != nil {
+			dependencies, runErr = widenCatalogDiscoveryDependencies(statement, transactions.transaction, store, transactions.catalogDiscovery(), nil, maxMetadata)
+			if runErr != nil {
+				return runErr
+			}
+		}
+		view, err := transactions.transaction.ReadView(statement, dependencies)
 		if err != nil {
 			return err
 		}
@@ -92,7 +112,7 @@ func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context,
 		}
 		return nil
 	}); err != nil {
-		return err
+		return 0, err
 	}
 	added := slices.Clone(transactions.deferredTriggers[originalCount:])
 	clear(transactions.deferredTriggers)
@@ -100,7 +120,7 @@ func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context,
 	for i, mark := range transactions.deferredMarks {
 		transactions.deferredMarks[i] = keptBefore[mark]
 	}
-	return nil
+	return len(selected), nil
 }
 func (transactions *Transactions) currentDeferredTrigger(ctx context.Context, view txn.ReadView, pending deferredRoutineTrigger) (model.TriggerDescriptor, bool, error) {
 	tableID := pending.trigger.Context.ConstraintTable
@@ -205,12 +225,36 @@ func (transactions *Transactions) selectedDeferredEvents(names map[constraintMod
 }
 
 func (transactions *Transactions) flushDeferredEvents(ctx context.Context, names map[constraintModeID]struct{}, all bool) error {
+	maxEvents := 0
+	for _, pending := range transactions.deferredTriggers {
+		if pending.options.Limits.MaxDeferredEvents > maxEvents {
+			maxEvents = pending.options.Limits.MaxDeferredEvents
+		}
+	}
+	if maxEvents <= 0 {
+		maxEvents = 4096
+	}
+	flushed := 0
 	for transactions.selectedDeferredEvents(names, all) {
-		if err := transactions.flushDeferredConstraintNames(ctx, names, all); err != nil {
+		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := transactions.flushDeferredTriggerNames(ctx, names, all); err != nil {
+		if flushed >= maxEvents {
+			return procedural.ErrLimit
+		}
+		constraintsFlushed, err := transactions.flushDeferredConstraintNames(ctx, names, all)
+		if err != nil {
 			return err
+		}
+		triggersFlushed, err := transactions.flushDeferredTriggerNames(ctx, names, all)
+		if err != nil {
+			return err
+		}
+		step := max(constraintsFlushed+triggersFlushed, 1)
+		if step > maxEvents-flushed {
+			flushed = maxEvents
+		} else {
+			flushed += step
 		}
 	}
 	return nil

@@ -16,20 +16,69 @@ type schemaDescriptor struct {
 	oid         model.OID
 	name        string
 	owner       model.OID
+	ownerName   string
 	description string
 }
 
 type objectDescriptor struct {
 	published catalog.PublishedDescriptor
-	spec model.DescriptorSpec
-	schema schemaDescriptor
+	spec      model.DescriptorSpec
+	schema    schemaDescriptor
 }
+
 func principalName(owner model.OID) (string, error) {
 	principal := model.Principal{}
 	if owner != principal.OID() {
 		return "", &model.Error{Code: "55000", Message: "owner principal metadata is unavailable"}
 	}
 	return principal.Name(), nil
+}
+
+func loadCatalogRoleNames(ctx context.Context, snapshot Snapshot, options SourceOptions) (map[model.OID]string, error) {
+	names := make(map[model.OID]string)
+	if snapshot == nil {
+		return names, nil
+	}
+	count := uint64(0)
+	err := snapshot.ScanNamespace(ctx, 0, model.ObjectRole, func(published catalog.PublishedDescriptor) error {
+		count++
+		if options.MaxDescriptors > 0 && count > options.MaxDescriptors {
+			return &model.Error{Code: "54000", Message: "catalog descriptor budget exceeded"}
+		}
+		descriptor := published.Descriptor
+		if descriptor == nil || descriptor.State() != model.StatePublic || descriptor.OID() == 0 {
+			return nil
+		}
+		names[descriptor.OID()] = descriptor.Name().Name
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return names, nil
+}
+
+func resolveOwnerName(ctx context.Context, snapshot Snapshot, options SourceOptions, ownerOID model.OID, ownerName string, cachedNames *map[model.OID]string, namesLoaded *bool) (string, error) {
+	if ownerName != "" {
+		return ownerName, nil
+	}
+	if ownerOID == (model.Principal{}).OID() {
+		return principalName(ownerOID)
+	}
+	if snapshot != nil {
+		if !*namesLoaded {
+			names, err := loadCatalogRoleNames(ctx, snapshot, options)
+			if err != nil {
+				return "", err
+			}
+			*cachedNames = names
+			*namesLoaded = true
+		}
+		if name, ok := (*cachedNames)[ownerOID]; ok && name != "" {
+			return name, nil
+		}
+	}
+	return principalName(ownerOID)
 }
 
 func generateRows(ctx context.Context, snapshot Snapshot, view ReadView, relation Relation, options SourceOptions, emit rowEmitter) error {
@@ -86,7 +135,7 @@ func generateRows(ctx context.Context, snapshot Snapshot, view ReadView, relatio
 	case IDPgRange:
 		return emitRanges(ctx, snapshot, relation, options, emit)
 	case IDPgCollation:
-		return emitBuiltinCollations(relation, options, emit)
+		return emitCollations(ctx, snapshot, relation, options, emit)
 	case IDPgOperator:
 		return emitOperators(ctx, snapshot, relation, options, emit)
 	case IDPgCast:
@@ -122,7 +171,7 @@ func generateRows(ctx context.Context, snapshot Snapshot, view ReadView, relatio
 	case IDSchemata:
 		return emitInformationSchemata(ctx, snapshot, relation, options, emit)
 	case IDCharacterSets, IDCollations, IDCollationCharacterSetApplicability:
-		return emitInformationCatalogConstants(relation, options, emit)
+		return emitInformationCatalogConstants(ctx, snapshot, relation, options, emit)
 	case IDTables, IDColumns, IDViews, IDSequences, IDTableConstraints, IDCheckConstraints, IDKeyColumnUsage, IDTriggers, IDRoutines, IDParameters, IDDomains, IDUserDefinedTypes, IDAttributes:
 		return emitInformationSchema(ctx, snapshot, relation, options, emit)
 	case IDColumnDomainUsage, IDColumnUdtUsage:
@@ -147,7 +196,7 @@ func generateRows(ctx context.Context, snapshot Snapshot, view ReadView, relatio
 }
 
 type fieldValue struct {
-	name string
+	name  string
 	value model.Value
 }
 
@@ -179,11 +228,11 @@ func emitCatalogRow(relation Relation, emit rowEmitter, fields ...fieldValue) er
 	return emit(row)
 }
 
-func oidValue(value model.OID) model.Value { return model.Int64Val(int64(value)) }
+func oidValue(value model.OID) model.Value     { return model.Int64Val(int64(value)) }
 func idValue(value model.ObjectID) model.Value { return model.Int64Val(int64(value)) }
-func intValue(value int64) model.Value { return model.Int64Val(value) }
-func floatValue(value float64) model.Value { return model.Float64Val(float64(float32(value))) }
-func stringValue(value string) model.Value { return model.StringVal(value) }
+func intValue(value int64) model.Value         { return model.Int64Val(value) }
+func floatValue(value float64) model.Value     { return model.Float64Val(float64(float32(value))) }
+func stringValue(value string) model.Value     { return model.StringVal(value) }
 func charValue(value byte) model.Value {
 	if value == 0 {
 		return model.StringVal("")
@@ -265,7 +314,7 @@ func scanSchemas(ctx context.Context, snapshot Snapshot, options SourceOptions, 
 		if name == "pg_catalog" && spec.Schema.Owner != 10 {
 			return &model.Error{Code: "XX000", Message: "pg_catalog owner metadata is inconsistent"}
 		}
-		return callback(schemaDescriptor{id: descriptor.ID(), oid: oid, name: name, owner: spec.Schema.Owner, description: spec.Description})
+		return callback(schemaDescriptor{id: descriptor.ID(), oid: oid, name: name, owner: spec.Schema.Owner, ownerName: spec.Schema.OwnerName, description: spec.Description})
 	})
 }
 
@@ -343,7 +392,7 @@ func emitRoles(ctx context.Context, snapshot Snapshot, relation Relation, option
 		return emitCatalogRow(relation, emit,
 			fv("rolname", stringValue(name)),
 			fv("rolsuper", boolValue(role.Superuser)),
-			fv("rolinherit", boolValue(true)),
+			fv("rolinherit", boolValue(!role.NoInherit)),
 			fv("rolcreaterole", boolValue(role.Superuser)),
 			fv("rolcreatedb", boolValue(role.Superuser)),
 			fv("rolcanlogin", boolValue(role.CanLogin)),
@@ -479,7 +528,7 @@ func emitClasses(ctx context.Context, snapshot Snapshot, view ReadView, relation
 		if system.Namespace == "information_schema" {
 			namespace = informationSchema.OID
 		}
-		if err := emitClassRow(relation, emit, oid, system.Name, namespace, 10, relationTypeOID(system, options), 0, kind, 'p', -1, len(system.Columns), 0, false, false, false, false, false, false, true, "", nil); err != nil {
+		if err := emitClassRow(relation, emit, oid, system.Name, namespace, 10, 0, relationTypeOID(system, options), 0, kind, 'p', -1, len(system.Columns), 0, false, false, false, false, false, false, true, "", nil); err != nil {
 			return err
 		}
 	}
@@ -609,7 +658,14 @@ func emitClasses(ctx context.Context, snapshot Snapshot, view ReadView, relation
 		if object.spec.Table != nil && object.spec.Table.PartitionStrategy != 0 {
 			kind = 'p'
 		}
-		return emitClassRow(relation, emit, object.spec.OID, object.spec.Name.Name, object.schema.oid, owner, relationType, ofType, kind, persistence, estimatedRows, columnCount, checks, hasIndexes, hasTriggers, hasSubclass, rowSecurity, forceRowSecurity, isPartition, populated, partitionBound, relationOptions)
+		accessMethod := model.OID(0)
+		if kind == 'i' {
+			accessMethod = 403
+			if object.spec.Index != nil && object.spec.Index.IsGIN() {
+				accessMethod = 2742
+			}
+		}
+		return emitClassRow(relation, emit, object.spec.OID, object.spec.Name.Name, object.schema.oid, owner, accessMethod, relationType, ofType, kind, persistence, estimatedRows, columnCount, checks, hasIndexes, hasTriggers, hasSubclass, rowSecurity, forceRowSecurity, isPartition, populated, partitionBound, relationOptions)
 	})
 }
 
@@ -652,11 +708,7 @@ func resolvedCompositeTypeOID(ctx context.Context, snapshot Snapshot, options So
 	return spec.OID, nil
 }
 
-func emitClassRow(relation Relation, emit rowEmitter, oid model.OID, name string, namespace, owner, relationType, ofType model.OID, kind, persistence byte, estimatedRows float64, columns, checks int, hasIndexes, hasTriggers, hasSubclass, rowSecurity, forceRowSecurity, isPartition, populated bool, partitionBound string, relationOptions []string) error {
-	accessMethod := model.OID(0)
-	if kind == 'i' {
-		accessMethod = 403
-	}
+func emitClassRow(relation Relation, emit rowEmitter, oid model.OID, name string, namespace, owner, accessMethod, relationType, ofType model.OID, kind, persistence byte, estimatedRows float64, columns, checks int, hasIndexes, hasTriggers, hasSubclass, rowSecurity, forceRowSecurity, isPartition, populated bool, partitionBound string, relationOptions []string) error {
 	fields := []fieldValue{
 		fv("oid", oidValue(oid)), fv("relname", stringValue(name)), fv("relnamespace", oidValue(namespace)), fv("reltype", oidValue(relationType)),
 		fv("reloftype", oidValue(ofType)), fv("relowner", oidValue(owner)), fv("relam", oidValue(accessMethod)), fv("reltuples", floatValue(estimatedRows)),
@@ -804,7 +856,6 @@ func catalogStatisticsTarget(target int32, set bool) int32 {
 	return -1
 }
 
-
 func emitAttributeRow(relation Relation, emit rowEmitter, relationOID model.OID, name string, layout model.TypeLayout, nullable bool, number model.ColumnID, descriptor *model.ColumnDescriptor, statisticsTarget int32) error {
 	hasDefault, hasMissing := false, false
 	identity, generated := byte(0), byte(0)
@@ -870,6 +921,7 @@ func emitDefaults(ctx context.Context, snapshot Snapshot, relation Relation, opt
 }
 
 func emitIndexes(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter, view bool) error {
+	collations := &catalogCollationLookup{snapshot: snapshot, options: options}
 	return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectIndex}, func(object objectDescriptor) error {
 		metadata := object.spec.Index
 		if metadata == nil {
@@ -879,7 +931,7 @@ func emitIndexes(ctx context.Context, snapshot Snapshot, relation Relation, opti
 		if err != nil {
 			return err
 		}
-		if table.Descriptor == nil || table.Descriptor.State() != model.StatePublic || table.Descriptor.Kind() != model.ObjectTable {
+		if table.Descriptor == nil || table.Descriptor.State() != model.StatePublic || (table.Descriptor.Kind() != model.ObjectTable && table.Descriptor.Kind() != model.ObjectMaterializedView) {
 			return &model.Error{Code: "55000", Message: "index table descriptor is not public"}
 		}
 		tableSpec, err := table.Descriptor.SpecWithin(ctx, descriptorLimits(options))
@@ -890,7 +942,7 @@ func emitIndexes(ctx context.Context, snapshot Snapshot, relation Relation, opti
 			return &model.Error{Code: "XX000", Message: "index table metadata is unavailable"}
 		}
 		if view {
-			definition, err := catalogIndexDefinition(object, tableSpec, metadata)
+			definition, err := catalogIndexDefinition(ctx, collations, object, tableSpec, metadata)
 			if err != nil {
 				return err
 			}

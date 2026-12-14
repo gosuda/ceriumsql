@@ -20,7 +20,7 @@ func (transactions *Transactions) runTextSearchCommand(ctx context.Context, stat
 		return ExecutionResult{}, false, nil
 	}
 	if options.Execution.TextSearchDDL == nil {
-		return ExecutionResult{}, true, errPreparedInvocation
+		return ExecutionResult{}, true, errors.Join(errPreparedInvocation, rejectPreparedEnvironment(options.Execution.Environment, nil))
 	}
 	if len(options.Parameters) != 0 || len(options.Execution.Environment.Parameters) != 0 {
 		return ExecutionResult{}, true, errors.Join(settingError("42P02", "text search DDL does not accept parameters"), rejectPreparedEnvironment(options.Execution.Environment, nil))

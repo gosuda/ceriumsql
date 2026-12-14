@@ -287,7 +287,7 @@ func (transactions *Transactions) stageGenerationRewrite(ctx context.Context, bo
 	}
 	var runtime model.ExpressionRuntime
 	if err == nil {
-		sequences, runtimeErr := NewSequenceRuntime(snapshot, transactions.sequences.config.Session)
+		sequences, runtimeErr := NewAuthorizedSequenceRuntime(snapshot, transactions.sequences.config.Session, transactions.settings.CurrentRole)
 		if runtimeErr != nil {
 			err = runtimeErr
 		} else {

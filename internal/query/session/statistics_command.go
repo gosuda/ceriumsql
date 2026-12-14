@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -43,7 +44,7 @@ func (transactions *Transactions) runStatisticsCommand(ctx context.Context, stat
 		return ExecutionResult{}, false, nil
 	}
 	if options.Execution.Statistics == nil {
-		return ExecutionResult{}, true, errPreparedInvocation
+		return ExecutionResult{}, true, errors.Join(errPreparedInvocation, rejectPreparedEnvironment(options.Execution.Environment, nil))
 	}
 	if len(options.Parameters) != 0 || len(options.Execution.Environment.Parameters) != 0 {
 		return ExecutionResult{}, true, errors.Join(settingError("42P02", "statistics command does not accept parameters"), rejectPreparedEnvironment(options.Execution.Environment, nil))
@@ -360,10 +361,69 @@ func (transactions *Transactions) admitAnalyzeRelations(ctx context.Context, sta
 	restricted := proto.Clone(statement).(*zpgparse.VacuumStmt)
 	restricted.Rels = nil
 	if len(statement.Rels) == 0 {
+		currentRole := strings.TrimSpace(options.Binding.Bind.CurrentRole)
+		var roleDeps []txn.ReadDependency
+		if currentRole != "" {
+			roleDep, err := options.Catalog.NamespaceScanDependency(ctx, 0, model.ObjectRole)
+			if err != nil {
+				return nil, nil, false, err
+			}
+			roles, acquired, err := transactions.scanAnalyzeNamespaceReferences(ctx, options.Catalog, []txn.ReadDependency{roleDep}, 0, model.ObjectRole, maximum)
+			if err != nil {
+				return nil, nil, false, err
+			}
+			if !acquired {
+				return restricted, dependencies, true, nil
+			}
+			roleDeps = make([]txn.ReadDependency, 0, len(roles)+1)
+			roleDeps = append(roleDeps, roleDep)
+			for _, role := range roles {
+				roleDeps = append(roleDeps, options.Catalog.DescriptorDependency(role.ID))
+			}
+		}
 		for _, table := range tables {
 			schema, ok := schemaByID[table.Name.Parent]
 			if !ok {
 				return nil, nil, false, catalog.ErrCorruptCatalog
+			}
+			if currentRole != "" {
+				checkDeps := append(slices.Clone(roleDeps), options.Catalog.DescriptorDependency(table.ID))
+				checkView, checkAcquired, checkErr := transactions.transaction.ReadViewSkipLocked(ctx, checkDeps)
+				if checkErr != nil {
+					return nil, nil, false, checkErr
+				}
+				if !checkAcquired {
+					continue
+				}
+				checkSnap, snapErr := options.Catalog.TransactionSnapshot(checkView, catalog.BorrowReader)
+				if snapErr != nil {
+					return nil, nil, false, errors.Join(snapErr, checkView.Close())
+				}
+				published, descErr := checkSnap.Descriptor(ctx, table.ID)
+				var privErr error
+				if descErr == nil && published.Descriptor != nil && published.Descriptor.State() == model.StatePublic {
+					privErr = bind.CheckObjectPrivilege(ctx, checkSnap, currentRole, published.Descriptor, model.PrivilegeMaintain)
+				}
+				closeErr := errors.Join(checkSnap.Close(), checkView.Close())
+				if closeErr != nil {
+					return nil, nil, false, closeErr
+				}
+				if errors.Is(descErr, catalog.ErrUnknownObject) {
+					continue
+				}
+				if descErr != nil {
+					return nil, nil, false, descErr
+				}
+				if published.Descriptor == nil || published.Descriptor.State() != model.StatePublic {
+					continue
+				}
+				if privErr != nil {
+					var diagnostic *model.Error
+					if errors.As(privErr, &diagnostic) && diagnostic.Code == "42501" {
+						continue
+					}
+					return nil, nil, false, privErr
+				}
 			}
 			acquired, err := admit(schema, table)
 			if err != nil {
@@ -810,7 +870,7 @@ func analyzeTableLayout(ctx context.Context, descriptor *model.Descriptor, limit
 	physical := storage.ObjectRef{ObjectID: descriptor.ID(), Generation: physicalIdentity.Generation, DescriptorVersion: descriptor.Version(), EncodingVersion: physicalIdentity.EncodingVersion}
 	layout := make([]storage.ColumnLayout, 0, len(spec.Table.Columns))
 	for _, column := range spec.Table.Columns {
-		if column.State == model.StatePublic {
+		if column.State == model.StatePublic && (column.Generated == nil || column.GeneratedStored) {
 			stored := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: slices.Clone(column.Layout.Children), Nullable: column.Nullable}
 			if column.ConstantDefault != nil {
 				stored.HasMissingValue, stored.MissingValue = true, *column.ConstantDefault

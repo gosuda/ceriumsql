@@ -241,6 +241,15 @@ func (named *sessionNamedObjects) finishTemporary(committed bool) {
 	named.temporaryChanges = named.temporaryChanges[:0]
 	clear(named.temporaryMarks)
 	named.temporaryMarks = named.temporaryMarks[:0]
+	if len(named.temporary) == 0 {
+		clear(named.temporaryIDs)
+	} else {
+		for id := range named.temporaryIDs {
+			if _, live := named.temporary[id]; !live {
+				delete(named.temporaryIDs, id)
+			}
+		}
+	}
 }
 
 func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bound *bind.BoundObjectCommand, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
@@ -568,16 +577,18 @@ func (transactions *Transactions) applyTemporaryCommitActions(ctx context.Contex
 		var admissions []*model.Descriptor
 		var retired []*model.Descriptor
 		dropped := make(map[model.ObjectID]bool)
-		for _, descriptor := range current {
+		specs := make([]model.DescriptorSpec, len(current))
+		for i, descriptor := range current {
 			spec, err := descriptor.SpecWithin(statement, options.Binding.Descriptors)
 			if err != nil {
 				return err
 			}
+			specs[i] = spec
 			if spec.Table == nil || spec.Table.Persistence != "t" {
 				continue
 			}
 			switch spec.Table.OnCommit {
-			case "", "preserve":
+			case "", "preserve", "delete":
 				continue
 			case "drop":
 				closure, err := transactions.named.temporaryClosure(statement, descriptor.ID())
@@ -590,78 +601,86 @@ func (transactions *Transactions) applyTemporaryCommitActions(ctx context.Contex
 						drops = append(drops, child)
 					}
 				}
-			case "delete":
-				nextSpec := spec
-				if nextSpec.Version == ^uint64(0) || nextSpec.Physical.Generation == ^uint64(0) {
+			default:
+				return model.ErrInvalidDescriptor
+			}
+		}
+		for i, descriptor := range current {
+			if dropped[descriptor.ID()] {
+				continue
+			}
+			spec := specs[i]
+			if spec.Table == nil || spec.Table.Persistence != "t" || spec.Table.OnCommit != "delete" {
+				continue
+			}
+			nextSpec := spec
+			if nextSpec.Version == ^uint64(0) || nextSpec.Physical.Generation == ^uint64(0) {
+				return model.ErrInvalidDescriptor
+			}
+			nextSpec.Version++
+			nextSpec.Physical.Generation++
+			next, err := model.NewDescriptor(statement, nextSpec, options.Binding.Descriptors)
+			if err != nil {
+				return err
+			}
+			if err := transactions.named.setTemporary(next); err != nil {
+				return err
+			}
+			admissions = append(admissions, next)
+			retired = append(retired, descriptor)
+			for _, indexID := range spec.Table.Indexes {
+				baseIndex := transactions.named.temporary[indexID]
+				if baseIndex == nil {
 					return model.ErrInvalidDescriptor
 				}
-				nextSpec.Version++
-				nextSpec.Physical.Generation++
-				next, err := model.NewDescriptor(statement, nextSpec, options.Binding.Descriptors)
+				indexSpec, err := baseIndex.SpecWithin(statement, options.Binding.Descriptors)
 				if err != nil {
 					return err
 				}
-				if err := transactions.named.setTemporary(next); err != nil {
+				if indexSpec.Version == ^uint64(0) || indexSpec.Physical.Generation == ^uint64(0) {
+					return model.ErrInvalidDescriptor
+				}
+				indexSpec.Version++
+				indexSpec.Physical.Generation++
+				for j := range indexSpec.Dependencies {
+					if indexSpec.Dependencies[j].Object == descriptor.ID() {
+						indexSpec.Dependencies[j].Version = next.Version()
+					}
+				}
+				nextIndex, err := model.NewDescriptor(statement, indexSpec, options.Binding.Descriptors)
+				if err != nil {
 					return err
 				}
-				admissions = append(admissions, next)
-				retired = append(retired, descriptor)
-				for _, indexID := range spec.Table.Indexes {
-					baseIndex := transactions.named.temporary[indexID]
-					if baseIndex == nil {
-						return model.ErrInvalidDescriptor
-					}
-					indexSpec, err := baseIndex.SpecWithin(statement, options.Binding.Descriptors)
-					if err != nil {
-						return err
-					}
-					if indexSpec.Version == ^uint64(0) || indexSpec.Physical.Generation == ^uint64(0) {
-						return model.ErrInvalidDescriptor
-					}
-					indexSpec.Version++
-					indexSpec.Physical.Generation++
-					for i := range indexSpec.Dependencies {
-						if indexSpec.Dependencies[i].Object == descriptor.ID() {
-							indexSpec.Dependencies[i].Version = next.Version()
-						}
-					}
-					nextIndex, err := model.NewDescriptor(statement, indexSpec, options.Binding.Descriptors)
-					if err != nil {
-						return err
-					}
-					if err := transactions.named.setTemporary(nextIndex); err != nil {
-						return err
-					}
-					admissions = append(admissions, nextIndex)
-					retired = append(retired, baseIndex)
+				if err := transactions.named.setTemporary(nextIndex); err != nil {
+					return err
 				}
-				rowTypeID := spec.Table.RowType
-				if rowTypeID != 0 {
-					baseRow := transactions.named.temporary[rowTypeID]
-					if baseRow == nil {
-						return model.ErrInvalidDescriptor
-					}
-					rowSpec, err := baseRow.SpecWithin(statement, options.Binding.Descriptors)
-					if err != nil || rowSpec.Type == nil {
-						return model.ErrInvalidDescriptor
-					}
-					baseArray := transactions.named.temporary[rowSpec.Type.Array]
-					if baseArray == nil {
-						return model.ErrInvalidDescriptor
-					}
-					nextRow, nextArray, err := model.NextImplicitRelationRowTypes(statement, next, baseRow, baseArray, baseArray.Name().Name, options.Binding.Descriptors)
-					if err != nil {
-						return err
-					}
-					if err := transactions.named.setTemporary(nextRow); err != nil {
-						return err
-					}
-					if err := transactions.named.setTemporary(nextArray); err != nil {
-						return err
-					}
+				admissions = append(admissions, nextIndex)
+				retired = append(retired, baseIndex)
+			}
+			rowTypeID := spec.Table.RowType
+			if rowTypeID != 0 {
+				baseRow := transactions.named.temporary[rowTypeID]
+				if baseRow == nil {
+					return model.ErrInvalidDescriptor
 				}
-			default:
-				return model.ErrInvalidDescriptor
+				rowSpec, err := baseRow.SpecWithin(statement, options.Binding.Descriptors)
+				if err != nil || rowSpec.Type == nil {
+					return model.ErrInvalidDescriptor
+				}
+				baseArray := transactions.named.temporary[rowSpec.Type.Array]
+				if baseArray == nil {
+					return model.ErrInvalidDescriptor
+				}
+				nextRow, nextArray, err := model.NextImplicitRelationRowTypes(statement, next, baseRow, baseArray, baseArray.Name().Name, options.Binding.Descriptors)
+				if err != nil {
+					return err
+				}
+				if err := transactions.named.setTemporary(nextRow); err != nil {
+					return err
+				}
+				if err := transactions.named.setTemporary(nextArray); err != nil {
+					return err
+				}
 			}
 		}
 		for _, descriptor := range drops {
@@ -789,26 +808,4 @@ func (transactions *Transactions) discardSessionTemporary(ctx context.Context) e
 	}
 	transactions.named.temporaryOptions = nil
 	return nil
-}
-
-// temporaryMutationTargets resolves the write policy of a session-temporary
-// relation before falling back to the catalog. A temporary descriptor is never
-// published, so the catalog cannot rebuild its policy and index layouts; the
-// session retains them when the declaration is admitted.
-type temporaryMutationTargets struct {
-	named    *sessionNamedObjects
-	fallback execution.MutationTargets
-}
-
-func (targets temporaryMutationTargets) ResolveMutationTarget(ctx context.Context, ref storage.ObjectRef) (execution.MutationTarget, error) {
-	if err := ctx.Err(); err != nil {
-		return execution.MutationTarget{}, err
-	}
-	if target, ok := targets.named.temporaryTarget(ref.ObjectID); ok {
-		return target.ResolveMutationTarget(ctx, ref)
-	}
-	if targets.fallback == nil {
-		return execution.MutationTarget{}, storage.ErrInvalidTarget
-	}
-	return targets.fallback.ResolveMutationTarget(ctx, ref)
 }

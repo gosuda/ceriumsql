@@ -54,12 +54,12 @@ func (transactions *Transactions) DeferConstraint(ctx context.Context, event txn
 	return true, nil
 }
 
-func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) error {
+func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) (int, error) {
 	if len(transactions.deferredConstraints) == 0 {
-		return nil
+		return 0, nil
 	}
 	if transactions.transaction == nil || transactions.transaction.State() != txn.Active {
-		return errSessionTransactionState
+		return 0, errSessionTransactionState
 	}
 	originalCount := len(transactions.deferredConstraints)
 	selected := make([]deferredRelationalConstraint, 0, originalCount)
@@ -78,13 +78,13 @@ func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Conte
 	}
 	for _, mark := range transactions.deferredConstraintMarks {
 		if mark < 0 || mark > originalCount {
-			return errSessionTransactionState
+			return 0, errSessionTransactionState
 		}
 	}
 	if len(selected) == 0 {
-		return nil
+		return 0, nil
 	}
-	if err := transactions.transaction.Statement(ctx, func(statement context.Context) error {
+	if err := transactions.routineAtomicStatement(ctx, func(statement context.Context) error {
 		if transactions.statementTypes == nil {
 			if err := transactions.activateTransactionDeclaredTypes(statement); err != nil {
 				return err
@@ -97,7 +97,7 @@ func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Conte
 		}
 		return nil
 	}); err != nil {
-		return err
+		return 0, err
 	}
 	added := append([]deferredRelationalConstraint(nil), transactions.deferredConstraints[originalCount:]...)
 	clear(transactions.deferredConstraints)
@@ -105,14 +105,14 @@ func (transactions *Transactions) flushDeferredConstraintNames(ctx context.Conte
 	transactions.deferredConstraintBytes = 0
 	for _, pending := range transactions.deferredConstraints {
 		if ^uint64(0)-transactions.deferredConstraintBytes < pending.bytes {
-			return errSessionTransactionState
+			return 0, errSessionTransactionState
 		}
 		transactions.deferredConstraintBytes += pending.bytes
 	}
 	for i, mark := range transactions.deferredConstraintMarks {
 		transactions.deferredConstraintMarks[i] = keptBefore[mark]
 	}
-	return nil
+	return len(selected), nil
 }
 
 func relationalConstraintError(err error, identity txn.ConstraintIdentity) error {
@@ -142,7 +142,7 @@ func (transactions *Transactions) bindConstraintModeCommand(ctx context.Context,
 		// resolution and descriptor reads a public caller cannot pre-enumerate.
 		dependencies = catalogLayoutDependencies(options.Execution.Catalog)
 	}
-	err = transactions.transaction.Statement(ctx, func(operation context.Context) (statementErr error) {
+	err = transactions.routineAtomicStatement(ctx, func(operation context.Context) (statementErr error) {
 		view, statementErr := transactions.transaction.ReadView(operation, dependencies)
 		if statementErr != nil {
 			return statementErr

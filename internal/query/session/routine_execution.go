@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"unsafe"
 
@@ -50,6 +51,8 @@ type routineExecutor struct {
 	baseBuiltin     builtin.ResolveOptions
 	baseKeys        *builtin.KeyEncoder
 	definitions     []procedural.Definition
+	triggers        *procedural.TriggerRuntime
+	reuseTypes      builtin.TypeResolver
 	frame           *routineCapabilityFrame
 	retiredFrames   []*routineCapabilityFrame
 	mu              sync.Mutex
@@ -63,7 +66,11 @@ type routineExecutor struct {
 }
 
 func attachRoutineExecution(ctx context.Context, owner *Transactions, transaction *txn.Transaction, view txn.ReadView, scope *preparedMutationScope, environment *exec.Environment, sourceCatalog catalogrel.Scanner, store *catalog.Store, execution PreparedExecution, options *RoutineExecutionOptions, dependencies []model.Dependency, nonAtomic bool) (context.Context, func() error, error) {
-	ctx, executor, err := attachRoutineExecutionState(ctx, owner, transaction, view, scope, environment, sourceCatalog, store, execution, options, dependencies, nonAtomic)
+	return attachRoutineExecutionWithTypes(ctx, owner, transaction, view, scope, environment, sourceCatalog, store, execution, options, dependencies, nonAtomic, nil)
+}
+
+func attachRoutineExecutionWithTypes(ctx context.Context, owner *Transactions, transaction *txn.Transaction, view txn.ReadView, scope *preparedMutationScope, environment *exec.Environment, sourceCatalog catalogrel.Scanner, store *catalog.Store, execution PreparedExecution, options *RoutineExecutionOptions, dependencies []model.Dependency, nonAtomic bool, reuseTypes builtin.TypeResolver) (context.Context, func() error, error) {
+	ctx, executor, err := attachRoutineExecutionStateWithTypes(ctx, owner, transaction, view, scope, environment, sourceCatalog, store, execution, options, dependencies, nonAtomic, reuseTypes)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -74,6 +81,10 @@ func attachRoutineExecution(ctx context.Context, owner *Transactions, transactio
 }
 
 func attachRoutineExecutionState(ctx context.Context, owner *Transactions, transaction *txn.Transaction, view txn.ReadView, scope *preparedMutationScope, environment *exec.Environment, sourceCatalog catalogrel.Scanner, store *catalog.Store, execution PreparedExecution, options *RoutineExecutionOptions, dependencies []model.Dependency, nonAtomic bool) (context.Context, *routineExecutor, error) {
+	return attachRoutineExecutionStateWithTypes(ctx, owner, transaction, view, scope, environment, sourceCatalog, store, execution, options, dependencies, nonAtomic, nil)
+}
+
+func attachRoutineExecutionStateWithTypes(ctx context.Context, owner *Transactions, transaction *txn.Transaction, view txn.ReadView, scope *preparedMutationScope, environment *exec.Environment, sourceCatalog catalogrel.Scanner, store *catalog.Store, execution PreparedExecution, options *RoutineExecutionOptions, dependencies []model.Dependency, nonAtomic bool, reuseTypes builtin.TypeResolver) (context.Context, *routineExecutor, error) {
 	if options == nil {
 		return ctx, nil, nil
 	}
@@ -104,7 +115,7 @@ func attachRoutineExecutionState(ctx context.Context, owner *Transactions, trans
 		environment: *environment, template: template, execution: execution,
 		sourceCatalog: sourceCatalog, catalog: store, settings: environment.Settings, catalogSettings: catalogSettings,
 		baseFunctions: configured.BaseFunctions, baseBuiltin: configured.BaseBuiltin,
-		baseKeys: configured.BaseKeys, options: options, nonAtomic: nonAtomic,
+		baseKeys: configured.BaseKeys, reuseTypes: reuseTypes, options: options, nonAtomic: nonAtomic,
 	}
 	definitions, err := loadRoutineDefinitions(ctx, store, view, owner.named.temporaryDescriptors(), dependencies, options.Limits.MaxStatements)
 	if err != nil {
@@ -243,9 +254,9 @@ func (executor *routineExecutor) RunRoutine(ctx context.Context, invocation proc
 			}()
 		}
 		if len(invocation.Settings) != 0 {
-			beforeCurrent, beforeRetained := executor.settingSnapshot()
+			beforeSettings := executor.settingSnapshot()
 			defer func() {
-				executor.restoreSettings(beforeCurrent, beforeRetained)
+				executor.restoreSettings(beforeSettings)
 				err = errors.Join(err, executor.replaceFrame(context.WithoutCancel(invocationCtx), executor.view, executor.frame.ownedView))
 			}()
 			for _, setting := range invocation.Settings {
@@ -351,20 +362,22 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	previousAllowed := executor.controlAllowed
 	executor.controlAllowed = previousAllowed && allowControl
 	defer func() { executor.controlAllowed = previousAllowed }()
-	beforeCurrent, beforeRetained := executor.settingSnapshot()
+	beforeSettings := executor.settingSnapshot()
 	defer func() {
 		if err != nil && !allowControl {
-			executor.restoreSettings(beforeCurrent, beforeRetained)
+			executor.restoreSettings(beforeSettings)
 		}
 	}()
 	resources, searchPath := executor.semanticSettings()
 	currentRole := executor.transactions.settings.CurrentRole()
+	sessionUser := executor.transactions.settings.SessionUser()
+	rowSecurity := executor.transactions.settings.RowSecurity()
 	catalogIdentity := readViewCatalogIdentity(executor.view)
 	tempVersion := executor.transactions.named.overlayVersion()
 	workingMemory := uint64(resources.EffectiveWorkMemoryBytes)
 	cacheKey, cacheable := makeRoutineStatementCacheKey(
 		request.Statement, allowControl, catalogIdentity, tempVersion,
-		searchPath, currentRole, executor.environment.Builtin, workingMemory, parameterLayouts,
+		searchPath, currentRole, sessionUser, rowSecurity, executor.environment.Builtin, workingMemory, parameterLayouts,
 	)
 	var (
 		bound          *bind.BoundStatement
@@ -402,7 +415,9 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 			return result, err
 		}
 		var planning PrepareOptions
-		planning, err = executor.options.Planning(ctx, snapshot, executor.view, request.Statement, parameterLayouts)
+		if err = addTemporaryOverlay(snapshot, &executor.transactions.named); err == nil {
+			planning, err = executor.options.Planning(ctx, snapshot, executor.view, request.Statement, parameterLayouts)
+		}
 		if err == nil {
 			planning.Normalize.Builtin = executor.environment.Builtin
 			planning.Bind.Builtin = executor.environment.Builtin
@@ -410,7 +425,8 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 			planning.Bind.Temporal = executor.environment.Temporal
 			planning.Bind.SearchPath = searchPath
 			planning.Bind.CurrentRole = currentRole
-			planning.Bind.SessionUser = executor.transactions.settings.SessionUser()
+			planning.Bind.SessionUser = sessionUser
+			planning.Bind.RowSecurityOff = !rowSecurity
 			if resources.EffectiveWorkMemoryBytes > 0 && planning.Optimize.WorkingMemory > 0 {
 				planning.Optimize.WorkingMemory = workingMemory
 			}
@@ -462,7 +478,13 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	if executor.routineDepth > 1 {
 		// Reuse one runtime.Query across nested recursive frames so deep
 		// recursion (up to MaxDepth=64) does not exhaust runtime.Pool.MaxGroups
-		// or stack full work_mem reservations per frame.
+		// or stack full work_mem reservations per frame. If a previous nested
+		// task error canceled and closed nestedQuery (e.g. caught by EXCEPTION),
+		// discard and recreate it cleanly.
+		if executor.nestedQuery != nil && executor.nestedQuery.Context().Err() != nil {
+			_ = executor.nestedQuery.Close()
+			executor.nestedQuery = nil
+		}
 		if executor.nestedQuery == nil {
 			queryCtx := executor.rootCtx
 			if queryCtx == nil {
@@ -538,7 +560,9 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 			return result, closeReaderOnErr(snapErr)
 		}
 		var planning PrepareOptions
-		planning, err = executor.options.Planning(ctx, planningSnapshot, reader, request.Statement, parameterLayouts)
+		if err = addTemporaryOverlay(planningSnapshot, &executor.transactions.named); err == nil {
+			planning, err = executor.options.Planning(ctx, planningSnapshot, reader, request.Statement, parameterLayouts)
+		}
 		if err == nil {
 			resources, searchPath = executor.semanticSettings()
 			planning.Normalize.Builtin = executor.environment.Builtin
@@ -548,6 +572,7 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 			planning.Bind.SearchPath = searchPath
 			planning.Bind.CurrentRole = currentRole
 			planning.Bind.SessionUser = executor.transactions.settings.SessionUser()
+			planning.Bind.RowSecurityOff = !executor.transactions.settings.RowSecurity()
 			if resources.EffectiveWorkMemoryBytes > 0 && planning.Optimize.WorkingMemory > 0 {
 				planning.Optimize.WorkingMemory = uint64(resources.EffectiveWorkMemoryBytes)
 			}
@@ -565,7 +590,7 @@ func (executor *routineExecutor) executeSQL(ctx context.Context, request procedu
 	if prepared == nil || prepared.bound == nil || prepared.graph == nil {
 		return result, closeReaderOnErr(errPreparedInvocation)
 	}
-	if cacheable && !cacheHit {
+	if cacheable && !cacheHit && !bound.UsesCurrentOf() {
 		entry := routineStatementCacheEntry{
 			key:            cacheKey,
 			bound:          bound,
@@ -680,6 +705,9 @@ func (executor *routineExecutor) openRoutineStatementViewWithTrial(ctx context.C
 		if err != nil {
 			return nil, PrepareOptions{}, err
 		}
+		if err := addTemporaryOverlay(snapshot, &executor.transactions.named); err != nil {
+			return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
+		}
 		plan, err := executor.options.Planning(ctx, snapshot, view, statement, parameterLayouts)
 		if err != nil {
 			return nil, PrepareOptions{}, errors.Join(err, snapshot.Close())
@@ -692,6 +720,7 @@ func (executor *routineExecutor) openRoutineStatementViewWithTrial(ctx context.C
 		plan.Bind.SearchPath = searchPath
 		plan.Bind.CurrentRole = executor.transactions.settings.CurrentRole()
 		plan.Bind.SessionUser = executor.transactions.settings.SessionUser()
+		plan.Bind.RowSecurityOff = !executor.transactions.settings.RowSecurity()
 		if resources.EffectiveWorkMemoryBytes > 0 && plan.Optimize.WorkingMemory > 0 {
 			plan.Optimize.WorkingMemory = uint64(resources.EffectiveWorkMemoryBytes)
 		}
@@ -809,16 +838,10 @@ func (executor *routineExecutor) RunSubtransaction(ctx context.Context, run func
 	if err := executor.scope.check(ctx); err != nil {
 		return err
 	}
-	advisoryMark, err := executor.transactions.advisoryStatementMark()
+	mark, err := executor.transactions.captureSubtransactionMark()
 	if err != nil {
 		return err
 	}
-	deferredMark := len(executor.transactions.deferredTriggers)
-	deferredConstraintMark := len(executor.transactions.deferredConstraints)
-	deferredConstraintBytes := executor.transactions.deferredConstraintBytes
-	notifyMark := len(executor.transactions.pendingNotifications)
-	listenMark := len(executor.transactions.pendingListenOps)
-	beforeCurrent, beforeRetained := executor.settingSnapshot()
 	beforeDefinitions := append([]procedural.Definition(nil), executor.definitions...)
 	previousAllowed := executor.controlAllowed
 	executor.controlAllowed = false
@@ -836,30 +859,14 @@ func (executor *routineExecutor) RunSubtransaction(ctx context.Context, run func
 		})
 	}
 	if err != nil {
-		executor.restoreSettings(beforeCurrent, beforeRetained)
+		rollbackErr := executor.transactions.rollbackSubtransactionMark(context.WithoutCancel(ctx), mark, true)
 		clear(executor.definitions)
 		executor.definitions = beforeDefinitions
-	}
-	if err != nil && deferredMark <= len(executor.transactions.deferredTriggers) {
-		clear(executor.transactions.deferredTriggers[deferredMark:])
-		executor.transactions.deferredTriggers = executor.transactions.deferredTriggers[:deferredMark]
-	}
-	if err != nil && deferredConstraintMark <= len(executor.transactions.deferredConstraints) {
-		clear(executor.transactions.deferredConstraints[deferredConstraintMark:])
-		executor.transactions.deferredConstraints = executor.transactions.deferredConstraints[:deferredConstraintMark]
-		executor.transactions.deferredConstraintBytes = deferredConstraintBytes
-	}
-	if err != nil && notifyMark <= len(executor.transactions.pendingNotifications) {
-		clear(executor.transactions.pendingNotifications[notifyMark:])
-		executor.transactions.pendingNotifications = executor.transactions.pendingNotifications[:notifyMark]
-	}
-	if err != nil && listenMark <= len(executor.transactions.pendingListenOps) {
-		clear(executor.transactions.pendingListenOps[listenMark:])
-		executor.transactions.pendingListenOps = executor.transactions.pendingListenOps[:listenMark]
-	}
-	if err != nil {
-		err = errors.Join(err, executor.transactions.rollbackAdvisoryStatement(advisoryMark))
-		err = errors.Join(err, executor.replaceFrame(context.WithoutCancel(ctx), executor.view, executor.frame.ownedView))
+		if executor.nestedQuery != nil && executor.nestedQuery.Context().Err() != nil {
+			rollbackErr = errors.Join(rollbackErr, executor.nestedQuery.Close())
+			executor.nestedQuery = nil
+		}
+		err = errors.Join(err, rollbackErr, executor.replaceFrame(context.WithoutCancel(ctx), executor.view, executor.frame.ownedView))
 	}
 	return err
 }
@@ -900,7 +907,7 @@ func (executor *routineExecutor) InvokeNativeTrigger(ctx context.Context, functi
 		columns[i] = model.ColumnDescriptor{ID: model.ColumnID(i + 1), Name: name, Layout: layout, State: model.StatePublic}
 	}
 	event := model.TriggerEvent(0)
-	switch trigger.Event {
+	switch strings.ToLower(trigger.Event) {
 	case "insert":
 		event = model.TriggerInsert
 	case "update":
@@ -979,16 +986,16 @@ func (executor *routineExecutor) Report(ctx context.Context, warning model.Error
 	executor.options.Report(ctx, warning)
 }
 
-func (executor *routineExecutor) settingSnapshot() (current, retained settingValues) {
+func (executor *routineExecutor) settingSnapshot() settingState {
 	executor.transactions.settingMu.Lock()
-	current, retained = executor.transactions.settings.routineSettingsSnapshot()
+	state := executor.transactions.settings.routineSettingsSnapshot()
 	executor.transactions.settingMu.Unlock()
-	return current, retained
+	return state
 }
 
-func (executor *routineExecutor) restoreSettings(current, retained settingValues) {
+func (executor *routineExecutor) restoreSettings(before settingState) {
 	executor.transactions.settingMu.Lock()
-	executor.transactions.settings.restoreRoutineSettings(current, retained)
+	executor.transactions.settings.restoreRoutineSettings(before)
 	executor.transactions.settingMu.Unlock()
 }
 
@@ -1002,7 +1009,7 @@ func (executor *routineExecutor) resources() ResourcePolicy {
 func (executor *routineExecutor) semanticSettings() (ResourcePolicy, []string) {
 	executor.transactions.settingMu.Lock()
 	resources := executor.transactions.settings.Resources()
-	searchPath := executor.transactions.settings.SearchPath()
+	searchPath := executor.transactions.searchPath()
 	executor.transactions.settingMu.Unlock()
 	return resources, searchPath
 }

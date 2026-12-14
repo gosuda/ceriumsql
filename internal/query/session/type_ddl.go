@@ -44,7 +44,7 @@ func (transactions *Transactions) runTypeCommand(ctx context.Context, statement 
 		return ExecutionResult{}, false, nil
 	}
 	if options.Execution.TypeDDL == nil {
-		return ExecutionResult{}, true, errPreparedInvocation
+		return ExecutionResult{}, true, errors.Join(errPreparedInvocation, rejectPreparedEnvironment(options.Execution.Environment, nil))
 	}
 	if len(options.Parameters) != 0 || len(options.Execution.Environment.Parameters) != 0 {
 		return ExecutionResult{}, true, errors.Join(settingError("42P02", "type command does not accept parameters"), rejectPreparedEnvironment(options.Execution.Environment, nil))

@@ -81,6 +81,7 @@ func (transactions *Transactions) RunStatement(ctx context.Context, statement *z
 	if copyStatement != nil {
 		if copyStatement.IsProgram || copyStatement.Filename != "" {
 			err := &model.Error{Code: "42601", Message: "COPY accepts only caller-supplied STDIN or STDOUT"}
+			transactions.markFailedIn(ctx, err)
 			return ExecutionResult{}, errors.Join(err, rejectPreparedEnvironment(options.Execution.Environment, nil))
 		}
 		direction := qcopy.To
@@ -89,12 +90,15 @@ func (transactions *Transactions) RunStatement(ctx context.Context, statement *z
 		}
 		if consume != nil {
 			err := &model.Error{Code: "22023", Message: "COPY uses its caller-supplied stream instead of a row consumer"}
+			transactions.markFailedIn(ctx, err)
 			return ExecutionResult{}, errors.Join(err, rejectPreparedEnvironment(options.Execution.Environment, nil))
 		}
 		if err := qcopy.ValidateDirection(direction, options.Execution.Copy); err != nil {
+			transactions.markFailedIn(ctx, err)
 			return ExecutionResult{}, errors.Join(err, rejectPreparedEnvironment(options.Execution.Environment, nil))
 		}
 	} else if options.Execution.Copy != nil {
+		transactions.markFailedIn(ctx, errPreparedInvocation)
 		return ExecutionResult{}, errors.Join(errPreparedInvocation, rejectPreparedEnvironment(options.Execution.Environment, nil))
 	}
 	// Command families declare catalog coverage themselves when the caller
@@ -648,6 +652,7 @@ func (transactions *Transactions) statementPlanning(ctx context.Context, view tx
 	planning.Bind.SearchPath = transactions.searchPath()
 	planning.Bind.CurrentRole = transactions.settings.CurrentRole()
 	planning.Bind.SessionUser = transactions.settings.SessionUser()
+	planning.Bind.RowSecurityOff = !transactions.settings.RowSecurity()
 	if effectiveWork := transactions.settings.Resources().EffectiveWorkMemoryBytes; effectiveWork > 0 && planning.Optimize.WorkingMemory > 0 {
 		planning.Optimize.WorkingMemory = uint64(effectiveWork)
 	}

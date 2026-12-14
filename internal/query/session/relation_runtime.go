@@ -109,10 +109,22 @@ func (r *relationRuntime) ResolveRole(ctx context.Context, name string) (model.O
 		return 0, false, err
 	}
 	principal := model.Principal{}
-	if name != principal.Name() {
-		return 0, false, nil
+	if name == principal.Name() {
+		return principal.OID(), true, nil
 	}
-	return principal.OID(), true, nil
+	if r != nil && r.catalog != nil && name != "" {
+		published, err := r.catalog.Resolve(ctx, model.NamespaceName{Parent: 0, Kind: model.ObjectRole, Name: name})
+		if err == nil {
+			if published.Descriptor != nil && published.Descriptor.Kind() == model.ObjectRole && published.Descriptor.State() == model.StatePublic {
+				return published.Descriptor.OID(), true, nil
+			}
+			return 0, false, nil
+		}
+		if !errors.Is(err, catalog.ErrUnknownObject) {
+			return 0, false, err
+		}
+	}
+	return 0, false, nil
 }
 
 func (r *relationRuntime) RoleName(ctx context.Context, oid model.OID) (string, bool, error) {
@@ -120,10 +132,22 @@ func (r *relationRuntime) RoleName(ctx context.Context, oid model.OID) (string, 
 		return "", false, err
 	}
 	principal := model.Principal{}
-	if oid != principal.OID() {
-		return "", false, nil
+	if oid == principal.OID() {
+		return principal.Name(), true, nil
 	}
-	return principal.Name(), true, nil
+	if r != nil && r.catalog != nil && oid != 0 {
+		published, err := r.catalog.ResolveOID(ctx, oid)
+		if err == nil {
+			if published.Descriptor != nil && published.Descriptor.Kind() == model.ObjectRole && published.Descriptor.State() == model.StatePublic {
+				return strings.Clone(published.Descriptor.Name().Name), true, nil
+			}
+			return "", false, nil
+		}
+		if !errors.Is(err, catalog.ErrUnknownObject) {
+			return "", false, err
+		}
+	}
+	return "", false, nil
 }
 func (r *relationRuntime) ResolveRelation(ctx context.Context, text string, maxBytes uint64) (model.OID, error) {
 	oid, numeric, err := builtin.ParseRelationOID(ctx, text, maxBytes)

@@ -18,11 +18,13 @@ func emitInformationSchemata(ctx context.Context, snapshot Snapshot, relation Re
 		fv("schema_owner", stringValue(options.Database.RoleName))); err != nil {
 		return err
 	}
+	var cachedRoleNames map[model.OID]string
+	roleNamesLoaded := false
 	return scanSchemas(ctx, snapshot, options, func(schema schemaDescriptor) error {
 		if schema.oid == 11 {
 			return nil
 		}
-		owner, err := principalName(schema.owner)
+		owner, err := resolveOwnerName(ctx, snapshot, options, schema.owner, schema.ownerName, &cachedRoleNames, &roleNamesLoaded)
 		if err != nil {
 			return err
 		}
@@ -30,7 +32,7 @@ func emitInformationSchemata(ctx context.Context, snapshot Snapshot, relation Re
 	})
 }
 
-func emitInformationCatalogConstants(relation Relation, options SourceOptions, emit rowEmitter) error {
+func emitInformationCatalogConstants(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	switch relation.ID {
 	case IDCharacterSets:
 		return emitCatalogRow(relation, emit,
@@ -50,7 +52,23 @@ func emitInformationCatalogConstants(relation Relation, options SourceOptions, e
 				return err
 			}
 		}
-		return nil
+		if snapshot == nil {
+			return nil
+		}
+		return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectCollation}, func(object objectDescriptor) error {
+			if object.spec.Collation == nil {
+				return nil
+			}
+			fields := []fieldValue{
+				fv("collation_catalog", stringValue(options.Database.Name)), fv("collation_schema", stringValue(object.schema.name)), fv("collation_name", stringValue(object.spec.Name.Name)),
+			}
+			if relation.ID == IDCollations {
+				fields = append(fields, fv("pad_attribute", stringValue("NO PAD")))
+			} else {
+				fields = append(fields, fv("character_set_name", stringValue("UTF8")))
+			}
+			return emitCatalogRow(relation, emit, fields...)
+		})
 	default:
 		return &model.Error{Code: "XX000", Message: "unknown information schema constant projection"}
 	}
@@ -96,7 +114,6 @@ func emitLogicalInformationViews(relation Relation, options SourceOptions, emit 
 	return nil
 }
 
-
 func emitInformationSchema(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	switch relation.ID {
 	case IDTables:
@@ -124,15 +141,16 @@ func emitInformationSchema(ctx context.Context, snapshot Snapshot, relation Rela
 			} else if object.spec.Name.Kind == model.ObjectView {
 				tableType = "VIEW"
 			}
+			isTyped := object.spec.Table != nil && object.spec.Table.TypedOf != 0
 			fields := []fieldValue{
 				fv("table_catalog", stringValue(options.Database.Name)),
 				fv("table_schema", stringValue(object.schema.name)),
 				fv("table_name", stringValue(object.spec.Name.Name)),
 				fv("table_type", stringValue(tableType)),
 				fv("is_insertable_into", stringValue(yesNo(insertable))),
-				fv("is_typed", stringValue("NO")),
+				fv("is_typed", stringValue(yesNo(isTyped))),
 			}
-			if object.spec.Table != nil && object.spec.Table.TypedOf != 0 {
+			if isTyped {
 				typed, ok, err := objectByID(ctx, snapshot, options, object.spec.Table.TypedOf)
 				if err != nil {
 					return err
@@ -144,7 +162,6 @@ func emitInformationSchema(ctx context.Context, snapshot Snapshot, relation Rela
 					fv("user_defined_type_catalog", stringValue(options.Database.Name)),
 					fv("user_defined_type_schema", stringValue(typed.schema.name)),
 					fv("user_defined_type_name", stringValue(typed.spec.Name.Name)),
-					fv("is_typed", stringValue("YES")),
 				)
 			}
 			return emitCatalogRow(relation, emit, fields...)
@@ -173,7 +190,9 @@ func emitInformationSchema(ctx context.Context, snapshot Snapshot, relation Rela
 	case IDSequences:
 		return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectSequence}, func(object objectDescriptor) error {
 			sequence := object.spec.Sequence
-			if sequence == nil { return nil }
+			if sequence == nil {
+				return nil
+			}
 			return emitCatalogRow(relation, emit,
 				fv("sequence_catalog", stringValue(options.Database.Name)), fv("sequence_schema", stringValue(object.schema.name)), fv("sequence_name", stringValue(object.spec.Name.Name)),
 				fv("data_type", stringValue(informationDataType(model.TypeLayout{Type: sequence.Type}))), fv("numeric_precision", intValue(typePrecision(sequence.Type.ID))), fv("numeric_precision_radix", intValue(2)), fv("numeric_scale", intValue(0)),
@@ -259,8 +278,8 @@ func objectByID(ctx context.Context, snapshot Snapshot, options SourceOptions, i
 	}
 	return objectDescriptor{
 		published: published,
-		spec: spec,
-		schema: schemaDescriptor{id: namespace.Descriptor.ID(), oid: namespace.Descriptor.OID(), name: namespace.Descriptor.Name().Name},
+		spec:      spec,
+		schema:    schemaDescriptor{id: namespace.Descriptor.ID(), oid: namespace.Descriptor.OID(), name: namespace.Descriptor.Name().Name},
 	}, true, nil
 }
 
@@ -300,15 +319,10 @@ func emitObjectUsage(ctx context.Context, snapshot Snapshot, relation Relation, 
 			if !ok {
 				continue
 			}
-			fields := []fieldValue{
-				fv("view_catalog", stringValue(options.Database.Name)), fv("view_schema", stringValue(source.schema.name)), fv("view_name", stringValue(source.spec.Name.Name)),
-				fv("specific_catalog", stringValue(options.Database.Name)), fv("specific_schema", stringValue(source.schema.name)), fv("specific_name", stringValue(specificName(source))),
-				fv("routine_catalog", stringValue(options.Database.Name)), fv("routine_schema", stringValue(target.schema.name)), fv("routine_name", stringValue(target.spec.Name.Name)),
-				fv("table_catalog", stringValue(options.Database.Name)), fv("table_schema", stringValue(target.schema.name)), fv("table_name", stringValue(target.spec.Name.Name)),
-				fv("sequence_catalog", stringValue(options.Database.Name)), fv("sequence_schema", stringValue(target.schema.name)), fv("sequence_name", stringValue(target.spec.Name.Name)),
-			}
+			dbName := stringValue(options.Database.Name)
+			var fields []fieldValue
 			switch relation.ID {
-			case IDViewColumnUsage, IDRoutineColumnUsage:
+			case IDViewColumnUsage:
 				if dependency.Column == 0 || (target.spec.Name.Kind != model.ObjectTable && target.spec.Name.Kind != model.ObjectView) {
 					continue
 				}
@@ -316,8 +330,12 @@ func emitObjectUsage(ctx context.Context, snapshot Snapshot, relation Relation, 
 				if name == "" {
 					continue
 				}
-				fields = append(fields, fv("column_name", stringValue(name)))
-			case IDViewTableUsage, IDRoutineTableUsage:
+				fields = []fieldValue{
+					fv("view_catalog", dbName), fv("view_schema", stringValue(source.schema.name)), fv("view_name", stringValue(source.spec.Name.Name)),
+					fv("table_catalog", dbName), fv("table_schema", stringValue(target.schema.name)), fv("table_name", stringValue(target.spec.Name.Name)),
+					fv("column_name", stringValue(name)),
+				}
+			case IDViewTableUsage:
 				if target.spec.Name.Kind != model.ObjectTable && target.spec.Name.Kind != model.ObjectView {
 					continue
 				}
@@ -327,18 +345,84 @@ func emitObjectUsage(ctx context.Context, snapshot Snapshot, relation Relation, 
 					}
 					columns[0] = true
 				}
+				fields = []fieldValue{
+					fv("view_catalog", dbName), fv("view_schema", stringValue(source.schema.name)), fv("view_name", stringValue(source.spec.Name.Name)),
+					fv("table_catalog", dbName), fv("table_schema", stringValue(target.schema.name)), fv("table_name", stringValue(target.spec.Name.Name)),
+				}
 			case IDViewRoutineUsage:
 				if target.spec.Name.Kind != model.ObjectRoutine {
 					continue
+				}
+				if dependency.Column != 0 {
+					if columns[0] {
+						continue
+					}
+					columns[0] = true
+				}
+				fields = []fieldValue{
+					fv("table_catalog", dbName), fv("table_schema", stringValue(source.schema.name)), fv("table_name", stringValue(source.spec.Name.Name)),
+					fv("specific_catalog", dbName), fv("specific_schema", stringValue(target.schema.name)), fv("specific_name", stringValue(specificName(target))),
+				}
+			case IDRoutineColumnUsage:
+				if dependency.Column == 0 || (target.spec.Name.Kind != model.ObjectTable && target.spec.Name.Kind != model.ObjectView) {
+					continue
+				}
+				name := columnName(descriptorColumns(target.spec), dependency.Column)
+				if name == "" {
+					continue
+				}
+				fields = []fieldValue{
+					fv("specific_catalog", dbName), fv("specific_schema", stringValue(source.schema.name)), fv("specific_name", stringValue(specificName(source))),
+					fv("routine_catalog", dbName), fv("routine_schema", stringValue(source.schema.name)), fv("routine_name", stringValue(source.spec.Name.Name)),
+					fv("table_catalog", dbName), fv("table_schema", stringValue(target.schema.name)), fv("table_name", stringValue(target.spec.Name.Name)),
+					fv("column_name", stringValue(name)),
+				}
+			case IDRoutineTableUsage:
+				if target.spec.Name.Kind != model.ObjectTable && target.spec.Name.Kind != model.ObjectView {
+					continue
+				}
+				if dependency.Column != 0 {
+					if columns[0] {
+						continue
+					}
+					columns[0] = true
+				}
+				fields = []fieldValue{
+					fv("specific_catalog", dbName), fv("specific_schema", stringValue(source.schema.name)), fv("specific_name", stringValue(specificName(source))),
+					fv("routine_catalog", dbName), fv("routine_schema", stringValue(source.schema.name)), fv("routine_name", stringValue(source.spec.Name.Name)),
+					fv("table_catalog", dbName), fv("table_schema", stringValue(target.schema.name)), fv("table_name", stringValue(target.spec.Name.Name)),
 				}
 			case IDRoutineRoutineUsage:
 				if target.spec.Name.Kind != model.ObjectRoutine || target.spec.Routine == nil {
 					continue
 				}
+				if dependency.Column != 0 {
+					if columns[0] {
+						continue
+					}
+					columns[0] = true
+				}
+				fields = []fieldValue{
+					fv("specific_catalog", dbName), fv("specific_schema", stringValue(source.schema.name)), fv("specific_name", stringValue(specificName(source))),
+					fv("routine_catalog", dbName), fv("routine_schema", stringValue(target.schema.name)), fv("routine_name", stringValue(specificName(target))),
+				}
 			case IDRoutineSequenceUsage:
 				if target.spec.Name.Kind != model.ObjectSequence {
 					continue
 				}
+				if dependency.Column != 0 {
+					if columns[0] {
+						continue
+					}
+					columns[0] = true
+				}
+				fields = []fieldValue{
+					fv("specific_catalog", dbName), fv("specific_schema", stringValue(source.schema.name)), fv("specific_name", stringValue(specificName(source))),
+					fv("routine_catalog", dbName), fv("routine_schema", stringValue(source.schema.name)), fv("routine_name", stringValue(source.spec.Name.Name)),
+					fv("sequence_catalog", dbName), fv("sequence_schema", stringValue(target.schema.name)), fv("sequence_name", stringValue(target.spec.Name.Name)),
+				}
+			default:
+				continue
 			}
 			if err := emitCatalogRow(relation, emit, fields...); err != nil {
 				return err
@@ -558,7 +642,7 @@ func emitColumnColumnUsage(ctx context.Context, snapshot Snapshot, relation Rela
 	})
 }
 
-func emitLogicalInformationColumns(relation Relation, options SourceOptions, emit rowEmitter) error {
+func emitLogicalInformationColumns(ctx context.Context, relation Relation, options SourceOptions, emit rowEmitter) error {
 	for _, logical := range options.Registry.All() {
 		for _, column := range logical.Columns {
 			typeInfo := describeInformationType(options.Registry, nil, column.Layout)
@@ -576,7 +660,9 @@ func emitLogicalInformationColumns(relation Relation, options SourceOptions, emi
 					fv("domain_name", stringValue(typeInfo.domainName)),
 				)
 			}
-			appendTypeInformation(&fields, options.Database.Name, typeInfo.layout)
+			if err := appendTypeInformation(ctx, &fields, options.Database.Name, typeInfo.layout, nil); err != nil {
+				return err
+			}
 			if err := emitCatalogRow(relation, emit, fields...); err != nil {
 				return err
 			}
@@ -586,17 +672,20 @@ func emitLogicalInformationColumns(relation Relation, options SourceOptions, emi
 }
 
 func emitInformationColumns(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
-	if err := emitLogicalInformationColumns(relation, options, emit); err != nil {
+	if err := emitLogicalInformationColumns(ctx, relation, options, emit); err != nil {
 		return err
 	}
 	types, err := informationTypeIndex(ctx, snapshot, options)
 	if err != nil {
 		return err
 	}
+	collations := &catalogCollationLookup{snapshot: snapshot, options: options}
 	kinds := []model.ObjectKind{model.ObjectTable, model.ObjectView}
 	return scanObjects(ctx, snapshot, options, kinds, func(object objectDescriptor) error {
 		for _, column := range descriptorColumns(object.spec) {
-			if column.State != model.StatePublic || column.SystemIdentity { continue }
+			if column.State != model.StatePublic || column.SystemIdentity {
+				continue
+			}
 			typeInfo := describeInformationType(options.Registry, types, column.Layout)
 			updatable := object.spec.Name.Kind == model.ObjectTable && column.Generated == nil
 			if object.spec.Name.Kind == model.ObjectView {
@@ -625,7 +714,9 @@ func emitInformationColumns(ctx context.Context, snapshot Snapshot, relation Rel
 					fv("domain_name", stringValue(typeInfo.domainName)),
 				)
 			}
-			appendTypeInformation(&fields, options.Database.Name, typeInfo.layout)
+			if err := appendTypeInformation(ctx, &fields, options.Database.Name, typeInfo.layout, collations); err != nil {
+				return err
+			}
 			if column.IdentitySequence != 0 {
 				sequence, ok, err := objectByID(ctx, snapshot, options, column.IdentitySequence)
 				if err != nil {
@@ -643,8 +734,12 @@ func emitInformationColumns(ctx context.Context, snapshot Snapshot, relation Rel
 					fv("identity_cycle", stringValue(yesNo(sequence.spec.Sequence.Cycle))),
 				)
 			}
-			if column.Generated != nil { fields = append(fields, fv("generation_expression", stringValue(column.Generated.SQL))) }
-			if err := emitCatalogRow(relation, emit, fields...); err != nil { return err }
+			if column.Generated != nil {
+				fields = append(fields, fv("generation_expression", stringValue(column.Generated.SQL)))
+			}
+			if err := emitCatalogRow(relation, emit, fields...); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -660,13 +755,26 @@ type informationTypeDetails struct {
 
 func describeInformationType(registry *Registry, types map[model.TypeID]objectDescriptor, layout model.TypeLayout) informationTypeDetails {
 	details := informationTypeDetails{layout: layout}
-	if domain, ok := registry.InformationDomainByType(layout.Type.ID); ok {
-		details.layout = domain.Definition.Base
-		details.domainSchema, details.domainName, details.domainNotNull = "information_schema", domain.Definition.Name, domain.Definition.NotNull
-	}
-	if declared, ok := types[details.layout.Type.ID]; ok && declared.spec.Type != nil && declared.spec.Type.DeclaredKind() == model.TypeKindDomain {
-		details.domainSchema, details.domainName, details.domainNotNull = declared.schema.name, declared.spec.Name.Name, declared.spec.Type.NotNull
-		details.layout = declared.spec.Type.BaseLayout
+	for range maxDomainCatalogDepth {
+		if registry != nil {
+			if domain, ok := registry.InformationDomainByType(details.layout.Type.ID); ok {
+				if details.domainName == "" {
+					details.domainSchema, details.domainName = "information_schema", domain.Definition.Name
+				}
+				details.domainNotNull = details.domainNotNull || domain.Definition.NotNull
+				details.layout = domain.Definition.Base
+				continue
+			}
+		}
+		if declared, ok := types[details.layout.Type.ID]; ok && declared.spec.Type != nil && declared.spec.Type.DeclaredKind() == model.TypeKindDomain {
+			if details.domainName == "" {
+				details.domainSchema, details.domainName = declared.schema.name, declared.spec.Name.Name
+			}
+			details.domainNotNull = details.domainNotNull || declared.spec.Type.NotNull
+			details.layout = declared.spec.Type.BaseLayout
+			continue
+		}
+		break
 	}
 	if declared, ok := types[details.layout.Type.ID]; ok && declared.spec.Type != nil {
 		details.udtSchema, details.udtName = declared.schema.name, declared.spec.Name.Name
@@ -682,7 +790,7 @@ func describeInformationType(registry *Registry, types map[model.TypeID]objectDe
 	return details
 }
 
-func appendTypeInformation(fields *[]fieldValue, catalog string, layout model.TypeLayout) {
+func appendTypeInformation(ctx context.Context, fields *[]fieldValue, catalog string, layout model.TypeLayout, collations *catalogCollationLookup) error {
 	id, modifier := layout.Type.ID, layout.Type.Modifier
 	switch id {
 	case 21:
@@ -734,10 +842,15 @@ func appendTypeInformation(fields *[]fieldValue, catalog string, layout model.Ty
 		baseCollation = info.Collation
 	}
 	if layout.Type.Collation != 0 && layout.Type.Collation != baseCollation {
-		if collation, ok := builtin.LookupCollation(layout.Type.Collation); ok {
-			*fields = append(*fields, fv("collation_catalog", stringValue(catalog)), fv("collation_schema", stringValue("pg_catalog")), fv("collation_name", stringValue(collation.Name)))
+		collSchema, collName, ok, err := collations.lookup(ctx, layout.Type.Collation)
+		if err != nil {
+			return err
+		}
+		if ok {
+			*fields = append(*fields, fv("collation_catalog", stringValue(catalog)), fv("collation_schema", stringValue(collSchema)), fv("collation_name", stringValue(collName)))
 		}
 	}
+	return nil
 }
 
 func informationIntervalType(modifier int32) string {
@@ -777,13 +890,19 @@ func informationIntervalType(modifier int32) string {
 }
 
 func generationName(column model.ColumnDescriptor) string {
-	if column.Generated == nil { return "NEVER" }
-	if column.GeneratedStored { return "ALWAYS" }
+	if column.Generated == nil {
+		return "NEVER"
+	}
+	if column.GeneratedStored {
+		return "ALWAYS"
+	}
 	return "ALWAYS"
 }
 
 func identityGeneration(column model.ColumnDescriptor) string {
-	if column.IdentityAlways { return "ALWAYS" }
+	if column.IdentityAlways {
+		return "ALWAYS"
+	}
 	return "BY DEFAULT"
 }
 
@@ -827,17 +946,28 @@ func informationDataType(layout model.TypeLayout) string {
 }
 
 func typeName(id model.TypeID) string {
-	if info, ok := builtin.LookupType(id); ok { return info.Name }
+	if info, ok := builtin.LookupType(id); ok {
+		return info.Name
+	}
 	return "USER-DEFINED"
 }
 
 func typeSchema(id model.TypeID) string {
-	if _, ok := builtin.LookupType(id); ok { return "pg_catalog" }
+	if _, ok := builtin.LookupType(id); ok {
+		return "pg_catalog"
+	}
 	return "public"
 }
 
 func typePrecision(id model.TypeID) int64 {
-	switch id { case 21: return 16; case 23: return 32; default: return 64 }
+	switch id {
+	case 21:
+		return 16
+	case 23:
+		return 32
+	default:
+		return 64
+	}
 }
 
 func emitInformationConstraint(ctx context.Context, snapshot Snapshot, relation Relation, emit rowEmitter, options SourceOptions, object objectDescriptor, constraint model.ConstraintDescriptor) error {
@@ -851,7 +981,7 @@ func emitInformationConstraint(ctx context.Context, snapshot Snapshot, relation 
 			fv("table_catalog", stringValue(options.Database.Name)), fv("table_schema", stringValue(object.schema.name)), fv("table_name", stringValue(object.spec.Name.Name)),
 			fv("constraint_type", stringValue(informationConstraintType(constraint.Kind))), fv("is_deferrable", stringValue(yesNo(constraint.Deferrable))), fv("initially_deferred", stringValue(yesNo(constraint.InitiallyDeferred))), fv("enforced", stringValue(yesNo(constraint.Enforced))),
 		}
-		if constraint.Kind == model.ConstraintPrimaryKey || constraint.Kind == model.ConstraintUnique {
+		if constraint.Kind == model.ConstraintUnique {
 			index, err := constraintIndexMetadata(ctx, snapshot, constraint.Index)
 			if err != nil {
 				return err
@@ -946,17 +1076,27 @@ func constraintIndexMetadata(ctx context.Context, snapshot Snapshot, id model.Ob
 
 func informationConstraintType(kind model.ConstraintKind) string {
 	switch kind {
-	case model.ConstraintCheck: return "CHECK"
-	case model.ConstraintForeignKey: return "FOREIGN KEY"
-	case model.ConstraintPrimaryKey: return "PRIMARY KEY"
-	case model.ConstraintUnique: return "UNIQUE"
-	case model.ConstraintNotNull: return "CHECK"
-	default: return ""
+	case model.ConstraintCheck:
+		return "CHECK"
+	case model.ConstraintForeignKey:
+		return "FOREIGN KEY"
+	case model.ConstraintPrimaryKey:
+		return "PRIMARY KEY"
+	case model.ConstraintUnique:
+		return "UNIQUE"
+	case model.ConstraintNotNull:
+		return "CHECK"
+	default:
+		return ""
 	}
 }
 
 func columnName(columns []model.ColumnDescriptor, id model.ColumnID) string {
-	for _, column := range columns { if column.ID == id { return column.Name } }
+	for _, column := range columns {
+		if column.ID == id {
+			return column.Name
+		}
+	}
 	return ""
 }
 
@@ -1031,7 +1171,9 @@ func triggerActionOrder(triggers []model.TriggerDescriptor, trigger model.Trigge
 }
 
 func triggerOrientation(trigger model.TriggerDescriptor) string {
-	if trigger.ForEachRow { return "ROW" }
+	if trigger.ForEachRow {
+		return "ROW"
+	}
 	return "STATEMENT"
 }
 
@@ -1182,7 +1324,6 @@ func emitBuiltinInformationParameters(relation Relation, options SourceOptions, 
 	return nil
 }
 
-
 func emitInformationRoutines(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	types, err := informationTypeIndex(ctx, snapshot, options)
 	if err != nil {
@@ -1288,7 +1429,12 @@ func emitInformationAggregate(relation Relation, options SourceOptions, object o
 	return nil
 }
 
-func securityType(definer bool) string { if definer { return "DEFINER" }; return "INVOKER" }
+func securityType(definer bool) string {
+	if definer {
+		return "DEFINER"
+	}
+	return "INVOKER"
+}
 
 func informationParameterMode(mode string) string {
 	switch mode {
@@ -1312,6 +1458,7 @@ func emitInformationTypes(ctx context.Context, snapshot Snapshot, relation Relat
 			return err
 		}
 	}
+	collations := &catalogCollationLookup{snapshot: snapshot, options: options}
 	if relation.ID == IDDomains {
 		for _, registered := range options.Registry.InformationDomains() {
 			domain := registered.Definition
@@ -1323,7 +1470,9 @@ func emitInformationTypes(ctx context.Context, snapshot Snapshot, relation Relat
 			if domain.DefaultSQL != "" {
 				fields = append(fields, fv("domain_default", stringValue(domain.DefaultSQL)))
 			}
-			appendTypeInformation(&fields, options.Database.Name, domain.Base)
+			if err := appendTypeInformation(ctx, &fields, options.Database.Name, domain.Base, nil); err != nil {
+				return err
+			}
 			if err := emitCatalogRow(relation, emit, fields...); err != nil {
 				return err
 			}
@@ -1348,7 +1497,9 @@ func emitInformationTypes(ctx context.Context, snapshot Snapshot, relation Relat
 			if metadata.Default != nil {
 				fields = append(fields, fv("domain_default", stringValue(metadata.Default.SQL)))
 			}
-			appendTypeInformation(&fields, options.Database.Name, baseInfo.layout)
+			if err := appendTypeInformation(ctx, &fields, options.Database.Name, baseInfo.layout, collations); err != nil {
+				return err
+			}
 			return emitCatalogRow(relation, emit, fields...)
 		}
 		if metadata.DeclaredKind() != model.TypeKindComposite {
@@ -1381,7 +1532,6 @@ func informationTypeIndex(ctx context.Context, snapshot Snapshot, options Source
 	})
 	return result, err
 }
-
 
 func emitDomainUsage(ctx context.Context, snapshot Snapshot, relation Relation, options SourceOptions, emit rowEmitter) error {
 	types, err := informationTypeIndex(ctx, snapshot, options)
@@ -1505,6 +1655,7 @@ func emitInformationAttributes(ctx context.Context, snapshot Snapshot, relation 
 	if err != nil {
 		return err
 	}
+	collations := &catalogCollationLookup{snapshot: snapshot, options: options}
 	return scanObjects(ctx, snapshot, options, []model.ObjectKind{model.ObjectCompositeRelation}, func(object objectDescriptor) error {
 		if object.spec.CompositeRelation == nil {
 			return &model.Error{Code: "XX000", Message: "composite relation metadata is unavailable"}
@@ -1527,7 +1678,9 @@ func emitInformationAttributes(ctx context.Context, snapshot Snapshot, relation 
 				fv("data_type", stringValue(typeInfo.dataType)), fv("attribute_udt_catalog", stringValue(options.Database.Name)), fv("attribute_udt_schema", stringValue(typeInfo.udtSchema)), fv("attribute_udt_name", stringValue(typeInfo.udtName)),
 				fv("dtd_identifier", stringValue(strconv.FormatInt(int64(column.ID), 10))), fv("is_derived_reference_attribute", stringValue("NO")),
 			}
-			appendTypeInformation(&fields, options.Database.Name, typeInfo.layout)
+			if err := appendTypeInformation(ctx, &fields, options.Database.Name, typeInfo.layout, collations); err != nil {
+				return err
+			}
 			if err := emitCatalogRow(relation, emit, fields...); err != nil {
 				return err
 			}
@@ -1541,6 +1694,7 @@ func emitElementTypes(ctx context.Context, snapshot Snapshot, relation Relation,
 	if err != nil {
 		return err
 	}
+	collations := &catalogCollationLookup{snapshot: snapshot, options: options}
 	emitLayout := func(schema, name, objectType, identifier string, layout model.TypeLayout, collation model.CollationID) error {
 		if layout.Type.Storage != model.TypeArray || len(layout.Children) != 1 {
 			return nil
@@ -1554,11 +1708,15 @@ func emitElementTypes(ctx context.Context, snapshot Snapshot, relation Relation,
 			fv("dtd_identifier", stringValue("a"+identifier)),
 		}
 		if collation != 0 && collation != 100 {
-			if info, ok := builtin.LookupCollation(collation); ok {
+			collSchema, collName, ok, err := collations.lookup(ctx, collation)
+			if err != nil {
+				return err
+			}
+			if ok {
 				fields = append(fields,
 					fv("collation_catalog", stringValue(options.Database.Name)),
-					fv("collation_schema", stringValue("pg_catalog")),
-					fv("collation_name", stringValue(info.Name)),
+					fv("collation_schema", stringValue(collSchema)),
+					fv("collation_name", stringValue(collName)),
 				)
 			}
 		}

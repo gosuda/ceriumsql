@@ -496,17 +496,28 @@ func (executor *routineExecutor) installDefinitions(ctx context.Context, definit
 	if err != nil {
 		return err
 	}
-	triggers, err := procedural.NewTriggerRuntime(resolver, executor.options.Limits)
-	if err != nil {
-		return err
+	triggers := executor.triggers
+	if triggers != nil {
+		if err := triggers.SetResolver(resolver); err != nil {
+			return err
+		}
+	} else {
+		triggers, err = procedural.NewTriggerRuntime(resolver, executor.options.Limits)
+		if err != nil {
+			return err
+		}
+		executor.triggers = triggers
 	}
 	executor.definitions = updated
 	executor.environment.Functions = resolver
 	executor.environment.Triggers = triggers
+	executor.environment.Native.Triggers = triggers
 	if executor.frame != nil {
 		executor.frame.definitions = updated
+		executor.frame.functions = resolver
 		executor.frame.environment.Functions = resolver
 		executor.frame.environment.Triggers = triggers
+		executor.frame.environment.Native.Triggers = triggers
 	}
 	return nil
 }

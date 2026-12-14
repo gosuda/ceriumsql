@@ -29,19 +29,19 @@ const (
 )
 
 type datum struct {
-	Kind       datumKind       `json:"kind"`
-	Name       string          `json:"name,omitempty"`
-	Layout     model.TypeLayout `json:"layout"`
-	Constant   bool            `json:"constant,omitempty"`
-	NotNull    bool            `json:"not_null,omitempty"`
-	Default    int             `json:"default,omitempty"`
-	Parent     int             `json:"parent,omitempty"`
-	Field      string          `json:"field,omitempty"`
-	FieldNames []string        `json:"field_names,omitempty"`
-	CursorQuery  int             `json:"cursor_query,omitempty"`
-	CursorArgRow int             `json:"cursor_arg_row,omitempty"`
-	CursorOptions int             `json:"cursor_options,omitempty"`
-	Fields     []int           `json:"fields,omitempty"`
+	Kind          datumKind        `json:"kind"`
+	Name          string           `json:"name,omitempty"`
+	Layout        model.TypeLayout `json:"layout"`
+	Constant      bool             `json:"constant,omitempty"`
+	NotNull       bool             `json:"not_null,omitempty"`
+	Default       int              `json:"default,omitempty"`
+	Parent        int              `json:"parent,omitempty"`
+	Field         string           `json:"field,omitempty"`
+	FieldNames    []string         `json:"field_names,omitempty"`
+	CursorQuery   int              `json:"cursor_query,omitempty"`
+	CursorArgRow  int              `json:"cursor_arg_row,omitempty"`
+	CursorOptions int              `json:"cursor_options,omitempty"`
+	Fields        []int            `json:"fields,omitempty"`
 }
 
 type queryEncoding struct {
@@ -89,54 +89,54 @@ type diagnostic struct {
 }
 
 type statement struct {
-	Kind       stmtKind           `json:"kind"`
-	Line       int                `json:"line,omitempty"`
-	Label      string             `json:"label,omitempty"`
-	Target     int                `json:"target,omitempty"`
-	Query      int                `json:"query,omitempty"`
-	Auxiliary  int                `json:"auxiliary,omitempty"`
-	Parameters []int              `json:"parameters,omitempty"`
-	Using      []int              `json:"using,omitempty"`
-	Argument    int                `json:"argument,omitempty"`
-	Cursor      int                `json:"cursor,omitempty"`
-	Direction   int                `json:"direction,omitempty"`
-	Count       int64              `json:"count,omitempty"`
-	CursorOptions int             `json:"cursor_options,omitempty"`
-	Move        bool               `json:"move,omitempty"`
-	Stacked     bool               `json:"stacked,omitempty"`
-	SetsFound   bool               `json:"sets_found,omitempty"`
-	Diagnostics []diagnostic       `json:"diagnostics,omitempty"`
-	OptionKinds []int              `json:"option_kinds,omitempty"`
-	Body       []statement        `json:"body,omitempty"`
-	Else       []statement        `json:"else,omitempty"`
-	Branches   []branch           `json:"branches,omitempty"`
-	Exceptions []exceptionHandler `json:"exceptions,omitempty"`
-	LoopKind   string             `json:"loop_kind,omitempty"`
-	Reverse    bool               `json:"reverse,omitempty"`
-	Slice      int                `json:"slice,omitempty"`
-	Strict     bool               `json:"strict,omitempty"`
-	Rollback   bool               `json:"rollback,omitempty"`
-	Chain      bool               `json:"chain,omitempty"`
-	Message    string             `json:"message,omitempty"`
-	Condition  string             `json:"condition,omitempty"`
-	Level      int                `json:"level,omitempty"`
+	Kind          stmtKind           `json:"kind"`
+	Line          int                `json:"line,omitempty"`
+	Label         string             `json:"label,omitempty"`
+	Target        int                `json:"target,omitempty"`
+	Query         int                `json:"query,omitempty"`
+	Auxiliary     int                `json:"auxiliary,omitempty"`
+	Parameters    []int              `json:"parameters,omitempty"`
+	Using         []int              `json:"using,omitempty"`
+	Argument      int                `json:"argument,omitempty"`
+	Cursor        int                `json:"cursor,omitempty"`
+	Direction     int                `json:"direction,omitempty"`
+	Count         int64              `json:"count,omitempty"`
+	CursorOptions int                `json:"cursor_options,omitempty"`
+	Move          bool               `json:"move,omitempty"`
+	Stacked       bool               `json:"stacked,omitempty"`
+	SetsFound     bool               `json:"sets_found,omitempty"`
+	Diagnostics   []diagnostic       `json:"diagnostics,omitempty"`
+	OptionKinds   []int              `json:"option_kinds,omitempty"`
+	Body          []statement        `json:"body,omitempty"`
+	Else          []statement        `json:"else,omitempty"`
+	Branches      []branch           `json:"branches,omitempty"`
+	Exceptions    []exceptionHandler `json:"exceptions,omitempty"`
+	LoopKind      string             `json:"loop_kind,omitempty"`
+	Reverse       bool               `json:"reverse,omitempty"`
+	Slice         int                `json:"slice,omitempty"`
+	Strict        bool               `json:"strict,omitempty"`
+	Rollback      bool               `json:"rollback,omitempty"`
+	Chain         bool               `json:"chain,omitempty"`
+	Message       string             `json:"message,omitempty"`
+	Condition     string             `json:"condition,omitempty"`
+	Level         int                `json:"level,omitempty"`
 }
 
 type programEncoding struct {
-	Format       string          `json:"format"`
-	Language     string          `json:"language"`
-	Procedure    bool            `json:"procedure,omitempty"`
-	Atomic       bool            `json:"atomic,omitempty"`
-	ReturnsSet   bool            `json:"returns_set,omitempty"`
-	Result       model.TypeLayout `json:"result"`
-	Settings     []model.RoutineSetting `json:"settings,omitempty"`
-	Datums       []datum         `json:"datums,omitempty"`
-	Inputs       []int           `json:"inputs,omitempty"`
-	Outputs      []int           `json:"outputs,omitempty"`
-	NewDatum     int             `json:"new_datum,omitempty"`
-	OldDatum     int             `json:"old_datum,omitempty"`
-	Queries      []queryEncoding `json:"queries,omitempty"`
-	Statements   []statement     `json:"statements"`
+	Format     string                 `json:"format"`
+	Language   string                 `json:"language"`
+	Procedure  bool                   `json:"procedure,omitempty"`
+	Atomic     bool                   `json:"atomic,omitempty"`
+	ReturnsSet bool                   `json:"returns_set,omitempty"`
+	Result     model.TypeLayout       `json:"result"`
+	Settings   []model.RoutineSetting `json:"settings,omitempty"`
+	Datums     []datum                `json:"datums,omitempty"`
+	Inputs     []int                  `json:"inputs,omitempty"`
+	Outputs    []int                  `json:"outputs,omitempty"`
+	NewDatum   int                    `json:"new_datum,omitempty"`
+	OldDatum   int                    `json:"old_datum,omitempty"`
+	Queries    []queryEncoding        `json:"queries,omitempty"`
+	Statements []statement            `json:"statements"`
 }
 
 type queryPlan struct {
@@ -218,6 +218,9 @@ func (p *Program) validate(ctx context.Context, encoded []queryEncoding) error {
 	if err := p.result.ValidateDeclaredLayout(); err != nil {
 		return ErrInvalidProgram
 	}
+	if len(p.datums) > p.limits.MaxDatums || len(encoded) > p.limits.MaxStatements {
+		return ErrLimit
+	}
 	settingNames := make(map[string]struct{}, len(p.settings))
 	for _, setting := range p.settings {
 		name := strings.ToLower(setting.Name)
@@ -277,14 +280,50 @@ func (p *Program) validate(ctx context.Context, encoded []queryEncoding) error {
 }
 
 func validateStatements(ctx context.Context, statements []statement, limits Limits, depth int, count *int, queries, datums int) error {
+	if len(statements) == 0 {
+		return nil
+	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if depth > limits.MaxDepth {
+		return ErrLimit
+	}
+	if len(statements) > limits.MaxStatements-*count {
+		return ErrLimit
 	}
 	*count += len(statements)
 	for _, stmt := range statements {
 		validCursorOptions := stmt.CursorOptions == 0 || stmt.CursorOptions == 256 || stmt.CursorOptions == 258 || stmt.CursorOptions == 260
 		if stmt.Kind < stmtBlock || stmt.Kind > stmtTransaction || stmt.Target < 0 || stmt.Target > datums || stmt.Cursor < 0 || stmt.Cursor > datums || stmt.Query < 0 || stmt.Query > queries || stmt.Auxiliary < 0 || stmt.Auxiliary > queries || stmt.Argument < 0 || stmt.Argument > queries || !validCursorOptions || stmt.Kind != stmtTransaction && (stmt.Rollback || stmt.Chain) {
 			return ErrInvalidProgram
+		}
+		switch stmt.Kind {
+		case stmtCase:
+			if stmt.Query != 0 && (stmt.Target <= 0 || stmt.Target > datums) {
+				return ErrInvalidProgram
+			}
+		case stmtRaise:
+			if len(stmt.OptionKinds) > len(stmt.Parameters) {
+				return ErrInvalidProgram
+			}
+		case stmtLoop:
+			if len(stmt.Parameters) != 6 {
+				return ErrInvalidProgram
+			}
+			switch stmt.LoopKind {
+			case "loop", "while":
+			case "fori", "fors", "ford", "dynfors", "foreach_a":
+				if stmt.Target <= 0 || stmt.Target > datums {
+					return ErrInvalidProgram
+				}
+			case "forc":
+				if stmt.Target <= 0 || stmt.Target > datums || stmt.Cursor <= 0 || stmt.Cursor > datums {
+					return ErrInvalidProgram
+				}
+			default:
+				return ErrInvalidProgram
+			}
 		}
 		for _, query := range stmt.Parameters {
 			if query < 0 || query > queries {

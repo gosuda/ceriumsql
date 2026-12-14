@@ -18,13 +18,13 @@ import (
 )
 
 type ObjectCommandOptions struct {
-	Binding          bind.CreateDeclarationOptions
-	Dependencies     []txn.ReadDependency
-	Columns          ColumnExpressionOptions
-	Indexes          IndexExpressionOptions
-	Limits           schema.IndexLimits
-	PolicyBytes      uint64
-	MaxDescriptors   uint32
+	Binding        bind.CreateDeclarationOptions
+	Dependencies   []txn.ReadDependency
+	Columns        ColumnExpressionOptions
+	Indexes        IndexExpressionOptions
+	Limits         schema.IndexLimits
+	PolicyBytes    uint64
+	MaxDescriptors uint32
 	Constraints    *schema.IndexPolicyProvider
 	populate       func(context.Context, *bind.BoundObjectCommand, *DeclarationResult) (uint64, error)
 }
@@ -65,64 +65,61 @@ func isAtomicPrimaryKeySwap(statement *zpgparse.AlterTableStmt) bool {
 	return drop && add
 }
 
-func (transactions *Transactions) runMultiActionAlterTable(ctx context.Context, statement *zpgparse.RawStmt, alter *zpgparse.AlterTableStmt, invocation StatementExecution) (ExecutionResult, error) {
-	automatic := !transactions.Active()
-	var savepointName string
-	if automatic {
-		if err := transactions.Begin(ctx, TransactionStart{}); err != nil {
-			return ExecutionResult{}, errors.Join(err, rejectPreparedEnvironment(invocation.Execution.Environment, nil))
-		}
-	} else {
-		savepointName = "__supersql_multi_alter"
-		if err := transactions.Savepoint(ctx, savepointName); err != nil {
-			return ExecutionResult{}, errors.Join(err, rejectPreparedEnvironment(invocation.Execution.Environment, nil))
-		}
-	}
-	var combined ExecutionResult
+func (transactions *Transactions) runMultiActionAlterTable(ctx context.Context, statement *zpgparse.RawStmt, alter *zpgparse.AlterTableStmt, invocation StatementExecution) (combined ExecutionResult, err error) {
+	defer func() { err = errors.Join(err, rejectPreparedEnvironment(invocation.Execution.Environment, nil)) }()
 	combined.Tag = "ALTER TABLE"
-	envConsumed := false
-	for i, cmd := range alter.Cmds {
-		single := proto.Clone(alter).(*zpgparse.AlterTableStmt)
-		single.Cmds = []*zpgparse.Node{cmd}
-		singleRaw := &zpgparse.RawStmt{
-			Stmt:         &zpgparse.Node{Node: &zpgparse.Node_AlterTableStmt{AlterTableStmt: single}},
-			StmtLocation: statement.StmtLocation,
-			StmtLen:      statement.StmtLen,
-		}
-		subInvocation := invocation
-		if i > 0 {
-			subInvocation.Execution.Environment.Query = nil
-			subInvocation.Execution.Environment.Modify.Query = nil
-		}
-		envConsumed = true
-		subRes, handled, err := transactions.runObjectCommand(ctx, singleRaw, subInvocation)
-		if !handled && err == nil {
-			err = settingError("0A000", "unsupported ALTER TABLE action")
-		}
-		if err != nil {
-			if automatic {
-				err = errors.Join(err, transactions.Rollback(context.WithoutCancel(ctx), false))
-			} else if savepointName != "" {
-				err = errors.Join(err, transactions.RollbackTo(context.WithoutCancel(ctx), savepointName))
+	automatic := !transactions.ActiveIn(ctx)
+	reentry, isReentry := transactions.routineReentry(ctx)
+	runActions := func(runCtx context.Context) error {
+		for _, cmd := range alter.Cmds {
+			single := proto.Clone(alter).(*zpgparse.AlterTableStmt)
+			single.Cmds = []*zpgparse.Node{cmd}
+			singleRaw := &zpgparse.RawStmt{
+				Stmt:         &zpgparse.Node{Node: &zpgparse.Node_AlterTableStmt{AlterTableStmt: single}},
+				StmtLocation: statement.StmtLocation,
+				StmtLen:      statement.StmtLen,
 			}
-			return combined, err
+			subInvocation := invocation
+			// Keep Environment.Query / Modify.Query intact across every sub-action;
+			// the outer defer owns final cleanup.
+			subInvocation.Execution.Environment.BorrowQuery = true
+			subRes, handled, subErr := transactions.runObjectCommand(runCtx, singleRaw, subInvocation)
+			if !handled && subErr == nil {
+				subErr = settingError("0A000", "unsupported ALTER TABLE action")
+			}
+			if subErr != nil {
+				return subErr
+			}
+			combined.Warnings = append(combined.Warnings, subRes.Warnings...)
 		}
-		combined.Warnings = append(combined.Warnings, subRes.Warnings...)
-	}
-	if !envConsumed {
-		if err := rejectPreparedEnvironment(invocation.Execution.Environment, nil); err != nil {
-			return combined, err
-		}
+		return nil
 	}
 	if automatic {
-		commit, err := transactions.Commit(ctx, false)
+		if err = transactions.Begin(ctx, TransactionStart{}); err != nil {
+			return combined, err
+		}
+		if err = runActions(ctx); err != nil {
+			err = errors.Join(err, transactions.Rollback(context.WithoutCancel(ctx), false))
+			return combined, err
+		}
+		commit, commitErr := transactions.Commit(ctx, false)
 		combined.Commit = commit
+		return combined, commitErr
+	}
+	if isReentry {
+		err = reentry.RunSubtransaction(ctx, runActions)
 		return combined, err
 	}
-	if savepointName != "" {
-		if err := transactions.Release(ctx, savepointName); err != nil {
-			return combined, err
-		}
+	mark, err := transactions.beginInternalSavepoint(ctx)
+	if err != nil {
+		return combined, err
+	}
+	if err = runActions(ctx); err != nil {
+		err = errors.Join(err, transactions.rollbackInternalSavepoint(context.WithoutCancel(ctx), mark, err))
+		return combined, err
+	}
+	if err = transactions.releaseInternalSavepoint(ctx, mark); err != nil {
+		return combined, err
 	}
 	return combined, nil
 }

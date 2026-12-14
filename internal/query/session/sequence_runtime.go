@@ -64,10 +64,15 @@ func (r *sequenceRuntime) checkPrivilege(ctx context.Context, descriptor *model.
 		return nil
 	}
 	if parentID := descriptor.Name().Parent; parentID != 0 {
-		if parent, err := r.authSnapshot.Descriptor(ctx, parentID); err == nil && parent.Descriptor != nil {
-			if err := bind.CheckObjectPrivilege(ctx, r.authSnapshot, role, parent.Descriptor, model.PrivilegeUsage); err != nil {
-				return err
-			}
+		parent, err := r.authSnapshot.Descriptor(ctx, parentID)
+		if err != nil {
+			return err
+		}
+		if parent.Descriptor == nil {
+			return model.ErrInvalidDescriptor
+		}
+		if err := bind.CheckObjectPrivilege(ctx, r.authSnapshot, role, parent.Descriptor, model.PrivilegeUsage); err != nil {
+			return err
 		}
 	}
 	if anyBit {

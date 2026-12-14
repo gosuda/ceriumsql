@@ -903,7 +903,26 @@ func (transactions *Transactions) populateHierarchyIndexes(ctx context.Context, 
 	if len(created) == 0 {
 		return 0, nil
 	}
-	view, err := transactions.transaction.ReadView(ctx, invocation.Execution.Dependencies)
+	ids := make([]model.ObjectID, 0, len(created))
+	for id := range created {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	leafTables := make([]*model.Descriptor, 0, len(ids))
+	for _, id := range ids {
+		leafTables = append(leafTables, tables[id])
+	}
+	maxDescriptors := invocation.Execution.ObjectDDL.MaxDescriptors
+	if maxDescriptors == 0 {
+		maxDescriptors = uint32(len(leafTables))
+	}
+	dataDependencies, err := attachmentDataDependencies(ctx, transactions.sequences.config.Catalog, leafTables, invocation.Execution.ObjectDDL.Binding.Descriptors, maxDescriptors)
+	if err != nil {
+		return 0, err
+	}
+	dependencies := append(catalogLayoutDependencies(transactions.sequences.config.Catalog), slicesCloneReadDependencies(invocation.Execution.Dependencies)...)
+	dependencies = append(dependencies, dataDependencies...)
+	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {
 		return 0, err
 	}
@@ -923,11 +942,6 @@ func (transactions *Transactions) populateHierarchyIndexes(ctx context.Context, 
 	if err != nil {
 		return 0, err
 	}
-	ids := make([]model.ObjectID, 0, len(created))
-	for id := range created {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
 	for _, id := range ids {
 		table := tables[id]
 		normalizer, err := schema.NewTablePolicy(ctx, schema.TablePolicyOptions{

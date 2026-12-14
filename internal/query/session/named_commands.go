@@ -75,7 +75,8 @@ func (transactions *Transactions) runNamedPlanning(ctx context.Context, options 
 	}
 	automatic := !transactions.active
 	if automatic {
-		if err := transactions.begin(ctx, TransactionStart{}); err != nil {
+		readWrite := false
+		if err := transactions.begin(ctx, TransactionStart{Characteristics: BeginOptions{ReadOnly: &readWrite}}); err != nil {
 			return commit, err
 		}
 	}
@@ -132,7 +133,7 @@ func (transactions *Transactions) prepareNamedStatement(ctx context.Context, com
 		return EndResult{}, err
 	}
 	parsed := &zpgparse.RawStmt{Stmt: statement.Query}
-	searchPath := transactions.settings.SearchPath()
+	searchPath := transactions.searchPath()
 	var compiled *Prepared
 	commit, err := transactions.runNamedPlanning(ctx, options, parsed, statement.Argtypes, func(statementContext context.Context, view txn.ReadView, builtins builtin.ResolveOptions, bound *bind.BoundStatement, parameters []model.TypeLayout) error {
 		if bound != nil {
@@ -205,6 +206,9 @@ func (transactions *Transactions) copyPreparedMetadata(ctx context.Context, name
 		name: strings.Clone(name), statement: strings.Clone(sql), preparedAt: createdAt,
 		searchPath:       make([]string, len(searchPath)),
 		currentRole:      strings.Clone(transactions.settings.CurrentRole()),
+		sessionUser:      strings.Clone(transactions.settings.SessionUser()),
+		rowSecurity:      transactions.settings.RowSecurity(),
+		temporaryVersion: transactions.named.overlayVersion(),
 		parameterLayouts: make([]model.TypeLayout, len(parameters)),
 		parameterTypes:   make([]model.TypeID, len(parameters)),
 		resultColumns:    make([]bind.ResultColumn, len(columns)),
@@ -302,6 +306,7 @@ func (transactions *Transactions) discard(ctx context.Context, command bind.Disc
 		err = errors.Join(err, transactions.closeAllCursors())
 		err = errors.Join(err, transactions.deallocatePrepared(bind.DeallocateCommand{All: true}))
 		err = errors.Join(err, resetSequenceSession(ctx, options.Environment.Sequences))
+		err = errors.Join(err, transactions.settings.ResetSessionUser(ctx, false))
 		err = errors.Join(err, transactions.settings.ResetAll(ctx))
 		if transactions.advisory.Manager != nil {
 			transactions.advisory.Manager.UnlockAllSession(transactions.advisory.SessionID)
@@ -332,7 +337,8 @@ func (transactions *Transactions) discardTemporary(ctx context.Context) (commit 
 	}
 	automatic := !transactions.active
 	if automatic {
-		if err := transactions.begin(ctx, TransactionStart{}); err != nil {
+		readWrite := false
+		if err := transactions.begin(ctx, TransactionStart{Characteristics: BeginOptions{ReadOnly: &readWrite}}); err != nil {
 			return commit, err
 		}
 	}

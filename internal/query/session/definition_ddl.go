@@ -110,22 +110,21 @@ func ExecuteDefinitionCommand(ctx context.Context, transactions *Transactions, n
 			return value.StrVal, nil
 		}
 		bindErr := transactions.bindDefinitionCommand(ctx, node, options, &bound)
-		if bindErr == nil {
-			result.Tag, result.Warnings = bound.CommandTag(), bound.Warnings()
+		if bindErr != nil {
+			return bindErr
 		}
-		return bindErr
-	})
-	if err == nil {
+		result.Tag, result.Warnings = bound.CommandTag(), bound.Warnings()
 		if len(bound.Creates()) == 0 && len(bound.Updates()) == 0 && len(bound.Drops()) == 0 {
 			if len(bound.Warnings()) == 0 {
-				err = model.ErrInvalidDescriptor
+				return model.ErrInvalidDescriptor
 			}
-		} else {
-			if err = transactions.lockObjectCommandDescriptors(operation, bound); err == nil {
-				err = transactions.stageObjectCommand(operation, bound, options)
-			}
+			return nil
 		}
-	}
+		if err := transactions.lockObjectCommandDescriptors(ctx, bound); err != nil {
+			return err
+		}
+		return transactions.stageObjectCommand(ctx, bound, options)
+	})
 	err = errors.Join(err, transactions.markDataAccess())
 	complete = true
 	if err != nil {

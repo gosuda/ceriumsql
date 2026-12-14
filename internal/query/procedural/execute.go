@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -229,7 +230,13 @@ func (p *Program) executeWithSink(ctx context.Context, arguments []model.Value, 
 		}
 	}
 	for i, d := range p.datums {
-		if f.assigned[i] || d.Default == 0 {
+		if f.assigned[i] {
+			continue
+		}
+		if d.Default == 0 {
+			if d.Constant {
+				f.assigned[i] = true
+			}
 			continue
 		}
 		value, err := f.evaluate(ctx, d.Default)
@@ -287,6 +294,14 @@ func (p *Program) executeWithSink(ctx context.Context, arguments []model.Value, 
 }
 
 func (p *Program) ExecuteTrigger(ctx context.Context, trigger TriggerContext) (*model.Row, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, false, err
+	}
+	depth, _ := ctx.Value(callDepthKey{}).(int)
+	if depth >= p.limits.MaxDepth {
+		return nil, false, ErrLimit
+	}
+	ctx = context.WithValue(ctx, callDepthKey{}, depth+1)
 	ctx, _ = ensureExecutionBudget(ctx)
 	executor, err := SQLExecutorFromContext(ctx)
 	if err != nil {
@@ -462,7 +477,15 @@ func (f *frame) runStatement(ctx context.Context, stmt statement) (signal, error
 		return f.run(ctx, stmt.Else)
 	case stmtCase:
 		if stmt.Query != 0 {
-			if _, err := f.evaluate(ctx, stmt.Query); err != nil {
+			if stmt.Target <= 0 || stmt.Target > len(f.layouts) {
+				return signal{}, ErrInvalidProgram
+			}
+			val, layout, err := f.evaluateTyped(ctx, stmt.Query)
+			if err != nil {
+				return signal{}, err
+			}
+			f.layouts[stmt.Target-1] = layout
+			if err := f.assign(stmt.Target-1, val, nil); err != nil {
 				return signal{}, err
 			}
 		}
@@ -518,8 +541,11 @@ func (f *frame) runStatement(ctx context.Context, stmt statement) (signal, error
 	case stmtGetDiagnostics:
 		return signal{}, f.getDiagnostics(stmt)
 	case stmtTransaction:
+		if err := f.executor.TransactionControl(ctx, TransactionCommand{Rollback: stmt.Rollback, Chain: stmt.Chain}); err != nil {
+			return signal{}, err
+		}
 		f.clearCursors()
-		return signal{}, f.executor.TransactionControl(ctx, TransactionCommand{Rollback: stmt.Rollback, Chain: stmt.Chain})
+		return signal{}, nil
 	case stmtRaise:
 		return signal{}, f.raise(ctx, stmt)
 	case stmtAssert:
@@ -563,6 +589,9 @@ func (f *frame) runBlock(ctx context.Context, stmt statement) (signal, error) {
 		return runErr
 	})
 	if err == nil {
+		if sig.kind == controlExit && sig.label != "" && sig.label == stmt.Label {
+			return signal{}, nil
+		}
 		return sig, nil
 	}
 	f.restoreCursors(cursorState)
@@ -574,6 +603,9 @@ func (f *frame) runBlock(ctx context.Context, stmt statement) (signal, error) {
 			sig, handlerErr := f.run(ctx, handler.Body)
 			restore()
 			f.currentError = previous
+			if sig.kind == controlExit && sig.label != "" && sig.label == stmt.Label {
+				return signal{}, handlerErr
+			}
 			return sig, handlerErr
 		}
 	}
@@ -645,18 +677,15 @@ func (f *frame) restoreCursors(state cursorSavepoint) {
 	}
 }
 func (f *frame) clearCursors() {
-	for _, cursor := range f.cursors {
-		for i := range cursor.rows {
-			clear(cursor.rows[i])
-		}
-		clear(cursor.rows)
-		clear(cursor.columns)
-	}
-	clear(f.cursors)
+	// Detach the active cursor map without zeroing *routineCursor structs that
+	// outer cursorSavepoint snapshots may still reference.
 	f.cursors = nil
 }
 
 func (f *frame) runLoop(ctx context.Context, stmt statement) (signal, error) {
+	if len(stmt.Parameters) != 6 {
+		return signal{}, ErrInvalidProgram
+	}
 	runBody := func() (bool, signal, error) {
 		sig, err := f.run(ctx, stmt.Body)
 		if err != nil {
@@ -739,7 +768,7 @@ func (f *frame) runLoop(ctx context.Context, stmt statement) (signal, error) {
 			}
 		}
 		f.setFound(iterated)
-	case "fors", "forc", "ford":
+	case "fors", "ford":
 		query := stmt.Parameters[4]
 		if query == 0 {
 			query = stmt.Parameters[5]
@@ -748,6 +777,58 @@ func (f *frame) runLoop(ctx context.Context, stmt statement) (signal, error) {
 		if err != nil {
 			return signal{}, err
 		}
+		return f.runQueryLoop(ctx, stmt, result, runBody)
+	case "forc":
+		cursor := stmt.Cursor - 1
+		if cursor < 0 || cursor >= len(f.program.datums) {
+			return signal{}, ErrInvalidProgram
+		}
+		if f.cursors != nil {
+			if _, open := f.cursors[cursor]; open {
+				return signal{}, sqlError("42P03", "cursor is already open", nil)
+			}
+		}
+		definition := f.program.datums[cursor]
+		if definition.CursorQuery == 0 {
+			return signal{}, sqlError("34000", "cursor query is not defined", nil)
+		}
+		if stmt.Parameters[5] != 0 {
+			if err := f.bindCursorArguments(ctx, definition, stmt.Parameters[5]); err != nil {
+				return signal{}, err
+			}
+		} else if definition.CursorArgRow != 0 {
+			return signal{}, sqlError("42804", "cursor arguments do not match declaration", nil)
+		}
+		result, err := f.executeQuery(ctx, definition.CursorQuery, nil)
+		if err != nil {
+			return signal{}, err
+		}
+		if f.cursors == nil {
+			f.cursors = make(map[int]*routineCursor)
+		}
+		portalName := definition.Name
+		if f.assigned[cursor] && !f.values[cursor].IsNull {
+			portalName, err = textValue(f.values[cursor])
+			if err != nil {
+				return signal{}, err
+			}
+		}
+		for _, open := range f.cursors {
+			if open.name == portalName {
+				return signal{}, sqlError("42P03", "cursor is already open", nil)
+			}
+		}
+		state := &routineCursor{columns: result.Columns, names: result.ColumnNames, rows: result.Rows, name: portalName, noScroll: definition.CursorOptions&4 != 0}
+		f.cursors[cursor] = state
+		if err := f.assign(cursor, model.StringVal(portalName), nil); err != nil {
+			delete(f.cursors, cursor)
+			return signal{}, err
+		}
+		defer func() {
+			if f.cursors != nil && f.cursors[cursor] == state {
+				delete(f.cursors, cursor)
+			}
+		}()
 		return f.runQueryLoop(ctx, stmt, result, runBody)
 	case "dynfors":
 		// PostgreSQL plans the dynamic command when the loop starts, against the
@@ -1026,25 +1107,8 @@ func (f *frame) openCursor(ctx context.Context, stmt statement) error {
 	}
 	definition := f.program.datums[cursor]
 	if stmt.Argument != 0 {
-		if definition.CursorArgRow <= 0 || definition.CursorArgRow > len(f.values) {
-			return ErrInvalidProgram
-		}
-		arguments, err := f.executeQuery(ctx, stmt.Argument, nil)
-		if err != nil {
+		if err := f.bindCursorArguments(ctx, definition, stmt.Argument); err != nil {
 			return err
-		}
-		if len(arguments.Rows) != 1 {
-			return sqlError("21000", "cursor argument expression did not return one row", nil)
-		}
-		target := definition.CursorArgRow - 1
-		fields := f.program.datums[target].Fields
-		if len(fields) != len(arguments.Rows[0]) {
-			return sqlError("42804", "cursor arguments do not match declaration", nil)
-		}
-		for i, field := range fields {
-			if err := f.assign(field, arguments.Rows[0][i], nil); err != nil {
-				return err
-			}
 		}
 	}
 	query := stmt.Query
@@ -1089,6 +1153,30 @@ func (f *frame) openCursor(ctx context.Context, stmt statement) error {
 		return err
 	}
 	f.lastResult = SQLResult{}
+	return nil
+}
+
+func (f *frame) bindCursorArguments(ctx context.Context, definition datum, argumentQuery int) error {
+	if definition.CursorArgRow <= 0 || definition.CursorArgRow > len(f.values) {
+		return ErrInvalidProgram
+	}
+	arguments, err := f.executeQuery(ctx, argumentQuery, nil)
+	if err != nil {
+		return err
+	}
+	if len(arguments.Rows) != 1 {
+		return sqlError("21000", "cursor argument expression did not return one row", nil)
+	}
+	target := definition.CursorArgRow - 1
+	fields := f.program.datums[target].Fields
+	if len(fields) != len(arguments.Rows[0]) {
+		return sqlError("42804", "cursor arguments do not match declaration", nil)
+	}
+	for i, field := range fields {
+		if err := f.assign(field, arguments.Rows[0][i], nil); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -1538,8 +1626,8 @@ func (f *frame) setRecordLayout(index int, columns []model.TypeLayout, names []s
 	}
 	layout := f.layouts[index]
 	layout.Type.Storage = model.TypeComposite
-	layout.Children = append(layout.Children[:0], columns...)
-	layout.FieldNames = append(layout.FieldNames[:0], names...)
+	layout.Children = slices.Clone(columns)
+	layout.FieldNames = slices.Clone(names)
 	f.layouts[index] = layout
 }
 
@@ -1556,11 +1644,11 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 		if err != nil {
 			return err
 		}
+		if f.program.datums[parent].Constant && f.assigned[parent] {
+			return sqlError("22005", fmt.Sprintf("variable %q is declared CONSTANT", f.program.datums[parent].Name), nil)
+		}
 		if field >= len(f.layouts[parent].Children) {
 			return sqlError("42703", fmt.Sprintf("record %q has no field %q", f.program.datums[parent].Name, d.Field), nil)
-		}
-		if f.values[parent].IsNull || field >= len(f.values[parent].ArrayVal) {
-			return sqlError("55000", fmt.Sprintf("record %q is not assigned yet", f.program.datums[parent].Name), nil)
 		}
 		layout := f.layouts[parent].Children[field]
 		if value.Type != layout.Type.Storage && !value.IsNull {
@@ -1568,6 +1656,20 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 		}
 		if value.IsNull {
 			value.Type = layout.Type.Storage
+		}
+		if f.values[parent].IsNull {
+			children := f.layouts[parent].Children
+			if len(children) == 0 {
+				return sqlError("55000", fmt.Sprintf("record %q is not assigned yet", f.program.datums[parent].Name), nil)
+			}
+			fields := make([]model.Value, len(children))
+			for i, child := range children {
+				fields[i] = model.NullVal(child.Type.Storage)
+			}
+			f.values[parent] = model.Value{Type: model.TypeComposite, ArrayVal: fields}
+			f.assigned[parent] = true
+		} else if field >= len(f.values[parent].ArrayVal) {
+			return sqlError("55000", fmt.Sprintf("record %q is not assigned yet", f.program.datums[parent].Name), nil)
 		}
 		f.values[parent].ArrayVal[field] = value.Clone()
 		return nil
@@ -1579,8 +1681,11 @@ func (f *frame) assign(index int, value model.Value, row []model.Value) error {
 			// just to the anonymous row.
 			if len(d.Fields) == 1 && f.layouts[d.Fields[0]].Type.Storage == model.TypeComposite {
 				// A %ROWTYPE target is a single-field row whose field is the
-				// composite variable itself: assign the whole result row as one
-				// record, whatever its width.
+				// composite variable itself: assign a single composite/NULL
+				// value directly, or pack multi-column rows as one record.
+				if len(row) == 1 && (row[0].IsNull || row[0].Type == model.TypeComposite) {
+					return f.assign(d.Fields[0], row[0], nil)
+				}
 				fields := make([]model.Value, len(row))
 				for i := range row {
 					fields[i] = row[i].Clone()
@@ -1749,7 +1854,7 @@ func conditionCodes(condition string) []string {
 
 var pgConditionCodes = map[string][]string{
 	// Class 02 — No Data
-	"no_data":                                    {"02000"},
+	"no_data": {"02000"},
 	"no_additional_dynamic_result_sets_returned": {"02001"},
 
 	// Class 03 — SQL Statement Not Yet Complete
@@ -1798,74 +1903,74 @@ var pgConditionCodes = map[string][]string{
 	"cardinality_violation": {"21000"},
 
 	// Class 22 — Data Exception
-	"data_exception":                                 {"22000"},
-	"array_subscript_error":                          {"2202E"},
-	"character_not_in_repertoire":                    {"22021"},
-	"datetime_field_overflow":                        {"22008"},
-	"division_by_zero":                               {"22012"},
-	"error_in_assignment":                            {"22005"},
-	"escape_character_conflict":                      {"2200B"},
-	"indicator_overflow":                             {"22022"},
-	"interval_field_overflow":                        {"22015"},
-	"invalid_argument_for_logarithm":                 {"2201E"},
-	"invalid_argument_for_ntile_function":            {"22014"},
-	"invalid_argument_for_nth_value_function":        {"22016"},
-	"invalid_argument_for_power_function":            {"2201F"},
-	"invalid_argument_for_width_bucket_function":     {"2201G"},
-	"invalid_character_value_for_cast":               {"22018"},
-	"invalid_datetime_format":                        {"22007"},
-	"invalid_escape_character":                       {"22019"},
-	"invalid_escape_octet":                           {"2200D"},
-	"invalid_escape_sequence":                        {"22025"},
-	"nonstandard_use_of_escape_character":            {"22P06"},
-	"invalid_indicator_parameter_value":              {"22010"},
-	"invalid_parameter_value":                        {"22023"},
-	"invalid_preceding_or_following_size":            {"22013"},
-	"invalid_regular_expression":                     {"2201B"},
-	"invalid_row_count_in_limit_clause":              {"2201W"},
-	"invalid_row_count_in_result_offset_clause":      {"2201X"},
-	"invalid_tablesample_argument":                   {"2202H"},
-	"invalid_tablesample_repeat":                     {"2202G"},
-	"invalid_time_zone_displacement_value":           {"22009"},
-	"invalid_use_of_escape_character":                {"2200C"},
-	"most_specific_type_mismatch":                    {"2200G"},
-	"null_value_not_allowed":                         {"22004", "39004"},
-	"null_value_no_indicator_parameter":              {"22002"},
-	"numeric_value_out_of_range":                     {"22003"},
-	"sequence_generator_limit_exceeded":              {"2200H"},
-	"string_data_length_mismatch":                    {"22026"},
-	"string_data_right_truncation":                   {"22001"},
-	"substring_error":                                {"22011"},
-	"trim_error":                                     {"22027"},
-	"unterminated_c_string":                          {"22024"},
-	"zero_length_character_string":                   {"2200F"},
-	"floating_point_exception":                       {"22P01"},
-	"invalid_text_representation":                    {"22P02"},
-	"invalid_binary_representation":                  {"22P03"},
-	"bad_copy_file_format":                           {"22P04"},
-	"untranslatable_character":                       {"22P05"},
-	"not_an_xml_document":                            {"2200L"},
-	"invalid_xml_document":                           {"2200M"},
-	"invalid_xml_content":                            {"2200N"},
-	"invalid_xml_comment":                            {"2200S"},
-	"invalid_xml_processing_instruction":             {"2200T"},
-	"duplicate_json_object_key_value":                {"22030"},
+	"data_exception":                                  {"22000"},
+	"array_subscript_error":                           {"2202E"},
+	"character_not_in_repertoire":                     {"22021"},
+	"datetime_field_overflow":                         {"22008"},
+	"division_by_zero":                                {"22012"},
+	"error_in_assignment":                             {"22005"},
+	"escape_character_conflict":                       {"2200B"},
+	"indicator_overflow":                              {"22022"},
+	"interval_field_overflow":                         {"22015"},
+	"invalid_argument_for_logarithm":                  {"2201E"},
+	"invalid_argument_for_ntile_function":             {"22014"},
+	"invalid_argument_for_nth_value_function":         {"22016"},
+	"invalid_argument_for_power_function":             {"2201F"},
+	"invalid_argument_for_width_bucket_function":      {"2201G"},
+	"invalid_character_value_for_cast":                {"22018"},
+	"invalid_datetime_format":                         {"22007"},
+	"invalid_escape_character":                        {"22019"},
+	"invalid_escape_octet":                            {"2200D"},
+	"invalid_escape_sequence":                         {"22025"},
+	"nonstandard_use_of_escape_character":             {"22P06"},
+	"invalid_indicator_parameter_value":               {"22010"},
+	"invalid_parameter_value":                         {"22023"},
+	"invalid_preceding_or_following_size":             {"22013"},
+	"invalid_regular_expression":                      {"2201B"},
+	"invalid_row_count_in_limit_clause":               {"2201W"},
+	"invalid_row_count_in_result_offset_clause":       {"2201X"},
+	"invalid_tablesample_argument":                    {"2202H"},
+	"invalid_tablesample_repeat":                      {"2202G"},
+	"invalid_time_zone_displacement_value":            {"22009"},
+	"invalid_use_of_escape_character":                 {"2200C"},
+	"most_specific_type_mismatch":                     {"2200G"},
+	"null_value_not_allowed":                          {"22004", "39004"},
+	"null_value_no_indicator_parameter":               {"22002"},
+	"numeric_value_out_of_range":                      {"22003"},
+	"sequence_generator_limit_exceeded":               {"2200H"},
+	"string_data_length_mismatch":                     {"22026"},
+	"string_data_right_truncation":                    {"22001"},
+	"substring_error":                                 {"22011"},
+	"trim_error":                                      {"22027"},
+	"unterminated_c_string":                           {"22024"},
+	"zero_length_character_string":                    {"2200F"},
+	"floating_point_exception":                        {"22P01"},
+	"invalid_text_representation":                     {"22P02"},
+	"invalid_binary_representation":                   {"22P03"},
+	"bad_copy_file_format":                            {"22P04"},
+	"untranslatable_character":                        {"22P05"},
+	"not_an_xml_document":                             {"2200L"},
+	"invalid_xml_document":                            {"2200M"},
+	"invalid_xml_content":                             {"2200N"},
+	"invalid_xml_comment":                             {"2200S"},
+	"invalid_xml_processing_instruction":              {"2200T"},
+	"duplicate_json_object_key_value":                 {"22030"},
 	"invalid_argument_for_sql_json_datetime_function": {"22031"},
-	"invalid_json_text":                              {"22032"},
-	"invalid_sql_json_subscript":                     {"22033"},
-	"more_than_one_sql_json_item":                    {"22034"},
-	"no_sql_json_item":                               {"22035"},
-	"non_numeric_sql_json_item":                      {"22036"},
-	"non_unique_keys_in_a_json_object":               {"22037"},
-	"singleton_sql_json_item_required":               {"22038"},
-	"sql_json_array_not_found":                       {"22039"},
-	"sql_json_member_not_found":                      {"2203A"},
-	"sql_json_number_not_found":                      {"2203B"},
-	"sql_json_object_not_found":                      {"2203C"},
-	"too_many_json_array_elements":                   {"2203D"},
-	"too_many_json_object_members":                   {"2203E"},
-	"sql_json_scalar_required":                       {"2203F"},
-	"sql_json_item_cannot_be_cast_to_target_type":    {"2203G"},
+	"invalid_json_text":                               {"22032"},
+	"invalid_sql_json_subscript":                      {"22033"},
+	"more_than_one_sql_json_item":                     {"22034"},
+	"no_sql_json_item":                                {"22035"},
+	"non_numeric_sql_json_item":                       {"22036"},
+	"non_unique_keys_in_a_json_object":                {"22037"},
+	"singleton_sql_json_item_required":                {"22038"},
+	"sql_json_array_not_found":                        {"22039"},
+	"sql_json_member_not_found":                       {"2203A"},
+	"sql_json_number_not_found":                       {"2203B"},
+	"sql_json_object_not_found":                       {"2203C"},
+	"too_many_json_array_elements":                    {"2203D"},
+	"too_many_json_object_members":                    {"2203E"},
+	"sql_json_scalar_required":                        {"2203F"},
+	"sql_json_item_cannot_be_cast_to_target_type":     {"2203G"},
 
 	// Class 23 — Integrity Constraint Violation
 	"integrity_constraint_violation": {"23000"},
@@ -1880,19 +1985,19 @@ var pgConditionCodes = map[string][]string{
 	"invalid_cursor_state": {"24000"},
 
 	// Class 25 — Invalid Transaction State
-	"invalid_transaction_state":                         {"25000"},
-	"active_sql_transaction":                            {"25001"},
-	"branch_transaction_already_active":                 {"25002"},
-	"held_cursor_requires_same_isolation_level":         {"25008"},
-	"inappropriate_access_mode_for_branch_transaction":  {"25003"},
+	"invalid_transaction_state":                            {"25000"},
+	"active_sql_transaction":                               {"25001"},
+	"branch_transaction_already_active":                    {"25002"},
+	"held_cursor_requires_same_isolation_level":            {"25008"},
+	"inappropriate_access_mode_for_branch_transaction":     {"25003"},
 	"inappropriate_isolation_level_for_branch_transaction": {"25004"},
-	"no_active_sql_transaction_for_branch_transaction":  {"25005"},
-	"read_only_sql_transaction":                         {"25006"},
-	"schema_and_data_statement_mixing_not_supported":    {"25007"},
-	"no_active_sql_transaction":                         {"25P01"},
-	"in_failed_sql_transaction":                         {"25P02"},
-	"idle_in_transaction_session_timeout":               {"25P03"},
-	"transaction_timeout":                               {"25P04"},
+	"no_active_sql_transaction_for_branch_transaction":     {"25005"},
+	"read_only_sql_transaction":                            {"25006"},
+	"schema_and_data_statement_mixing_not_supported":       {"25007"},
+	"no_active_sql_transaction":                            {"25P01"},
+	"in_failed_sql_transaction":                            {"25P02"},
+	"idle_in_transaction_session_timeout":                  {"25P03"},
+	"transaction_timeout":                                  {"25P04"},
 
 	// Class 26 — Invalid SQL Statement Name
 	"invalid_sql_statement_name": {"26000"},
@@ -1922,7 +2027,7 @@ var pgConditionCodes = map[string][]string{
 	"invalid_cursor_name": {"34000"},
 
 	// Class 38 — External Routine Exception
-	"external_routine_exception":  {"38000"},
+	"external_routine_exception":   {"38000"},
 	"containing_sql_not_permitted": {"38001"},
 
 	// Class 39 — External Routine Invocation Exception

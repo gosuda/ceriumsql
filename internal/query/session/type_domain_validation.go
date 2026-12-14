@@ -9,6 +9,7 @@ import (
 	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
 	"github.com/gosuda/supersql-alpha/internal/model"
 	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
@@ -106,19 +107,69 @@ func validateDomainTable(ctx context.Context, snapshot *catalog.CatalogSnapshot,
 		return errors.Join(model.ErrInvalidDescriptor, err)
 	}
 	layout := make([]storage.ColumnLayout, 0, len(spec.Table.Columns))
+	physicalIndex := make(map[model.ColumnID]int, len(spec.Table.Columns))
+	columnsByID := make(map[model.ColumnID]model.ColumnDescriptor, len(spec.Table.Columns))
 	for _, column := range spec.Table.Columns {
+		columnsByID[column.ID] = column
+		if column.State != model.StatePublic || (column.Generated != nil && !column.GeneratedStored) {
+			continue
+		}
 		physical := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
 		if column.ConstantDefault != nil {
 			physical.HasMissingValue = true
 			physical.MissingValue = *column.ConstantDefault
 		}
+		physicalIndex[column.ID] = len(layout)
 		layout = append(layout, physical)
 	}
-	columns := make([]model.ColumnID, len(reference.Columns))
-	columnLayouts := make([]model.TypeLayout, len(reference.Columns))
-	for i := range reference.Columns {
-		columns[i] = reference.Columns[i].ID
-		columnLayouts[i] = reference.Columns[i].Layout
+	type physicalDomainTarget struct {
+		id     model.ColumnID
+		layout model.TypeLayout
+	}
+	type virtualDomainTarget struct {
+		expr   txn.ValueExpression
+		layout model.TypeLayout
+	}
+	var physicalTargets []physicalDomainTarget
+	var virtualTargets []virtualDomainTarget
+	var compiler *ColumnExpressionCompiler
+	for _, refCol := range reference.Columns {
+		col, ok := columnsByID[refCol.ID]
+		if !ok || col.State != model.StatePublic {
+			continue
+		}
+		if col.Generated != nil && !col.GeneratedStored {
+			if compiler == nil {
+				exprOpts := options.Runtime.Expressions
+				exprOpts.Builtin.Types = types
+				compiler, err = NewColumnExpressionCompiler(snapshot, exprOpts)
+				if err != nil {
+					return err
+				}
+			}
+			compiled, compErr := compiler.CompileStoredGenerated(ctx, col.Generated, col.ID, layout, col.Layout)
+			if compErr != nil {
+				return compErr
+			}
+			virtualTargets = append(virtualTargets, virtualDomainTarget{expr: compiled, layout: col.Layout})
+			continue
+		}
+		physicalTargets = append(physicalTargets, physicalDomainTarget{id: col.ID, layout: col.Layout})
+	}
+	if len(physicalTargets) == 0 && len(virtualTargets) == 0 {
+		return nil
+	}
+	var columns []model.ColumnID
+	if len(virtualTargets) == 0 {
+		columns = make([]model.ColumnID, len(physicalTargets))
+		for i, target := range physicalTargets {
+			columns[i] = target.id
+		}
+	} else {
+		columns = make([]model.ColumnID, len(layout))
+		for i, col := range layout {
+			columns[i] = col.ID
+		}
 	}
 	physical := reference.Table.Physical()
 	target := storage.ObjectRef{ObjectID: reference.Table.ID(), Generation: physical.Generation, DescriptorVersion: reference.Table.Version(), EncodingVersion: physical.EncodingVersion}
@@ -164,12 +215,42 @@ func validateDomainTable(ctx context.Context, snapshot *catalog.CatalogSnapshot,
 			return storage.ErrInvalidScanPlan
 		}
 		for row := range batch.Rows() {
-			for column := range columns {
-				value, _, err := columnar.CopyValue(ctx, &batch.Columns[column], batch.Lane(row), options.ValueBytes)
+			lane := batch.Lane(row)
+			if len(virtualTargets) == 0 {
+				for i, pt := range physicalTargets {
+					value, _, err := columnar.CopyValue(ctx, &batch.Columns[i], lane, options.ValueBytes)
+					if err != nil {
+						return err
+					}
+					if err := builtin.ValidateDomainOccurrences(ctx, types, domain, constraint, pt.layout, value, options.Call, options.Runtime.Descriptors.MaxDepth); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			rowValues := make([]model.Value, len(layout))
+			for i := range layout {
+				value, _, err := columnar.CopyValue(ctx, &batch.Columns[i], lane, options.ValueBytes)
 				if err != nil {
 					return err
 				}
-				if err := builtin.ValidateDomainOccurrences(ctx, types, domain, constraint, columnLayouts[column], value, options.Call, options.Runtime.Descriptors.MaxDepth); err != nil {
+				rowValues[i] = value
+			}
+			for _, pt := range physicalTargets {
+				pos, ok := physicalIndex[pt.id]
+				if !ok {
+					return model.ErrInvalidDescriptor
+				}
+				if err := builtin.ValidateDomainOccurrences(ctx, types, domain, constraint, pt.layout, rowValues[pos], options.Call, options.Runtime.Descriptors.MaxDepth); err != nil {
+					return err
+				}
+			}
+			for _, vt := range virtualTargets {
+				value, evalErr := vt.expr.Evaluate(ctx, rowValues, model.ExpressionRuntime{})
+				if evalErr != nil {
+					return evalErr
+				}
+				if err := builtin.ValidateDomainOccurrences(ctx, types, domain, constraint, vt.layout, value, options.Call, options.Runtime.Descriptors.MaxDepth); err != nil {
 					return err
 				}
 			}
@@ -200,21 +281,25 @@ func validateTypedTableAdditions(ctx context.Context, snapshot *catalog.CatalogS
 		if len(added) == 0 {
 			continue
 		}
-		if len(base.Table.Columns) == 0 {
-			return model.ErrInvalidDescriptor
-		}
-		layout := make([]storage.ColumnLayout, len(base.Table.Columns))
-		for i, column := range base.Table.Columns {
-			layout[i] = storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
-			if column.ConstantDefault != nil {
-				layout[i].HasMissingValue = true
-				layout[i].MissingValue = *column.ConstantDefault
+		layout := make([]storage.ColumnLayout, 0, len(base.Table.Columns))
+		for _, column := range base.Table.Columns {
+			if column.State != model.StatePublic || (column.Generated != nil && !column.GeneratedStored) {
+				continue
 			}
+			stored := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
+			if column.ConstantDefault != nil {
+				stored.HasMissingValue = true
+				stored.MissingValue = *column.ConstantDefault
+			}
+			layout = append(layout, stored)
+		}
+		if len(layout) == 0 {
+			return model.ErrInvalidDescriptor
 		}
 		physical := update.Base.Physical()
 		target := storage.ObjectRef{ObjectID: update.Base.ID(), Generation: physical.Generation, DescriptorVersion: update.Base.Version(), EncodingVersion: physical.EncodingVersion}
 		request := storage.PushdownRequest{
-			Target: target, Layout: layout, ColumnIDs: []model.ColumnID{base.Table.Columns[0].ID},
+			Target: target, Layout: layout, ColumnIDs: []model.ColumnID{layout[0].ID},
 			Spans: []storage.KeySpan{{Lower: storage.KeyBound{Unbounded: true}, Upper: storage.KeyBound{Unbounded: true}}},
 		}
 		plan, err := reader.PlanScan(ctx, request)

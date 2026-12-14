@@ -75,8 +75,17 @@ type Settings struct {
 	mu                   sync.RWMutex
 	resolver             SettingResolver
 	limits               SettingLimits
+	authenticatedUser    string
+	baseline             *settingBaseline
 	state                settingState
 	securityDefinerDepth int
+}
+
+type settingBaseline struct {
+	values      settingValues
+	custom      []customSetting
+	currentRole string
+	sessionUser string
 }
 
 type settingState struct {
@@ -186,8 +195,8 @@ func (s *Settings) RowSecurity() bool {
 	return s.state.current[rowSecurity].flag
 }
 
-// SessionUser returns the session's authenticated user role, or "" for the
-// default built-in superuser principal.
+// SessionUser returns the session's active session_authorization user role, or
+// "" for the default built-in superuser principal.
 func (s *Settings) SessionUser() string {
 	if s == nil {
 		return ""
@@ -195,6 +204,53 @@ func (s *Settings) SessionUser() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.state.sessionUser
+}
+
+// AuthenticatedUser returns the immutable authenticated login role bound to
+// this session, or "" for an embedded unauthenticated superuser session.
+func (s *Settings) AuthenticatedUser() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.authenticatedUser
+}
+
+// SetAuthenticatedUser binds the immutable authenticated login identity for
+// this session and initializes session_user to that role (clearing any active
+// role override). Subsequent RESET SESSION AUTHORIZATION and
+// ResetAllSessionState respect this login identity instead of falling back to
+// the empty built-in superuser principal.
+func (s *Settings) SetAuthenticatedUser(user string) {
+	if s == nil {
+		return
+	}
+	normalized := strings.Clone(strings.ToLower(strings.TrimSpace(user)))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.authenticatedUser = normalized
+	s.state.sessionUser = normalized
+	s.state.retainedSessionUsr = normalized
+	s.state.currentRole = ""
+	s.state.retainedRole = ""
+}
+
+// CaptureResetBaseline records the current session settings, custom GUCs,
+// active role, and session_user as the reset target for ResetAllSessionState.
+// Intended for connection pools after one-time setup such as AfterConnect.
+func (s *Settings) CaptureResetBaseline() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.baseline = &settingBaseline{
+		values:      s.state.current,
+		custom:      slices.Clone(s.state.customCurrent),
+		currentRole: s.state.currentRole,
+		sessionUser: s.state.sessionUser,
+	}
 }
 
 // SetRole updates the protected active role. Only privileged authorization
@@ -280,15 +336,17 @@ func (s *Settings) InSecurityDefiner() bool {
 
 // SetSessionUser updates the protected session_user identity and resets the
 // current role override, matching PostgreSQL SET [LOCAL] SESSION AUTHORIZATION.
+// Passing "", "default", or "none" restores session_user to the immutable
+// authenticated login identity rather than escalating to "".
 func (s *Settings) SetSessionUser(ctx context.Context, role string, local bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	normalized := strings.ToLower(strings.TrimSpace(role))
-	if normalized == "default" {
-		normalized = ""
+	if normalized == "" || normalized == "default" || normalized == "none" {
+		return s.ResetSessionUser(ctx, local)
 	}
-	if normalized != "" && !s.validString(normalized) {
+	if !s.validString(normalized) {
 		return badSetting("session_authorization", "invalid UTF8, zero byte, or host value-size limit")
 	}
 	s.mu.Lock()
@@ -306,8 +364,30 @@ func (s *Settings) SetSessionUser(ctx context.Context, role string, local bool) 
 	return nil
 }
 
+// ResetSessionUser restores session_user to the immutable authenticated login
+// identity and clears any active role override, matching RESET SESSION
+// AUTHORIZATION and SET SESSION AUTHORIZATION DEFAULT.
+func (s *Settings) ResetSessionUser(ctx context.Context, local bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if local && !s.state.active {
+		return nil
+	}
+	s.state.sessionUser = s.authenticatedUser
+	s.state.currentRole = ""
+	if !local {
+		s.state.retainedSessionUsr = s.authenticatedUser
+		s.state.retainedRole = ""
+	}
+	return nil
+}
+
 // ResetAllSessionState resets all non-read-only settings, custom GUCs, active
-// role, and session_user to initial connection defaults for safe pool reuse.
+// role, and session_user to the captured pool baseline (if set) or to the
+// connection's initial authenticated defaults for safe pool reuse.
 func (s *Settings) ResetAllSessionState(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -317,22 +397,32 @@ func (s *Settings) ResetAllSessionState(ctx context.Context) error {
 	if s.state.active {
 		return settingError("25001", "cannot reset session state inside an active transaction")
 	}
+	baseValues := s.state.reset
+	var baseCustom []customSetting
+	baseRole := ""
+	baseSessionUser := s.authenticatedUser
+	if s.baseline != nil {
+		baseValues = s.baseline.values
+		baseCustom = slices.Clone(s.baseline.custom)
+		baseRole = s.baseline.currentRole
+		baseSessionUser = s.baseline.sessionUser
+	}
 	for id, def := range settingDefinitions {
 		if def.kind == readOnlySetting {
 			continue
 		}
-		s.state.current[id] = s.state.reset[id]
-		s.state.retained[id] = s.state.reset[id]
+		s.state.current[id] = baseValues[id]
+		s.state.retained[id] = baseValues[id]
 	}
 	s.state.before = settingValues{}
-	s.state.customCurrent = nil
-	s.state.customRetained = nil
+	s.state.customCurrent = baseCustom
+	s.state.customRetained = slices.Clone(baseCustom)
 	s.state.customBefore = nil
-	s.state.currentRole = ""
-	s.state.retainedRole = ""
+	s.state.currentRole = baseRole
+	s.state.retainedRole = baseRole
 	s.state.beforeRole = ""
-	s.state.sessionUser = ""
-	s.state.retainedSessionUsr = ""
+	s.state.sessionUser = baseSessionUser
+	s.state.retainedSessionUsr = baseSessionUser
 	s.state.beforeSessionUsr = ""
 	clear(s.state.savepoints)
 	s.state.savepoints = s.state.savepoints[:0]
@@ -344,6 +434,8 @@ func (s *Settings) snapshotState() settingState {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	st := s.state
+	st.customCurrent = slices.Clone(st.customCurrent)
+	st.customRetained = slices.Clone(st.customRetained)
 	st.savepoints = slices.Clone(st.savepoints)
 	return st
 }
@@ -351,15 +443,23 @@ func (s *Settings) snapshotState() settingState {
 func (s *Settings) restoreState(st settingState) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	st.customCurrent = slices.Clone(st.customCurrent)
+	st.customRetained = slices.Clone(st.customRetained)
 	st.savepoints = slices.Clone(st.savepoints)
 	s.state = st
 }
 
 func (s *Settings) cloneForStaging() *Settings {
+	s.mu.RLock()
+	authUser := s.authenticatedUser
+	baseline := s.baseline
+	s.mu.RUnlock()
 	return &Settings{
-		resolver: s.resolver,
-		limits:   s.limits,
-		state:    s.snapshotState(),
+		resolver:          s.resolver,
+		limits:            s.limits,
+		authenticatedUser: authUser,
+		baseline:          baseline,
+		state:             s.snapshotState(),
 	}
 }
 
@@ -373,8 +473,8 @@ func (s *Settings) restoreStatementSettings(before settingState) {
 	defer s.mu.Unlock()
 	s.state.current = before.current
 	s.state.retained = before.retained
-	s.state.customCurrent = before.customCurrent
-	s.state.customRetained = before.customRetained
+	s.state.customCurrent = slices.Clone(before.customCurrent)
+	s.state.customRetained = slices.Clone(before.customRetained)
 	s.state.currentRole = before.currentRole
 	s.state.retainedRole = before.retainedRole
 	s.state.sessionUser = before.sessionUser
@@ -409,16 +509,12 @@ func (s *Settings) clientMinMessages() string {
 	return s.state.current[clientMinMessages].text
 }
 
-func (s *Settings) routineSettingsSnapshot() (current, retained settingValues) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.state.current, s.state.retained
+func (s *Settings) routineSettingsSnapshot() settingState {
+	return s.snapshotState()
 }
 
-func (s *Settings) restoreRoutineSettings(current, retained settingValues) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.state.current, s.state.retained = current, retained
+func (s *Settings) restoreRoutineSettings(before settingState) {
+	s.restoreStatementSettings(before)
 }
 
 func (s *Settings) formatLocaleNames() (numeric, monetary, clock string) {

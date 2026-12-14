@@ -109,6 +109,7 @@ func NewDeclaredTypeKeyEncoderFactory(base *builtin.KeyEncoder, options Declared
 type DeclaredTypeCache struct {
 	definitions declaredTypeDefinitionsCache
 	routines    declaredRoutineCache
+	collations  catalogCollationCache
 }
 
 // NewDeclaredTypeCache returns an empty shared declared-type cache.
@@ -138,14 +139,18 @@ func (cache *DeclaredTypeCache) Runtime(ctx context.Context, snapshot *catalog.C
 		return NewDeclaredTypeRuntime(ctx, snapshot, options)
 	}
 	identity := snapshot.CatalogIdentity()
-	definitions, err := cache.definitions.load(declaredTypeDefinitionsKey{identity: identity, descriptors: options.Descriptors}, func() ([]builtin.TypeDefinition, error) {
+	defKey := declaredTypeDefinitionsKey{identity: identity, descriptors: options.Descriptors}
+	definitions, err := cache.definitions.load(defKey, func() bool {
+		return snapshot.CatalogIdentity() == identity
+	}, func() ([]builtin.TypeDefinition, error) {
 		return scanDeclaredTypeDefinitions(ctx, snapshot, options.Descriptors, nil)
 	})
 	if err != nil {
 		return nil, err
 	}
 	key := declaredRoutineKey{identity: identity, descriptors: options.Descriptors, routines: options.Routines, seeds: declaredRoutineSeeds(definitions)}
-	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &cache.routines, key)
+	collationKey := catalogCollationKey{identity: identity, descriptors: options.Descriptors}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &cache.routines, key, &cache.collations, collationKey)
 }
 
 // declaredTypeDefinitionsKey names every input that determines the declared-type
@@ -183,11 +188,12 @@ type declaredTypeDefinitionsCacheEntry struct {
 const declaredTypeDefinitionsCacheEntries = 4
 
 // load returns the cached definitions for key, or scans them with build and
-// caches the result. Definitions own their metadata and outlive the snapshot
-// that produced them, which is what makes retention safe.
-func (cache *declaredTypeDefinitionsCache) load(key declaredTypeDefinitionsKey, build func() ([]builtin.TypeDefinition, error)) ([]builtin.TypeDefinition, error) {
+// caches the result. The mutex is released while build executes so concurrent
+// sessions sharing a cache never serialize behind catalog I/O. Definitions own
+// their metadata and outlive the snapshot that produced them, which is what
+// makes retention safe.
+func (cache *declaredTypeDefinitionsCache) load(key declaredTypeDefinitionsKey, shouldStore func() bool, build func() ([]builtin.TypeDefinition, error)) ([]builtin.TypeDefinition, error) {
 	cache.mu.Lock()
-	defer cache.mu.Unlock()
 	for index := range cache.entries {
 		if cache.entries[index].key != key {
 			continue
@@ -195,12 +201,29 @@ func (cache *declaredTypeDefinitionsCache) load(key declaredTypeDefinitionsKey, 
 		entry := cache.entries[index]
 		copy(cache.entries[1:index+1], cache.entries[:index])
 		cache.entries[0] = entry
+		cache.mu.Unlock()
 		return entry.definitions, nil
 	}
 	cache.scans++
+	cache.mu.Unlock()
+
 	definitions, err := build()
 	if err != nil {
 		return nil, err
+	}
+	if shouldStore != nil && !shouldStore() {
+		return definitions, nil
+	}
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	for index := range cache.entries {
+		if cache.entries[index].key == key {
+			entry := cache.entries[index]
+			copy(cache.entries[1:index+1], cache.entries[:index])
+			cache.entries[0] = entry
+			return entry.definitions, nil
+		}
 	}
 	if len(cache.entries) < declaredTypeDefinitionsCacheEntries {
 		cache.entries = append(cache.entries, declaredTypeDefinitionsCacheEntry{})
@@ -222,7 +245,9 @@ func (transactions *Transactions) declaredTypeDefinitions(ctx context.Context, s
 		return scanDeclaredTypeDefinitions(ctx, snapshot, limits, nil)
 	}
 	key := declaredTypeDefinitionsKey{identity: identity, temporary: transactions.named.overlayVersion(), descriptors: limits}
-	return transactions.declaredTypes.load(key, func() ([]builtin.TypeDefinition, error) {
+	return transactions.declaredTypes.load(key, func() bool {
+		return snapshot.CatalogIdentity() == identity
+	}, func() ([]builtin.TypeDefinition, error) {
 		return scanDeclaredTypeDefinitions(ctx, snapshot, limits, nil)
 	})
 }
@@ -241,10 +266,12 @@ func (transactions *Transactions) declaredTypeRuntime(ctx context.Context, snaps
 	}
 	identity := snapshot.CatalogIdentity()
 	if identity == (txn.CatalogReadIdentity{}) {
-		return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{})
+		return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{}, nil, catalogCollationKey{})
 	}
-	key := declaredRoutineKey{identity: identity, temporary: transactions.named.overlayVersion(), descriptors: options.Descriptors, routines: options.Routines, seeds: declaredRoutineSeeds(definitions)}
-	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &transactions.declaredRoutines, key)
+	temporary := transactions.named.overlayVersion()
+	key := declaredRoutineKey{identity: identity, temporary: temporary, descriptors: options.Descriptors, routines: options.Routines, seeds: declaredRoutineSeeds(definitions)}
+	collationKey := catalogCollationKey{identity: identity, temporary: temporary, descriptors: options.Descriptors}
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, &transactions.declaredRoutines, key, &transactions.declaredCollations, collationKey)
 }
 
 func NewDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, options DeclaredTypeRuntimeOptions) (builtin.TypeResolver, error) {
@@ -284,7 +311,7 @@ func newDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapsh
 	if err != nil {
 		return nil, err
 	}
-	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{})
+	return buildDeclaredTypeRuntime(ctx, snapshot, definitions, options, nil, declaredRoutineKey{}, nil, catalogCollationKey{})
 }
 
 // scanDeclaredTypeDefinitions reads every published declared type through one
@@ -318,7 +345,7 @@ func scanDeclaredTypeDefinitions(ctx context.Context, snapshot *catalog.CatalogS
 // Routine discovery reads the descriptors the definitions depend on; when cache is
 // non-nil the discovered definitions are shared with statements reading the same
 // catalog content, and the per-statement resolver is always compiled fresh.
-func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, definitions []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions, cache *declaredRoutineCache, key declaredRoutineKey) (builtin.TypeResolver, error) {
+func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnapshot, definitions []builtin.TypeDefinition, options DeclaredTypeRuntimeOptions, cache *declaredRoutineCache, key declaredRoutineKey, collationCache *catalogCollationCache, collationKey catalogCollationKey) (builtin.TypeResolver, error) {
 	discovered, cached := []procedural.Definition(nil), false
 	if cache != nil {
 		discovered, cached = cache.load(key)
@@ -347,7 +374,7 @@ func buildDeclaredTypeRuntime(ctx context.Context, snapshot *catalog.CatalogSnap
 	if err != nil {
 		return nil, err
 	}
-	return wrapWithCatalogCollations(ctx, snapshot, options.Descriptors, resolver)
+	return wrapWithCachedCatalogCollations(ctx, snapshot, options.Descriptors, resolver, collationCache, collationKey)
 }
 
 // discoverDeclaredRoutines walks the routine descriptors reachable from the type
@@ -395,10 +422,11 @@ func discoverDeclaredRoutines(ctx context.Context, snapshot *catalog.CatalogSnap
 		if err != nil {
 			return nil, err
 		}
-		if spec.Routine == nil {
+		if spec.Routine != nil {
+			definitions = append(definitions, procedural.Definition{ID: model.FunctionID(published.Descriptor.OID()), Object: published.Descriptor.ID(), Metadata: *spec.Routine})
+		} else if spec.Aggregate == nil {
 			return nil, model.ErrInvalidDescriptor
 		}
-		definitions = append(definitions, procedural.Definition{ID: model.FunctionID(published.Descriptor.OID()), Object: published.Descriptor.ID(), Metadata: *spec.Routine})
 		for _, dependency := range spec.Dependencies {
 			if err := appendObject(dependency.Object); err != nil {
 				return nil, err

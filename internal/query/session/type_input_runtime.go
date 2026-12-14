@@ -4,26 +4,29 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode"
 
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
 	"github.com/gosuda/supersql-alpha/internal/model"
+	"github.com/gosuda/supersql-alpha/internal/query/bind"
 	"github.com/gosuda/supersql-alpha/internal/query/builtin"
 )
 
 type typeInputRuntime struct {
-	relations *relationRuntime
-	options   builtin.ResolveOptions
-	temporal  model.TemporalRuntime
-	native    model.NativeScalarRuntime
+	relations   *relationRuntime
+	options     builtin.ResolveOptions
+	temporal    model.TemporalRuntime
+	native      model.NativeScalarRuntime
+	currentRole func() string
 }
 
-func newTypeInputRuntime(relations model.RelationRuntime, options builtin.ResolveOptions, temporal model.TemporalRuntime, native model.NativeScalarRuntime) model.TypeInputRuntime {
+func newTypeInputRuntime(relations model.RelationRuntime, options builtin.ResolveOptions, temporal model.TemporalRuntime, native model.NativeScalarRuntime, currentRole func() string) model.TypeInputRuntime {
 	runtime, _ := relations.(*relationRuntime)
 	if runtime == nil {
 		return nil
 	}
 	native.TypeInput = nil
-	return &typeInputRuntime{relations: runtime, options: options, temporal: temporal, native: native}
+	return &typeInputRuntime{relations: runtime, options: options, temporal: temporal, native: native, currentRole: currentRole}
 }
 
 func (runtime *typeInputRuntime) ValidateTypeInput(ctx context.Context, input, typeName string, maxOutput int64, maxMemory uint64) (*model.Error, error) {
@@ -147,8 +150,13 @@ func (runtime *typeInputRuntime) resolveTypeName(ctx context.Context, text strin
 }
 
 func (runtime *typeInputRuntime) resolveDeclaredType(ctx context.Context, parts []string) (model.TypeLayout, model.TypeLayout, bool, error) {
+	role := ""
+	if runtime.currentRole != nil {
+		role = runtime.currentRole()
+	}
+	qualified := len(parts) == 2
 	namespaces := runtime.relations.path
-	if len(parts) == 2 {
+	if qualified {
 		namespaces = parts[:1]
 	}
 	for _, namespace := range namespaces {
@@ -158,6 +166,15 @@ func (runtime *typeInputRuntime) resolveDeclaredType(ctx context.Context, parts 
 		}
 		if err != nil {
 			return model.TypeLayout{}, model.TypeLayout{}, false, err
+		}
+		if role != "" {
+			if err := bind.CheckObjectPrivilege(ctx, runtime.relations.catalog, role, schema.Descriptor, model.PrivilegeUsage); err != nil {
+				var state *model.Error
+				if !qualified && errors.As(err, &state) && state.Code == "42501" {
+					continue
+				}
+				return model.TypeLayout{}, model.TypeLayout{}, false, err
+			}
 		}
 		published, err := runtime.relations.catalog.Resolve(ctx, model.NamespaceName{Parent: schema.Descriptor.ID(), Kind: model.ObjectType, Name: parts[len(parts)-1]})
 		if errors.Is(err, catalog.ErrUnknownObject) {
@@ -199,22 +216,84 @@ func splitInputTypeName(text string) (string, []string, bool, error) {
 		array = true
 		text = strings.TrimSpace(text[:len(text)-2])
 	}
+	prefix, tzSuffix := splitTimeZoneSuffix(text)
 	var modifiers []string
-	if strings.HasSuffix(text, ")") {
-		open := strings.LastIndexByte(text, '(')
+	if strings.HasSuffix(prefix, ")") {
+		open := strings.LastIndexByte(prefix, '(')
 		if open < 0 {
 			return "", nil, false, &model.Error{Code: "42601", Message: "invalid type modifier"}
 		}
-		for _, value := range strings.Split(text[open+1:len(text)-1], ",") {
+		for _, value := range strings.Split(prefix[open+1:len(prefix)-1], ",") {
 			value = strings.TrimSpace(value)
 			if value == "" {
 				return "", nil, false, &model.Error{Code: "42601", Message: "invalid type modifier"}
 			}
 			modifiers = append(modifiers, value)
 		}
-		text = strings.TrimSpace(text[:open])
+		prefix = strings.TrimSpace(prefix[:open])
+	}
+	if tzSuffix != "" {
+		text = prefix + " " + tzSuffix
+	} else {
+		text = prefix
 	}
 	return text, modifiers, array, nil
+}
+
+func splitTimeZoneSuffix(text string) (string, string) {
+	rest, zone, ok := trimLastWord(text)
+	if !ok || !strings.EqualFold(zone, "zone") {
+		return text, ""
+	}
+	rest, timeWord, ok := trimLastWord(rest)
+	if !ok || !strings.EqualFold(timeWord, "time") {
+		return text, ""
+	}
+	rest, prep, ok := trimLastWord(rest)
+	if !ok {
+		return text, ""
+	}
+	switch {
+	case strings.EqualFold(prep, "with"):
+		if rest == "" {
+			return text, ""
+		}
+		return rest, "with time zone"
+	case strings.EqualFold(prep, "without"):
+		if rest == "" {
+			return text, ""
+		}
+		return rest, "without time zone"
+	default:
+		lower := strings.ToLower(prep)
+		if strings.HasSuffix(lower, ")without") {
+			head := strings.TrimSpace(rest + " " + prep[:len(prep)-len("without")])
+			if head == "" {
+				return text, ""
+			}
+			return head, "without time zone"
+		}
+		if strings.HasSuffix(lower, ")with") {
+			head := strings.TrimSpace(rest + " " + prep[:len(prep)-len("with")])
+			if head == "" {
+				return text, ""
+			}
+			return head, "with time zone"
+		}
+		return text, ""
+	}
+}
+
+func trimLastWord(s string) (string, string, bool) {
+	s = strings.TrimRightFunc(s, unicode.IsSpace)
+	if s == "" {
+		return "", "", false
+	}
+	i := strings.LastIndexFunc(s, unicode.IsSpace)
+	if i < 0 {
+		return "", s, true
+	}
+	return strings.TrimRightFunc(s[:i], unicode.IsSpace), s[i+1:], true
 }
 
 func canonicalInputTypeName(name string) string {
