@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"testing"
+	"time"
 )
 
 // TestPhase2DeferredConstraintFailedCommitRollsBackAndReleasesLocks verifies
@@ -327,12 +328,31 @@ func TestPhase2CanceledCommitRollsBackAndReleasesLocks(t *testing.T) {
 			t.Fatal("sql.Tx.Commit on canceled context unexpectedly succeeded")
 		}
 
+		// database/sql's tx.awaitDone() goroutine may execute driver.Tx.Rollback()
+		// asynchronously after txCancel(), so tx.Commit() can return before
+		// awaitDone() finishes releasing locks. Poll with a short bounded deadline
+		// to verify locks are promptly released and the transaction rolled back.
+		deadline := time.Now().Add(2 * time.Second)
 		var gotAdvisory bool
-		if err := connB.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock(43002)`).Scan(&gotAdvisory); err != nil {
-			t.Fatalf("connB pg_try_advisory_xact_lock: %v", err)
+		for {
+			if err := connB.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock(43002)`).Scan(&gotAdvisory); err != nil {
+				t.Fatalf("connB pg_try_advisory_xact_lock: %v", err)
+			}
+			if gotAdvisory {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("connB failed to acquire advisory lock within 2s after canceled sql.Tx.Commit")
+			}
+			time.Sleep(5 * time.Millisecond)
 		}
-		if !gotAdvisory {
-			t.Fatal("connB failed to acquire advisory lock after canceled sql.Tx.Commit")
+
+		var beforeVal int64
+		if err := connB.QueryRowContext(ctx, `SELECT val FROM p2_sql_cancel WHERE id = 1`).Scan(&beforeVal); err != nil {
+			t.Fatalf("connB SELECT after canceled sql.Tx.Commit: %v", err)
+		}
+		if beforeVal != 10 {
+			t.Fatalf("connB val = %d after canceled sql.Tx.Commit, want 10 (rolled back)", beforeVal)
 		}
 
 		if _, err := connB.ExecContext(ctx, `SET lock_timeout = '2s'`); err != nil {

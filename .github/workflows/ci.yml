@@ -182,7 +182,7 @@ jobs:
     # duplicating test_setup on shard 1. This embedded-catalog test needs no
     # PostgreSQL service container. Every schedule file appears in exactly one
     # shard.
-    name: postgres 18.4 regression (shard ${{ matrix.shard }} of 5)
+    name: postgres 18.4 regression (shard ${{ matrix.shard }} of 7)
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 45
     needs: [build-vet, pg184-differential]
@@ -195,18 +195,22 @@ jobs:
           - shard: 2
             files: "float4,regproc,md5,circle,misc_sanity,expressions,encoding,create_aggregate,subselect,prepared_xacts,init_privs,sysviews,collate.utf8,psql_pipeline,amutils,maintain_every,xmlmap,functional_deps,jsonpath_encoding"
           - shard: 3
-            files: "text,float8,txid,uuid,money,strings,point,lseg,line,box,path,date,timetz,timestamp,timestamptz,regex,opr_sanity,unicode,mvcc,database,create_function_c,create_procedure,create_schema,constraints,triggers,select,inherit,typed_table,vacuum,roleattributes,create_am,hash_func,select_into,select_distinct,select_implicit,union,random,delete,gin,gist,privileges,collate,lock,groupingsets,brin_multi,merge,tidrangescan,collate.icu.utf8,without_overlaps,psql,stats_ext,collate.windows.win1252,write_parallel,publication,portals_p2,bitmapops,combocid,tsearch,tsdicts,indirect_toast,equivclass,json,jsonpath,domain,rangefuncs,truncate,alter_table,rowtypes,returning,tuplesort,numa,oidjoins,event_trigger"
+            files: "text,txid,interval,geometry,tstypes,type_sanity,opr_sanity,xid,copy,errors,infinite_recurse,select_distinct,select_implicit,random,portals,arrays,security_label,lock,rowsecurity,object_address,join_hash,brin_bloom,create_table_like,alter_operator,async,dbsize,misc_functions,tidscan,tidrangescan,incremental_sort,create_role,psql,write_parallel,vacuum_parallel,portals_p2,foreign_key,jsonpath,temp,partition_aggregate,tuplesort,explain,stats"
           - shard: 4
-            files: "boolean,char,name,varchar,int2,int4,int8,oid,numeric,numerology,polygon,macaddr,macaddr8,multirangetypes,horology,comments,xid,stats_import,euc_kr,insert,create_misc,index_including,index_including_gist,create_function_sql,drop_if_exists,updatable_views,errors,sanity_check,join,transactions,btree_index,update,namespace,spgist,matview,replica_identity,object_address,password,identity,generated_stored,join_hash,brin_bloom,create_table_like,misc,async,tsrf,tid,create_role,generated_virtual,rules,collate.linux.utf8,select_parallel,cluster,dependency,foreign_data,jsonb,json_encoding,conversion,largeobject,xml,partition_prune,hash_part,partition_info,stats,predicate,compression_pglz,tablespace"
+            files: "timetz,timestamp,timestamptz,multirangetypes,stats_import,copydml,insert_conflict,create_table,create_index_spgist,create_view,triggers,typed_table,vacuum,hash_func,select_into,case,join,btree_index,namespace,collate,matview,replica_identity,tablesample,generated_stored,misc,tid,without_overlaps,rules,guc,equivclass,sqljson,sqljson_jsontable,plancache,limit,copy2,conversion,largeobject,with,partition_prune,reloptions,numa,event_trigger"
           - shard: 5
-            files: "bit,enum,rangetypes,pg_lsn,time,interval,inet,geometry,tstypes,type_sanity,copy,copyselect,copydml,copyencoding,insert_conflict,create_operator,create_table,create_type,create_index,create_index_spgist,create_view,create_cast,infinite_recurse,select_distinct_on,select_having,case,aggregates,portals,arrays,hash_index,brin,security_label,rowsecurity,tablesample,drop_operator,alter_generic,alter_operator,dbsize,misc_functions,tidscan,incremental_sort,psql_crosstab,vacuum_parallel,subscription,select_views,foreign_key,guc,window,advisory_lock,jsonb_jsonpath,sqljson,sqljson_queryfuncs,sqljson_jsontable,plancache,limit,plpgsql,copy2,temp,prepare,sequence,polymorphism,with,partition_join,reloptions,indexing,partition_aggregate,explain,compression,event_trigger_login,fast_default"
+            files: "char,name,varchar,strings,point,box,regex,comments,unicode,mvcc,euc_kr,create_function_c,create_operator,create_procedure,index_including,index_including_gist,roleattributes,union,transactions,update,brin,gist,privileges,brin_multi,alter_generic,merge,collate.windows.win1252,select_parallel,publication,cluster,tsearch,window,sqljson_queryfuncs,domain,rangefuncs,sequence,polymorphism,returning,xml,partition_join,hash_part,predicate"
+          - shard: 6
+            files: "boolean,int2,oid,bit,uuid,money,path,macaddr8,horology,database,copyselect,copyencoding,create_misc,create_type,create_schema,create_index,create_cast,inherit,updatable_views,select_distinct_on,select_having,aggregates,drop_operator,tsrf,collate.icu.utf8,psql_crosstab,stats_ext,collate.linux.utf8,subscription,select_views,dependency,combocid,tsdicts,advisory_lock,indirect_toast,json,jsonb,plpgsql,prepare,rowtypes,compression,event_trigger_login"
+          - shard: 7
+            files: "int4,int8,float8,numeric,enum,rangetypes,pg_lsn,numerology,lseg,line,polygon,date,time,inet,macaddr,insert,create_function_sql,constraints,select,drop_if_exists,create_am,sanity_check,hash_index,delete,gin,spgist,groupingsets,password,identity,generated_virtual,bitmapops,foreign_data,json_encoding,jsonb_jsonpath,truncate,alter_table,indexing,partition_info,compression_pglz,oidjoins,fast_default,tablespace"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
-      - name: Regression corpus (shard ${{ matrix.shard }} of 5)
+      - name: Regression corpus (shard ${{ matrix.shard }} of 7)
         # The workflow has no schedule trigger, so the corpus is always the
         # pinned 18.4 reference; the test default is the same value.
         env:
@@ -234,5 +238,5 @@ jobs:
             echo "pg184 gate red: differential=$differential regression=$regression"
             exit 1
           fi
-          echo "pg184 gate green: differential passed and all 5 regression shards passed"
+          echo "pg184 gate green: differential passed and all 7 regression shards passed"
 

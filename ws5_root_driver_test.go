@@ -444,13 +444,42 @@ func TestWS5CanceledBeginTxRollbackReleasesLocks(t *testing.T) {
 		_ = tx.Rollback()
 		t.Fatalf("tx UPDATE: %v", err)
 	}
-	// Cancel BeginTx context BEFORE Rollback.
+	if _, err := tx.ExecContext(txCtx, `SELECT pg_advisory_xact_lock(45001)`); err != nil {
+		txCancel()
+		_ = tx.Rollback()
+		t.Fatalf("tx pg_advisory_xact_lock: %v", err)
+	}
+	// Cancel BeginTx context BEFORE Rollback. Go's database/sql awaitDone()
+	// goroutine may race ahead of tx.Rollback() and invoke driver.Tx.Rollback()
+	// itself, in which case tx.Rollback() legitimately returns sql.ErrTxDone.
 	txCancel()
-	if err := tx.Rollback(); err != nil {
+	if err := tx.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
 		t.Fatalf("Rollback on canceled BeginTx context failed: %v", err)
 	}
 
-	// Connection B must acquire the lock immediately without blocking.
+	// Wait with a short bounded deadline for any async awaitDone() rollback to
+	// finish releasing transaction locks, then verify rollback and row-lock release.
+	deadline := time.Now().Add(2 * time.Second)
+	var gotAdvisory bool
+	for {
+		if err := connB.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock(45001)`).Scan(&gotAdvisory); err != nil {
+			t.Fatalf("connB pg_try_advisory_xact_lock: %v", err)
+		}
+		if gotAdvisory {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("connB failed to acquire advisory lock within 2s after canceled BeginTx rollback")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	var rolledBackVal int64
+	if err := connB.QueryRowContext(ctx, `SELECT val FROM ws5_cancel_rb WHERE id = 1`).Scan(&rolledBackVal); err != nil || rolledBackVal != 10 {
+		t.Fatalf("val after canceled tx rollback = %d, %v; want 10", rolledBackVal, err)
+	}
+
+	// Connection B must acquire the row lock promptly without blocking.
 	if _, err := connB.ExecContext(ctx, `SET lock_timeout = '2s'`); err != nil {
 		t.Fatalf("SET lock_timeout: %v", err)
 	}
@@ -460,6 +489,9 @@ func TestWS5CanceledBeginTxRollbackReleasesLocks(t *testing.T) {
 	var val int64
 	if err := connB.QueryRowContext(ctx, `SELECT val FROM ws5_cancel_rb WHERE id = 1`).Scan(&val); err != nil || val != 20 {
 		t.Fatalf("val = %d, %v; want 20", val, err)
+	}
+	if err := connA.QueryRowContext(ctx, `SELECT val FROM ws5_cancel_rb WHERE id = 1`).Scan(&val); err != nil || val != 20 {
+		t.Fatalf("connA val after canceled tx rollback = %d, %v; want 20", val, err)
 	}
 }
 
