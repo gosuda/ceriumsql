@@ -20,7 +20,7 @@ jobs:
   build-vet:
     name: build + vet
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 95
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -41,9 +41,6 @@ jobs:
             printf '%s\n' "$findings"
             exit 1
           fi
-      - name: Test
-        if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
-        run: go test -short -count=1 ./...
       - name: licensecheck
         if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
         run: go run ./internal/tools/licensecheck
@@ -61,6 +58,7 @@ jobs:
     name: race detector
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 45
+    needs: [build-vet]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -74,6 +72,7 @@ jobs:
     name: govulncheck
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 15
+    needs: [build-vet]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -91,6 +90,7 @@ jobs:
     name: test (full)
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 60
+    needs: [build-vet]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -103,7 +103,8 @@ jobs:
   fuzz-smoke:
     name: fuzz smoke
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 15
+    timeout-minutes: 10
+    needs: [build-vet]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -112,11 +113,35 @@ jobs:
           cache: true
       - name: Run all four bounded fuzz targets
         run: |
+          set -eu
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+
+          go test -parallel=1 -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage >"$tmpdir/FuzzEncodedBatchFraming.log" 2>&1 &
+          p1=$!
+          go test -parallel=1 -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage >"$tmpdir/FuzzDecodeMutation.log" 2>&1 &
+          p2=$!
+          go test -parallel=1 -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia >"$tmpdir/FuzzReverseMVCCVisibility.log" 2>&1 &
+          p3=$!
+          go test -parallel=1 -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia >"$tmpdir/FuzzPAXColumnDecoding.log" 2>&1 &
+          p4=$!
+
           status=0
-          go test -run '^$' -fuzz '^FuzzEncodedBatchFraming$' -fuzztime 30s ./internal/dataplane/storage || status=$?
-          go test -run '^$' -fuzz '^FuzzDecodeMutation$' -fuzztime 30s ./internal/dataplane/storage || status=$?
-          go test -run '^$' -fuzz '^FuzzReverseMVCCVisibility$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?
-          go test -run '^$' -fuzz '^FuzzPAXColumnDecoding$' -fuzztime 30s ./internal/dataplane/storage/neosepia || status=$?
+          for entry in \
+            "FuzzEncodedBatchFraming:$p1" \
+            "FuzzDecodeMutation:$p2" \
+            "FuzzReverseMVCCVisibility:$p3" \
+            "FuzzPAXColumnDecoding:$p4"; do
+            name="${entry%%:*}"
+            pid="${entry##*:}"
+            rc=0
+            wait "$pid" || rc=$?
+            echo "=== ${name} (exit ${rc}) ==="
+            cat "$tmpdir/${name}.log"
+            if [ "$rc" -ne 0 ]; then
+              status=$rc
+            fi
+          done
           exit "$status"
 
   pg184-differential:
@@ -157,37 +182,31 @@ jobs:
     # duplicating test_setup on shard 1. This embedded-catalog test needs no
     # PostgreSQL service container. Every schedule file appears in exactly one
     # shard.
-    name: postgres 18.4 regression (shard ${{ matrix.shard }} of 8)
+    name: postgres 18.4 regression (shard ${{ matrix.shard }} of 5)
     runs-on: depot-ubuntu-24.04-4
-    timeout-minutes: 180
-    needs: [pg184-differential]
+    timeout-minutes: 45
+    needs: [build-vet, pg184-differential]
     strategy:
       fail-fast: false
       matrix:
         include:
           - shard: 1
-            files: "test_setup,float4,float8,pg_lsn,numerology,line,polygon,interval,copy,create_index_spgist,constraints,union,matview,replica_identity,tablesample,collate.icu.utf8,rules,select_parallel,foreign_key,foreign_data,jsonb,plancache,conversion,with,partition_info,compression_pglz"
+            files: "test_setup,memoize"
           - shard: 2
-            files: "int8,oid,bit,regproc,date,time,misc_sanity,insert_conflict,inherit,create_am,hash_func,select_into,select_distinct_on,transactions,brin_bloom,alter_generic,dbsize,merge,tidrangescan,collate.windows.win1252,portals_p2,tsdicts,json,sqljson_jsontable,prepare,largeobject,partition_aggregate,compression"
+            files: "float4,regproc,md5,circle,misc_sanity,expressions,encoding,create_aggregate,subselect,prepared_xacts,init_privs,sysviews,collate.utf8,psql_pipeline,amutils,maintain_every,xmlmap,functional_deps,jsonpath_encoding"
           - shard: 3
-            files: "boolean,char,name,strings,point,box,copyencoding,create_aggregate,updatable_views,infinite_recurse,select_having,prepared_xacts,brin,misc,async,misc_functions,tid,tidscan,collate.utf8,psql_pipeline,maintain_every,guc,functional_deps,jsonpath_encoding,copy2,sequence,partition_prune,memoize,event_trigger_login"
+            files: "text,float8,txid,uuid,money,strings,point,lseg,line,box,path,date,timetz,timestamp,timestamptz,regex,opr_sanity,unicode,mvcc,database,create_function_c,create_procedure,create_schema,constraints,triggers,select,inherit,typed_table,vacuum,roleattributes,create_am,hash_func,select_into,select_distinct,select_implicit,union,random,delete,gin,gist,privileges,collate,lock,groupingsets,brin_multi,merge,tidrangescan,collate.icu.utf8,without_overlaps,psql,stats_ext,collate.windows.win1252,write_parallel,publication,portals_p2,bitmapops,combocid,tsearch,tsdicts,indirect_toast,equivclass,json,jsonpath,domain,rangefuncs,truncate,alter_table,rowtypes,returning,tuplesort,numa,oidjoins,event_trigger"
           - shard: 4
-            files: "numeric,comments,xid,copyselect,copydml,create_operator,create_procedure,create_index,create_cast,triggers,roleattributes,sanity_check,delete,namespace,gin,spgist,privileges,join_hash,brin_multi,generated_virtual,stats_ext,subscription,combocid,indirect_toast,sqljson,domain,rowtypes,hash_part,predicate,tablespace"
+            files: "boolean,char,name,varchar,int2,int4,int8,oid,numeric,numerology,polygon,macaddr,macaddr8,multirangetypes,horology,comments,xid,stats_import,euc_kr,insert,create_misc,index_including,index_including_gist,create_function_sql,drop_if_exists,updatable_views,errors,sanity_check,join,transactions,btree_index,update,namespace,spgist,matview,replica_identity,object_address,password,identity,generated_stored,join_hash,brin_bloom,create_table_like,misc,async,tsrf,tid,create_role,generated_virtual,rules,collate.linux.utf8,select_parallel,cluster,dependency,foreign_data,jsonb,json_encoding,conversion,largeobject,xml,partition_prune,hash_part,partition_info,stats,predicate,compression_pglz,tablespace"
           - shard: 5
-            files: "int2,enum,money,md5,lseg,timetz,geometry,opr_sanity,create_table,vacuum,errors,select_implicit,case,update,init_privs,groupingsets,drop_operator,identity,create_role,psql,write_parallel,cluster,window,json_encoding,limit,truncate,xml,tuplesort,oidjoins"
-          - shard: 6
-            files: "text,uuid,path,timestamp,inet,macaddr,database,stats_import,index_including,index_including_gist,aggregates,random,portals,arrays,security_label,rowsecurity,object_address,password,sysviews,psql_crosstab,vacuum_parallel,dependency,xmlmap,jsonpath,plpgsql,alter_table,partition_join,explain,event_trigger"
-          - shard: 7
-            files: "varchar,circle,timestamptz,multirangetypes,type_sanity,expressions,mvcc,encoding,euc_kr,create_function_c,create_misc,create_schema,create_function_sql,select,typed_table,drop_if_exists,select_distinct,join,hash_index,collate,create_table_like,tsrf,collate.linux.utf8,select_views,tsearch,equivclass,sqljson_queryfuncs,rangefuncs,returning,indexing,numa"
-          - shard: 8
-            files: "int4,txid,rangetypes,macaddr8,horology,tstypes,regex,unicode,insert,create_type,create_view,subselect,btree_index,gist,lock,generated_stored,alter_operator,incremental_sort,without_overlaps,amutils,publication,bitmapops,advisory_lock,jsonb_jsonpath,temp,polymorphism,reloptions,stats,fast_default"
+            files: "bit,enum,rangetypes,pg_lsn,time,interval,inet,geometry,tstypes,type_sanity,copy,copyselect,copydml,copyencoding,insert_conflict,create_operator,create_table,create_type,create_index,create_index_spgist,create_view,create_cast,infinite_recurse,select_distinct_on,select_having,case,aggregates,portals,arrays,hash_index,brin,security_label,rowsecurity,tablesample,drop_operator,alter_generic,alter_operator,dbsize,misc_functions,tidscan,incremental_sort,psql_crosstab,vacuum_parallel,subscription,select_views,foreign_key,guc,window,advisory_lock,jsonb_jsonpath,sqljson,sqljson_queryfuncs,sqljson_jsontable,plancache,limit,plpgsql,copy2,temp,prepare,sequence,polymorphism,with,partition_join,reloptions,indexing,partition_aggregate,explain,compression,event_trigger_login,fast_default"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
-      - name: Regression corpus (shard ${{ matrix.shard }} of 8)
+      - name: Regression corpus (shard ${{ matrix.shard }} of 5)
         # The workflow has no schedule trigger, so the corpus is always the
         # pinned 18.4 reference; the test default is the same value.
         env:
@@ -215,5 +234,5 @@ jobs:
             echo "pg184 gate red: differential=$differential regression=$regression"
             exit 1
           fi
-          echo "pg184 gate green: differential passed and all 8 regression shards passed"
+          echo "pg184 gate green: differential passed and all 5 regression shards passed"
 

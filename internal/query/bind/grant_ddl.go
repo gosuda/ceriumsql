@@ -116,7 +116,7 @@ func resolveGrantPrivileges(objtype zpgparse.ObjectType, privNodes []*zpgparse.N
 			if objtype != zpgparse.ObjectType_OBJECT_TABLE {
 				return 0, bindError("0LP01", "column privileges are only supported on tables and views", 0)
 			}
-			return 0, bindError("0A000", "column-level privileges are not supported", 0)
+			return 0, &model.Error{Code: "0A000", Message: "column-level privileges are not supported", FeatureID: string(Authorization)}
 		}
 		name := strings.ToLower(strings.TrimSpace(priv.PrivName))
 		if name == "" || name == "all" || name == "all privileges" {

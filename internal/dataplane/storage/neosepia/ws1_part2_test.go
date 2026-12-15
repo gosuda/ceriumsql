@@ -789,20 +789,23 @@ func TestWALGroupCommitMemtableCoalescingAndCrashRecovery(t *testing.T) {
 	const totalCommits = workers * waves
 	results := make([]storage.ApplyResult, totalCommits)
 
+	// Submit wave transactions concurrently; goroutines that arrive after a
+	// higher-timestamp sibling already committed in an earlier leader batch
+	// re-stamp with a fresh monotonic CommitTS (matching txn coordinator retry).
+	// Keep the generator outside the wave loop so timestamps stay strictly
+	// monotonic across waves even when an earlier wave retried overtaken commits.
+	var tsGen sync.Mutex
+	nextTS := model.Timestamp(10)
+	allocTS := func() model.Timestamp {
+		tsGen.Lock()
+		ts := nextTS
+		nextTS += 10
+		tsGen.Unlock()
+		return ts
+	}
+
 	for wave := range waves {
 		baseSeq := uint64(wave * workers)
-		// Submit wave transactions concurrently; goroutines that arrive after a
-		// higher-timestamp sibling already committed in an earlier leader batch
-		// re-stamp with a fresh monotonic CommitTS (matching txn coordinator retry).
-		var tsGen sync.Mutex
-		nextTS := model.Timestamp((baseSeq + 1) * 10)
-		allocTS := func() model.Timestamp {
-			tsGen.Lock()
-			ts := nextTS
-			nextTS += 10
-			tsGen.Unlock()
-			return ts
-		}
 		start := make(chan struct{})
 		var wg sync.WaitGroup
 		errs := make(chan error, workers)
@@ -1125,8 +1128,8 @@ func TestPublishMaintenanceConcurrentMemtableWrites(t *testing.T) {
 
 func TestGroupCommitPartialLinkDoesNotCommitUnlinkedSibling(t *testing.T) {
 	for _, tc := range []struct {
-		name             string
-		resolveTx2First  bool
+		name            string
+		resolveTx2First bool
 	}{
 		{name: "ResolveLinkedFirst", resolveTx2First: false},
 		{name: "ResolveUnlinkedFirst", resolveTx2First: true},
@@ -1350,4 +1353,3 @@ func TestGroupCommitPostWALStagingFailureBlocksPositionReuse(t *testing.T) {
 		t.Fatalf("Tx3 LogPosition = %d, want 3", res3.LogPosition)
 	}
 }
-

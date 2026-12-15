@@ -204,13 +204,14 @@
     {
       "id": "authorization",
       "disposition": "unsupported",
-      "reason": "Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded.",
+      "reason": "Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; column-level GRANT/REVOKE, ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded.",
       "ast_match": [
         "AlterRoleSetStmt",
         "AlterDefaultPrivilegesStmt",
         "DropOwnedStmt",
         "ReassignOwnedStmt",
         "SecLabelStmt",
+        "column-level GRANT/REVOKE",
         "object kind ROLE (unsupported operations), DEFACL, PARAMETER_ACL"
       ],
       "resolved_objects": [

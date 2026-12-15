@@ -244,11 +244,12 @@ func (transactions *Transactions) declareCursor(ctx context.Context, command bin
 				var missingPK []model.ColumnDescriptor
 				currentOfObjectID, currentOfKeyColumns, missingPK, currentOfSimple = transactions.resolveCursorCurrentOfMeta(statementContext, options.Catalog, planningView, compiled.bound, declaration.Query.GetSelectStmt(), rangeVars, matchedIdx)
 				if currentOfSimple && len(missingPK) != 0 {
-					// Append missing explicit primary key columns as hidden trailing
-					// projections so WHERE CURRENT OF always binds the exact physical
-					// PK even when the cursor's SELECT list omits or aliases it.
+					// Append missing key columns (explicit primary key columns, or
+					// omitted public columns on keyless tables) as hidden trailing
+					// projections so WHERE CURRENT OF always binds exact row values
+					// even when the cursor's SELECT list omits or aliases them.
 					augmented := appendHiddenCursorPKColumns(declaration.Query.GetSelectStmt(), targetRangeVar, missingPK)
-					if augmented != nil {
+					if augmented != nil && options.statementPlanner != nil {
 						augRaw := &zpgparse.RawStmt{Stmt: &zpgparse.Node{Node: &zpgparse.Node_SelectStmt{SelectStmt: augmented}}}
 						augCompiled, augErr := options.statementPlanner(statementContext, planningView, builtins, augRaw, nil)
 						if augErr == nil && augCompiled != nil && augCompiled.bound != nil && len(augCompiled.Columns()) == len(compiled.Columns())+len(missingPK) {
@@ -1001,11 +1002,53 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 	if graph == nil {
 		return 0, nil, nil, false
 	}
+	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
+	if err != nil {
+		return 0, nil, nil, false
+	}
+	defer func() { _ = snapshot.Close() }()
+	if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
+		return 0, nil, nil, false
+	}
 	// Collect base table scans reachable from the root through simple query
-	// operators; disallow aggregation, windowing, set-ops, or distinct.
+	// operators; disallow aggregation, windowing, SQL set-ops, or distinct.
+	// Inheritance hierarchies and partitioned tables compile to UNION ALL
+	// ir.SetOp (or single-partition Project / empty Values) nodes whose
+	// output slots carry the root table ObjectID; treat each such root node
+	// as one logical scan entry without recursing into child branches.
 	type scanEntry struct {
 		relID  ir.RelID
 		object model.ObjectID
+	}
+	inheritanceOutputObject := func(relID ir.RelID, rel ir.Rel) (model.ObjectID, bool) {
+		var rootObj model.ObjectID
+		for i := range rel.OutputCount() {
+			slot, ok := graph.Output(relID, i)
+			if !ok {
+				return 0, false
+			}
+			info, ok := graph.Slot(slot)
+			if !ok {
+				return 0, false
+			}
+			if info.Object == 0 {
+				continue
+			}
+			if rootObj == 0 {
+				rootObj = info.Object
+			} else if rootObj != info.Object {
+				return 0, false
+			}
+		}
+		return rootObj, rootObj != 0
+	}
+	isPartitionedTable := func(objectID model.ObjectID) bool {
+		published, descErr := snapshot.Descriptor(ctx, objectID)
+		if descErr != nil || published.Descriptor == nil || published.Descriptor.Kind() != model.ObjectTable {
+			return false
+		}
+		table, ok := published.Descriptor.Table()
+		return ok && table.PartitionStrategy != 0
 	}
 	var scans []scanEntry
 	valid := true
@@ -1027,7 +1070,58 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 				return
 			}
 			scans = append(scans, scanEntry{relID: relID, object: rel.Object})
-		case ir.Project, ir.Filter, ir.Sort, ir.Limit, ir.LockRows, ir.Join, ir.Apply:
+		case ir.SetOp:
+			if sel.Op != zpgparse.SetOperation_SETOP_NONE || rel.SetKind != ir.Union || !rel.All {
+				valid = false
+				return
+			}
+			rootObj, ok := inheritanceOutputObject(relID, rel)
+			if !ok {
+				valid = false
+				return
+			}
+			scans = append(scans, scanEntry{relID: relID, object: rootObj})
+		case ir.Project:
+			if rootObj, ok := inheritanceOutputObject(relID, rel); ok && rel.InputCount() == 1 && rel.BindingCount() > 0 && isPartitionedTable(rootObj) {
+				retagged := false
+				for i := range rel.BindingCount() {
+					binding, ok := graph.Binding(relID, i)
+					if !ok {
+						continue
+					}
+					outInfo, ok := graph.Slot(binding.Slot)
+					if !ok || outInfo.Object != rootObj {
+						continue
+					}
+					if expr, ok := graph.UnwrapRelabel(binding.Expr); ok && expr.Kind == ir.Slot {
+						if inInfo, ok := graph.Slot(expr.Slot); ok && inInfo.Object != 0 && inInfo.Object != rootObj {
+							retagged = true
+							break
+						}
+					}
+				}
+				if retagged {
+					scans = append(scans, scanEntry{relID: relID, object: rootObj})
+					return
+				}
+			}
+			for i := range rel.InputCount() {
+				child, ok := graph.Input(relID, i)
+				if !ok {
+					valid = false
+					return
+				}
+				collectScans(child, depth+1)
+			}
+		case ir.Values:
+			if rel.Rows == 0 && rel.InputCount() == 0 {
+				if rootObj, ok := inheritanceOutputObject(relID, rel); ok && isPartitionedTable(rootObj) {
+					scans = append(scans, scanEntry{relID: relID, object: rootObj})
+					return
+				}
+			}
+			valid = false
+		case ir.Filter, ir.Sort, ir.Limit, ir.LockRows, ir.Join, ir.Apply:
 			for i := range rel.InputCount() {
 				child, ok := graph.Input(relID, i)
 				if !ok {
@@ -1042,14 +1136,6 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 	}
 	collectScans(graph.Root(), 0)
 	if !valid || len(scans) == 0 {
-		return 0, nil, nil, false
-	}
-	snapshot, err := store.TransactionSnapshot(view, catalog.BorrowReader)
-	if err != nil {
-		return 0, nil, nil, false
-	}
-	defer func() { _ = snapshot.Close() }()
-	if err := addTemporaryOverlay(snapshot, &transactions.named); err != nil {
 		return 0, nil, nil, false
 	}
 	// Always resolve targetRangeVar strictly to a base table (ObjectTable) so
@@ -1110,7 +1196,9 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 			scanSlots[slot] = info.Column
 		}
 	}
-	// Build reverse lookup for Project pass-through slot bindings.
+	// Build reverse lookup for Project pass-through slot bindings, ignoring
+	// identity bindings (slot -> slot) emitted by deferred tail/lock projections
+	// so they never overwrite an earlier Project's real scan-slot origin.
 	slotForward := make(map[model.SlotID]model.SlotID)
 	for id := ir.RelID(1); id <= ir.RelID(graph.RelCount()); id++ {
 		rel, ok := graph.Rel(id)
@@ -1122,7 +1210,7 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 			if !ok {
 				continue
 			}
-			if expr, ok := graph.UnwrapRelabel(binding.Expr); ok && expr.Kind == ir.Slot {
+			if expr, ok := graph.UnwrapRelabel(binding.Expr); ok && expr.Kind == ir.Slot && expr.Slot != binding.Slot {
 				slotForward[binding.Slot] = expr.Slot
 			}
 		}
@@ -1171,10 +1259,12 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 		}
 		return targetScan.object, keyCols, missing, true
 	}
-	// Keyless table (uses hidden SystemIdentity): require ALL public
-	// non-system non-virtual columns to be bound via true scan slot origins
-	// (no partial projections, no alias spoofing).
+	// Keyless table (uses hidden SystemIdentity): collect all public
+	// non-system non-virtual columns via true scan slot origins; any omitted
+	// columns are returned in missing so declareCursor appends them as hidden
+	// trailing projections and WHERE CURRENT OF binds exact full-row values.
 	var allCols []cursorKeyColumn
+	var missing []model.ColumnDescriptor
 	for _, col := range table.Columns {
 		if col.State != model.StatePublic || col.SystemIdentity {
 			continue
@@ -1182,16 +1272,16 @@ func (transactions *Transactions) resolveCursorCurrentOfMeta(ctx context.Context
 		if col.Generated != nil && !col.GeneratedStored {
 			continue
 		}
-		pos, found := colPos[col.ID]
-		if !found {
-			return 0, nil, nil, false
+		if pos, found := colPos[col.ID]; found {
+			allCols = append(allCols, cursorKeyColumn{columnID: col.ID, pos: pos, layout: col.Layout})
+		} else {
+			missing = append(missing, col)
 		}
-		allCols = append(allCols, cursorKeyColumn{columnID: col.ID, pos: pos, layout: col.Layout})
 	}
-	if len(allCols) == 0 {
+	if len(allCols)+len(missing) == 0 {
 		return 0, nil, nil, false
 	}
-	return targetScan.object, allCols, nil, true
+	return targetScan.object, allCols, missing, true
 }
 
 func (transactions *Transactions) resolveCursorRangeVarID(ctx context.Context, snapshot *catalog.CatalogSnapshot, rv *zpgparse.RangeVar) (model.ObjectID, bool) {
@@ -1232,7 +1322,7 @@ func appendHiddenCursorPKColumns(sel *zpgparse.SelectStmt, target *zpgparse.Rang
 	if !ok || cloned == nil {
 		return nil
 	}
-	for _, col := range missing {
+	for i, col := range missing {
 		var fields []*zpgparse.Node
 		if target.Alias != nil && target.Alias.Aliasname != "" {
 			fields = append(fields, &zpgparse.Node{Node: &zpgparse.Node_String_{String_: &zpgparse.String{Sval: target.Alias.Aliasname}}})
@@ -1246,6 +1336,7 @@ func appendHiddenCursorPKColumns(sel *zpgparse.SelectStmt, target *zpgparse.Rang
 		cloned.TargetList = append(cloned.TargetList, &zpgparse.Node{
 			Node: &zpgparse.Node_ResTarget{
 				ResTarget: &zpgparse.ResTarget{
+					Name: fmt.Sprintf("__supersql_cursor_key_%d", i),
 					Val: &zpgparse.Node{
 						Node: &zpgparse.Node_ColumnRef{
 							ColumnRef: &zpgparse.ColumnRef{Fields: fields},

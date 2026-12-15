@@ -22,7 +22,7 @@ The embedded profile is `embedded_pg18` against PostgreSQL 18.4 (`postgres_versi
 | --- | --- | --- | --- | --- | --- |
 | server_transport | unsupported | 0A000 | 1 | 0 | psql backslash commands are not embedded SQL; optional PostgreSQL v3.0 TCP wire transport is provided out-of-band via the public pgwire package. |
 | cluster_admin | unsupported | 0A000 | 16 | 10 | Database instances and filesystem placement are host-owned. |
-| authorization | unsupported | 0A000 | 6 | 1 | Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded. |
+| authorization | unsupported | 0A000 | 7 | 1 | Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; column-level GRANT/REVOKE, ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded. |
 | external_code | unsupported | 0A000 | 12 | 5 | External extensions and native or external language handlers are not loaded. |
 | foreign_data | unsupported | 0A000 | 13 | 0 | Only local database objects participate in execution. |
 | replication | unsupported | 0A000 | 7 | 61 | The embedded backend has no PostgreSQL replication or archive SQL interface. |
@@ -105,7 +105,7 @@ Resolved objects: 10.
 
 ### `authorization`
 
-Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded.
+Native MVCC roles, SET ROLE, SET SESSION AUTHORIZATION, object-level GRANT/REVOKE (including WITH GRANT OPTION and ALL IN SCHEMA), ALTER ... OWNER TO, CREATE SCHEMA AUTHORIZATION, SECURITY DEFINER, and Row-Level Security (RLS) are supported; column-level GRANT/REVOKE, ALTER DEFAULT PRIVILEGES, DROP/REASSIGN OWNED, ALTER ROLE SET, and SECURITY LABEL remain excluded.
 
 | Field | Value |
 | --- | --- |
@@ -120,6 +120,7 @@ AST match strings:
 - `DropOwnedStmt`
 - `ReassignOwnedStmt`
 - `SecLabelStmt`
+- `column-level GRANT/REVOKE`
 - `object kind ROLE (unsupported operations), DEFACL, PARAMETER_ACL`
 
 Resolved objects: 1.
@@ -704,7 +705,7 @@ No resolved catalog objects.
 | internal/query/bind/function_window.go:409 | `` |
 | internal/query/bind/function_window.go:413 | `` |
 | internal/query/bind/function_window.go:417 | `` |
-| internal/query/bind/grant_ddl.go:119 | `column-level privileges are not supported` |
+| internal/query/bind/grant_ddl.go:119 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/index.go:133 | `access method "gin" does not support unique indexes` |
 | internal/query/bind/index.go:136 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/index.go:139 | `access method "gin" does not support included columns` |
@@ -808,9 +809,9 @@ No resolved catalog objects.
 | internal/query/builtin/native_scalar_basic.go:1045 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/groupingset/partitioned.go:69 | `model.Error{Code: "0A000"}` |
 | internal/query/exec/modify/options.go:173 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:964 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:970 | `model.Error{Code: "0A000"}` |
-| internal/query/session/cursor.go:976 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:965 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:971 | `model.Error{Code: "0A000"}` |
+| internal/query/session/cursor.go:977 | `model.Error{Code: "0A000"}` |
 | internal/query/session/execute_prepared.go:32 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:349 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |

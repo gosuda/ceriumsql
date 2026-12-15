@@ -3,10 +3,15 @@ package session
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"testing"
+	"time"
 
+	"github.com/gosuda/supersql-alpha/clock"
+	"github.com/gosuda/supersql-alpha/internal/columnar"
 	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
+	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/notify"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
 	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
@@ -943,5 +948,345 @@ func TestWS7WidenCatalogDiscoveryDependenciesFallback(t *testing.T) {
 			t.Fatal("declareCursor did not register ws7_cur after ErrValueBudget fallback")
 		}
 		requireSuccess(t, f.session.closeCursor(bind.CloseCursorCommand{Name: "ws7_cur"}))
+	})
+}
+
+type ws7TemporalClock struct {
+	clock.Clock
+}
+
+func (ws7TemporalClock) Read(ctx context.Context) (clock.Reading, error) {
+	if err := ctx.Err(); err != nil {
+		return clock.Reading{}, err
+	}
+	return clock.Reading{Earliest: 1000, Latest: 1000, Status: clock.Synced}, nil
+}
+
+func (ws7TemporalClock) ToUTC(clock.Instant) (clock.UTCProjection, error) {
+	return clock.UTCProjection{Time: time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)}, nil
+}
+
+func TestWS7CursorCurrentOfInheritanceAndKeylessPartialProjection(t *testing.T) {
+	ctx := t.Context()
+	int8Layout := ws3Int8Layout()
+	sysIDLayout := model.TypeLayout{Type: model.Type{ID: 17, Storage: model.TypeBytes, Modifier: -1}}
+	indexLimits := schema.IndexLimits{MetadataBytes: 4 << 20, EntryBytes: 1 << 20, MaxColumns: 64}
+
+	setupFixture := func(t *testing.T) (*ws3Fixture, *DeclarationResult, func(t *testing.T, sql string) ([][]int64, int, error)) {
+		t.Helper()
+		f := newWS3Fixture(t, 0, 0)
+		f.session.temporalClock = ws7TemporalClock{}
+		var err error
+		f.session.named, err = newSessionNamedObjects(SessionNamedObjectOptions{
+			NewQuery: func(qCtx context.Context) (*runtime.Query, error) {
+				return runtime.NewQuery(qCtx, f.pool, f.budget, runtime.OSFileSystem{}, runtime.QueryConfig{
+					WorkBytes:   16 << 20,
+					OutputBytes: 4 << 20,
+					SpillBytes:  32 << 20,
+					Directory:   f.spillDir,
+					MaxFiles:    16,
+					MaxReaders:  8,
+				})
+			},
+			MaxPrepared:                8,
+			MaxCursors:                 8,
+			MetadataBytes:              1 << 20,
+			PlanningCostUnitsPerSecond: 1000,
+		})
+		requireSuccess(t, err)
+
+		parentDesc := ws7MustDescriptor(t, model.DescriptorSpec{
+			ID:       100,
+			OID:      20100,
+			Version:  1,
+			State:    model.StatePublic,
+			Name:     model.NamespaceName{Parent: 2, Kind: model.ObjectTable, Name: "parent"},
+			Physical: model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
+			Table: &model.TableMetadata{
+				Owner:                 1,
+				ColumnIDHighWatermark: 3,
+				InheritanceChildren:   1,
+				Columns: []model.ColumnDescriptor{
+					{ID: 1, Name: "f1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 2, Name: "f2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+				},
+				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
+			},
+		})
+		childDesc := ws7MustDescriptor(t, model.DescriptorSpec{
+			ID:       101,
+			OID:      20101,
+			Version:  1,
+			State:    model.StatePublic,
+			Name:     model.NamespaceName{Parent: 2, Kind: model.ObjectTable, Name: "child"},
+			Physical: model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
+			Table: &model.TableMetadata{
+				Owner:                 1,
+				ColumnIDHighWatermark: 3,
+				Parents:               []model.ObjectID{100},
+				Columns: []model.ColumnDescriptor{
+					{ID: 1, Name: "f1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 2, Name: "f2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+				},
+				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
+			},
+		})
+		keylessDesc := ws7MustDescriptor(t, model.DescriptorSpec{
+			ID:       102,
+			OID:      20102,
+			Version:  1,
+			State:    model.StatePublic,
+			Name:     model.NamespaceName{Parent: 2, Kind: model.ObjectTable, Name: "keyless_tbl"},
+			Physical: model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
+			Table: &model.TableMetadata{
+				Owner:                 1,
+				ColumnIDHighWatermark: 3,
+				Columns: []model.ColumnDescriptor{
+					{ID: 1, Name: "col1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 2, Name: "col2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
+					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+				},
+				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
+			},
+		})
+
+		tables := []*model.Descriptor{parentDesc, childDesc, keylessDesc}
+		declResult := &DeclarationResult{}
+		for _, desc := range tables {
+			policy, policyErr := schema.NewTablePolicy(ctx, schema.TablePolicyOptions{
+				Descriptor:    desc,
+				Encoder:       f.encoder,
+				MetadataBytes: 4 << 20,
+				RowBytes:      1 << 20,
+				MaxColumns:    64,
+			})
+			requireSuccess(t, policyErr)
+			phys := desc.Physical()
+			target := storage.ObjectRef{
+				ObjectID:          desc.ID(),
+				Generation:        phys.Generation,
+				DescriptorVersion: desc.Version(),
+				EncodingVersion:   phys.EncodingVersion,
+			}
+			f.normalizers[target] = policy
+			expansion, expErr := schema.NewIndexSet(ctx, desc, nil, indexLimits)
+			requireSuccess(t, expErr)
+			declResult.targets = append(declResult.targets, exec.MutationTarget{Descriptor: desc, Expansion: expansion})
+		}
+		requireSuccess(t, declResult.linkHierarchy())
+
+		seedTx, beginErr := f.manager.Begin(ctx, txn.TransactionOptions{
+			Mode:         txn.ReadWrite,
+			MemoryBytes:  8 << 20,
+			DisableSpill: true,
+			MaxViews:     16,
+			Resolver:     ws3PolicyResolver(f.normalizers),
+			KeyEncoder:   f.encoder,
+		})
+		requireSuccess(t, beginErr)
+		sysKeyLayout := []storage.KeyColumn{{ColumnID: 3, Type: sysIDLayout.Type}}
+		colIDs := []model.ColumnID{1, 2, 3}
+		type seedRow struct {
+			table *model.Descriptor
+			v1    int64
+			v2    int64
+			sysID string
+		}
+		seedRows := []seedRow{
+			{table: parentDesc, v1: 3, v2: 30, sysID: "p1"},
+			{table: parentDesc, v1: 8, v2: 80, sysID: "p2"},
+			{table: childDesc, v1: 100, v2: 1000, sysID: "c1"},
+			{table: keylessDesc, v1: 10, v2: 100, sysID: "k1"},
+			{table: keylessDesc, v1: 10, v2: 200, sysID: "k2"},
+			{table: keylessDesc, v1: 20, v2: 300, sysID: "k3"},
+		}
+		requireSuccess(t, seedTx.Statement(ctx, func(stmtCtx context.Context) error {
+			for _, desc := range tables {
+				deps, depErr := f.catalog.CreateDependencies(stmtCtx, desc)
+				if depErr != nil {
+					return depErr
+				}
+				view, viewErr := seedTx.ReadView(stmtCtx, deps)
+				if viewErr != nil {
+					return viewErr
+				}
+				snap, snapErr := f.catalog.TransactionSnapshot(view, catalog.BorrowReader)
+				if snapErr != nil {
+					return errors.Join(snapErr, view.Close())
+				}
+				change, createErr := f.catalog.Create(stmtCtx, snap, desc)
+				createErr = errors.Join(createErr, snap.Close(), view.Close())
+				if createErr != nil {
+					return createErr
+				}
+				if applyErr := seedTx.ApplyMutations(stmtCtx, change.Mutations); applyErr != nil {
+					return applyErr
+				}
+			}
+			for _, row := range seedRows {
+				phys := row.table.Physical()
+				target := storage.ObjectRef{
+					ObjectID:          row.table.ID(),
+					Generation:        phys.Generation,
+					DescriptorVersion: row.table.Version(),
+					EncodingVersion:   phys.EncodingVersion,
+				}
+				sysVal := model.BytesVal([]byte(row.sysID))
+				key, encErr := f.encoder.EncodePrefix(stmtCtx, sysKeyLayout, []model.Value{sysVal}, 4096)
+				if encErr != nil {
+					return encErr
+				}
+				vals := []model.Value{model.Int64Val(row.v1), model.Int64Val(row.v2), sysVal}
+				if applyErr := seedTx.ApplyMutations(stmtCtx, []storage.Mutation{
+					storage.NewInsertMutation(target, key, colIDs, vals),
+				}); applyErr != nil {
+					return applyErr
+				}
+			}
+			return nil
+		}))
+		_, commitErr := seedTx.Commit(ctx)
+		requireSuccess(t, commitErr)
+
+		runSQL := func(t *testing.T, sql string) ([][]int64, int, error) {
+			t.Helper()
+			query := f.newQuery(t, 16<<20)
+			env := f.baseEnvironment(query)
+			env.MutationTargets = declResult
+			var out [][]int64
+			var colCount int
+			_, runErr := f.session.RunStatement(ctx, parseSingleStmt(t, sql), StatementExecution{
+				Execution: PreparedExecution{
+					Catalog:     f.catalog,
+					Environment: env,
+				},
+				Planning: func(_ context.Context, snapshot *catalog.CatalogSnapshot, reader storage.SnapshotReader) (PrepareOptions, error) {
+					prep, prepErr := f.prepareOptions(snapshot, reader, 16, nil, nil)
+					if prepErr != nil {
+						return PrepareOptions{}, prepErr
+					}
+					prep.Bind.CurrentOf = f.session.ResolveCurrentOf
+					return prep, nil
+				},
+			}, func(_ context.Context, prepared *Prepared, rows *Rows) error {
+				if prepared != nil {
+					colCount = len(prepared.Columns())
+				}
+				var batch columnar.Batch
+				for {
+					nextErr := rows.Next(ctx, &batch)
+					if nextErr == io.EOF {
+						return nil
+					}
+					if nextErr != nil {
+						return nextErr
+					}
+					for r := range batch.Rows() {
+						lane := batch.Lane(r)
+						row := make([]int64, len(batch.Columns))
+						for c := range batch.Columns {
+							row[c] = batch.Columns[c].Int64[lane]
+						}
+						out = append(out, row)
+					}
+				}
+			})
+			return out, colCount, runErr
+		}
+		return f, declResult, runSQL
+	}
+
+	assertRows := func(t *testing.T, label string, got, want [][]int64) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("%s: got %v, want %v", label, got, want)
+		}
+		for i := range want {
+			if !slices.Equal(got[i], want[i]) {
+				t.Fatalf("%s: row %d = %v, want %v (all=%v)", label, i, got[i], want[i], got)
+			}
+		}
+	}
+
+	t.Run("inheritance_for_update_and_self_join", func(t *testing.T) {
+		f, _, runSQL := setupFixture(t)
+
+		// 1. Inheritance parent+child cursor FOR UPDATE + UPDATE WHERE CURRENT OF.
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		_, _, err := runSQL(t, "DECLARE c1 CURSOR FOR SELECT * FROM parent ORDER BY f1 FOR UPDATE")
+		requireSuccess(t, err)
+
+		for _, want := range [][]int64{{3, 30}, {8, 80}, {100, 1000}} {
+			fetched, cols, fetchErr := runSQL(t, "FETCH 1 FROM c1")
+			requireSuccess(t, fetchErr)
+			if cols != 2 {
+				t.Fatalf("FETCH 1 FROM c1 cols = %d, want 2", cols)
+			}
+			assertRows(t, "FETCH 1 FROM c1", fetched, [][]int64{want})
+			_, _, updErr := runSQL(t, "UPDATE parent SET f1 = f1 + 10 WHERE CURRENT OF c1")
+			requireSuccess(t, updErr)
+		}
+		eofRows, _, err := runSQL(t, "FETCH 1 FROM c1")
+		requireSuccess(t, err)
+		assertRows(t, "FETCH EOF", eofRows, nil)
+		_, _, err = runSQL(t, "CLOSE c1")
+		requireSuccess(t, err)
+		_, err = f.session.Commit(ctx, false)
+		requireSuccess(t, err)
+
+		afterUpdate, _, err := runSQL(t, "SELECT f1, f2 FROM parent ORDER BY f1")
+		requireSuccess(t, err)
+		assertRows(t, "after inheritance UPDATE", afterUpdate, [][]int64{{13, 30}, {18, 80}, {110, 1000}})
+
+		// 2. Inheritance self-join with FOR SHARE OF a updates only alias a.
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		_, _, err = runSQL(t, "DECLARE c2 CURSOR FOR SELECT * FROM parent a, parent b WHERE a.f1 = b.f1 + 5 FOR SHARE OF a")
+		requireSuccess(t, err)
+		fetched, cols, err := runSQL(t, "FETCH 1 FROM c2")
+		requireSuccess(t, err)
+		if cols != 4 {
+			t.Fatalf("self-join FETCH cols = %d, want 4", cols)
+		}
+		assertRows(t, "self-join FETCH", fetched, [][]int64{{18, 80, 13, 30}})
+		_, _, err = runSQL(t, "UPDATE parent SET f1 = f1 + 10 WHERE CURRENT OF c2")
+		requireSuccess(t, err)
+		afterSelfJoin, _, err := runSQL(t, "SELECT f1, f2 FROM parent ORDER BY f1")
+		requireSuccess(t, err)
+		assertRows(t, "after self-join UPDATE", afterSelfJoin, [][]int64{{13, 30}, {28, 80}, {110, 1000}})
+		_, _, err = runSQL(t, "CLOSE c2")
+		requireSuccess(t, err)
+		requireSuccess(t, f.session.Rollback(ctx, false))
+	})
+
+	t.Run("keyless_partial_projection_delete", func(t *testing.T) {
+		f, _, runSQL := setupFixture(t)
+
+		// Cursor projects only col1 from keyless_tbl(col1, col2). Hidden trailing
+		// col2 must be stripped from FETCH results while still binding exact
+		// full-row values for DELETE WHERE CURRENT OF so only (10, 100) is deleted
+		// and duplicate-col1 row (10, 200) remains intact.
+		requireSuccess(t, f.session.Begin(ctx, TransactionStart{}))
+		_, _, err := runSQL(t, "DECLARE c1 CURSOR FOR SELECT col1 FROM keyless_tbl ORDER BY col1, col2")
+		requireSuccess(t, err)
+		fetched, cols, err := runSQL(t, "FETCH 1 FROM c1")
+		requireSuccess(t, err)
+		if cols != 1 {
+			t.Fatalf("partial projection FETCH cols = %d, want 1", cols)
+		}
+		assertRows(t, "partial projection FETCH", fetched, [][]int64{{10}})
+
+		_, _, err = runSQL(t, "DELETE FROM keyless_tbl WHERE CURRENT OF c1")
+		requireSuccess(t, err)
+
+		remaining, _, err := runSQL(t, "SELECT col1, col2 FROM keyless_tbl ORDER BY col1, col2")
+		requireSuccess(t, err)
+		assertRows(t, "after keyless partial DELETE", remaining, [][]int64{{10, 200}, {20, 300}})
+
+		_, _, err = runSQL(t, "CLOSE c1")
+		requireSuccess(t, err)
+		_, err = f.session.Commit(ctx, false)
+		requireSuccess(t, err)
 	})
 }
