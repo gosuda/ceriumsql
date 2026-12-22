@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/opt"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func buildPredicateJoinGraph(t *testing.T, subKind ir.SubqueryKind, correlated, negated, barrier bool) *ir.Graph {

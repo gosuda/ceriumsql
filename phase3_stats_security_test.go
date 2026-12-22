@@ -3,7 +3,7 @@ package supersql
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestPhase3StatsPrivilegeAndOwnershipSecurity(t *testing.T) {

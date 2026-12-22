@@ -8,9 +8,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
 )
 
 func overlayTarget() storage.ObjectRef {

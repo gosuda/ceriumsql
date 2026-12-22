@@ -31,9 +31,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/pgwire"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/pgwire"
 )
 
 type testClock struct {

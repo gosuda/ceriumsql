@@ -5,10 +5,10 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func (transactions *Transactions) runCreateIndex(ctx context.Context, statement *zpgparse.IndexStmt, options ObjectCommandOptions, cascade *TypeCascadeOptions, invocation StatementExecution) (result ExecutionResult, err error) {

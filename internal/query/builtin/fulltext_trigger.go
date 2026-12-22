@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // FullTextTriggerContext contains the immutable table layout and one borrowed

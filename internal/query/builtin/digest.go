@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"hash"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileDigest(signature Signature) scalarKernel {

@@ -5,7 +5,7 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // Numeric scale survives into the result. PostgreSQL sorts the concatenated

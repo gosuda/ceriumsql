@@ -4,7 +4,7 @@ import (
 	"context"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // Intersect returns the key-ordered, disjoint intersection of two span unions.

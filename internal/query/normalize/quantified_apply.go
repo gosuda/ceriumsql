@@ -1,8 +1,8 @@
 package normalize
 
 import (
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (n *normalizer) quantifiedPredicate(id ir.ScalarID, subquery ir.Scalar, depth uint32) (predicateInput, bool) {

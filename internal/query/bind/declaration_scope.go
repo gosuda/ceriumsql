@@ -1,6 +1,6 @@
 package bind
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 // declarationScope is private to expression compilation before publication.
 // It never reports private objects as catalog publications.

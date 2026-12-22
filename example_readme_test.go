@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"io"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	localclock "github.com/gosuda/supersql-alpha/clock/local"
+	supersql "gosuda.org/supersql"
+	localclock "gosuda.org/supersql/clock/local"
 )
 
 // runReadme is the README quick start: open a connector with a local clock,

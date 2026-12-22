@@ -13,7 +13,7 @@ import (
 	"gosuda.org/gstime/config"
 	"gosuda.org/gstime/ntp"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 type sourceFunc func(context.Context, config.SourceConfig, gstime.RawNanos) (*ntp.MeasurementResult, error)

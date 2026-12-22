@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type preparedStmt struct {

@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type ExplainFormat uint8

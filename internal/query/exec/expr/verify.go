@@ -4,8 +4,8 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 // Verify checks register dominance, types, indexes and structured mask targets.

@@ -13,10 +13,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // Version 3 binds timezone context and the pinned timezone-data identity.

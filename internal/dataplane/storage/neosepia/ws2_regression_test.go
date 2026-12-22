@@ -14,10 +14,10 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/ordered"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/ordered"
 )
 
 // WS2-1: Concurrent ReadBlock on source sstFile and attachRuntime on a

@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/locks"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/locks"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestPhase7MaintenanceBootstrapTransientClassification(t *testing.T) {

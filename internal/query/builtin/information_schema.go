@@ -1,6 +1,6 @@
 package builtin
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 type InformationDomainKind uint8
 

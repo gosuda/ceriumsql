@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileBinaryValue(signature Signature, _ ResolveOptions) scalarKernel {

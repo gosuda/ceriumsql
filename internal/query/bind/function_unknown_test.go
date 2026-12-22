@@ -2,7 +2,7 @@ package bind_test
 
 import (
 	"testing"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestBuiltinUnknownArgumentsUseCategoryPreferences(t *testing.T) {

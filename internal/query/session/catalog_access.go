@@ -8,15 +8,15 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	logicalpartition "github.com/gosuda/supersql-alpha/internal/query/partition"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/opt"
+	logicalpartition "gosuda.org/supersql/internal/query/partition"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 // Limits are positive; request limits may only narrow them. CapabilityEpoch is

@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 func testEncryptionKey(t *testing.T) []byte {

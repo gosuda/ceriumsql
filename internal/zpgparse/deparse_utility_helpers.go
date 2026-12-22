@@ -3,7 +3,7 @@ package zpgparse
 import (
 	"strings"
 
-	p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 )
 
 func (w *deparseWriter) fdwOptions(nodes []*p.Node) {

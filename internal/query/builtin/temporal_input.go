@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileTemporalInput(signature Signature, options ResolveOptions) (scalarKernel, uint64, error) {

@@ -6,12 +6,12 @@ import (
 	"math"
 	"reflect"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec/rowstore"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (c *cursor) validateRangeKey(index int, offset *model.Value) error {

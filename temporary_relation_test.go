@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // TestTemporaryRelationLifecycle covers statements that address a

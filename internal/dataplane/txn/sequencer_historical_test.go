@@ -7,8 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestExactHistoricalFenceWaitsPastRequestedInstant(t *testing.T) {

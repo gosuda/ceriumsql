@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
 )
 
 func TestPhase4CatalogFenceSecretEncryption(t *testing.T) {

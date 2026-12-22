@@ -12,10 +12,10 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/ordered"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/ordered"
 )
 
 // CheckpointVerifier borrows an immutable staged tree and never repairs it.

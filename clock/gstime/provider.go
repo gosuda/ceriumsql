@@ -14,7 +14,7 @@ import (
 	rawclock "gosuda.org/gstime/clock"
 	"gosuda.org/gstime/config"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 // Config configures a gstime-backed certified clock Provider.

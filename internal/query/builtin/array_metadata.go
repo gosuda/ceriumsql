@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileArrayMetadata(signature Signature) scalarKernel {

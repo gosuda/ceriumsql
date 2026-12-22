@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 const (

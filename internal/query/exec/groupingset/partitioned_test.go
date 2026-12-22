@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/groupingset"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/aggregate"
+	"gosuda.org/supersql/internal/query/exec/groupingset"
 )
 
 type trackingDirectEvaluator struct {

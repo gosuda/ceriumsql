@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileGeoIO(signature Signature, options ResolveOptions) scalarKernel {

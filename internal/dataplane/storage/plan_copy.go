@@ -4,7 +4,7 @@ import (
 	"context"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // CopyPushdownRequest owns all visible metadata and datum payloads. The byte

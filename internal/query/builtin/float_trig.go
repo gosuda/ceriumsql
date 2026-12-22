@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 const floatTrigRadiansPerDegree float64 = 0.0174532925199432957692

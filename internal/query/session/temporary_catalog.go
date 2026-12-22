@@ -5,14 +5,14 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	execution "github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	execution "gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 const temporarySchemaName = "pg_temp"

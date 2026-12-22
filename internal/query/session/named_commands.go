@@ -6,12 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/opt"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func sessionCommandStatement(node *zpgparse.Node) bool {

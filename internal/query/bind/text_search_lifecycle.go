@@ -5,8 +5,8 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // TextSearchLifecycleKind reports whether a statement mutates the lifecycle of

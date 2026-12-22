@@ -7,8 +7,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 func TestHistoricalCheckpointRetainsFutureLeapMapping(t *testing.T) {

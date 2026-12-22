@@ -7,9 +7,9 @@ import (
 	"math"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql/internal/model"
 )
 
 // defaultCollation is the native build's one collation (C, OID 950). Key

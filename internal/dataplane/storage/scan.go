@@ -1,6 +1,6 @@
 package storage
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 type ScanDirection uint8
 

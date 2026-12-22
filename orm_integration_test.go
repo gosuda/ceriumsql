@@ -10,10 +10,10 @@ import (
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	clocklocal "github.com/gosuda/supersql-alpha/clock/local"
-	"github.com/gosuda/supersql-alpha/pgwire"
-	ssqlpgx "github.com/gosuda/supersql-alpha/pgx"
+	supersql "gosuda.org/supersql"
+	clocklocal "gosuda.org/supersql/clock/local"
+	"gosuda.org/supersql/pgwire"
+	ssqlpgx "gosuda.org/supersql/pgx"
 )
 
 // TestEcosystemORMAndSQLCPatterns exercises real-world sqlc, GORM, Ent, and Bun

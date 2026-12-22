@@ -3,11 +3,11 @@ package exec
 import (
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	exset "github.com/gosuda/supersql-alpha/internal/query/exec/setop"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	exset "gosuda.org/supersql/internal/query/exec/setop"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) setOperation(id physical.NodeID, node physical.NodeSpec, layouts []model.TypeLayout, children []storage.BatchCursor) (storage.BatchCursor, error) {

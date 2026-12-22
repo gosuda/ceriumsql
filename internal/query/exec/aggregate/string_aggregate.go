@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 const stringAggregateCopyBytes = 32 << 10

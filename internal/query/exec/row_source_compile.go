@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	exunnest "github.com/gosuda/supersql-alpha/internal/query/exec/unnest"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	qcopy "gosuda.org/supersql/internal/query/copy"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	exunnest "gosuda.org/supersql/internal/query/exec/unnest"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) rowSource(node physical.NodeSpec, layouts []model.TypeLayout, graph *ir.Graph, relation ir.Rel) (storage.BatchCursor, error) {

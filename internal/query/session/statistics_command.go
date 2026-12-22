@@ -11,15 +11,15 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	cpstats "github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	cpstats "gosuda.org/supersql/internal/controlplane/statistics"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/opt"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type StatisticsCommandOptions struct {

@@ -9,8 +9,8 @@ import (
 	"math"
 	"os"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/ordered"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/ordered"
 )
 
 const maxGroupCommitBatch = 64

@@ -8,9 +8,9 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 var errArraySubqueryNull = &model.Error{Code: "22004", Message: "cannot accumulate null arrays"}

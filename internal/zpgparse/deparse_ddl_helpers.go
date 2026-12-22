@@ -1,8 +1,8 @@
 package zpgparse
 
 import (
-	"github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse"
-	p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+	"gosuda.org/supersql/internal/zpgparse/internal/neoparse"
+	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 )
 
 func (w *deparseWriter) ddlValue(node *p.Node) {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func jsonRecordTestLayout(field model.TypeLayout) model.TypeLayout {

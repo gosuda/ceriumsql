@@ -3,7 +3,7 @@ package bind
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestHasObjectPrivilegeAndGrantOption(t *testing.T) {

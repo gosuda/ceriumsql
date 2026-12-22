@@ -9,7 +9,7 @@ Provides parsing, deparsing, normalization, fingerprints, statement splitting, a
 This source is maintained within the SuperSQL module.
 
 ```go
-import pg "github.com/gosuda/supersql-alpha/internal/zpgparse"
+import pg "gosuda.org/supersql/internal/zpgparse"
 
 tree, err := pg.Parse("SELECT id FROM accounts WHERE balance > 100")
 ```

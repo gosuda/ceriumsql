@@ -3,8 +3,8 @@ package builtin
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
 )
 
 // RowSourcePlan owns immutable type and semantic metadata, never invocation values.

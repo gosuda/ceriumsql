@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func membershipCallable(t *testing.T, id model.FunctionID, layout model.TypeLayout, options ResolveOptions) Callable {

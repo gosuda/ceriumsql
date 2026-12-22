@@ -10,10 +10,10 @@ import (
 	"unicode"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/controlplane/statistics"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type introspectionRowsPlan struct {

@@ -1,6 +1,6 @@
 package builtin
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 func integerGCDLCM(left, right int64, id model.TypeID, op primitiveOp) (model.Value, error) {
 	if op == opLCM && (left == 0 || right == 0) {

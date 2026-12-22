@@ -7,13 +7,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/catalogrel"
-	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/catalogrel"
+	qcopy "gosuda.org/supersql/internal/query/copy"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // CatalogSnapshot is borrowed for Bind; returned statements retain no reader.

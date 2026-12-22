@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	qcopy "gosuda.org/supersql/internal/query/copy"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type copyOptionState struct {

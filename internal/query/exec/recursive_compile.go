@@ -5,13 +5,13 @@ import (
 	"errors"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	exrecursive "github.com/gosuda/supersql-alpha/internal/query/exec/recursive"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	exrecursive "gosuda.org/supersql/internal/query/exec/recursive"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) recursive(id physical.NodeID, node physical.NodeSpec, layouts []model.TypeLayout, anchor storage.BatchCursor) (storage.BatchCursor, error) {

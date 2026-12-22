@@ -3,7 +3,7 @@ package normalize_test
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func TestNormalizationDistinguishesArrayValueFromVariadicSpread(t *testing.T) {

@@ -26,7 +26,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/gosuda/supersql-alpha"
+	"gosuda.org/supersql"
 )
 
 func generateP4SelfSignedTLS(t *testing.T) *tls.Config {

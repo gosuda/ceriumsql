@@ -5,10 +5,10 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/locks"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/locks"
+	"gosuda.org/supersql/internal/model"
 )
 
 var ErrManagerConfig = errors.New("invalid transaction manager configuration")

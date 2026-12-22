@@ -6,10 +6,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	expr "github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	expr "gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // queryMetrics reports per-statement execution counters for in-package tests.

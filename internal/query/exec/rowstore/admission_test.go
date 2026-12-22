@@ -5,8 +5,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestClosingReaderReturnsAdmissionWithoutClosingSpool(t *testing.T) {

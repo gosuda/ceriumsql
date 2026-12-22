@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/normalize"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/normalize"
 )
 
 func TestArraySubscriptConstantErrorsArePlanningErrors(t *testing.T) {

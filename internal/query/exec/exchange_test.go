@@ -6,13 +6,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
-	"github.com/gosuda/supersql-alpha/internal/query/fragment"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/exchange"
+	"gosuda.org/supersql/internal/query/fragment"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func hashExchangeGraph(t *testing.T, sql string, filter bool, function uint64) *fragment.FragmentGraph {

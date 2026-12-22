@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/txn"
 )
 
 // TestMaintenanceBacklogCountsPublishedSegments pins the probe the root

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 var ErrInvalidConfig = errors.New("invalid native backend configuration")

@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // copyArrayParts admits both segments before allocating one output header array.

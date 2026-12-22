@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func TestSQLJSONBehaviorsAreLazyAndInputsEvaluateOnce(t *testing.T) {

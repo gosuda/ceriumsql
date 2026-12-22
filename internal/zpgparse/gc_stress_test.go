@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
+	pg_query "gosuda.org/supersql/internal/zpgparse"
 )
 
 // Consumer-observable port of SuperSQL internal/neoparse

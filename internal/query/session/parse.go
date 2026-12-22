@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // Parse captures lexical settings together with the owned AST and extension

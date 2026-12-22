@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
 )
 
 func TestResolvedFunctionExclusionsPreserveOverloads(t *testing.T) {

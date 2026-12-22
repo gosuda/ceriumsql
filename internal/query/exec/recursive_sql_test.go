@@ -6,13 +6,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/distinctset"
-	exjoin "github.com/gosuda/supersql-alpha/internal/query/exec/join"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/recursive"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/distinctset"
+	exjoin "gosuda.org/supersql/internal/query/exec/join"
+	"gosuda.org/supersql/internal/query/exec/recursive"
+	"gosuda.org/supersql/internal/query/exec/rowstore"
 )
 
 func recursiveEnvironment(t *testing.T) exec.Environment {

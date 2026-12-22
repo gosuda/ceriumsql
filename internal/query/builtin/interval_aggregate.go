@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // IntervalAggregate retains finite sums separately from infinite inputs. Its zero

@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
 )
 
 func compatiblePolymorphic(id model.TypeID) bool {

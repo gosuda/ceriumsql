@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // ErrScopeDependency identifies a CTE declared below the destination scope.

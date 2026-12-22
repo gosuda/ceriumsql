@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/apply"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/apply"
 )
 
 func applyEnvironment(t *testing.T) exec.Environment {

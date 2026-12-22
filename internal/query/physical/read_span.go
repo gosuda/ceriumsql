@@ -3,8 +3,8 @@ package physical
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 // ReadSpan is the complete declared key-space read by a physical scan, including

@@ -1,4 +1,4 @@
-module github.com/gosuda/supersql-alpha
+module gosuda.org/supersql
 
 go 1.27.5
 

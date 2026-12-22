@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/maintenance"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/controlplane/maintenance"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 func TestEmptyCheckpointBackupPreservesClosedFence(t *testing.T) {

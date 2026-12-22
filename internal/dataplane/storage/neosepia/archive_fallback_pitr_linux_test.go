@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha"
-	localclock "github.com/gosuda/supersql-alpha/clock/local"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql"
+	localclock "gosuda.org/supersql/clock/local"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
 )
 
 func TestArchiveFallbackPITR(t *testing.T) {

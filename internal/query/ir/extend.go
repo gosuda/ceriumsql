@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // Extend owns a copy of graph's arenas and constants, preserving every existing

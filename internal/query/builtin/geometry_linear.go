@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileGeoLinear(signature Signature, _ ResolveOptions) scalarKernel {

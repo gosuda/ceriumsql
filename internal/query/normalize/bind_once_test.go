@@ -4,14 +4,14 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/procedural"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/procedural"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type routineSnapshot struct{ descriptors []*model.Descriptor }

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	clocklocal "github.com/gosuda/supersql-alpha/clock/local"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	supersql "gosuda.org/supersql"
+	clocklocal "gosuda.org/supersql/clock/local"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type sqlDocBlock struct {

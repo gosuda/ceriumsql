@@ -4,14 +4,14 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	exmodify "github.com/gosuda/supersql-alpha/internal/query/exec/modify"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/partition"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	exmodify "gosuda.org/supersql/internal/query/exec/modify"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/partition"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) modify(id physical.NodeID, node physical.NodeSpec, children []storage.BatchCursor) (storage.BatchCursor, error) {

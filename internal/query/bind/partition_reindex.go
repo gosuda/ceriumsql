@@ -6,8 +6,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/model"
 )
 
 func reindexPartitionHierarchy(ctx context.Context, b *binder, snapshot CatalogSnapshot, options CreateDeclarationOptions, table *model.Descriptor, selected model.ObjectID, versionReserve uint64, operation schema.SchemaJobOperation) ([]schema.JobDefinition, error) {

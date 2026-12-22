@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // The state tests supply only the catalog entries they use. This is not a

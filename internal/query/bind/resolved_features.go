@@ -3,7 +3,7 @@ package bind
 import (
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 //go:generate go run ./internal/genfeatures -manifest ../../../testdata/postgres/embedded_features.json -bind-output builtin_features_generated.go -builtin-output ../builtin/signatures_generated.go -catalog-output ../builtin/catalog_generated.go -opclass-output ../builtin/opclass_generated.go -row-comparison-output ../builtin/row_comparison_generated.go -parameter-output ../builtin/function_parameters_generated.go -range-output ../builtin/range_catalog_generated.go

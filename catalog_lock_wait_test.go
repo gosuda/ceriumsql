@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // catalogLockBound bounds every statement that may wait on another session's

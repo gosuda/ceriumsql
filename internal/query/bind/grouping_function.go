@@ -3,8 +3,8 @@ package bind
 import (
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func (b *binder) groupingFunction(node *zpgparse.GroupingFunc, s *scope) (expression, error) {

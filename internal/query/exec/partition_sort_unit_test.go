@@ -10,15 +10,15 @@ import (
 	"testing"
 
 	"github.com/zeebo/xxh3"
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
-	exsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec/exchange"
+	exsort "gosuda.org/supersql/internal/query/exec/sort"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 var partitionSortInt = model.TypeLayout{Type: model.Type{ID: 20, Storage: model.TypeInt64}}

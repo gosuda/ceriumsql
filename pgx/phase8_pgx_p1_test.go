@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/pgx"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/pgx"
 )
 
 type failingAfterRowsSource struct {

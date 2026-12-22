@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql/internal/model"
 )
 
 // retentionTestClock positions the deterministic test clock at a fixed instant

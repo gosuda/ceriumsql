@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/decimalint"
+	"gosuda.org/supersql/internal/decimalint"
 )
 
 // numericSqrt rounds at the caller's scale; scalar and aggregate scale selection differ.

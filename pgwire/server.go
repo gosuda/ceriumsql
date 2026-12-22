@@ -15,7 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/gosuda/supersql-alpha"
+	"gosuda.org/supersql"
 )
 
 const (

@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
 )
 
 func vectorAppendBuilder(t *testing.T, layouts []model.TypeLayout, bytes uint64) *columnar.Builder {

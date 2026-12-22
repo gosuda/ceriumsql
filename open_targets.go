@@ -6,16 +6,16 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/catalogrel"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	exmodify "github.com/gosuda/supersql-alpha/internal/query/exec/modify"
-	"github.com/gosuda/supersql-alpha/internal/query/session"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/catalogrel"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	exmodify "gosuda.org/supersql/internal/query/exec/modify"
+	"gosuda.org/supersql/internal/query/session"
 )
 
 const maxCachedHierarchyTargets = 256

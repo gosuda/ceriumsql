@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/model"
 )
 
 // Models a provider acknowledging a stale watermark rather than fresh bounds.

@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func timestampDifference(_ context.Context, args []model.Value, _ CallBudget) (model.Value, error) {

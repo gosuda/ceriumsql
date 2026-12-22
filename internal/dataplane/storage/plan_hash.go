@@ -6,7 +6,7 @@ import (
 	"hash"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // HashPushdownPlan covers execution metadata, excluding Binding itself. A

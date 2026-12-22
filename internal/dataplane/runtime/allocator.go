@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
+	"gosuda.org/supersql/internal/columnar"
 )
 
 // Allocator borrows the query. Its allocations must be released before Query.Close.

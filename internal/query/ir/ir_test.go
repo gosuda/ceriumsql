@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 type fixture struct {

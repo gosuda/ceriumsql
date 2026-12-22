@@ -3,7 +3,7 @@ package builtin
 import (
 	"iter"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 type AccessMethodOperatorInfo struct {

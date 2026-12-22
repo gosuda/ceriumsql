@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse/parser"
+	pg_query "gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/supersql/internal/zpgparse/parser"
 )
 
 var normalizeTests = []struct {

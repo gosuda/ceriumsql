@@ -5,11 +5,11 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/exchange"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/groupingset"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
+	"gosuda.org/supersql/internal/query/exec/exchange"
+	"gosuda.org/supersql/internal/query/exec/groupingset"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 type partitionAggregateOutput struct {

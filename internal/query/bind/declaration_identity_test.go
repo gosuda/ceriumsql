@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func finalizeOwnedDeclaration(t *testing.T, pending *bind.BoundDeclaration, snapshot metadataSnapshot) *bind.BoundDeclaration {

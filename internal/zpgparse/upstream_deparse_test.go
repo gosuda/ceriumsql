@@ -11,7 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
-	pg "github.com/gosuda/supersql-alpha/internal/zpgparse"
+	pg "gosuda.org/supersql/internal/zpgparse"
 )
 
 // Inputs: libpg_query bbfab3948719782cc4ce48dbf2485f8ed0519089/test/deparse_tests.c.

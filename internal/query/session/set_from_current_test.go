@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
+	"gosuda.org/supersql/internal/query/bind"
 )
 
 // TestSetFromCurrentCapturesVisibleValueWithScopeAndSavepointSemantics pins the

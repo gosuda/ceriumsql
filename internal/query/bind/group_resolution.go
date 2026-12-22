@@ -3,8 +3,8 @@ package bind
 import (
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func starReference(node *zpgparse.Node) *zpgparse.ColumnRef {

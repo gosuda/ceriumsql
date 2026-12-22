@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 func buildTestMemBlocks(t *testing.T, maxRows int, entries []*memEntry) []*memPAXBlock {

@@ -6,10 +6,10 @@ import (
 	"io"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	externalsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	externalsort "gosuda.org/supersql/internal/query/exec/sort"
 )
 
 // DISTINCT passes reorder the source. Carry its ordinal through those passes

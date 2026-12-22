@@ -14,4 +14,4 @@ existing goyacc tool declaration are managed by the SuperSQL root module.
 Upstream parser sources, generators, generated code, tests and fixtures retained.
 Upstream BSD-3-Clause notices are restored in THIRD_PARTY_NOTICES.md.
 README installation and license references adapted for this internal copy.
-Module path later relocated to github.com/gosuda/supersql-alpha/internal/zpgparse.
+Module path later relocated to gosuda.org/supersql/internal/zpgparse.

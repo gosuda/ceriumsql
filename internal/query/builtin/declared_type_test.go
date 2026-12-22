@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 var declaredTypeTestLimits = model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 64, MaxDepth: 16}

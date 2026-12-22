@@ -5,12 +5,12 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/catalog"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/controlplane/catalog"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
+	"gosuda.org/supersql/internal/query/exec/expr"
 )
 
 const defaultAggregateInitBudget = 1 << 20

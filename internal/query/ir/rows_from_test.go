@@ -3,7 +3,7 @@ package ir
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestRowsFromRejectsMalformedContracts(t *testing.T) {

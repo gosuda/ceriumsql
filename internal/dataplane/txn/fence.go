@@ -6,9 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 // FenceAuthority authenticates database-local closed-read barriers. Root

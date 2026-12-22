@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse"
+	pg_query "gosuda.org/supersql/internal/zpgparse"
 )
 
 type fingerprintTest struct {

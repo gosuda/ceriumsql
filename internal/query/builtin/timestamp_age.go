@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func timestampAge(ctx context.Context, args []model.Value, budget CallBudget) (model.Value, error) {

@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/gosuda/supersql-alpha/internal/decimalint"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileNumericExtra(signature Signature, _ ResolveOptions) scalarKernel {

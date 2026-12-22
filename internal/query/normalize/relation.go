@@ -3,8 +3,8 @@ package normalize
 import (
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (n *normalizer) scalarSlots(id ir.ScalarID, slots []bool, depth uint32) {

@@ -4,12 +4,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	exaggregate "github.com/gosuda/supersql-alpha/internal/query/exec/aggregate"
-	exjoin "github.com/gosuda/supersql-alpha/internal/query/exec/join"
-	exsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec"
+	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
+	exjoin "gosuda.org/supersql/internal/query/exec/join"
+	exsort "gosuda.org/supersql/internal/query/exec/sort"
 )
 
 func statefulEnvironment(t *testing.T) exec.Environment {

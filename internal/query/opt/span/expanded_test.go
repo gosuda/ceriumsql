@@ -3,9 +3,9 @@ package span_test
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/opt/span"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/opt/span"
 )
 
 func TestUUIDSpanExtractionAndKeyOrder(t *testing.T) {

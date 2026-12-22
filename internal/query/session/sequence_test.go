@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/model"
 )
 
 type sessionSequenceAllocator struct {

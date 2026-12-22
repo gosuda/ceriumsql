@@ -10,15 +10,15 @@ SuperSQL runs in-process over a local directory with no external server, no CGo,
 
 ## Installation
 
-`github.com/gosuda/supersql-alpha` is currently hosted in a private repository:
+`gosuda.org/supersql` is currently hosted in a private GitHub repository (`github.com/gosuda/supersql`):
 
 ```sh
-GOPRIVATE=github.com/gosuda/supersql-alpha go get github.com/gosuda/supersql-alpha@<commit-sha>
+GOPRIVATE=gosuda.org/supersql go get gosuda.org/supersql@<commit-sha>
 ```
 
-Set `GOPRIVATE` (or `GONOSUMDB`) so the Go toolchain fetches the module directly from Git, and ensure Git credentials (`ssh` or `GITHUB_TOKEN`) are configured for `github.com`.
+Set `GOPRIVATE` (or `GONOSUMDB`) so the Go toolchain fetches the module directly from Git, and ensure Git credentials (`ssh` or `GITHUB_TOKEN`) are configured for `github.com`. Resolving `gosuda.org/supersql` externally requires the `gosuda.org/supersql` `go-import` vanity route; inside the `gosuda/0` monorepo it resolves locally through the root `go.work`.
 
-- **Requirements**: Go `1.27.3` or later (`go 1.27.3` in [`go.mod`](go.mod)), pure Go (`CGO_ENABLED=0`).
+- **Requirements**: Go `1.27.5` or later (`go 1.27.5` in [`go.mod`](go.mod)), pure Go (`CGO_ENABLED=0`).
 - **Runtime dependencies**: Production packages have zero `jackc/pgx` runtime dependency (`github.com/jackc/pgx/v5` in `go.mod` is imported only by integration tests).
 
 ---
@@ -29,7 +29,7 @@ Set `GOPRIVATE` (or `GONOSUMDB`) so the Go toolchain fetches the module directly
 
 SuperSQL does not register a global DSN driver (`sql.Open("supersql", ...)` is rejected because a clock cannot be passed in a connection string). Construct a `Connector` with `OpenConnector` and pass it to `sql.OpenDB`:
 
-- Use **`localclock.New()`** (`github.com/gosuda/supersql-alpha/clock/local`) for standalone single-process deployments, or pass a **`clock/gstime`** provider for externally synchronized certified time.
+- Use **`localclock.New()`** (`gosuda.org/supersql/clock/local`) for standalone single-process deployments, or pass a **`clock/gstime`** provider for externally synchronized certified time.
 - Tune storage resource envelopes via `OpenOptions.Compaction` (`CompactionConfig`; zero fields inherit `DefaultCompactionConfig()`).
 - SQL errors unwrap to `*supersql.Error` with PostgreSQL SQLSTATE codes.
 - On shutdown, close `sql.DB` (which also closes the `Connector`), then any external clock provider.
@@ -44,8 +44,8 @@ import (
 	"fmt"
 	"io"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	localclock "github.com/gosuda/supersql-alpha/clock/local"
+	supersql "gosuda.org/supersql"
+	localclock "gosuda.org/supersql/clock/local"
 )
 
 // runReadme is the README quick start: open a connector with a local clock,
@@ -100,7 +100,7 @@ func runReadme(ctx context.Context, dir string, out io.Writer) error {
 
 ### Cleanroom `pgx/v5`-Compatible API (`pgx`)
 
-Applications written for `pgx/v5` and `pgxpool` can import `github.com/gosuda/supersql-alpha/pgx` directly. It has zero external `jackc/pgx` dependencies and executes in-process:
+Applications written for `pgx/v5` and `pgxpool` can import `gosuda.org/supersql/pgx` directly. It has zero external `jackc/pgx` dependencies and executes in-process:
 
 ```go
 pool, err := pgx.OpenPool(ctx, supersql.OpenOptions{

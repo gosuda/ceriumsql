@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // TimestampSeries owns fixed-size timestamp-without-time-zone iteration state.

@@ -3,7 +3,7 @@
 // License: PostgreSQL (see testdata/postgres184/COPYRIGHT)
 package builtin
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 var signatures = [...]Signature{
 	{ID: 3, Name: "heap_tableam_handler", Arguments: [8]model.TypeID{2281}, ArgumentCount: 1, Result: 269, Variadic: 0, Strict: true, ReturnsSet: false, Volatility: 'v', Kind: 'f', Language: 12, Cost: 1, Rows: 0, Support: 0, SecurityDefiner: false, Leakproof: false, Parallel: 'u', Source: "heap_tableam_handler"},

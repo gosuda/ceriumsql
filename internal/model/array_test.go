@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestArrayShapeRequiresRepresentableLastSubscript(t *testing.T) {

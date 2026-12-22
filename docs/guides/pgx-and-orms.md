@@ -8,9 +8,9 @@ SuperSQL provides three integration tiers for Go applications and external Postg
 
 | Tier | Package | Best For |
 | :--- | :--- | :--- |
-| **Standard `database/sql`** | `github.com/gosuda/supersql-alpha` | `sqlc` (`database/sql`), `sqlx`, Ent `dialect/sql`, Go stdlib services |
-| **In-Process `pgx/v5` API** | `github.com/gosuda/supersql-alpha/pgx` | Apps already using `pgxpool`, `NamedArgs`, `SendBatch`, `CopyFrom`, `CollectRows`, `WaitForNotification` with zero TCP overhead |
-| **Optional PG v3.0 TCP Listener** | `github.com/gosuda/supersql-alpha/pgwire` | `psql`, DBeaver, DataGrip, `github.com/jackc/pgx/v5`, GORM (`gorm.io/driver/postgres`), Ent (`pgx/v5`), Bun (`pgdriver`) |
+| **Standard `database/sql`** | `gosuda.org/supersql` | `sqlc` (`database/sql`), `sqlx`, Ent `dialect/sql`, Go stdlib services |
+| **In-Process `pgx/v5` API** | `gosuda.org/supersql/pgx` | Apps already using `pgxpool`, `NamedArgs`, `SendBatch`, `CopyFrom`, `CollectRows`, `WaitForNotification` with zero TCP overhead |
+| **Optional PG v3.0 TCP Listener** | `gosuda.org/supersql/pgwire` | `psql`, DBeaver, DataGrip, `github.com/jackc/pgx/v5`, GORM (`gorm.io/driver/postgres`), Ent (`pgx/v5`), Bun (`pgdriver`) |
 
 ---
 

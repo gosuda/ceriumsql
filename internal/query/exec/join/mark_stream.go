@@ -5,11 +5,11 @@ import (
 	"errors"
 	"io"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (c *cursor) readMarkLeft(ctx context.Context) error {

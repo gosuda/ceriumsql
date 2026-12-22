@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 func compileContextOnly(signature Signature) scalarKernel {
 	if signature.ID == 2298 || signature.ID == 2299 {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileTimestampFields(signature Signature) scalarKernel {

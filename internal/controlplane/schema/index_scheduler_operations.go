@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // Status reads the current committed journal, including jobs this scheduler has

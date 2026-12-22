@@ -3,9 +3,9 @@ package session
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // SetSystemTime selects one historical snapshot for an explicit read-only block

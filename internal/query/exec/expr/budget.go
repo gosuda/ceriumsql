@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func valueBytes(ctx context.Context, value model.Value, limit uint64) (uint64, error) {

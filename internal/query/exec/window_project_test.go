@@ -7,17 +7,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/expr"
-	exsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
-	"github.com/gosuda/supersql-alpha/internal/query/fragment"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/expr"
+	exsort "gosuda.org/supersql/internal/query/exec/sort"
+	"gosuda.org/supersql/internal/query/fragment"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/opt"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func spillingWindowEnvironment(t *testing.T) exec.Environment {

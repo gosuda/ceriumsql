@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // CreateBackup captures exactly request.Snapshot.Fence.ClosedTS. Destination must

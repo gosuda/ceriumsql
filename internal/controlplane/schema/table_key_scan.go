@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 func NewTableKeyScan(ctx context.Context, reader storage.SnapshotReader, decoder storage.KeyDecoder, encoder storage.KeyEncoder, job Job, target storage.ObjectRef, columns []storage.ColumnLayout, keyLayout []storage.KeyColumn, limits BackfillScanLimits) (*IndexKeyScan, error) {

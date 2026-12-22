@@ -9,7 +9,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+	pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 )
 
 //go:generate ragel -Z scan.rl -o scan.go

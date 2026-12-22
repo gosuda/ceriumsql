@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 // TestWS1WaitUntilAfterRejectsMaxInt64 covers WS1-24.

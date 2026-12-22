@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func (codec *nestedHash) hash(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

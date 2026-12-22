@@ -1,6 +1,6 @@
 package ir
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 func (g *Graph) validateSeries(n Rel, outputs []model.SlotID) error {
 	if len(outputs) < 1 || len(outputs) > 2 || n.expressions.count < 2 || n.expressions.count > 4 {

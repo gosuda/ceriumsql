@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func (transactions *Transactions) runTextSearchCommand(ctx context.Context, statement *zpgparse.RawStmt, options StatementExecution) (ExecutionResult, bool, error) {

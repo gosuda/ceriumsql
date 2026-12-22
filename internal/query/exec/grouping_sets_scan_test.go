@@ -3,11 +3,11 @@ package exec_test
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/fragment"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/fragment"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func TestGroupingSetsReplaysSelectedNativeMorsels(t *testing.T) {

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	localclock "github.com/gosuda/supersql-alpha/clock/local"
-	"github.com/gosuda/supersql-alpha/pgx"
+	supersql "gosuda.org/supersql"
+	localclock "gosuda.org/supersql/clock/local"
+	"gosuda.org/supersql/pgx"
 )
 
 func readExplainPlan(t *testing.T, ctx context.Context, db *sql.DB, query string, args ...any) string {

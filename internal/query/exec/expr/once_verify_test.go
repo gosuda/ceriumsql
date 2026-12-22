@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestVerifyRejectsInvalidCacheFlow(t *testing.T) {

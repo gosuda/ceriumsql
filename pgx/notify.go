@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gosuda/supersql-alpha"
+	"gosuda.org/supersql"
 )
 
 // Notification represents a PostgreSQL LISTEN/NOTIFY message delivered to a Conn.

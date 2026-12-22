@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/dataplane/txn"
 )
 
 func TestPhase8ConnectorWithClosedCatalog(t *testing.T) {

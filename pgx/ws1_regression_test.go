@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/clock"
 )
 
 type ws1TestClock struct {

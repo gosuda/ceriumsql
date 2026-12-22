@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestAllocatorZeroClaimsConsumeAdmissionSlots(t *testing.T) {

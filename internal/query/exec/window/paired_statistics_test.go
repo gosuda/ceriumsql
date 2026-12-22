@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/window"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/window"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func TestPairedStatisticsFramesAndPartitionReset(t *testing.T) {

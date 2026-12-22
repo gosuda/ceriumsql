@@ -5,7 +5,7 @@ import (
 	"iter"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // InRangeSupport identifies B-tree support procedure 3 for one ordering input

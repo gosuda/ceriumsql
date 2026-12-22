@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/schema"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/controlplane/schema"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func BindCreateIndexTransactional(ctx context.Context, statement *zpgparse.IndexStmt, snapshot CatalogSnapshot, options CreateDeclarationOptions, expressions IndexExpressionCompiler) (*BoundSchemaDDL, error) {

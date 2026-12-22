@@ -6,7 +6,7 @@ pre-1.0: the API is unstable and may change between commits.
 
 ## [Unreleased] — v0.1.0-alpha
 
-Pre-alpha release of `github.com/gosuda/supersql-alpha`: a pure-Go (`CGO_ENABLED=0`)
+Pre-alpha release of `gosuda.org/supersql`: a pure-Go (`CGO_ENABLED=0`)
 embedded PostgreSQL-18-compatible relational engine with NeoSepia PAX v2
 columnar storage, a Cascades statistics-driven optimizer, certified-clock
 MVCC/SSI, and full operational tooling.
@@ -98,6 +98,7 @@ MVCC/SSI, and full operational tooling.
 
 ### Changed
 
+- Module path migrated from `github.com/gosuda/supersql-alpha` to `gosuda.org/supersql`.
 - `EXPLAIN (ANALYZE, BUFFERS)` is now supported and reports real shared block
   hits/reads and spill statistics (`WAL` and `MEMORY` options remain outside the
   embedded profile with SQLSTATE `0A000`).

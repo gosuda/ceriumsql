@@ -11,7 +11,7 @@ import (
 
 	"gosuda.org/gstime"
 
-	"github.com/gosuda/supersql-alpha/clock"
+	"gosuda.org/supersql/clock"
 )
 
 type certifiedClock struct {

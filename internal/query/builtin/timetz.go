@@ -6,7 +6,7 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileTimetz(signature Signature, options ResolveOptions) (scalarKernel, uint64, error) {

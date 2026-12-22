@@ -3,7 +3,7 @@ package storage
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // OverlayView is a frozen, structurally shared transaction write set. The

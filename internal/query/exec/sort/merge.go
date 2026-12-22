@@ -8,8 +8,8 @@ import (
 	"errors"
 	"io"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec/rowstore"
 )
 
 // Each tape holds header, sorted rows, header, sorted rows, ... . Header rows

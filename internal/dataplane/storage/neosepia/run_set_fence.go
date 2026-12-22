@@ -3,8 +3,8 @@ package neosepia
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 // coveredFenceIndex caches the contiguous commit timestamps covered by the

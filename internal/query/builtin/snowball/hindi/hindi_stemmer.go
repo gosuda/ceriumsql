@@ -6,7 +6,7 @@
 package hindi
 
 import(
-  snowballRuntime "github.com/gosuda/supersql-alpha/internal/query/builtin/snowball/runtime"
+  snowballRuntime "gosuda.org/supersql/internal/query/builtin/snowball/runtime"
 )
 
 var A_0 = []*snowballRuntime.Among{

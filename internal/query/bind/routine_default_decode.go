@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (b *binder) routineDefault(definition *model.ExpressionDefinition, target model.TypeLayout, scope *scope, pos int) (expression, error) {

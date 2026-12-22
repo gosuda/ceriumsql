@@ -3,7 +3,7 @@ package supersql
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func openPhase5FKDB(t *testing.T) (*Catalog, func(string) outcome, func(string, string)) {

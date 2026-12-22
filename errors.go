@@ -3,7 +3,7 @@ package supersql
 import (
 	"errors"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // Error is a structured SQL diagnostic returned by the engine and its

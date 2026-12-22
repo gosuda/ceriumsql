@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func concatTextCallable(t *testing.T, id model.FunctionID, arguments []model.TypeLayout, options ResolveOptions) Callable {

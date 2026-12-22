@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
 )
 
 func applyTierTestBatch(t *testing.T, fixture backendFixture, id byte, ts model.Timestamp, mutations ...storage.Mutation) {

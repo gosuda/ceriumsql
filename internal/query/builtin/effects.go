@@ -1,6 +1,6 @@
 package builtin
 
-import "github.com/gosuda/supersql-alpha/internal/model"
+import "gosuda.org/supersql/internal/model"
 
 // ScalarMayError describes SQL value errors, not cancellation or resource
 // failures. Unknown and allocation-bearing kernels remain conservative.

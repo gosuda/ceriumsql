@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestPostgreSQLFDWValidatorUsesCatalogContext(t *testing.T) {

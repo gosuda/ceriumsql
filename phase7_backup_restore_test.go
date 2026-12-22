@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/controlplane/maintenance"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/controlplane/maintenance"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // failingOpenClock passes non-nil Clock pre-validation so maintenance.Restore*

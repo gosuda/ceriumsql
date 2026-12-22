@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 type Encoding uint8

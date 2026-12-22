@@ -1,6 +1,6 @@
 package bind
 
-import "github.com/gosuda/supersql-alpha/internal/zpgparse"
+import "gosuda.org/supersql/internal/zpgparse"
 
 // RIGHT/FULL LATERAL inputs may be independent of the left input, or refer to
 // higher query levels. The immediate left namespace is visible only to diagnose

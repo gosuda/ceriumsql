@@ -6,7 +6,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func formatTextCallable(t *testing.T, arguments ...model.TypeLayout) Callable {

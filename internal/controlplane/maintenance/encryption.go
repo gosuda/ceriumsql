@@ -17,7 +17,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // ErrInvalidEncryptionKey reports a missing, malformed, or mismatched AES-256

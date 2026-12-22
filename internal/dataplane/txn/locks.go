@@ -11,8 +11,8 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/locks"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/locks"
+	"gosuda.org/supersql/internal/model"
 )
 
 var (

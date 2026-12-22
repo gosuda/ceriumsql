@@ -1,6 +1,6 @@
 package zpgparse
 
-import p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+import p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 
 func (w *deparseWriter) parenthesizedIn(node *p.Node, parens bool, context deparseExpressionContext) {
 	if parens {

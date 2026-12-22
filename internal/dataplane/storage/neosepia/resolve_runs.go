@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // Resolve a known submission under the database writer lock. Directory sync

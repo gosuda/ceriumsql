@@ -9,8 +9,8 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 const (

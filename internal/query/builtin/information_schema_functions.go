@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 type InformationSchemaFunction uint8

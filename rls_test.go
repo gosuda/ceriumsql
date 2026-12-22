@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func TestMultiTenantGUCAndRowLevelSecurity(t *testing.T) {

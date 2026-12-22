@@ -4,9 +4,9 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/decimalint"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/supersql/internal/model"
 )
 
 // InvocationAllocator reports the unclaimed portion of one synchronous budget.

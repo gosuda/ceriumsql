@@ -3,10 +3,10 @@ package exec
 import (
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	exmodify "github.com/gosuda/supersql-alpha/internal/query/exec/modify"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/model"
+	exmodify "gosuda.org/supersql/internal/query/exec/modify"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) mergePlan(node physical.NodeSpec, graph *ir.Graph, relation ir.Rel, slots []physical.Slot) (*exmodify.MergePlan, error) {

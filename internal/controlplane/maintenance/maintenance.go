@@ -10,7 +10,7 @@ import (
 	"os"
 	"reflect"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 var (

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func (document jsonbDocument) deleteJSONBPath(ctx context.Context, path []model.Value, budget int64) error {

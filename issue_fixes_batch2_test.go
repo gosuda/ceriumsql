@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	qcopy "gosuda.org/supersql/internal/query/copy"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func TestBatch2CatalogPartitionRLSCopyIssueFixes(t *testing.T) {

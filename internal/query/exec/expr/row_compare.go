@@ -3,8 +3,8 @@ package expr
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func (c *compiler) rowCompare(ctx context.Context, id ir.ScalarID, n ir.Scalar, dst, depth int) error {

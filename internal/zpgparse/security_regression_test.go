@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	p "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 )
 
 func TestDeparseQuotesPreviouslyUnquotedIdentifiersAndParens(t *testing.T) {

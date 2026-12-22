@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileTimetzRuntime(signature Signature, options ResolveOptions, session namedTimeZone) scalarKernel {

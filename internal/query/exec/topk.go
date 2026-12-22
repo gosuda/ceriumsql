@@ -9,12 +9,12 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/columnar"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	exsort "github.com/gosuda/supersql-alpha/internal/query/exec/sort"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	exsort "gosuda.org/supersql/internal/query/exec/sort"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 func (c *invocation) topK(input storage.BatchCursor, node physical.NodeSpec, slots []physical.Slot, layouts []model.TypeLayout, offset, count uint64) (storage.BatchCursor, error) {

@@ -1,6 +1,6 @@
 package bind
 
-import "github.com/gosuda/supersql-alpha/internal/zpgparse"
+import "gosuda.org/supersql/internal/zpgparse"
 
 type returningAliases struct {
 	old string

@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	qcopy "github.com/gosuda/supersql-alpha/internal/query/copy"
+	"gosuda.org/supersql/internal/model"
+	qcopy "gosuda.org/supersql/internal/query/copy"
 )
 
 // regressUpdate rewrites the committed per-file regression baselines under

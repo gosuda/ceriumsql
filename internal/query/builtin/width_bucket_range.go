@@ -5,8 +5,8 @@ import (
 	"errors"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/decimalint"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileWidthBucketRange(signature Signature) scalarKernel {

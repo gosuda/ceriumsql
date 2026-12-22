@@ -8,8 +8,8 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/txn"
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/supersql/internal/model"
 )
 
 type TypeUpdate struct {

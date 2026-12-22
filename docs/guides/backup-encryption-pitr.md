@@ -10,8 +10,8 @@ named `db`, and these imports:
 import (
 	"fmt"
 
-	"github.com/gosuda/supersql-alpha"
-	localclock "github.com/gosuda/supersql-alpha/clock/local"
+	"gosuda.org/supersql"
+	localclock "gosuda.org/supersql/clock/local"
 )
 ```
 

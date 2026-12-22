@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 func (set *runSet) activeRunNames(ctx context.Context) (map[string]struct{}, error) {

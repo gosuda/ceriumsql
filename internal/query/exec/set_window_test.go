@@ -4,11 +4,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/rowstore"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/setop"
-	"github.com/gosuda/supersql-alpha/internal/query/exec/window"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/exec/rowstore"
+	"gosuda.org/supersql/internal/query/exec/setop"
+	"gosuda.org/supersql/internal/query/exec/window"
 )
 
 func setWindowEnvironment(t *testing.T) exec.Environment {

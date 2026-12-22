@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/partition"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/partition"
 )
 
 func (b *binder) validatePartitionAttachment(ctx context.Context, parent, candidate *model.Descriptor, options CreateDeclarationOptions) error {

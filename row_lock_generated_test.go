@@ -12,10 +12,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	supersql "github.com/gosuda/supersql-alpha"
-	clocklocal "github.com/gosuda/supersql-alpha/clock/local"
-	"github.com/gosuda/supersql-alpha/pgwire"
-	ssqlpgx "github.com/gosuda/supersql-alpha/pgx"
+	supersql "gosuda.org/supersql"
+	clocklocal "gosuda.org/supersql/clock/local"
+	"gosuda.org/supersql/pgwire"
+	ssqlpgx "gosuda.org/supersql/pgx"
 )
 
 func requireSupersqlCode(t *testing.T, err error, want string) {

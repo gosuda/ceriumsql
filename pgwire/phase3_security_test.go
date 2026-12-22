@@ -23,9 +23,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/gosuda/supersql-alpha"
-	"github.com/gosuda/supersql-alpha/clock"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql"
+	"gosuda.org/supersql/clock"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 type phase3Clock struct {

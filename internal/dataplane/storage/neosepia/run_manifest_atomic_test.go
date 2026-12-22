@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func syntheticPreparedRuns(root *os.Root, position uint64, counts ...uint64) *preparedRuns {

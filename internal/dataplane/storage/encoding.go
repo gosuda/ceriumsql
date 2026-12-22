@@ -6,7 +6,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 const MutationEncodingVersion uint32 = 1

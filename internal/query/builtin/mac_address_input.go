@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func parseMACAddress(ctx context.Context, text string, typeID model.TypeID) ([8]byte, error) {

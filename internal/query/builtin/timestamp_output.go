@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // Postgres BC output needs 3+1+3+1+2+1+15+1+4+3 bytes; AD years

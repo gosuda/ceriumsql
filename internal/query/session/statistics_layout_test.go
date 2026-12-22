@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 // TestAnalyzeTableLayoutPreservesNullabilityAndDefaults pins that the ANALYZE

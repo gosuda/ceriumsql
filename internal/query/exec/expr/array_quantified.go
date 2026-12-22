@@ -1,8 +1,8 @@
 package expr
 
 import (
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
 )
 
 func evalArrayQuantified(e *evaluation, in instruction) error {

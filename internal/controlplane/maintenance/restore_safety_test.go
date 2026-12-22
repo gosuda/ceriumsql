@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/maintenance"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage/neosepia"
+	"gosuda.org/supersql/internal/controlplane/maintenance"
+	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
 )
 
 func TestRestorePreservesOccupiedDestination(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
 )
 
 // Expected catalog sizes. They are the pin of the embedded profile: a change in

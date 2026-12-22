@@ -4,7 +4,7 @@
 
 package neoparse
 
-import pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+import pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 
 type Node = *pg_query.Node
 type Statement = *pg_query.Node

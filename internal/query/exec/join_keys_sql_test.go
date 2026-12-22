@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/bind"
-	"github.com/gosuda/supersql-alpha/internal/query/builtin"
-	"github.com/gosuda/supersql-alpha/internal/query/exec"
-	"github.com/gosuda/supersql-alpha/internal/query/fragment"
-	"github.com/gosuda/supersql-alpha/internal/query/normalize"
-	"github.com/gosuda/supersql-alpha/internal/query/opt"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/supersql/internal/query/fragment"
+	"gosuda.org/supersql/internal/query/normalize"
+	"gosuda.org/supersql/internal/query/opt"
+	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 // hashJoinFragment runs the SQL pipeline, requires the executed plan to hold

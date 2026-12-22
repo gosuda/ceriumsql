@@ -3,7 +3,7 @@ package bind
 import (
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/zpgparse"
+	"gosuda.org/supersql/internal/zpgparse"
 )
 
 func routineOptionsFeature(options []*zpgparse.Node) FeatureID {

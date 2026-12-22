@@ -7,8 +7,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/ordered"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/ordered"
 )
 
 func (v *frozenOverlay) Scan(ctx context.Context, request storage.OverlayScanRequest) (storage.MutationCursor, error) {

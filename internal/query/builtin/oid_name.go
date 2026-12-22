@@ -5,7 +5,7 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func compileOIDName(signature Signature, _ ResolveOptions) scalarKernel {

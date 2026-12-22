@@ -11,12 +11,12 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/gosuda/supersql-alpha/internal/controlplane/statistics"
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
-	"github.com/gosuda/supersql-alpha/internal/model"
-	"github.com/gosuda/supersql-alpha/internal/query/ir"
-	"github.com/gosuda/supersql-alpha/internal/query/opt/span"
-	"github.com/gosuda/supersql-alpha/internal/query/physical"
+	"gosuda.org/supersql/internal/controlplane/statistics"
+	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/supersql/internal/query/opt/span"
+	"gosuda.org/supersql/internal/query/physical"
 )
 
 var (

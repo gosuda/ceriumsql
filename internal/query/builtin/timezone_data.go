@@ -1,6 +1,6 @@
 package builtin
 
-import "github.com/gosuda/supersql-alpha/internal/query/builtin/internal/tzrule"
+import "gosuda.org/supersql/internal/query/builtin/internal/tzrule"
 
 // TimeZoneContext captures session timezone semantics. An empty Name selects UTC.
 // Fixed offsets are seconds east of UTC; the abbreviation inventory is Default.

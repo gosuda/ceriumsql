@@ -14,7 +14,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/gosuda/supersql-alpha/internal/zpgparse/internal/neoparse"
+	"gosuda.org/supersql/internal/zpgparse/internal/neoparse"
 )
 
 // Error describes a PostgreSQL parser diagnostic. Location is a zero-based byte

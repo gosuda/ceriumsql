@@ -3,7 +3,7 @@ package neosepia
 import (
 	"context"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/storage"
+	"gosuda.org/supersql/internal/dataplane/storage"
 )
 
 // The caller serializes publication and validates the fence before selecting

@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"github.com/gosuda/supersql-alpha/internal/model"
+	"gosuda.org/supersql/internal/model"
 )
 
 func (ops *rangeTypeOps) canonical(ctx context.Context, value rangeDatum, budget CallBudget) (rangeDatum, error) {

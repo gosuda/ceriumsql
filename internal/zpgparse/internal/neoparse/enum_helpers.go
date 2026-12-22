@@ -4,7 +4,7 @@
 
 package neoparse
 
-import pg_query "github.com/gosuda/supersql-alpha/internal/zpgparse/internal/pgproto"
+import pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
 
 func enumQuerySource(value string) pg_query.QuerySource {
 	return pg_query.QuerySource(resolveEnum("QuerySource", value, pg_query.QuerySource_value))

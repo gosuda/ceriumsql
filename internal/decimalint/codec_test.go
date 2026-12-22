@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gosuda/supersql-alpha/internal/dataplane/runtime"
-	"github.com/gosuda/supersql-alpha/internal/decimalint"
+	"gosuda.org/supersql/internal/dataplane/runtime"
+	"gosuda.org/supersql/internal/decimalint"
 )
 
 func TestDecimalCodecExactSignedAndBaseBoundaries(t *testing.T) {
