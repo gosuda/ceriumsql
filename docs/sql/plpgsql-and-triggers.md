@@ -1,121 +1,71 @@
-# PL/pgSQL, SQL Routines & Triggers
+# PL/pgSQL and Triggers
 
-SuperSQL supports stored functions, procedures (`CALL`), anonymous `DO` blocks, and row/statement triggers written in **`SQL`** or **`PL/pgSQL`** with full cancellation support (`statement_timeout` and Go `context.Context`).
+Stored functions, `CALL` procedures, `DO` blocks, and triggers work in SQL and PL/pgSQL. External languages like C or Python and event triggers return `0A000`.
 
----
+## Functions and PL/pgSQL
 
-## 1. Functions, Procedures & `DO` Blocks
+Standard PL/pgSQL works (`DECLARE` with `%TYPE` and `%ROWTYPE`, loops, conditionals, `SELECT ... INTO`, dynamic `EXECUTE ... USING`, `RETURN QUERY`, `RAISE`). Loops check `statement_timeout` and Go context cancellation so a stuck loop won't hang the process.
 
-### Synopsis
-```sql
-CREATE [ OR REPLACE ] FUNCTION name ( [ [ IN | OUT | INOUT | VARIADIC ] [ argname ] argtype [ DEFAULT expr ] [, ...] ] )
-    [ RETURNS { rettype | SETOF rettype | TABLE ( col type [, ...] ) } ]
-    LANGUAGE { SQL | PLPGSQL }
-    [ IMMUTABLE | STABLE | VOLATILE ]
-    [ STRICT | CALLED ON NULL INPUT ]
-    [ SECURITY { INVOKER | DEFINER } ]
-    AS $$ body $$
-
-CREATE [ OR REPLACE ] PROCEDURE name ( ... )
-    LANGUAGE { SQL | PLPGSQL }
-    [ SECURITY { INVOKER | DEFINER } ]
-    AS $$ body $$
-
-CALL procedure_name ( [ arg [, ...] ] )
-
-DO [ LANGUAGE plpgsql ] $$ body $$
-```
-
-### Supported PL/pgSQL Constructs
-- `DECLARE` variables (including `table.col%TYPE` and `table%ROWTYPE`), constants, defaults
-- Control flow: `IF / ELSIF / ELSE`, `CASE`, `LOOP`, `WHILE`, `FOR i IN a..b`, `FOR rec IN SELECT ...`, `EXIT`, `CONTINUE`
-- `SELECT ... INTO [STRICT]`, `PERFORM`, `EXECUTE` dynamic SQL (`USING`), `RETURN`, `RETURN NEXT`, `RETURN QUERY`
-- `BEGIN ... EXCEPTION WHEN <sqlstate_or_condition> THEN ... END;` **subtransactions** (automatically roll back uncommitted DML, deferred constraints, advisory locks, session settings, and `pg_notify()` emissions inside the failed block)
-- `RAISE NOTICE / WARNING / EXCEPTION [USING ERRCODE = ..., DETAIL = ..., HINT = ...]`
-- **SuperSQL Superset**: `%TYPE` column references are supported directly inside routine parameter and return signatures.
-- **Excluded (`0A000`)**: Untrusted/external languages (`C`, `plpython3u`, `plperl`, etc.), `TRANSFORM`, and `CREATE EVENT TRIGGER`.
-
-### Example: PL/pgSQL Function, `EXCEPTION` Subtransaction & Procedure `CALL`
+`BEGIN ... EXCEPTION` blocks run as subtransactions and roll back earlier writes, local settings, and `NOTIFY` calls in that block if an exception is caught.
 
 <!-- doctest -->
 ```sql
-CREATE TABLE ledger (
+CREATE TABLE rooms (
     id INT PRIMARY KEY,
-    balance INT NOT NULL CHECK (balance >= 0)
+    free INT NOT NULL CHECK (free >= 0)
 );
 
-INSERT INTO ledger VALUES (1, 100), (2, 50);
+CREATE TABLE room_log (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    room_id INT NOT NULL,
+    qty INT NOT NULL
+);
 
-CREATE PROCEDURE transfer(p_from INT, p_to INT, p_amt INT)
+INSERT INTO rooms VALUES (1, 5);
+
+CREATE FUNCTION take_rooms(rid INT, n INT) RETURNS BOOLEAN
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    UPDATE ledger SET balance = balance - p_amt WHERE id = p_from;
-    UPDATE ledger SET balance = balance + p_amt WHERE id = p_to;
+    INSERT INTO room_log (room_id, qty) VALUES (rid, n);
+    UPDATE rooms SET free = free - n WHERE id = rid;
+    RETURN true;
+EXCEPTION WHEN check_violation THEN
+    RETURN false;
 END;
 $$;
 
-CALL transfer(1, 2, 30);
-SELECT id, balance FROM ledger ORDER BY id;
-
--- Subtransaction rollback on caught CHECK violation
-CREATE FUNCTION safe_withdraw(p_id INT, p_amt INT) RETURNS BOOLEAN
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    BEGIN
-        UPDATE ledger SET balance = balance - p_amt WHERE id = p_id;
-        RETURN true;
-    EXCEPTION WHEN check_violation THEN
-        RETURN false;
-    END;
-END;
-$$;
-
-SELECT safe_withdraw(1, 1000) AS overdraw_ok,
-       safe_withdraw(1, 20)   AS valid_ok;
+SELECT take_rooms(1, 9), take_rooms(1, 2);
+SELECT count(*) FROM room_log; -- only the second call stays
 ```
 
----
+## Triggers
 
-## 2. Triggers
-
-### Synopsis
-```sql
-CREATE [ OR REPLACE ] TRIGGER name
-    { BEFORE | AFTER | INSTEAD OF } { INSERT | UPDATE [ OF col [, ...] ] | DELETE | TRUNCATE } [ OR ... ]
-    ON table_or_view
-    [ FOR [ EACH ] { ROW | STATEMENT } ]
-    [ WHEN ( condition ) ]
-    EXECUTE { FUNCTION | PROCEDURE } trigger_func ( [ args ] )
-
-ALTER TABLE table_name { ENABLE | DISABLE } TRIGGER { trigger_name | ALL | USER }
-DROP TRIGGER [ IF EXISTS ] name ON table_name
-```
+Row and statement triggers (`BEFORE`, `AFTER`, `INSTEAD OF`) work with `WHEN` filters and `UPDATE OF col`. In a `BEFORE` row trigger, return a modified `NEW` to rewrite the row or `NULL` to skip it.
 
 <!-- doctest -->
 ```sql
-CREATE TABLE items (
+CREATE TABLE pages (
     id INT PRIMARY KEY,
-    name TEXT NOT NULL,
-    updated_count INT NOT NULL DEFAULT 0
+    body TEXT NOT NULL,
+    rev INT NOT NULL DEFAULT 1
 );
 
-CREATE FUNCTION bump_updated_count() RETURNS TRIGGER
+CREATE FUNCTION bump_rev() RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    NEW.updated_count := OLD.updated_count + 1;
+    NEW.rev := OLD.rev + 1;
     RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER trg_items_bump
-    BEFORE UPDATE ON items
+CREATE TRIGGER pages_bump_rev
+    BEFORE UPDATE ON pages
     FOR EACH ROW
-    EXECUTE FUNCTION bump_updated_count();
+    EXECUTE FUNCTION bump_rev();
 
-INSERT INTO items (id, name) VALUES (1, 'widget');
-UPDATE items SET name = 'widget-v2' WHERE id = 1;
-SELECT name, updated_count FROM items WHERE id = 1;
+INSERT INTO pages (id, body) VALUES (1, 'hello');
+UPDATE pages SET body = 'hello2' WHERE id = 1;
+SELECT body, rev FROM pages WHERE id = 1;
 ```

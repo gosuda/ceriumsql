@@ -1,102 +1,92 @@
-# Go Drivers, `pgx`, `pgwire` & ORM Integration Guide
+# Go Drivers, pgx, pgwire, and ORMs
 
-SuperSQL provides three integration tiers for Go applications and external PostgreSQL tools—all pure Go (`CGO_ENABLED=0`) over the same embedded database directory.
+You can talk to SuperSQL through `database/sql` (`gosuda.org/supersql`), an in-process `pgx/v5` pool (`gosuda.org/supersql/pgx`), or an optional Postgres v3 TCP server (`gosuda.org/supersql/pgwire`). All three are pure Go (`CGO_ENABLED=0`).
 
----
+For Go services, use `database/sql` or `supersql/pgx` to stay in-process with no sockets. Turn on `pgwire` when you want `psql` access or need to connect an ORM like GORM, Ent, or Bun.
 
-## 1. Choosing an Integration Tier
+## `database/sql`
 
-| Tier | Package | Best For |
-| :--- | :--- | :--- |
-| **Standard `database/sql`** | `gosuda.org/supersql` | `sqlc` (`database/sql`), `sqlx`, Ent `dialect/sql`, Go stdlib services |
-| **In-Process `pgx/v5` API** | `gosuda.org/supersql/pgx` | Apps already using `pgxpool`, `NamedArgs`, `SendBatch`, `CopyFrom`, `CollectRows`, `WaitForNotification` with zero TCP overhead |
-| **Optional PG v3.0 TCP Listener** | `gosuda.org/supersql/pgwire` | `psql`, DBeaver, DataGrip, `github.com/jackc/pgx/v5`, GORM (`gorm.io/driver/postgres`), Ent (`pgx/v5`), Bun (`pgdriver`) |
-
----
-
-## 2. Standard `database/sql`
-
-Construct a connector explicitly (global `sql.Open("supersql", ...)` is intentionally rejected because a certified clock cannot be passed in a DSN):
+Pass a connector from `OpenConnector` to `sql.OpenDB`. Calling `sql.Open("supersql", ...)` returns an error because `OpenOptions.Clock` doesn't fit in a DSN string. Closing `db` closes the connector and catalog as well.
 
 ```go
-clk := localclock.New()
-connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
-	Directory: "/var/lib/myapp/db",
-	Clock:     clk,
-})
+opts := supersql.OpenOptions{
+	Directory: dir,
+	Clock:     localclock.New(),
+}
+
+connector, err := supersql.OpenConnector(ctx, opts)
 if err != nil {
 	return err
 }
+
 db := sql.OpenDB(connector)
-defer db.Close() // also closes connector & catalog
+defer db.Close()
 ```
 
-Inspecting PostgreSQL SQLSTATE errors:
+`sqlc` works straight on `*sql.DB`, and `sqlx` wraps it with `sqlx.NewDb(db, "postgres")`. To check Postgres SQLSTATE codes, unwrap `*supersql.Error`:
 
 ```go
 var sqlErr *supersql.Error
-if errors.As(err, &sqlErr) {
-	switch sqlErr.Code {
-	case "23505": // unique_violation
-	case "40P01": // deadlock_detected
-	case "42501": // insufficient_privilege
-	}
+if errors.As(err, &sqlErr) && sqlErr.Code == "23505" {
+	return ErrConflict
 }
 ```
 
----
+## In-process `supersql/pgx`
 
-## 3. Cleanroom `supersql/pgx`
+If your code already uses `pgxpool`, `gosuda.org/supersql/pgx` implements the standard pool API in-process, including `SendBatch`, `CopyFrom`, named args, and `WaitForNotification`.
 
 ```go
-pool, err := pgx.OpenPool(ctx, supersql.OpenOptions{
-	Directory: dir,
-	Clock:     localclock.New(),
-})
+pool, err := pgx.OpenPool(ctx, opts)
 if err != nil {
 	return err
 }
 defer pool.Close()
 
-// LISTEN / WaitForNotification on a dedicated connection
+var total int
+if err := pool.QueryRow(ctx, `SELECT count(*) FROM orders`).Scan(&total); err != nil {
+	return err
+}
+```
+
+For `LISTEN`/`NOTIFY`, acquire a dedicated connection from the pool:
+
+```go
 conn, err := pool.Acquire(ctx)
 if err != nil {
 	return err
 }
 defer conn.Release()
 
-if _, err := conn.Exec(ctx, `LISTEN job_events`); err != nil {
+if _, err := conn.Exec(ctx, `LISTEN events`); err != nil {
 	return err
 }
+
 notif, err := conn.WaitForNotification(ctx)
-```
-
-- Supports `PoolConfig` lifecycle hooks (`BeforeConnect`, `AfterConnect`, `BeforeAcquire`, `AfterRelease`), `BeginFunc` / `BeginTxFunc`, nested savepoint `tx.Begin`, `Batch` / `SendBatch`, `CopyFrom`, `NamedArgs` (`@param`), `pgtype` wrappers, `*pgx.PgError`, and `CollectRows` / `RowToStructByName`.
-
----
-
-## 4. Optional `pgwire` TCP Listener (`psql`, GORM, Ent, `jackc/pgx/v5`)
-
-Attach a PostgreSQL v3.0 wire listener to an already-opened `*supersql.Catalog` (for local admin inspection or connecting standard PostgreSQL drivers):
-
-```go
-db, err := supersql.Open(ctx, supersql.OpenOptions{
-	Directory: dir,
-	Clock:     localclock.New(),
-})
 if err != nil {
 	return err
 }
-defer db.Close()
+log.Printf("%s: %s", notif.Channel, notif.Payload)
+```
 
-srv, err := pgwire.NewServerFromCatalog(db, pgwire.Config{
+## `pgwire` TCP listener and ORMs
+
+`pgwire.NewServerFromCatalog` serves an open `*supersql.Catalog` over Postgres v3 TCP.
+
+```go
+cat, err := supersql.Open(ctx, opts)
+if err != nil {
+	return err
+}
+defer cat.Close()
+
+srv, err := pgwire.NewServerFromCatalog(cat, pgwire.Config{
 	AuthFunc: func(ctx context.Context, user, database, password string) error {
 		if !verifyPassword(user, password) {
 			return errors.New("invalid credentials")
 		}
 		return nil
 	},
-	TLSConfig:      tlsCfg, // enables SSLRequest -> 'S' TLS upgrade
 	MaxConnections: 64,
 	IdleTimeout:    5 * time.Minute,
 })
@@ -105,13 +95,22 @@ if err != nil {
 }
 defer srv.Close()
 
-go func() { _ = srv.ListenAndServe(ctx, "127.0.0.1:5432") }()
+if err := srv.ListenAndServe(ctx, "127.0.0.1:5432"); err != nil {
+	return err
+}
 ```
 
-### Security Notes for `pgwire`
-- **Role Binding**: When a connecting `user` matches an existing SQL role in `pg_catalog.pg_roles`, `pgwire` binds `session_user` directly at the engine layer (`is_superuser=off` for non-superusers). Neither `RESET ROLE`, `RESET ALL`, nor `DO $$ BEGIN RESET ROLE; END $$` can escalate back to superuser.
-- **Pre-Auth Limits & DoS Protection**: Pre-auth sockets are bounded and tracked for clean `Server.Close()`, repeated `SSLRequest`/`GSSENCRequest` loops are rejected, and binary array/numeric wire decoders validate dimension bounds before allocation.
-- **Connecting with `psql` or `jackc/pgx/v5`**:
-  ```sh
-  psql "postgres://app_user:secret@127.0.0.1:5432/postgres?sslmode=disable"
-  ```
+On localhost with `TLSConfig` nil, connect with `sslmode=disable`:
+
+```sh
+psql "postgres://app:pass@127.0.0.1:5432/postgres?sslmode=disable"
+```
+
+```go
+dsn := "host=127.0.0.1 port=5432 user=app password=pass dbname=postgres sslmode=disable"
+gdb, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+```
+
+If you bind outside `127.0.0.1`, set `pgwire.Config.TLSConfig` and connect with `sslmode=require` or `verify-full`.
+
+Most ORMs start `READ COMMITTED` transactions by default. That works out of the box because `supersql.compat_isolation` starts `'on'` and upgrades them to `SERIALIZABLE`. If an ORM migrator emits `TABLESPACE`, `CREATE EXTENSION`, `VACUUM`, or `GiST`/`Hash` indexes, those fail with `0A000`.

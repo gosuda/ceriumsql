@@ -1,207 +1,81 @@
-# Backup, At-Rest Encryption, WAL Archiving & PITR
+# Backups, Encryption, and PITR
 
-SuperSQL supports online hot backups, incremental backup chains, continuous WAL
-archiving, Point-in-Time Recovery (PITR), and pure-Go AES-256-GCM encryption.
+For small databases a nightly hot backup copied off-host (e.g. to S3 or another volume) is usually enough. Once data grows or you want to recover to a timestamp before a bad migration, turn on WAL archiving and chain incremental backups on top of a base hot backup. Pruning old backup directories and archived WAL files is up to your own retention job.
 
-The examples use a `context.Context` named `ctx`, an open `*supersql.Catalog`
-named `db`, and these imports:
+Destination paths for backups and restores have to be empty directories or not exist yet, with an existing parent directory. Restore calls return an open `*supersql.Catalog` that you should close when done.
 
-```go
-import (
-	"fmt"
+## At-rest encryption
 
-	"gosuda.org/supersql"
-	localclock "gosuda.org/supersql/clock/local"
-)
-```
+Pass a 32-byte key in `OpenOptions.EncryptionKey`, generated with `crypto/rand` and kept outside the data directory (SuperSQL never writes raw key bytes to disk). WAL files and new SST runs are encrypted in 64 KiB AES-256-GCM chunks, and opening an encrypted directory without the right key fails with `supersql.ErrInvalidEncryptionKey`.
 
-Backup and restore destinations must be missing or empty, and their parent
-directories must exist. Each restore function returns an open `*supersql.Catalog`;
-close it when finished. Check every returned error before using the catalog.
+Live encryption and backup encryption are independent layers. Taking a backup copies the live files as they sit on disk, and passing a backup key wraps those copies a second time. If both are enabled, restoring needs both keys.
 
-## 1. At-Rest Encryption
+## Hot and incremental backups
 
-Supply a 32-byte key through `OpenOptions.EncryptionKey`. Generate keys with
-`crypto/rand` and keep them in your key manager; SuperSQL does not write the raw
-key to disk.
+Hot backups hard-link a consistent snapshot while queries keep running, including catalog metadata, roles, grants, and RLS policies:
 
 ```go
-db, err := supersql.Open(ctx, supersql.OpenOptions{
-	Directory:     "/var/lib/myapp/db",
-	Clock:         localclock.New(),
-	EncryptionKey: liveKey,
-})
-if err != nil {
+if err := db.CreateHotBackup(ctx, "/backups/base"); err != nil {
 	return err
 }
-defer db.Close()
 ```
 
-New WAL segments (`commits/*.wal`) and SST runs (`runs/*.sst`) use authenticated
-64 KiB `NSE1` AES-256-GCM chunks. `encryption.meta` records a key fingerprint;
-opening an encrypted database with a missing or incorrect key returns
-`supersql.ErrInvalidEncryptionKey`. Leave `EncryptionKey` empty for an
-unencrypted database.
+For backup-layer encryption, call `db.CreateHotBackupWithOptions(ctx, dir, supersql.BackupOptions{EncryptionKey: backupKey})` instead.
 
-Live encryption and backup encryption have separate keys. A backup preserves
-the source database's live encryption; backup encryption adds another layer to
-the files copied into the backup. Restore therefore needs the original live key
-as well as the backup key when both layers are enabled.
-
-## 2. Online Hot Backups
-
-Hot backups capture a consistent closed snapshot, including catalog descriptors,
-roles, privileges, row security policies, and `fence.secret`, while the database
-continues serving queries.
+Incremental backups copy only files added since the parent backup and track inherited files in `backup.manifest`. Keep the base backup and every intermediate directory until you cut a new base, because losing a middle hop breaks the chain. All encrypted hops in one chain have to share the same `backupKey`.
 
 ```go
-if err := db.CreateHotBackup(ctx, plainBackupDir); err != nil {
-	return err
-}
-if err := db.CreateHotBackupWithOptions(ctx, encryptedBackupDir, supersql.BackupOptions{
+_, err := db.CreateIncrementalBackup(ctx, "/backups/base", supersql.IncrementalBackupOptions{
+	Destination:   "/backups/inc-1",
 	EncryptionKey: backupKey,
-}); err != nil {
-	return err
-}
+})
 ```
 
-Restore a backup without additional backup encryption:
+To restore a single hot backup or an incremental chain into a fresh directory:
 
 ```go
-restored, err := supersql.RestoreCheckpoint(ctx, plainBackupDir, supersql.OpenOptions{
+openOpts := supersql.OpenOptions{
 	Directory:     restoreDir,
 	Clock:         localclock.New(),
-	EncryptionKey: liveKey, // Empty if the source database was unencrypted.
-})
-if err != nil {
-	return err
-}
-defer restored.Close()
-```
-
-Restore an encrypted backup by passing its key before `OpenOptions`:
-
-```go
-restored, err := supersql.RestoreEncryptedCheckpoint(ctx, encryptedBackupDir, backupKey, supersql.OpenOptions{
-	Directory:     restoreDir,
-	Clock:         localclock.New(),
-	EncryptionKey: liveKey,
-})
-if err != nil {
-	return err
-}
-defer restored.Close()
-```
-
-Restoration verifies file checksums and the certified read fence before
-publishing the destination. It then opens the recovered catalog under the
-readiness rules in `OpenOptions`.
-
-## 3. Incremental Backup Chains
-
-An incremental backup copies changed files and records unchanged files as
-inherited references in `backup.manifest`. Keep the full backup and every
-intermediate hop needed by the chain.
-
-```go
-if err := db.CreateHotBackupWithOptions(ctx, baseDir, supersql.BackupOptions{
-	EncryptionKey: backupKey,
-}); err != nil {
-	return err
+	EncryptionKey: liveKey, // nil if the source DB wasn't encrypted
 }
 
-// Take each incremental backup after the next set of application writes.
-if _, err := db.CreateIncrementalBackup(ctx, baseDir, supersql.IncrementalBackupOptions{
-	Destination:   inc1Dir,
-	EncryptionKey: backupKey,
-}); err != nil {
-	return err
-}
-if _, err := db.CreateIncrementalBackup(ctx, inc1Dir, supersql.IncrementalBackupOptions{
-	Destination:   inc2Dir,
-	EncryptionKey: backupKey,
-}); err != nil {
-	return err
-}
-```
+// Single backup (use RestoreEncryptedCheckpoint if backupKey was set)
+restored, err := supersql.RestoreCheckpoint(ctx, "/backups/base", openOpts)
 
-Restore the complete chain in order:
-
-```go
-restored, err := supersql.RestoreIncremental(ctx, []string{baseDir, inc1Dir, inc2Dir}, supersql.IncrementalRestoreOptions{
-	Open: supersql.OpenOptions{
-		Directory:     restoreDir,
-		Clock:         localclock.New(),
-		EncryptionKey: liveKey,
-	},
+// Incremental chain
+restored, err = supersql.RestoreIncremental(ctx, []string{
+	"/backups/base",
+	"/backups/inc-1",
+	"/backups/inc-2",
+}, supersql.IncrementalRestoreOptions{
+	Open:          openOpts,
 	EncryptionKey: backupKey,
 })
-if err != nil {
-	return err
-}
-defer restored.Close()
 ```
 
-The restore validates parent lineage, file ownership and checksums, encryption
-keys, and the certified read fence. Use the same backup key for encrypted hops
-in one chain; `IncrementalRestoreOptions` supplies one backup key.
+## WAL archiving
 
-## 4. WAL Archiving and Point-in-Time Recovery
-
-Enable archiving when opening the live database:
+Enable WAL archiving before taking your base backup so there is no gap between the snapshot and the first archived segment. You can configure `WALArchiveDir` and `WALArchiveKey` in `OpenOptions` or turn it on later:
 
 ```go
-db, err := supersql.Open(ctx, supersql.OpenOptions{
-	Directory:     dataDir,
-	Clock:         localclock.New(),
-	EncryptionKey: liveKey,
-	WALArchiveDir: archiveDir,
-	WALArchiveKey: archiveKey,
-})
-if err != nil {
-	return err
-}
-defer db.Close()
+err := db.EnableWALArchive(ctx, "/backups/wal", archiveKey)
 ```
 
-Or enable it on an existing catalog:
+Unretired local WAL segments are copied right away, and new commits are archived before their local files can be pruned. If `WALArchiveKey` is empty, an encrypted database archives with its live key and an unencrypted one writes plaintext WAL files.
+
+A few caveats if you archive to shared storage:
+
+- Archive writes never overwrite an existing WAL file or its metadata sidecar (`os.ErrExist` on a race). On Linux without hard links it falls back to `renameat2` (`RENAME_NOREPLACE`). Put shared archives on a filesystem that supports hard links or atomic no-replace renames, otherwise publication fails instead of overwriting.
+- If an archived WAL file disappears while its metadata sidecar is still on disk, retries only recreate it when the local WAL reproduces the exact size and SHA-256 recorded in the sidecar. That works for plaintext archives and archives using the live encryption key, not when a separate `WALArchiveKey` is set because each archived file gets a fresh random salt. In that case repair fails with `storage.ErrCorruptStorage` without modifying the sidecar, and you'll have to pull the missing file from backup.
+
+## Point-in-Time Recovery (PITR)
+
+`RestorePITR` replays contiguous archived WAL on top of a base backup up to `targetTS` (a `clock.Instant` from the source database's clock, such as a timestamp your app logged earlier):
 
 ```go
-if err := db.EnableWALArchive(ctx, archiveDir, archiveKey); err != nil {
-	return err
-}
-```
-
-Archiving copies existing unretired WAL segments and subsequent durable commit
-segments before their local copies can be retired. Enable it before taking the
-base backup. A failed archive update leaves the previous destination active.
-When `WALArchiveKey` is empty, an encrypted live database uses its
-live key for archived WAL; an unencrypted database writes plaintext archives.
-
-If an archived WAL segment is missing but its metadata sidecar remains, a retry
-repairs it only when the local WAL reproduces the original size and SHA-256
-checksum under the same archive encryption state and key. The sidecar stays in
-place throughout repair, including a retry after publication before directory
-sync. Plaintext copies, and encrypted copies made when the archive cipher
-matches the live database cipher, can be restored byte for byte. Any segment
-encrypted under an archive key distinct from the live database encryption
-state, including an encrypted archive of an otherwise unencrypted database,
-uses a fresh random per-file salt, so its bytes cannot be reconstructed from
-the sidecar's ciphertext checksum alone; repair fails closed with
-storage.ErrCorruptStorage without changing the sidecar. Recover the original
-archived bytes from a backup instead of substituting a new segment or checksum.
-
-The PITR target is a `clock.Instant` in the database's clock scale. It is a
-positional argument, not a field in `PITRRestoreOptions`. Recovery replays
-contiguous WAL through the last commit at or before that target:
-
-```go
-restored, result, err := supersql.RestorePITR(ctx, baseDir, archiveDir, targetTS, supersql.PITRRestoreOptions{
-	Open: supersql.OpenOptions{
-		Directory:     restoreDir,
-		Clock:         localclock.New(),
-		EncryptionKey: liveKey,
-	},
+restored, result, err := supersql.RestorePITR(ctx, "/backups/base", "/backups/wal", targetTS, supersql.PITRRestoreOptions{
+	Open:          openOpts,
 	EncryptionKey: backupKey,
 	WALArchiveKey: archiveKey,
 })
@@ -209,32 +83,11 @@ if err != nil {
 	return err
 }
 defer restored.Close()
-fmt.Printf("Restored through timestamp %d at log position %d\n",
+
+log.Printf("recovered through commit %d (log pos %d)",
 	result.RecoveredCommitTS, result.RecoveredLogPosition)
 ```
 
-Pass the archive's actual key explicitly when it differs from the backup key.
-For a chain, use
-`RestorePITRFromChain(ctx, []string{baseDir, inc1Dir, inc2Dir}, archiveDir, targetTS, opts)`
-with the same `PITRRestoreOptions`.
+For an incremental chain, call `RestorePITRFromChain` with the directory slice instead of `"/backups/base"`. Pass `WALArchiveKey` explicitly when it differs from `EncryptionKey`, and if the source DB raised `Compaction.WALBytes`, pass the same limit in `openOpts` or restore will reject larger WAL segments.
 
-PITR rejects targets earlier than the base snapshot, missing intermediate WAL,
-corrupt segments, and inconsistent archive metadata. The first segment beyond
-the target is also verified before its timestamp can establish the stopping
-point. `PITRResult` reports the last recovered commit; a later requested timestamp
-does not imply that the archive contains commits through that time.
-
-Recovery bounds each decoded WAL body by `Open.Compaction.WALBytes`, using the
-storage default when unset. Set this limit high enough to read the source
-database's committed WAL segments. Encrypted archives are authenticated in
-chunks and checked against the same plaintext limit.
-
-Archive publication keeps an existing WAL segment or metadata sidecar: a late
-publisher reports that the destination already exists instead of replacing it.
-When hard links are unavailable, Linux uses an atomic rename that rejects an
-occupied destination, including a competing publisher that arrives at the same
-time. Where the platform or filesystem provides no atomic no-replace
-operation, publication fails instead of replacing the destination, so prefer
-filesystems with hard-link or atomic no-replace support for shared archives.
-The local WAL remains available for a retry and cannot be retired until
-archiving succeeds.
+PITR rejects targets earlier than the base snapshot, gaps in the WAL sequence, and corrupt segments. Check `result` after restore to see the actual last commit recovered.

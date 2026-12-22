@@ -1,121 +1,76 @@
-# Full-Text Search & Custom `tsvector` Analyzers
+# Full-Text Search and Custom Analyzers
 
-SuperSQL ships with PostgreSQL-compatible full-text search (`tsvector`, `tsquery`, `@@`, `ts_rank`, `ts_rank_cd`, `ts_headline`, `GIN` `tsvector_ops` indexes), built-in pure-Go Snowball language configurations (`simple`, `english`, `french`, `german`, `spanish`, etc.), and a **Go API for registering custom `tsvector` analyzers** (such as Korean/Japanese morphological analyzers, n-gram tokenizers, or domain-specific normalizers).
+Postgres full-text search works with `'simple'` and the built-in Go Snowball stemmers (`english`, `french`, etc.).
 
----
+Snowball doesn't cover Korean or Japanese. In Korean, particles attach directly to nouns like `배송이` or `배송을`, so `'simple'` won't match `'배송'` against `'배송이'`. You can plug in a custom Go tokenizer under a Postgres text search config name instead.
 
-## 1. Built-In Language Configurations
-
-All 29 embedded Snowball stemmers and PostgreSQL stopword lists are available out of the box with `CGO_ENABLED=0`:
-
-- `'simple'` (default `default_text_search_config`)
-- `'english'`, `'french'`, `'german'`, `'spanish'`, `'italian'`, `'portuguese'`, `'russian'`, `'dutch'`, `'danish'`, `'finnish'`, `'hungarian'`, `'norwegian'`, `'romanian'`, `'swedish'`, `'turkish'`
-- `'arabic'`, `'armenian'`, `'basque'`, `'catalan'`, `'estonian'`, `'greek'`, `'hindi'`, `'indonesian'`, `'irish'`, `'lithuanian'`, `'nepali'`, `'serbian'`, `'tamil'`, `'yiddish'`
-
-```sql
-SELECT to_tsvector('english', 'The fat rats ran quickly')
-    @@ to_tsquery('english', 'rat & quick'); -- true
-```
-
----
-
-## 2. Registering a Custom Go `TextSearchAnalyzer`
-
-For languages that require morphological analysis or custom tokenization (for example Korean with Kiwi/Kagome, Japanese with MeCab/Kagome, CJK bigrams, or product SKU/code tokenizers), register a Go function under any configuration name.
-
-### Public API Overview
+## Registering a Go analyzer
 
 ```go
-// Full control: custom lexemes, optional 1-based positions, and weights ('A'..'D').
 type TextSearchToken struct {
-	Lexeme   string // normalized token text (empty tokens are skipped)
-	Position uint16 // 1-based position; 0 auto-increments sequentially
-	Weight   byte   // optional 'A', 'B', 'C', or 'D' (0 defaults to 'D')
+	Lexeme   string
+	Position uint16 // 1-based, 0 auto-increments
+	Weight   byte   // 'A'..'D', 0 defaults to 'D'
 }
 
 type TextSearchAnalyzer func(ctx context.Context, input string) ([]TextSearchToken, error)
-
-// Convenience adapter when you only need sequential normalized strings:
-func SimpleTextSearchAnalyzer(fn func(ctx context.Context, input string) ([]string, error)) TextSearchAnalyzer
 ```
 
-### Option A: Register at `Open` Time (`OpenOptions.TextSearchAnalyzers`)
+If you only need token strings, wrap a simpler function with `SimpleTextSearchAnalyzer`:
 
 ```go
+func koBigrams(_ context.Context, input string) ([]string, error) {
+	var out []string
+	for _, word := range strings.Fields(input) {
+		runes := []rune(word)
+		if len(runes) < 2 {
+			out = append(out, word)
+			continue
+		}
+		for i := 0; i < len(runes)-1; i++ {
+			out = append(out, string(runes[i:i+2]))
+		}
+	}
+	return out, nil
+}
+
 db, err := supersql.Open(ctx, supersql.OpenOptions{
 	Directory: dir,
 	Clock:     localclock.New(),
 	TextSearchAnalyzers: map[string]supersql.TextSearchAnalyzer{
-		"ko_bigram": supersql.SimpleTextSearchAnalyzer(func(ctx context.Context, input string) ([]string, error) {
-			return extractKoreanTokens(input), nil
-		}),
+		"ko_bigram": supersql.SimpleTextSearchAnalyzer(koBigrams),
 	},
 })
 ```
 
-### Option B: Register or Unregister Dynamically on `*Catalog`
+You can also add or remove configs after opening the DB with `db.RegisterTextSearchAnalyzer` and `db.UnregisterTextSearchAnalyzer`. If an analyzer returns an error, the SQL statement fails with that error.
 
-```go
-err := db.RegisterTextSearchAnalyzer("ko_morph", func(ctx context.Context, input string) ([]supersql.TextSearchToken, error) {
-	// Example: plug in your morphological analyzer (Kiwi, Kagome, custom stemmer, etc.)
-	var tokens []supersql.TextSearchToken
-	for i, w := range strings.Fields(strings.ToLower(input)) {
-		tokens = append(tokens, supersql.TextSearchToken{
-			Lexeme:   w,
-			Position: uint16(i + 1),
-			Weight:   'D',
-		})
-	}
-	return tokens, nil
-})
+Bigrams are noisy (e.g. `배송이` also emits `송이`) and don't strip punctuation. For real Korean or Japanese search you'll probably want a morphological analyzer like Kagome (pure Go for Japanese) or Kiwi (Korean, via cgo or a sidecar service) using `TextSearchAnalyzer` directly.
 
-// Later, if needed:
-db.UnregisterTextSearchAnalyzer("ko_morph")
-```
+## SQL usage
 
-- Registration and unregistration are concurrency-safe (`sync.RWMutex`).
-- Configuration names follow PostgreSQL identifier rules (case-normalized to lowercase, non-empty, `<= 63` bytes, no NUL bytes).
-
----
-
-## 3. Using Custom Analyzers in SQL & GIN Indexes
-
-Once registered, a custom analyzer works everywhere a PostgreSQL `regconfig` is accepted:
-
-- `to_tsvector('ko_morph', doc)`
-- `to_tsquery('ko_morph', '데이터베이스 & 엔진')` (preserves `&`, `|`, `!`, `<->`, `()`, `:*` operators while running each leaf term through your analyzer)
-- `plainto_tsquery('ko_morph', '임베디드 데이터베이스')`
-- `phraseto_tsquery('ko_morph', '임베디드 데이터베이스')`
-- `websearch_to_tsquery('ko_morph', '"임베디드 데이터베이스" -외부')`
-- `jsonb_to_tsvector('ko_morph', payload, '["string"]')`
-- `SET default_text_search_config = 'ko_morph'` followed by 1-argument `to_tsvector(doc)` / `to_tsquery(q)`
-- **`CREATE INDEX ... USING gin (tsv)`** accelerated by `GIN Index Scan`
+Once registered, the config name works anywhere Postgres takes a `regconfig` (`to_tsvector`, `to_tsquery`, `plainto_tsquery`, `SET default_text_search_config`). Query operators (`&`, `|`, `!`, `<->`) are still parsed by SuperSQL and only individual terms go to your analyzer.
 
 ```sql
-CREATE TABLE posts (
+CREATE TABLE tickets (
     id BIGINT PRIMARY KEY,
     body TEXT NOT NULL,
     tsv TSVECTOR NOT NULL
 );
 
-CREATE INDEX idx_posts_tsv ON posts USING gin (tsv);
+CREATE INDEX tickets_tsv_idx ON tickets USING gin (tsv);
 
-INSERT INTO posts (id, body, tsv)
-VALUES (1, '순수 Go 임베디드 PostgreSQL 데이터베이스 엔진',
-        to_tsvector('ko_morph', '순수 Go 임베디드 PostgreSQL 데이터베이스 엔진'));
+INSERT INTO tickets (id, body, tsv)
+VALUES (1, '배송이 하루 늦어졌습니다', to_tsvector('ko_bigram', '배송이 하루 늦어졌습니다'));
 
--- Uses GIN Index Scan on idx_posts_tsv
 SELECT id, ts_rank(tsv, q) AS score
-FROM posts, to_tsquery('ko_morph', '데이터베이스 & 엔진') AS q
+FROM tickets, to_tsquery('ko_bigram', '배송 & 하루') AS q
 WHERE tsv @@ q
 ORDER BY score DESC;
 ```
 
----
+## Stopwords and positions
 
-## 4. Weights, Positions & Error Handling
+Skip stopwords by omitting them from the returned slice or leaving `Lexeme` empty (empty tokens are ignored in both `to_tsvector` and `to_tsquery`).
 
-- **Weights**: Setting `TextSearchToken.Weight` to `'A'`, `'B'`, `'C'`, or `'D'` embeds PostgreSQL lexeme weights directly in the generated `tsvector`, immediately usable by `ts_rank`, `ts_rank_cd`, and `ts_filter`.
-- **Positions**: Leaving `Position == 0` auto-increments sequentially (`1, 2, 3, ...`). Setting explicit positions lets synonym or morphological analyzers emit multiple lexemes at the same word position so phrase queries (`<->`) match accurately.
-- **Stopwords / Empty Tokens**: Returning an empty `Lexeme` (or an empty slice for a stopword) skips that token—matching PostgreSQL dictionary stopword behavior in both `to_tsvector` and `to_tsquery`.
-- **Cancellation & Errors**: Always respect `ctx.Err()`; any error returned by your analyzer aborts the SQL statement cleanly and surfaces to the caller.
+Explicit `Position` values are mainly useful when an analyzer outputs multiple tokens for the same word and you still want `<->` phrase queries to match.
