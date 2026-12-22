@@ -1,67 +1,66 @@
 # Roles, Grants, and Row-Level Security
 
-Roles, grants, ownership, and RLS policies live in the MVCC catalog alongside tables, so they roll back with transactions and land in backups automatically.
+Embedded connections open as the `supersql` superuser, which skips privilege checks and RLS. If you want least-privilege enforcement in-process, switch roles with `SET ROLE` (or `SET LOCAL ROLE` inside a transaction). Over `pgwire`, a connection starts as the role matching its login name.
 
-In-process connections start as the `supersql` superuser role until you run `SET ROLE`. Over `pgwire`, connections bind to the role matching the login name.
+Roles, grants, and RLS policies are stored in the MVCC catalog alongside tables, so `CREATE ROLE` or `GRANT` inside an aborted transaction rolls back too.
 
 ## Roles and grants
 
-Standard role DDL, transitive role grants, `SET ROLE`, and object `GRANT`/`REVOKE` work like Postgres, including `ALL ... IN SCHEMA`, `PUBLIC`, and `WITH GRANT OPTION`.
+Standard Postgres role DDL, transitive memberships, `ALTER ... OWNER TO`, and object `GRANT`/`REVOKE` work here (including `ALL ... IN SCHEMA` and `WITH GRANT OPTION`).
 
-By default `public` grants `USAGE` to `PUBLIC`, new functions grant `EXECUTE` to `PUBLIC`, and tables, views, and sequences deny non-owners (`42501`) until granted. Ownership transfers use `ALTER ... OWNER TO`. `ALTER DEFAULT PRIVILEGES`, `SET SESSION AUTHORIZATION`, and `DROP/REASSIGN OWNED` aren't implemented yet.
+Default privileges also follow Postgres: `PUBLIC` has `USAGE` on `public` and `EXECUTE` on newly created functions, while tables, views, and sequences deny non-owners until you grant access.
 
-## SECURITY DEFINER routines
+We haven't implemented `ALTER DEFAULT PRIVILEGES`, `SET SESSION AUTHORIZATION`, or `DROP OWNED` / `REASSIGN OWNED` yet.
 
-Routines marked `SECURITY DEFINER` run with their owner's privileges and restore the caller's role when they return. Trying to run `SET ROLE` or `RESET ROLE` inside a `SECURITY DEFINER` call fails with `0A000`.
+## SECURITY DEFINER
+
+A `SECURITY DEFINER` function runs with its owner's privileges and restores the caller's role when it returns. You can't run `SET ROLE` or `RESET ROLE` inside one.
 
 <!-- doctest -->
 ```sql
-CREATE ROLE worker;
-CREATE TABLE events (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, msg TEXT NOT NULL);
+CREATE ROLE readonly_app;
+CREATE TABLE access_log (
+  id BIGSERIAL PRIMARY KEY,
+  path TEXT NOT NULL
+);
 
-CREATE FUNCTION add_event(m TEXT) RETURNS BIGINT
-LANGUAGE sql
-SECURITY DEFINER
-AS $$
-    INSERT INTO events (msg) VALUES (m) RETURNING id;
+CREATE FUNCTION record_hit(p TEXT) RETURNS BIGINT
+LANGUAGE sql SECURITY DEFINER AS $$
+  INSERT INTO access_log (path) VALUES (p) RETURNING id;
 $$;
 
-BEGIN;
-SET LOCAL ROLE worker;
-SELECT add_event('ping');
-COMMIT;
+SET ROLE readonly_app;
+SELECT record_hit('/v1/health');
+RESET ROLE;
 ```
 
 ## Row-level security
 
-Turn RLS on with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`. Table owners skip RLS unless `FORCE ROW LEVEL SECURITY` is set, while `SUPERUSER` and `BYPASSRLS` roles always ignore it. Both permissive and restrictive policies work, and `USING` predicates run inside a security barrier so leaky functions can't run ahead of the filter.
+Turn RLS on per table with `ALTER TABLE ... ENABLE ROW LEVEL SECURITY`. Table owners bypass RLS unless you also set `FORCE ROW LEVEL SECURITY`, and `SUPERUSER` or `BYPASSRLS` roles always bypass it. Both permissive and restrictive policies work, and `USING` predicates run behind a security barrier so leaky functions can't see rows the policy filters out.
 
-For multi-tenant tables, set a transaction-local GUC like `SET LOCAL app.org = 'kr'` and check it in the policy:
+For multi-tenant tables, pass the tenant ID in a transaction-local GUC. Using `current_setting(..., true)` returns `NULL` when the GUC isn't set, so missing GUCs fail closed:
 
 <!-- doctest -->
 ```sql
-CREATE ROLE app_user;
-
-CREATE TABLE notes (
-    id INT PRIMARY KEY,
-    org TEXT NOT NULL,
-    body TEXT NOT NULL
+CREATE ROLE tenant_rw;
+CREATE TABLE orders (
+  id INT PRIMARY KEY,
+  tenant TEXT NOT NULL,
+  total_cents INT NOT NULL
 );
 
-INSERT INTO notes VALUES (1, 'kr', 'hello'), (2, 'us', 'world');
-GRANT SELECT, INSERT, UPDATE, DELETE ON notes TO app_user;
+INSERT INTO orders VALUES (1, 't1', 4500), (2, 't2', 12000), (3, 't1', 900);
+GRANT SELECT, INSERT, UPDATE, DELETE ON orders TO tenant_rw;
 
-ALTER TABLE notes ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY notes_by_org ON notes
-    FOR ALL
-    TO app_user
-    USING (org = current_setting('app.org', true))
-    WITH CHECK (org = current_setting('app.org', true));
+ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
+CREATE POLICY orders_tenant ON orders
+  FOR ALL TO tenant_rw
+  USING (tenant = current_setting('app.tenant', true))
+  WITH CHECK (tenant = current_setting('app.tenant', true));
 
 BEGIN;
-SET LOCAL ROLE app_user;
-SET LOCAL app.org = 'kr';
-SELECT id, body FROM notes; -- returns row 1
+SET LOCAL ROLE tenant_rw;
+SET LOCAL app.tenant = 't1';
+SELECT id, total_cents FROM orders;
 COMMIT;
 ```
