@@ -1,85 +1,20 @@
 package supersql
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/binary"
 	"errors"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"gosuda.org/supersql/clock"
 	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
 	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/testclock"
 )
 
-// testClock is a deterministic certified clock. It never reads wall time: every
-// read returns the current instant and every certified wait advances past the
-// requested boundary, which is what the commit sequencer requires.
-type testClock struct {
-	mu    sync.Mutex
-	now   clock.Instant
-	scale clock.ScaleDescriptor
-	epoch clock.Epoch
-}
-
-func newTestClock() *testClock {
-	history := make([]byte, 13)
-	copy(history, "GSTL1")
-	binary.BigEndian.PutUint32(history[5:9], 10)
-	identifier := sha256.Sum256(history)
-	return &testClock{
-		now:   1000,
-		scale: clock.ScaleDescriptor{Name: clock.ScaleName, LeapHistoryID: identifier, CanonicalLeapHistory: history},
-		epoch: clock.Epoch{Assurance: [16]byte{1}, Config: [32]byte{1}, LeapHistory: identifier},
-	}
-}
-
-func (c *testClock) Read(ctx context.Context) (clock.Reading, error) {
-	if err := ctx.Err(); err != nil {
-		return clock.Reading{}, err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now += 1000
-	return clock.Reading{Earliest: c.now, Latest: c.now, Status: clock.Synced, Epoch: c.epoch}, nil
-}
-
-func (c *testClock) WaitUntilAfter(ctx context.Context, value clock.Instant, epoch clock.Epoch) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if epoch != c.epoch {
-		return clock.ErrClockEpochChanged
-	}
-	if value < 0 || value == math.MaxInt64 {
-		return clock.ErrClockRange
-	}
-	c.now = max(c.now, (value/1000+1)*1000)
-	return nil
-}
-
-func (c *testClock) Scale() clock.ScaleDescriptor {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	owned := c.scale
-	owned.CanonicalLeapHistory = append([]byte(nil), c.scale.CanonicalLeapHistory...)
-	return owned
-}
-
-func (c *testClock) FromUTC(value time.Time) (clock.Instant, error) {
-	return clock.Instant(value.UnixNano()), nil
-}
-
-func (c *testClock) ToUTC(value clock.Instant) (clock.UTCProjection, error) {
-	return clock.UTCProjection{Time: time.Unix(int64(value), 0).UTC()}, nil
+func newTestClock() *testclock.Clock {
+	return testclock.New()
 }
 
 // TestOpenExecutesStatementsEndToEnd is the acceptance path for the root
@@ -161,7 +96,7 @@ func TestOpenRequiresClock(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "never-created")
 	for name, source := range map[string]clock.Clock{
 		"nil":           nil,
-		"typed-pointer": (*testClock)(nil),
+		"typed-pointer": (*testclock.Clock)(nil),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Open(ctx, OpenOptions{Directory: directory, Clock: source})

@@ -86,7 +86,7 @@ MVCC/SSI, and full operational tooling.
     `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`,
     `jsonb_to_tsvector`, and `GIN` indexes).
   - **SQL syntax reference & automated doctests**: 8-chapter SQL reference under
-    `docs/sql/` verified end-to-end by `docs_sql_test.go`.
+    `docs/sql/` verified end-to-end by `internal/e2etest/docs_sql_test.go`.
   - **Operational guides & architecture doc**: Go operational guides under
     `docs/guides/` (`pgx-and-orms.md`, `backup-encryption-pitr.md`,
     `observability-tuning.md`, `custom-text-search.md`) and
@@ -99,6 +99,7 @@ MVCC/SSI, and full operational tooling.
 ### Changed
 
 - Module path migrated from `github.com/gosuda/supersql-alpha` to `gosuda.org/supersql`.
+- Reorganized root test suites by moving black-box end-to-end tests into `internal/e2etest`, extracting the shared `internal/testclock` helper, and consolidating root whitebox tests by domain.
 - `EXPLAIN (ANALYZE, BUFFERS)` is now supported and reports real shared block
   hits/reads and spill statistics (`WAL` and `MEMORY` options remain outside the
   embedded profile with SQLSTATE `0A000`).

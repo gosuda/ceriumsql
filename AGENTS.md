@@ -12,4 +12,4 @@
   - `go mod download && go vet ./...` (ignoring only the generated `scan.rl` unreachable-code baseline)
   - `go run ./internal/tools/licensecheck`
   - `go test -short -count=1 ./...`
-  - `go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgx/... .`
+  - `go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... ./internal/e2etest/... .`

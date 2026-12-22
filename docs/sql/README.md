@@ -5,7 +5,7 @@ SuperSQL implements the **PostgreSQL 18.4** SQL and PL/pgSQL dialect (`embedded_
 Rather than duplicating the full PostgreSQL 18 manual, this section documents:
 1. **What is supported, partially supported, or excluded (`0A000`)** relative to PostgreSQL 18.4.
 2. **Exact syntax synopses and SuperSQL-specific extensions** (such as `AS OF SYSTEM TIME`, pure-Go ICU collations, GIN inverted indexes, native MVCC RLS/RBAC, and `EXPLAIN (ANALYZE, BUFFERS)`).
-3. **Executable SQL examples** automatically verified on every test run by [`docs_sql_test.go`](../../docs_sql_test.go).
+3. **Executable SQL examples** automatically verified on every test run by [`internal/e2etest/docs_sql_test.go`](../../internal/e2etest/docs_sql_test.go).
 
 ---
 

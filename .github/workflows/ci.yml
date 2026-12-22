@@ -66,7 +66,11 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Test with -race
-        run: go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/... .
+        run: |
+          set -eu
+          go test -race -count=1 ./internal/dataplane/... ./internal/controlplane/... ./clock/... ./pgwire/... ./pgx/... ./internal/query/session/...
+          go test -race -count=1 ./internal/e2etest/...
+          go test -race -count=1 .
 
   govulncheck:
     name: govulncheck
@@ -169,7 +173,7 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Differential gate
-        run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v .
+        run: go test -count=1 -timeout 0 -run '^TestPG184Differential$' -v ./internal/e2etest
 
   pg184-regression:
     # The 18.4 reference corpus (231 schedule files, ~47,000 statements) cannot

@@ -128,7 +128,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Version: v1.0.0
 License: MIT
 Source: https://github.com/jackc/pgpassfile
-Used by: tests only: root package, via github.com/jackc/pgx/v5
+Used by: tests only: internal/e2etest and pgwire, via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
@@ -161,7 +161,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Version: v0.0.0-20240606120523-5a60cdf6a761
 License: MIT
 Source: https://github.com/jackc/pgservicefile
-Used by: tests only: root package, via github.com/jackc/pgx/v5
+Used by: tests only: internal/e2etest and pgwire, via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
@@ -194,7 +194,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Version: v5.11.0
 License: MIT
 Source: https://github.com/jackc/pgx
-Used by: tests only: root package (PostgreSQL wire protocol conformance tests)
+Used by: tests only: internal/e2etest and pgwire (PostgreSQL wire protocol conformance tests)
 License file: LICENSE
 
 ```
@@ -227,7 +227,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Version: v2.2.2
 License: MIT
 Source: https://github.com/jackc/puddle
-Used by: tests only: root package, via github.com/jackc/pgx/v5
+Used by: tests only: internal/e2etest and pgwire, via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
@@ -717,7 +717,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Version: v0.37.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/crypto
-Used by: tests only: root package, via github.com/jackc/pgx/v5
+Used by: tests only: internal/e2etest and pgwire, via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
@@ -831,7 +831,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Version: v0.24.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/sync
-Used by: build tool only and tests only: github.com/vitessio/goyacc; root package tests via github.com/jackc/pgx/v5
+Used by: build tool only and tests only: github.com/vitessio/goyacc; internal/e2etest and pgwire tests via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
@@ -983,7 +983,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Version: v0.43.0
 License: BSD-3-Clause
 Source: https://go.googlesource.com/text
-Used by: tests only: root package, via github.com/jackc/pgx/v5
+Used by: tests only: internal/e2etest and pgwire, via github.com/jackc/pgx/v5
 License file: LICENSE
 
 ```
