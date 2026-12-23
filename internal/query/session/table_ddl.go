@@ -121,7 +121,7 @@ func executeTableDeclaration(ctx context.Context, t *Transactions, options Table
 		options.Binding.Bind.CurrentRole = t.settings.CurrentRole()
 		options.Binding.Bind.SessionUser = t.settings.SessionUser()
 		options.Binding.Owner = t.settings.Principal().OID()
-		options.Binding.Bind.Builtin = t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		options.Binding.Bind.Builtin = mergeSessionBuiltin(t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 		options.Binding.Bind.Temporal = t.temporal
 		options.Binding.Identities = sequenceIdentityAllocator{jobs: t.sequences.config.Identities, transaction: t.transaction}
 		options.Binding.Encoder = t.options.KeyEncoder

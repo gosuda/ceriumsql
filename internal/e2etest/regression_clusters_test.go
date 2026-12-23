@@ -69,8 +69,52 @@ func TestDropPartitionedTableAutoDropsPartitionsAndRespectsRestrict(t *testing.T
 	connExec(`CREATE TEMP TABLE tp2 (b INT)`)
 	connExec(`CREATE TEMP TABLE tdc () INHERITS (tp1, tp2)`)
 	connExec(`DROP TABLE tp1 CASCADE`)
+	// Surviving temp parent tp2 must remain writable after version bump.
+	connExec(`INSERT INTO tp2 VALUES (42)`)
 	// tp2 has no remaining children; RESTRICT drop must succeed.
 	connExec(`DROP TABLE tp2`)
+
+	// 5. Same-transaction permanent surviving parent DML + 3-level hierarchy DROP CASCADE.
+	exec(`CREATE TABLE perm_p1 (a INT)`)
+	exec(`CREATE TABLE perm_p2 (b INT)`)
+	exec(`CREATE TABLE perm_dc () INHERITS (perm_p1, perm_p2)`)
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DROP TABLE perm_p1 CASCADE`); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("tx DROP perm_p1 CASCADE: %v", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO perm_p2 VALUES (99)`); err != nil {
+		_ = tx.Rollback()
+		t.Fatalf("tx INSERT surviving perm_p2: %v", err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("tx Commit: %v", err)
+	}
+	var gotB int
+	if err := db.QueryRowContext(ctx, `SELECT b FROM perm_p2`).Scan(&gotB); err != nil || gotB != 99 {
+		t.Fatalf("perm_p2 = (%d, %v), want (99, nil)", gotB, err)
+	}
+
+	// 3-level hierarchy DROP TABLE c, gp CASCADE (bound.Updates() includes dropped middle table p).
+	exec(`CREATE TABLE h_gp (a INT)`)
+	exec(`CREATE TABLE h_p (b INT) INHERITS (h_gp)`)
+	exec(`CREATE INDEX h_p_idx ON h_p (b)`)
+	exec(`CREATE TABLE h_c (c INT) INHERITS (h_p)`)
+	exec(`DROP TABLE h_c, h_gp CASCADE`)
+
+	// ALTER TABLE DROP COLUMN CASCADE with referencing FK drops the FK constraint, not the referencing table.
+	exec(`CREATE TABLE fk_drop_base (id INT PRIMARY KEY, x INT UNIQUE)`)
+	exec(`CREATE TABLE fk_drop_ref (id INT PRIMARY KEY, rx INT REFERENCES fk_drop_base(x))`)
+	exec(`INSERT INTO fk_drop_base VALUES (1, 10)`)
+	exec(`INSERT INTO fk_drop_ref VALUES (1, 10)`)
+	exec(`ALTER TABLE fk_drop_base DROP COLUMN x CASCADE`)
+	var refCount int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM fk_drop_ref`).Scan(&refCount); err != nil || refCount != 1 {
+		t.Fatalf("fk_drop_ref surviving rows = (%d, %v), want (1, nil)", refCount, err)
+	}
 }
 
 func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
@@ -134,6 +178,26 @@ func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
 	exec(`CREATE TABLE g_like_ok (LIKE g_like_src) INHERITS (g_plain_parent)`)
 	// LIKE p + INHERITS (p) must preserve the parent inheritance dependency.
 	exec(`CREATE TABLE g_like_self (LIKE g_plain_parent) INHERITS (g_plain_parent)`)
+
+	// Domain DEFAULT must not shadow explicit parent column DEFAULT or hide parent default conflicts.
+	exec(`CREATE DOMAIN dom_def AS INT DEFAULT 10`)
+	exec(`CREATE TABLE dom_p1 (x dom_def DEFAULT 20)`)
+	exec(`CREATE TABLE dom_p2 (x dom_def DEFAULT 30)`)
+	exec(`CREATE TABLE dom_c () INHERITS (dom_p1)`)
+	exec(`INSERT INTO dom_c DEFAULT VALUES`)
+	var domVal int
+	if err := db.QueryRowContext(ctx, `SELECT x FROM dom_c`).Scan(&domVal); err != nil || domVal != 20 {
+		t.Fatalf("dom_c inherited explicit default = (%d, %v), want (20, nil)", domVal, err)
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TABLE dom_conflict () INHERITS (dom_p1, dom_p2)`); sqlStateOf(err) != "42804" {
+		t.Fatalf("domain multi-parent default conflict = %v (SQLSTATE=%q), want 42804", err, sqlStateOf(err))
+	}
+
+	// Child generated column must not reference an inherited VIRTUAL generated column.
+	exec(`CREATE TABLE vg_parent (a INT, b INT GENERATED ALWAYS AS (a * 2) VIRTUAL)`)
+	if _, err := db.ExecContext(ctx, `CREATE TABLE vg_bad (d INT GENERATED ALWAYS AS (b + 1) STORED) INHERITS (vg_parent)`); err == nil {
+		t.Fatal("expected error referencing inherited VIRTUAL generated column from child generated column")
+	}
 }
 
 func TestPolymorphicRoutineDDLRangeTypesReindexAndExplainExecute(t *testing.T) {

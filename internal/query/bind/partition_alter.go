@@ -281,13 +281,17 @@ func (b *binder) bindAttachInheritance(ctx context.Context, child, parent *model
 		if pendingMetadata.Columns[i].Generated == nil {
 			pendingMetadata.Columns[i].GeneratedStored = false
 		}
+		if pendingMetadata.Columns[i].Default == nil && pendingMetadata.Columns[i].Generated == nil {
+			pendingMetadata.Columns[i].DefaultOID = 0
+		}
 	}
 	childSpec.Table = &pendingMetadata
 	pending, err := model.NewDescriptor(ctx, childSpec, options.Descriptors)
 	if err != nil {
 		return nil, err
 	}
-	if err := rebindInheritedExpressions(ctx, pending, &metadata, plan, snapshot, options); err != nil {
+	remaining := options.Descriptors.MaxBytes
+	if err := rebindInheritedExpressions(ctx, pending, &metadata, plan, snapshot, options, &remaining, &childSpec.Dependencies); err != nil {
 		return nil, err
 	}
 	partitionIndexes, partitionIndexUpdates, err := clonePartitionIndexes(ctx, b, pending, &metadata, plan, snapshot, options, state.ids, nil)
@@ -570,13 +574,17 @@ func (b *binder) propagateInheritanceNode(ctx context.Context, child *model.Desc
 		if pendingMetadata.Columns[i].Generated == nil {
 			pendingMetadata.Columns[i].GeneratedStored = false
 		}
+		if pendingMetadata.Columns[i].Default == nil && pendingMetadata.Columns[i].Generated == nil {
+			pendingMetadata.Columns[i].DefaultOID = 0
+		}
 	}
 	childSpec.Table = &pendingMetadata
 	pending, err := model.NewDescriptor(ctx, childSpec, options.Descriptors)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
-	if err := rebindInheritedExpressions(ctx, pending, metadata, &expressionPlan, snapshot, options); err != nil {
+	remaining := options.Descriptors.MaxBytes
+	if err := rebindInheritedExpressions(ctx, pending, metadata, &expressionPlan, snapshot, options, &remaining, &childSpec.Dependencies); err != nil {
 		return nil, nil, nil, nil, err
 	}
 	indexes, indexUpdates, err := clonePartitionIndexes(ctx, b, pending, metadata, &expressionPlan, snapshot, options, state.ids, knownIndexes)

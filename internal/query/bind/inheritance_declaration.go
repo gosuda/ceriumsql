@@ -334,7 +334,7 @@ func hasInheritedGenerated(plan *tableInheritancePlan, column model.ColumnID) bo
 	return false
 }
 
-func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, metadata *model.TableMetadata, plan *tableInheritancePlan, snapshot CatalogSnapshot, options CreateDeclarationOptions) error {
+func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, metadata *model.TableMetadata, plan *tableInheritancePlan, snapshot CatalogSnapshot, options CreateDeclarationOptions, remaining *uint64, dependencies *[]model.Dependency) error {
 	if plan == nil {
 		return nil
 	}
@@ -380,6 +380,14 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 				return bindError("42804", "inherited columns disagree about default values", 0)
 			}
 			if !inheritedDefaults[source.child] {
+				if definition != nil {
+					if err := admitIndexDefinition(definition, remaining); err != nil {
+						return err
+					}
+					for _, dep := range definition.Dependencies {
+						*dependencies = appendIndexDependency(*dependencies, dep)
+					}
+				}
 				targetColumn.Default = definition
 				if source.column.ConstantDefault != nil {
 					value := source.column.ConstantDefault.Clone()
@@ -401,6 +409,14 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 				return bindError("42804", "inherited columns disagree about generation", 0)
 			}
 			if !inheritedGenerated[source.child] {
+				if definition != nil {
+					if err := admitIndexDefinition(definition, remaining); err != nil {
+						return err
+					}
+					for _, dep := range definition.Dependencies {
+						*dependencies = appendIndexDependency(*dependencies, dep)
+					}
+				}
 				targetColumn.Generated = definition
 				targetColumn.GeneratedStored = source.column.GeneratedStored
 				inheritedGenerated[source.child] = true
@@ -418,6 +434,14 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 		}
 		if source.reused && !sameStructuralExpression(targetConstraint.Expression, definition) {
 			return bindError("42804", "inherited check constraint differs from parent", 0)
+		}
+		if !source.reused {
+			if err := admitIndexDefinition(definition, remaining); err != nil {
+				return err
+			}
+			for _, dep := range definition.Dependencies {
+				*dependencies = appendIndexDependency(*dependencies, dep)
+			}
 		}
 		targetConstraint.Expression = definition
 	}

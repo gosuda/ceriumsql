@@ -571,6 +571,21 @@ func isCatalogLookupTypeID(id model.TypeID) bool {
 	}
 }
 
+func typeLayoutCatalogLookupNeeds(layout model.TypeLayout) (needsDiscovery bool, needsLayout bool) {
+	if layout.Type.ID == 3614 || layout.Type.ID == 3615 {
+		needsDiscovery = true
+		needsLayout = true
+	} else if isCatalogLookupTypeID(layout.Type.ID) {
+		needsLayout = true
+	}
+	for _, child := range layout.Children {
+		childDiscovery, childLayout := typeLayoutCatalogLookupNeeds(child)
+		needsDiscovery = needsDiscovery || childDiscovery
+		needsLayout = needsLayout || childLayout
+	}
+	return needsDiscovery, needsLayout
+}
+
 func boundStaticCatalogNeeds(bound *bind.BoundStatement) (needsDiscovery bool, needsLayout bool, writes bool) {
 	if bound == nil || bound.ProcedureCall() || bound.Command() != nil {
 		return true, true, false
@@ -604,6 +619,11 @@ func boundStaticCatalogNeeds(bound *bind.BoundStatement) (needsDiscovery bool, n
 		} else if isCatalogLookupTypeID(typ.ID) {
 			needsLayout = true
 		}
+	}
+	for _, param := range bound.Parameters() {
+		paramDiscovery, paramLayout := typeLayoutCatalogLookupNeeds(param)
+		needsDiscovery = needsDiscovery || paramDiscovery
+		needsLayout = needsLayout || paramLayout
 	}
 	for id := ir.ScalarID(1); uint32(id) <= graph.ScalarCount(); id++ {
 		sc, ok := graph.Scalar(id)
@@ -663,7 +683,7 @@ func boundDependenciesNeedCatalogDiscovery(ctx context.Context, store *catalog.S
 				if len(spec.Table.Triggers) != 0 {
 					return true, nil
 				}
-				if writes && (spec.Table.PartitionStrategy != 0 || spec.Table.InheritanceChildren != 0) {
+				if writes && (spec.Table.PartitionStrategy != 0 || spec.Table.InheritanceChildren != 0 || len(spec.Table.Parents) != 0) {
 					return true, nil
 				}
 			}
@@ -808,6 +828,7 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		execution.prepared, execution.bind, execution.prepareBound = prepared, nil, nil
 	} else {
 		var writes bool
+		addedLayout := false
 		if options.Routines != nil && prepared != nil && prepared.bound != nil {
 			staticDiscovery, needsLayout, boundWrites := boundStaticCatalogNeeds(prepared.bound)
 			writes = boundWrites
@@ -821,12 +842,18 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 						return 0, discoveryErr
 					}
 					options.Dependencies = widened
+					addedLayout = true
 				} else if needsLayout || (options.TypeRuntime != nil && prepared.builtins.Types == nil) {
 					options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
+					addedLayout = true
 				}
 			} else if needsLayout && len(environment.Parameters) != 0 {
 				options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
+				addedLayout = true
 			}
+		}
+		if !addedLayout && options.Catalog != nil && prepared != nil && prepared.bound != nil && len(environment.Parameters) != 0 && parametersNeedTextCoercion(prepared.bound, environment.Parameters) {
+			options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
 		}
 		if plainExplain {
 			view, err = openPreparedExplainReadView(ctx, transaction, execution, options)

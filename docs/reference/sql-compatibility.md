@@ -684,8 +684,8 @@ No resolved catalog objects.
 | internal/query/bind/copy.go:209 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:213 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:217 | `COPY query must have a RETURNING clause` |
-| internal/query/bind/declaration.go:1079 | `cross-database reference is not supported` |
-| internal/query/bind/declaration.go:1210 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
+| internal/query/bind/declaration.go:1082 | `cross-database reference is not supported` |
+| internal/query/bind/declaration.go:1213 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |
 | internal/query/bind/declaration_constraint.go:30 | `NOT NULL constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:34 | `constraint does not support NOT VALID` |
@@ -731,7 +731,7 @@ No resolved catalog objects.
 | internal/query/bind/ordinary_reindex.go:227 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
 | internal/query/bind/partition_alter.go:174 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:185 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
-| internal/query/bind/partition_alter.go:675 | `CONCURRENTLY requires DETACH PARTITION` |
+| internal/query/bind/partition_alter.go:683 | `CONCURRENTLY requires DETACH PARTITION` |
 | internal/query/bind/partition_declaration.go:115 | `HASH partitioning does not support a default partition` |
 | internal/query/bind/partition_declaration.go:361 | `unique constraint on partitioned table must include all partitioning columns` |
 | internal/query/bind/partition_declaration.go:38 | `LIST partitioning requires exactly one key` |
@@ -762,7 +762,7 @@ No resolved catalog objects.
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:693 | `constraint type is not deferrable` |
 | internal/query/bind/schema_constraint_ddl.go:702 | `constraint enforceability cannot be altered` |
-| internal/query/bind/schema_ddl.go:1918 | `cannot drop a partitioned index concurrently` |
+| internal/query/bind/schema_ddl.go:1940 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |

@@ -67,7 +67,7 @@
 | 25P02 | 25 | invalid transaction state | 4 | internal/dataplane/txn/transaction.go:89 | model.Error Code field |
 | 26000 | 26 | invalid SQL statement name | 2 | internal/query/session/named_commands.go:274 | model.Error Code field |
 | 28000 | 28 | invalid authorization specification | 4 | notify.go:178 | model.Error Code field |
-| 2BP01 | 2B | dependent privilege descriptors still exist | 30 | internal/controlplane/catalog/object_service.go:335 | bindError call, model.Error Code field |
+| 2BP01 | 2B | dependent privilege descriptors still exist | 30 | internal/controlplane/catalog/object_service.go:354 | bindError call, model.Error Code field |
 | 2D000 | 2D | invalid transaction termination | 1 | internal/query/procedural/compile.go:629 | sqlError call |
 | 2F005 | 2F | SQL routine exception | 1 | internal/query/procedural/execute.go:291 | sqlError call |
 | 34000 | 34 | invalid cursor name | 11 | internal/query/bind/scalar.go:145 | bindError call, model.Error Code field, sqlError call |
@@ -116,7 +116,7 @@
 | 44000 | 44 | with check option violation | 1 | internal/query/exec/modify/view.go:129 | model.Error Code field |
 | 53200 | 53 | insufficient resources | 24 | internal/controlplane/schema/jobs.go:59 | model.Error Code field |
 | 53300 | 53 | insufficient resources | 3 | internal/dataplane/txn/locks.go:25 | model.Error Code field |
-| 54000 | 54 | program limit exceeded | 503 | internal/controlplane/catalog/object_service.go:237 | bindError call, model.Error Code field, sqlError call |
+| 54000 | 54 | program limit exceeded | 503 | internal/controlplane/catalog/object_service.go:246 | bindError call, model.Error Code field, sqlError call |
 | 54001 | 54 | program limit exceeded | 23 | internal/query/bind/view_mutation.go:240 | bindError call, sqlError call |
 | 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:14 | bindError call |
 | 55000 | 55 | object not in prerequisite state | 188 | bootstrap.go:87 | bindError call, model.Error Code field, sqlError call |

@@ -956,11 +956,33 @@ func bindOnlineDropColumn(ctx context.Context, b *binder, snapshot CatalogSnapsh
 				return externalErr
 			}
 			otherSpec.Table = cloneTableMetadata(otherSpec.Table)
+			droppedRefIndexes := make(map[model.ObjectID]bool)
 			otherSpec.Table.Constraints = slices.DeleteFunc(otherSpec.Table.Constraints, func(c model.ConstraintDescriptor) bool {
-				return c.Kind == model.ConstraintForeignKey && c.ReferencedObject == table.ID() && slices.Contains(c.ReferencedColumns, column.ID)
+				if c.Kind == model.ConstraintForeignKey && c.ReferencedObject == table.ID() && slices.Contains(c.ReferencedColumns, column.ID) {
+					if c.ReferencedIndex != 0 {
+						droppedRefIndexes[c.ReferencedIndex] = true
+					}
+					return true
+				}
+				return false
 			})
+			stillRefsTable := slices.Contains(otherSpec.Table.Parents, table.ID())
+			stillRefsIndex := make(map[model.ObjectID]bool)
+			for _, c := range otherSpec.Table.Constraints {
+				if c.Kind == model.ConstraintForeignKey {
+					if c.ReferencedObject == table.ID() {
+						stillRefsTable = true
+					}
+					if c.ReferencedIndex != 0 {
+						stillRefsIndex[c.ReferencedIndex] = true
+					}
+				}
+			}
 			otherSpec.Dependencies = slices.DeleteFunc(otherSpec.Dependencies, func(d model.Dependency) bool {
-				return d.Object == table.ID() && d.Column == column.ID
+				if d.Object == table.ID() && (d.Column == column.ID || (d.Column == 0 && !stillRefsTable)) {
+					return true
+				}
+				return droppedRefIndexes[d.Object] && !stillRefsIndex[d.Object]
 			})
 			otherSpec.Version = pub.Descriptor.Version() + 1
 			nextOther, createErr := model.NewDescriptor(ctx, otherSpec, options.Descriptors)

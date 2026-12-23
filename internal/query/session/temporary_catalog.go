@@ -252,7 +252,7 @@ func (named *sessionNamedObjects) finishTemporary(committed bool) {
 	}
 }
 
-func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bound *bind.BoundObjectCommand, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
+func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bound *bind.BoundObjectCommand, limits model.DescriptorLimits) ([]*model.Descriptor, []bind.ObjectMutation, error) {
 	mark := len(named.temporaryChanges)
 	drops := bound.Drops()
 	requestedDrops := make(map[model.ObjectID]bool, len(drops))
@@ -262,10 +262,10 @@ func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bou
 		}
 	}
 	if len(drops) != 0 {
-		expanded, err := named.planTemporaryDrops(ctx, drops, bound.Cascade(), limits)
+		expanded, err := named.planTemporaryDrops(ctx, drops, bound.Updates(), bound.Cascade(), limits)
 		if err != nil {
 			named.rollbackTemporary(mark)
-			return nil, err
+			return nil, nil, err
 		}
 		drops = expanded
 	}
@@ -278,7 +278,7 @@ func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bou
 	for _, descriptor := range drops {
 		if err := named.dropTemporary(descriptor); err != nil {
 			named.rollbackTemporary(mark)
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	effectiveUpdates := make([]bind.ObjectMutation, 0, len(bound.Updates()))
@@ -340,9 +340,9 @@ func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bou
 				if specErr != nil || spec.Table == nil || uint32(len(entry.children)) > spec.Table.InheritanceChildren {
 					named.rollbackTemporary(mark)
 					if specErr != nil {
-						return nil, specErr
+						return nil, nil, specErr
 					}
-					return nil, model.ErrInvalidDescriptor
+					return nil, nil, model.ErrInvalidDescriptor
 				}
 				nextTable := *spec.Table
 				nextTable.InheritanceChildren -= uint32(len(entry.children))
@@ -354,7 +354,7 @@ func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bou
 				nextDesc, descErr := model.NewDescriptor(ctx, spec, limits)
 				if descErr != nil {
 					named.rollbackTemporary(mark)
-					return nil, descErr
+					return nil, nil, descErr
 				}
 				if hasExisting {
 					effectiveUpdates[idx].Next = nextDesc
@@ -368,23 +368,29 @@ func (named *sessionNamedObjects) applyTemporaryCommand(ctx context.Context, bou
 	for _, update := range effectiveUpdates {
 		if err := named.setTemporary(update.Next); err != nil {
 			named.rollbackTemporary(mark)
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for _, descriptor := range bound.Creates() {
 		if err := named.setTemporary(descriptor); err != nil {
 			named.rollbackTemporary(mark)
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return drops, nil
+	return drops, effectiveUpdates, nil
 }
 
-func (named *sessionNamedObjects) planTemporaryDrops(ctx context.Context, requested []*model.Descriptor, cascade bool, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
+func (named *sessionNamedObjects) planTemporaryDrops(ctx context.Context, requested []*model.Descriptor, updates []bind.ObjectMutation, cascade bool, limits model.DescriptorLimits) ([]*model.Descriptor, error) {
 	targets := make(map[model.ObjectID]*model.Descriptor, len(requested))
 	for _, d := range requested {
 		if d != nil {
 			targets[d.ID()] = d
+		}
+	}
+	updatedByID := make(map[model.ObjectID]*model.Descriptor, len(updates))
+	for _, update := range updates {
+		if update.Base != nil && update.Next != nil {
+			updatedByID[update.Base.ID()] = update.Next
 		}
 	}
 	byID := make(map[model.ObjectID]*model.Descriptor)
@@ -395,7 +401,11 @@ func (named *sessionNamedObjects) planTemporaryDrops(ctx context.Context, reques
 	for _, d := range named.temporaryDescriptors() {
 		id := d.ID()
 		byID[id] = d
-		spec, err := d.SpecWithin(ctx, limits)
+		effective := d
+		if replacement := updatedByID[id]; replacement != nil {
+			effective = replacement
+		}
+		spec, err := effective.SpecWithin(ctx, limits)
 		if err != nil {
 			return nil, err
 		}

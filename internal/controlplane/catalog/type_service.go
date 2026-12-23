@@ -1387,7 +1387,7 @@ func (s *Store) typeDropOrder(ctx context.Context, snapshot *CatalogSnapshot, re
 	allowed := func(kind model.ObjectKind) bool {
 		return kind == model.ObjectType || kind == model.ObjectCompositeRelation
 	}
-	return s.dropOrder(ctx, snapshot, requested, cascade, maximum, catalogScanKinds, "type dependency scan limit exceeded", allowed,
+	return s.dropOrder(ctx, snapshot, requested, nil, cascade, maximum, catalogScanKinds, "type dependency scan limit exceeded", allowed,
 		"type dependency cycle prevents drop", "cannot drop type because other objects depend on it", "type cascade descriptor limit exceeded")
 }
 

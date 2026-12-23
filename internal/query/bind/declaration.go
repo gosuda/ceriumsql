@@ -756,6 +756,9 @@ func (d *pendingTableDeclaration) compile(ctx context.Context, snapshot CatalogS
 		if pendingMeta.Columns[i].Generated == nil {
 			pendingMeta.Columns[i].GeneratedStored = false
 		}
+		if pendingMeta.Columns[i].Default == nil && pendingMeta.Columns[i].Generated == nil {
+			pendingMeta.Columns[i].DefaultOID = 0
+		}
 	}
 	pendingMeta.Constraints = nil
 	pendingSpec := spec
@@ -771,15 +774,15 @@ func (d *pendingTableDeclaration) compile(ctx context.Context, snapshot CatalogS
 		return nil, err
 	}
 	rowColumns := slices.Clone(meta.Columns)
-	for column := range generated {
-		if generatedColumn, found := declarationColumn(rowColumns, column); found {
-			generatedColumn.GeneratedStored = true
+	for i := range rowColumns {
+		if _, hasGenerated := generated[rowColumns[i].ID]; hasGenerated || hasInheritedGenerated(d.inheritance, rowColumns[i].ID) {
+			rowColumns[i].GeneratedStored = true
 		}
 	}
 	for i := range meta.Columns {
 		col := &meta.Columns[i]
 		_, hasGenerated := generated[col.ID]
-		if defaults[col.ID] == nil && !hasGenerated && col.ConstantDefault == nil && col.Default == nil && col.Generated == nil && !hasInheritedGenerated(d.inheritance, col.ID) {
+		if defaults[col.ID] == nil && !hasGenerated && col.ConstantDefault == nil && col.Default == nil && col.Generated == nil && len(col.InheritedFrom) == 0 {
 			domain, registered := b.options.CatalogRelations.InformationDomainByType(col.Layout.Type.ID)
 			if registered && domain.Definition.DefaultSQL != "" {
 				raw, err := b.defaultExpression(domain.Definition.DefaultSQL, 0)
@@ -864,7 +867,7 @@ func (d *pendingTableDeclaration) compile(ctx context.Context, snapshot CatalogS
 		return nil, err
 	}
 	indexes = append(indexes, likeIndexes...)
-	if err := rebindInheritedExpressions(ctx, pending, meta, d.inheritance, snapshot, options); err != nil {
+	if err := rebindInheritedExpressions(ctx, pending, meta, d.inheritance, snapshot, options, &remaining, &b.dependencies); err != nil {
 		return nil, err
 	}
 	partitionIndexes, indexUpdates, err := clonePartitionIndexes(ctx, b, pending, meta, d.inheritance, snapshot, options, d.ids, nil)

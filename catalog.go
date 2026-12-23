@@ -447,6 +447,9 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if err := database.openCatalog(ctx); err != nil {
 		return err
 	}
+	if database.native != nil {
+		database.txns.SetInformationSchema(database.native.Registry)
+	}
 	if database.readOnly {
 		return nil
 	}

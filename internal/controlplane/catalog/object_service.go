@@ -24,41 +24,46 @@ type ObjectChangeSet struct {
 }
 
 func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapshot, set ObjectChangeSet) ([]Change, []txn.ReadDependency, error) {
+	changes, dependencies, _, err := s.ApplyObjectChangesDetailed(ctx, snapshot, set)
+	return changes, dependencies, err
+}
+
+func (s *Store) ApplyObjectChangesDetailed(ctx context.Context, snapshot *CatalogSnapshot, set ObjectChangeSet) ([]Change, []txn.ReadDependency, []ObjectUpdate, error) {
 	if err := s.checkSnapshot(snapshot); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if set.MaxDescriptors == 0 {
-		return nil, nil, &model.Error{Code: "22023", Message: "object change descriptor limit is zero"}
+		return nil, nil, nil, &model.Error{Code: "22023", Message: "object change descriptor limit is zero"}
 	}
 	count := uint64(len(set.Creates)) + uint64(len(set.Updates)) + uint64(len(set.Drops))
 	if count > uint64(set.MaxDescriptors) {
-		return nil, nil, &model.Error{Code: "54000", Message: "object change descriptor limit exceeded"}
+		return nil, nil, nil, &model.Error{Code: "54000", Message: "object change descriptor limit exceeded"}
 	}
 	changes := make([]Change, 0, count)
 	dependencies := make([]txn.ReadDependency, 0, count*3)
 	for _, descriptor := range set.Creates {
 		if descriptor == nil || !ordinaryObjectKind(descriptor.Kind()) || descriptor.Version() != 1 {
-			return nil, nil, model.ErrInvalidDescriptor
+			return nil, nil, nil, model.ErrInvalidDescriptor
 		}
 		reads, err := s.CreateDependencies(ctx, descriptor)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		change, err := s.Create(ctx, snapshot, descriptor)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, reads...)
 	}
-	ordered, err := s.objectDropOrder(ctx, snapshot, set.Drops, set.Cascade, set.MaxDescriptors)
+	ordered, err := s.objectDropOrder(ctx, snapshot, set.Drops, set.Updates, set.Cascade, set.MaxDescriptors)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if len(set.Drops) != 0 {
 		scanDependencies, scanErr := s.TypeCascadeScanDependencies(ctx, snapshot)
 		if scanErr != nil {
-			return nil, nil, scanErr
+			return nil, nil, nil, scanErr
 		}
 		dependencies = append(dependencies, scanDependencies...)
 	}
@@ -123,16 +128,16 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 				} else {
 					published, resolveErr := snapshot.Descriptor(ctx, parentID)
 					if resolveErr != nil {
-						return nil, nil, resolveErr
+						return nil, nil, nil, resolveErr
 					}
 					base, current = published.Descriptor, published.Descriptor
 				}
 				spec, specErr := current.SpecWithin(ctx, s.limits.Descriptor)
 				if specErr != nil || spec.Table == nil || uint32(len(entry.children)) > spec.Table.InheritanceChildren {
 					if specErr != nil {
-						return nil, nil, specErr
+						return nil, nil, nil, specErr
 					}
-					return nil, nil, model.ErrInvalidDescriptor
+					return nil, nil, nil, model.ErrInvalidDescriptor
 				}
 				nextTable := *spec.Table
 				nextTable.InheritanceChildren -= uint32(len(entry.children))
@@ -143,7 +148,7 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 				spec.Version = base.Version() + 1
 				nextDesc, descErr := model.NewDescriptor(ctx, spec, s.limits.Descriptor)
 				if descErr != nil {
-					return nil, nil, descErr
+					return nil, nil, nil, descErr
 				}
 				if hasExisting {
 					effectiveUpdates[idx].Next = nextDesc
@@ -156,18 +161,18 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 	}
 	for _, update := range effectiveUpdates {
 		if update.Base == nil || update.Next == nil || !ordinaryObjectKind(update.Base.Kind()) || update.Base.Kind() != update.Next.Kind() || update.Base.ID() != update.Next.ID() || update.Next.Version() != update.Base.Version()+1 {
-			return nil, nil, model.ErrInvalidDescriptor
+			return nil, nil, nil, model.ErrInvalidDescriptor
 		}
 		change, err := s.Update(ctx, snapshot, update.Base.Version(), update.Next)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(update.Base.ID()))
 		if update.Base.Name() != update.Next.Name() {
 			nameDep, depErr := s.NamespaceDependency(ctx, update.Next.Name())
 			if depErr != nil {
-				return nil, nil, depErr
+				return nil, nil, nil, depErr
 			}
 			dependencies = append(dependencies, nameDep)
 		}
@@ -175,21 +180,25 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 	for _, descriptor := range ordered {
 		change, err := s.Drop(ctx, snapshot, descriptor.ID(), descriptor.Version())
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		changes = append(changes, change)
 		dependencies = append(dependencies, s.DescriptorDependency(descriptor.ID()))
 	}
-	return changes, dependencies, ctx.Err()
+	return changes, dependencies, effectiveUpdates, ctx.Err()
 }
 func (s *Store) PlanObjectDrops(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
+	return s.PlanObjectDropsWithUpdates(ctx, snapshot, requested, nil, cascade, maximum)
+}
+
+func (s *Store) PlanObjectDropsWithUpdates(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, updates []ObjectUpdate, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
 	if err := s.checkSnapshot(snapshot); err != nil {
 		return nil, err
 	}
 	if maximum == 0 {
 		return nil, &model.Error{Code: "22023", Message: "object change descriptor limit is zero"}
 	}
-	return s.objectDropOrder(ctx, snapshot, requested, cascade, maximum)
+	return s.objectDropOrder(ctx, snapshot, requested, updates, cascade, maximum)
 }
 
 // ordinaryObjectKind lists the descriptor kinds this generic lifecycle accepts.
@@ -212,8 +221,8 @@ func (s *Store) catalogScanLimit() uint32 {
 	return uint32(min(uint64(s.limits.Descriptor.MaxItems), uint64(math.MaxUint32)))
 }
 
-func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
-	return s.dropOrder(ctx, snapshot, requested, cascade, maximum, objectScanKinds, "object dependency scan limit exceeded", ordinaryObjectKind,
+func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, updates []ObjectUpdate, cascade bool, maximum uint32) ([]*model.Descriptor, error) {
+	return s.dropOrder(ctx, snapshot, requested, updates, cascade, maximum, objectScanKinds, "object dependency scan limit exceeded", ordinaryObjectKind,
 		"object dependency cycle prevents drop", "cannot drop object because other objects depend on it", "object cascade descriptor limit exceeded")
 }
 
@@ -222,7 +231,7 @@ func (s *Store) objectDropOrder(ctx context.Context, snapshot *CatalogSnapshot, 
 // they scan, the kind predicate they accept, and the error text they report.
 // The full-catalog scan is bounded by the store's descriptor population limit
 // (Limits.Descriptor.MaxItems), while maximum bounds only the affected targets.
-func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, cascade bool, maximum uint32, kinds []model.ObjectKind, scanMsg string, allowed func(model.ObjectKind) bool, cycleMsg, depMsg, limitMsg string) ([]*model.Descriptor, error) {
+func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, requested []*model.Descriptor, updates []ObjectUpdate, cascade bool, maximum uint32, kinds []model.ObjectKind, scanMsg string, allowed func(model.ObjectKind) bool, cycleMsg, depMsg, limitMsg string) ([]*model.Descriptor, error) {
 	if len(requested) == 0 {
 		return nil, nil
 	}
@@ -236,6 +245,12 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 	if uint64(len(targets)) > uint64(maximum) {
 		return nil, &model.Error{Code: "54000", Message: limitMsg}
 	}
+	updatedByID := make(map[model.ObjectID]*model.Descriptor, len(updates))
+	for _, update := range updates {
+		if update.Base != nil && update.Next != nil {
+			updatedByID[update.Base.ID()] = update.Next
+		}
+	}
 	dependents := make(map[model.ObjectID][]*model.Descriptor)
 	depsByID := make(map[model.ObjectID][]model.Dependency)
 	byID := make(map[model.ObjectID]*model.Descriptor)
@@ -245,11 +260,15 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 		if descriptor == nil {
 			return nil
 		}
-		spec, err := descriptor.SpecWithin(ctx, s.limits.Descriptor)
+		id := descriptor.ID()
+		effective := descriptor
+		if replacement := updatedByID[id]; replacement != nil {
+			effective = replacement
+		}
+		spec, err := effective.SpecWithin(ctx, s.limits.Descriptor)
 		if err != nil {
 			return err
 		}
-		id := descriptor.ID()
 		byID[id] = descriptor
 		depsByID[id] = spec.Dependencies
 		if spec.Table != nil {

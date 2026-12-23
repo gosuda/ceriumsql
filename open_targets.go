@@ -64,15 +64,23 @@ func isCacheableHierarchyIdentity(identity txn.CatalogReadIdentity) bool {
 	return identity.Live || identity.Fixed > 0
 }
 
+func isDependencyCheckedView(view txn.ReadView) bool {
+	if view == nil {
+		return false
+	}
+	_, depChecked := view.(interface {
+		ProvisionalBinding(uint64) (*model.ProvisionalBinding, error)
+	})
+	return depChecked
+}
+
 func hierarchyViewCacheIdentity(view txn.ReadView) (txn.CatalogReadIdentity, bool) {
 	if view == nil {
 		return txn.CatalogReadIdentity{}, false
 	}
 	// Never bypass Strict-2PL read-dependency tracking or ErrClosed checks on
 	// transactional read views (matches schema.IndexPolicyProvider).
-	if _, depChecked := view.(interface {
-		ProvisionalBinding(uint64) (*model.ProvisionalBinding, error)
-	}); depChecked {
+	if isDependencyCheckedView(view) {
 		return txn.CatalogReadIdentity{}, false
 	}
 	identified, ok := view.(interface {
@@ -154,7 +162,7 @@ func (targets newStackMutationTargets) ResolveMutationTarget(ctx context.Context
 	}
 	var view txn.ReadView
 	ownsView := false
-	if borrowed := catalog.ReadViewFromContext(ctx); borrowed != nil {
+	if borrowed := catalog.ReadViewFromContext(ctx); borrowed != nil && !isDependencyCheckedView(borrowed) {
 		view = borrowed
 	} else if targets.database != nil && targets.database.manager != nil {
 		view, err = targets.database.manager.CurrentReadView(ctx)

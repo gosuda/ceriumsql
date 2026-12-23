@@ -126,7 +126,7 @@ func ExecuteStatisticsCommand(ctx context.Context, transactions *Transactions, n
 		options.Binding.Bind.CurrentRole = transactions.settings.CurrentRole()
 		options.Binding.Bind.SessionUser = transactions.settings.SessionUser()
 		options.Binding.Owner = transactions.settings.Principal().OID()
-		options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		options.Binding.Bind.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 		options.Binding.Bind.Temporal = transactions.temporal
 		options.Binding.Identities = sequenceIdentityAllocator{jobs: transactions.sequences.config.Identities, transaction: transactions.transaction}
 		resources := transactions.settings.Resources()
@@ -257,6 +257,9 @@ func (transactions *Transactions) stageStatisticsDDL(ctx context.Context, bound 
 }
 
 func (transactions *Transactions) bindAnalyze(ctx context.Context, statement *zpgparse.VacuumStmt, options StatisticsCommandOptions, dependencies []txn.ReadDependency, skipLocked bool) (*bind.BoundAnalyze, bool, error) {
+	if options.TypeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(options.Catalog), dependencies...)
+	}
 	var view txn.ReadView
 	var err error
 	if skipLocked {
@@ -590,6 +593,9 @@ func (transactions *Transactions) executeAnalyze(ctx context.Context, bound *bin
 			}
 			dependencies = append(dependencies, publication)
 		}
+	}
+	if options.TypeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(options.Catalog), dependencies...)
 	}
 	var view txn.ReadView
 	var err error
