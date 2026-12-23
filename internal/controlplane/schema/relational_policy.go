@@ -137,7 +137,20 @@ func newRelationalTable(ctx context.Context, set *IndexSet, table *model.TableMe
 			if column.SystemIdentity {
 				result.systemIdentityIndex = len(result.layout)
 			}
-			result.layout = append(result.layout, storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable})
+			colLayout := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
+			if column.ConstantDefault != nil {
+				copied, bytes, copyErr := model.CopyValue(ctx, *column.ConstantDefault, maxBytes-used)
+				if copyErr != nil {
+					if errors.Is(copyErr, model.ErrValueBudget) {
+						return relationalTable{}, 0, errRelationalLimit
+					}
+					return relationalTable{}, 0, copyErr
+				}
+				used += bytes
+				colLayout.HasMissingValue = true
+				colLayout.MissingValue = copied
+			}
+			result.layout = append(result.layout, colLayout)
 		case model.StateDeleteOnly, model.StateDropWriteOnly, model.StateDropDeleteOnly:
 		default:
 			return relationalTable{}, 0, errRelationalPolicy

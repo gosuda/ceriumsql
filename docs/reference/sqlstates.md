@@ -58,7 +58,7 @@
 | 22P04 | 22 | data exception | 12 | internal/query/copy/source.go:189 | sqlError call |
 | 22P05 | 22 | data exception | 3 | internal/query/builtin/json_string.go:124 | sqlError call |
 | 23502 | 23 | integrity constraint violation | 15 | internal/controlplane/schema/index_encoding.go:325 | bindError call, model.Error Code field, sqlError call |
-| 23503 | 23 | integrity constraint violation | 4 | internal/controlplane/schema/relational_policy.go:1035 | model.Error Code field |
+| 23503 | 23 | integrity constraint violation | 4 | internal/controlplane/schema/relational_policy.go:1048 | model.Error Code field |
 | 23505 | 23 | integrity constraint violation | 6 | internal/controlplane/schema/index_set.go:16 | model.Error Code field |
 | 23514 | 23 | integrity constraint violation | 10 | internal/dataplane/txn/row_normalizer.go:586 | model.Error Code field |
 | 25001 | 25 | invalid transaction state | 7 | connector.go:421 | model.Error Code field |
@@ -165,7 +165,7 @@ None.
 | internal/query/bind/object_declaration.go:880 | model.Error Code field | `diagnostic.Code` |
 | internal/query/bind/routine_lifecycle.go:180 | model.Error Code field | `diagnostic.Code` |
 | internal/query/bind/text_search_lifecycle.go:90 | model.Error Code field | `diagnostic.Code` |
-| internal/controlplane/schema/relational_policy.go:891 | model.Error Code field | `e.code` |
+| internal/controlplane/schema/relational_policy.go:904 | model.Error Code field | `e.code` |
 | internal/dataplane/txn/transaction.go:108 | model.Error Code field | `errTransactionCoverage.Code` |
 | internal/controlplane/schema/index_runner_steps.go:362 | model.Error Code field | `job.ErrorCode` |
 | internal/controlplane/schema/index_runner_steps.go:365 | model.Error Code field | `job.ErrorCode` |

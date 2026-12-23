@@ -10,7 +10,7 @@ Standard Postgres role DDL, transitive memberships, `ALTER ... OWNER TO`, and ob
 
 Default privileges also follow Postgres: `PUBLIC` has `USAGE` on `public` and `EXECUTE` on newly created functions, while tables, views, and sequences deny non-owners until you grant access.
 
-We haven't implemented `ALTER DEFAULT PRIVILEGES`, `SET SESSION AUTHORIZATION`, or `DROP OWNED` / `REASSIGN OWNED` yet.
+We haven't implemented `ALTER DEFAULT PRIVILEGES` or `DROP OWNED` / `REASSIGN OWNED` yet.
 
 ## SECURITY DEFINER
 

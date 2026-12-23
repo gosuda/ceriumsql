@@ -106,8 +106,8 @@ The root package fixes its own envelope when it opens a database; the table list
 | internal/controlplane/schema/mutation_policy.go:126 | MaxBytes=p.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(p.limits.MetadataBytes) |
 | internal/controlplane/schema/relational_loader.go:312 | MaxBytes=limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(limits.MetadataBytes) |
 | internal/controlplane/schema/relational_loader.go:385 | MaxBytes=remaining - fixed MaxDepth=64 MaxItems=max(limits.MaxColumns, int((remaining-fixed)/uint64(unsafe.Sizeof(model.ConstraintDescriptor{}))+1)) |
-| internal/controlplane/schema/relational_policy.go:207 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
-| internal/controlplane/schema/relational_policy.go:248 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
+| internal/controlplane/schema/relational_policy.go:220 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
+| internal/controlplane/schema/relational_policy.go:261 | MaxBytes=s.limits.MetadataBytes MaxDepth=64 MaxItems=metadataMaxItems(s.limits.MetadataBytes) |
 | internal/controlplane/schema/relational_policy.go:69 | MaxBytes=maxBytes - fixed MaxDepth=64 MaxItems=metadataMaxItems(maxBytes - fixed) |
 | internal/query/bind/bind_limits.go:80 | MaxBytes=limits.MaxBytes MaxDepth=int(min(limits.MaxDepth, 64)) MaxItems=int(limits.MaxOperands) |
 | internal/query/catalogrel/rows.go:356 | MaxBytes=options.MaxDescriptorBytes MaxDepth=options.MaxDescriptorDepth MaxItems=options.MaxDescriptorItems |

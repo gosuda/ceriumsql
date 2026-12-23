@@ -170,7 +170,7 @@ func NewInheritancePlan(ctx context.Context, root PartitionChild) (*PartitionPla
 				plan.sourceImage = true
 			}
 			child.columnIDs[i] = column.ID
-			child.layout[i] = storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
+			child.layout[i] = columnStorageLayout(column)
 		}
 		for _, id := range child.rootToChild {
 			if id == 0 {
@@ -280,7 +280,7 @@ func (p *PartitionPlan) addLevel(ctx context.Context, parent *model.Descriptor, 
 		child.columnIDs = make([]model.ColumnID, len(table.Columns))
 		child.layout = make([]storage.ColumnLayout, len(table.Columns))
 		for j, column := range table.Columns {
-			child.layout[j] = storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
+			child.layout[j] = columnStorageLayout(column)
 			child.columnIDs[j] = column.ID
 			rootIndex := slices.IndexFunc(p.rootColumns, func(candidate model.ColumnDescriptor) bool {
 				if candidate.SystemIdentity || column.SystemIdentity {
@@ -676,4 +676,13 @@ func (p *PartitionPlan) PrepareInsert(ctx context.Context, transaction Transacti
 
 func partitionExpressions(options Options) model.ExpressionRuntime {
 	return model.ExpressionRuntime{Sequences: options.Sequences, Relations: options.Relations, Temporal: options.Temporal, Settings: options.Settings, TextSearch: options.TextSearch, Advisory: options.Advisory, Native: options.Native}
+}
+
+func columnStorageLayout(column model.ColumnDescriptor) storage.ColumnLayout {
+	layout := storage.ColumnLayout{ID: column.ID, Type: column.Layout.Type, Children: column.Layout.Children, Nullable: column.Nullable}
+	if column.ConstantDefault != nil {
+		layout.HasMissingValue = true
+		layout.MissingValue = column.ConstantDefault.Clone()
+	}
+	return layout
 }
