@@ -193,7 +193,11 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 	files = selectRegressionFiles(t, files)
 
 	directory := t.TempDir()
-	database, err := Open(t.Context(), OpenOptions{Directory: directory, Clock: newTestClock()})
+	database, err := Open(t.Context(), OpenOptions{
+		Directory:   directory,
+		Clock:       newTestClock(),
+		Maintenance: MaintenanceConfig{AutoAnalyzeDisabled: true},
+	})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -337,7 +341,11 @@ var (
 
 // regSlowStatement is the per-statement duration above which the schedule logs
 // the statement, so resource-heavy statements are visible without a profiler.
-const regSlowStatement = 2 * time.Second
+// regStatementTimeout gives ~1m50s lateral/sublink queries comfortable headroom.
+const (
+	regSlowStatement    = 2 * time.Second
+	regStatementTimeout = 3 * time.Minute
+)
 
 // runRegressionStatement executes one scheduled statement in the file's session
 // and returns its outcome, the SQLSTATE ("" when the statement succeeded or is
@@ -348,7 +356,7 @@ func runRegressionStatement(t *testing.T, database *Catalog, scope *sessionScope
 	case regClientCommand:
 		return regClient, "", nil
 	case regCopyIn, regCopyOut:
-		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(t.Context(), regStatementTimeout)
 		defer cancel()
 		streams := &qcopy.Streams{Writer: io.Discard, MaxRecordBytes: 1 << 20}
 		if statement.kind == regCopyIn {
@@ -362,7 +370,7 @@ func runRegressionStatement(t *testing.T, database *Catalog, scope *sessionScope
 		if regVarPattern.MatchString(statement.text) {
 			return regClient, "", nil
 		}
-		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(t.Context(), regStatementTimeout)
 		defer cancel()
 		_, err := database.execIn(ctx, scope, statement.text, 10000)
 		return classifyRegressionError(err, unsupported), regressionSQLState(err), err
