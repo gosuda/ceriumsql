@@ -115,6 +115,35 @@ func TestDropPartitionedTableAutoDropsPartitionsAndRespectsRestrict(t *testing.T
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM fk_drop_ref`).Scan(&refCount); err != nil || refCount != 1 {
 		t.Fatalf("fk_drop_ref surviving rows = (%d, %v), want (1, nil)", refCount, err)
 	}
+
+	// Composite FK DROP COLUMN CASCADE must prune all referenced column deps so DROP TABLE RESTRICT succeeds.
+	exec(`CREATE TABLE comp_p (x INT, y INT, UNIQUE (x, y))`)
+	exec(`CREATE TABLE comp_c (a INT, b INT, FOREIGN KEY (a, b) REFERENCES comp_p(x, y))`)
+	exec(`INSERT INTO comp_p VALUES (1, 2)`)
+	exec(`INSERT INTO comp_c VALUES (1, 2)`)
+	exec(`ALTER TABLE comp_p DROP COLUMN x CASCADE`)
+	exec(`DROP TABLE comp_p`)
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM comp_c`).Scan(&refCount); err != nil || refCount != 1 {
+		t.Fatalf("comp_c surviving rows = (%d, %v), want (1, nil)", refCount, err)
+	}
+
+	// Same-tx DROP partition must not leave dropped partition in uncommittedTargets hierarchy.
+	exec(`CREATE TABLE p_drop_tx (a INT) PARTITION BY RANGE (a)`)
+	exec(`CREATE TABLE p_drop_tx_1 PARTITION OF p_drop_tx FOR VALUES FROM (0) TO (10)`)
+	exec(`CREATE TABLE p_drop_tx_2 PARTITION OF p_drop_tx FOR VALUES FROM (10) TO (20)`)
+	tx2, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatalf("BeginTx p_drop_tx: %v", err)
+	}
+	if _, err := tx2.ExecContext(ctx, `DROP TABLE p_drop_tx_1`); err != nil {
+		_ = tx2.Rollback()
+		t.Fatalf("tx2 DROP p_drop_tx_1: %v", err)
+	}
+	if _, err := tx2.ExecContext(ctx, `INSERT INTO p_drop_tx VALUES (5)`); sqlStateOf(err) != "23514" {
+		_ = tx2.Rollback()
+		t.Fatalf("tx2 INSERT into dropped partition range = %v (SQLSTATE=%q), want 23514", err, sqlStateOf(err))
+	}
+	_ = tx2.Rollback()
 }
 
 func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
@@ -198,6 +227,16 @@ func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `CREATE TABLE vg_bad (d INT GENERATED ALWAYS AS (b + 1) STORED) INHERITS (vg_parent)`); err == nil {
 		t.Fatal("expected error referencing inherited VIRTUAL generated column from child generated column")
 	}
+
+	// ALTER TABLE ... INHERIT on child with existing CHECK constraint must reconcile self-dependency version.
+	exec(`CREATE TABLE inh_chk_p (a INT, CHECK (a > 0))`)
+	exec(`CREATE TABLE inh_chk_c (a INT CHECK (a < 100))`)
+	exec(`ALTER TABLE inh_chk_c INHERIT inh_chk_p`)
+
+	// Child identity column inheriting parent DEFAULT must not allocate a conflicting DefaultOID.
+	exec(`CREATE TABLE id_def_p (x INT DEFAULT 5)`)
+	exec(`CREATE TABLE id_def_c (x INT GENERATED ALWAYS AS IDENTITY) INHERITS (id_def_p)`)
+	exec(`INSERT INTO id_def_c DEFAULT VALUES`)
 }
 
 func TestPolymorphicRoutineDDLRangeTypesReindexAndExplainExecute(t *testing.T) {

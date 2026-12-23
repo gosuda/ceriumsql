@@ -307,8 +307,8 @@ func (state *declarationState) installInheritedDefaultOIDs(metadata *model.Table
 		if !found {
 			return model.ErrInvalidDescriptor
 		}
-		inheritDefault := column.Default == nil && source.column.Default != nil
-		inheritGenerated := column.Generated == nil && source.column.Generated != nil
+		inheritDefault := column.Default == nil && column.IdentitySequence == 0 && source.column.Default != nil
+		inheritGenerated := column.Generated == nil && column.IdentitySequence == 0 && source.column.Generated != nil
 		if !inheritDefault && !inheritGenerated || allocated[source.child] {
 			continue
 		}
@@ -332,6 +332,35 @@ func hasInheritedGenerated(plan *tableInheritancePlan, column model.ColumnID) bo
 		}
 	}
 	return false
+}
+
+func mergeInheritedDependency(dependencies []model.Dependency, dependency model.Dependency) []model.Dependency {
+	if dependency.Object == 0 {
+		return dependencies
+	}
+	reconciledVersion := dependency.Version
+	exactMatch := false
+	for i := range dependencies {
+		if dependencies[i].Object != dependency.Object {
+			continue
+		}
+		if dependencies[i].Version > reconciledVersion {
+			reconciledVersion = dependencies[i].Version
+		}
+		if dependencies[i].Column == dependency.Column {
+			exactMatch = true
+		}
+	}
+	for i := range dependencies {
+		if dependencies[i].Object == dependency.Object {
+			dependencies[i].Version = reconciledVersion
+		}
+	}
+	if exactMatch {
+		return dependencies
+	}
+	dependency.Version = reconciledVersion
+	return append(dependencies, dependency)
 }
 
 func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, metadata *model.TableMetadata, plan *tableInheritancePlan, snapshot CatalogSnapshot, options CreateDeclarationOptions, remaining *uint64, dependencies *[]model.Dependency) error {
@@ -385,7 +414,7 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 						return err
 					}
 					for _, dep := range definition.Dependencies {
-						*dependencies = appendIndexDependency(*dependencies, dep)
+						*dependencies = mergeInheritedDependency(*dependencies, dep)
 					}
 				}
 				targetColumn.Default = definition
@@ -414,7 +443,7 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 						return err
 					}
 					for _, dep := range definition.Dependencies {
-						*dependencies = appendIndexDependency(*dependencies, dep)
+						*dependencies = mergeInheritedDependency(*dependencies, dep)
 					}
 				}
 				targetColumn.Generated = definition
@@ -440,7 +469,7 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 				return err
 			}
 			for _, dep := range definition.Dependencies {
-				*dependencies = appendIndexDependency(*dependencies, dep)
+				*dependencies = mergeInheritedDependency(*dependencies, dep)
 			}
 		}
 		targetConstraint.Expression = definition

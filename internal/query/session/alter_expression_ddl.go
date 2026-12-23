@@ -59,7 +59,7 @@ func (transactions *Transactions) runAlterTableExpression(ctx context.Context, s
 		options.Binding.Bind.CurrentRole = transactions.settings.CurrentRole()
 		options.Binding.Bind.SessionUser = transactions.settings.SessionUser()
 		options.Binding.Owner = transactions.settings.Principal().OID()
-		options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		options.Binding.Bind.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 		options.Binding.Bind.Temporal = transactions.temporal
 		options.Binding.Identities = sequenceIdentityAllocator{jobs: transactions.sequences.config.Identities, transaction: transactions.transaction}
 		options.Binding.Encoder = transactions.options.KeyEncoder
@@ -127,7 +127,11 @@ func (transactions *Transactions) runAlterTableExpression(ctx context.Context, s
 }
 
 func (transactions *Transactions) bindAlterTableExpression(ctx context.Context, statement *zpgparse.AlterTableStmt, options ObjectCommandOptions) (*bind.BoundObjectCommand, *bind.BoundSchemaDDL, error) {
-	view, err := transactions.transaction.ReadView(ctx, options.Dependencies)
+	dependencies := slicesCloneReadDependencies(options.Dependencies)
+	if transactions.typeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), dependencies...)
+	}
+	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -140,6 +144,9 @@ func (transactions *Transactions) bindAlterTableExpression(ctx context.Context, 
 	}
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, nil, errors.Join(err, snapshot.Close(), view.Close())
+	}
+	if transactions.statementTypes != nil {
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	}
 	var metadata *bind.BoundObjectCommand
 	var rewrite *bind.BoundSchemaDDL
@@ -196,16 +203,12 @@ func (transactions *Transactions) finalizeAlterTableSequences(ctx context.Contex
 }
 
 func (transactions *Transactions) stageGenerationRewrite(ctx context.Context, bound *bind.BoundSchemaDDL, command *bind.BoundObjectCommand, options ObjectCommandOptions, cascade TypeCascadeOptions) error {
+	var lockedSet map[model.ObjectID]bool
 	if !objectCommandTemporary(ctx, command, options.Binding.Descriptors) {
-		for _, drop := range command.Drops() {
-			if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, drop.ID()); err != nil {
-				return err
-			}
-		}
-		for _, update := range command.Updates() {
-			if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, update.Base.ID()); err != nil {
-				return err
-			}
+		var lockErr error
+		lockedSet, lockErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, command, options)
+		if lockErr != nil {
+			return lockErr
 		}
 	}
 	store := transactions.sequences.config.Catalog
@@ -309,14 +312,17 @@ func (transactions *Transactions) stageGenerationRewrite(ctx context.Context, bo
 			return err
 		}
 	}
-	return transactions.stageAlterTableExpressionCommand(ctx, command, options, true)
+	return transactions.stageAlterTableExpressionCommandLocked(ctx, command, options, true, lockedSet)
 }
 
 func (transactions *Transactions) stageValidatedMetadataCommand(ctx context.Context, command *bind.BoundObjectCommand, options ObjectCommandOptions) error {
 	temporary := objectCommandTemporary(ctx, command, options.Binding.Descriptors)
+	var lockedSet map[model.ObjectID]bool
 	if !temporary {
-		if err := transactions.lockObjectCommandDescriptors(ctx, command); err != nil {
-			return err
+		var lockErr error
+		lockedSet, lockErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, command, options)
+		if lockErr != nil {
+			return lockErr
 		}
 	}
 	if len(command.Validations()) != 0 {
@@ -324,7 +330,7 @@ func (transactions *Transactions) stageValidatedMetadataCommand(ctx context.Cont
 			return err
 		}
 	}
-	return transactions.stageAlterTableExpressionCommand(ctx, command, options, !temporary)
+	return transactions.stageAlterTableExpressionCommandLocked(ctx, command, options, !temporary, lockedSet)
 }
 
 func addObjectCommandOverlay(snapshot *catalog.CatalogSnapshot, command *bind.BoundObjectCommand) error {
@@ -344,6 +350,10 @@ func addObjectCommandOverlay(snapshot *catalog.CatalogSnapshot, command *bind.Bo
 }
 
 func (transactions *Transactions) stageAlterTableExpressionCommand(ctx context.Context, command *bind.BoundObjectCommand, options ObjectCommandOptions, locked bool) error {
+	return transactions.stageAlterTableExpressionCommandLocked(ctx, command, options, locked, nil)
+}
+
+func (transactions *Transactions) stageAlterTableExpressionCommandLocked(ctx context.Context, command *bind.BoundObjectCommand, options ObjectCommandOptions, locked bool, lockedSet map[model.ObjectID]bool) error {
 	if objectCommandTemporary(ctx, command, options.Binding.Descriptors) {
 		transactions.named.temporaryOptions = &options
 		droppedTemp, updatedTemp, err := transactions.named.applyTemporaryCommand(ctx, command, options.Binding.Descriptors)
@@ -353,11 +363,12 @@ func (transactions *Transactions) stageAlterTableExpressionCommand(ctx context.C
 		return transactions.stageTemporaryObjectCommand(ctx, command, droppedTemp, updatedTemp, options)
 	}
 	if !locked {
-		for _, update := range command.Updates() {
-			if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, update.Base.ID()); err != nil {
-				return err
-			}
+		var lockErr error
+		lockedSet, lockErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, command, options)
+		if lockErr != nil {
+			return lockErr
 		}
 	}
-	return transactions.stageObjectCommand(ctx, command, options)
+	_, err := transactions.stageObjectCommandAdmissionLocked(ctx, command, options, lockedSet)
+	return err
 }

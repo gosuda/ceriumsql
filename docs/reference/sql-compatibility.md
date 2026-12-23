@@ -731,7 +731,7 @@ No resolved catalog objects.
 | internal/query/bind/ordinary_reindex.go:227 | `REINDEX INDEX CONCURRENTLY cannot rebuild an exclusion constraint index` |
 | internal/query/bind/partition_alter.go:174 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
 | internal/query/bind/partition_alter.go:185 | `attached hierarchy mixes declarative partitioning and ordinary inheritance` |
-| internal/query/bind/partition_alter.go:683 | `CONCURRENTLY requires DETACH PARTITION` |
+| internal/query/bind/partition_alter.go:693 | `CONCURRENTLY requires DETACH PARTITION` |
 | internal/query/bind/partition_declaration.go:115 | `HASH partitioning does not support a default partition` |
 | internal/query/bind/partition_declaration.go:361 | `unique constraint on partitioned table must include all partitioning columns` |
 | internal/query/bind/partition_declaration.go:38 | `LIST partitioning requires exactly one key` |
@@ -762,7 +762,7 @@ No resolved catalog objects.
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:693 | `constraint type is not deferrable` |
 | internal/query/bind/schema_constraint_ddl.go:702 | `constraint enforceability cannot be altered` |
-| internal/query/bind/schema_ddl.go:1940 | `cannot drop a partitioned index concurrently` |
+| internal/query/bind/schema_ddl.go:1964 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |

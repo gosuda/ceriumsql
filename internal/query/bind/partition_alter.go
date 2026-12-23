@@ -274,6 +274,11 @@ func (b *binder) bindAttachInheritance(ctx context.Context, child, parent *model
 	}
 	childSpec.Dependencies = futureInheritanceDependencies(childSpec.Dependencies, []*model.Descriptor{parent})
 	childSpec.Version++
+	for i := range childSpec.Dependencies {
+		if childSpec.Dependencies[i].Object == childSpec.ID {
+			childSpec.Dependencies[i].Version = childSpec.Version
+		}
+	}
 	pendingMetadata := metadata
 	pendingMetadata.Constraints = pendingMetadata.Constraints[:originalConstraints]
 	pendingMetadata.Columns = slices.Clone(metadata.Columns)
@@ -567,6 +572,11 @@ func (b *binder) propagateInheritanceNode(ctx context.Context, child *model.Desc
 	}
 	childSpec.Dependencies = futureInheritanceDependencies(childSpec.Dependencies, parentBases)
 	childSpec.Version++
+	for i := range childSpec.Dependencies {
+		if childSpec.Dependencies[i].Object == childSpec.ID {
+			childSpec.Dependencies[i].Version = childSpec.Version
+		}
+	}
 	pendingMetadata := *metadata
 	pendingMetadata.Constraints = slices.Clone(metadata.Constraints[:originalConstraints])
 	pendingMetadata.Columns = slices.Clone(metadata.Columns)

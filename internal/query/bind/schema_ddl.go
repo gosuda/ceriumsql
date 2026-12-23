@@ -957,10 +957,14 @@ func bindOnlineDropColumn(ctx context.Context, b *binder, snapshot CatalogSnapsh
 			}
 			otherSpec.Table = cloneTableMetadata(otherSpec.Table)
 			droppedRefIndexes := make(map[model.ObjectID]bool)
+			droppedRefColumns := make(map[model.ColumnID]bool)
 			otherSpec.Table.Constraints = slices.DeleteFunc(otherSpec.Table.Constraints, func(c model.ConstraintDescriptor) bool {
 				if c.Kind == model.ConstraintForeignKey && c.ReferencedObject == table.ID() && slices.Contains(c.ReferencedColumns, column.ID) {
 					if c.ReferencedIndex != 0 {
 						droppedRefIndexes[c.ReferencedIndex] = true
+					}
+					for _, refCol := range c.ReferencedColumns {
+						droppedRefColumns[refCol] = true
 					}
 					return true
 				}
@@ -968,10 +972,22 @@ func bindOnlineDropColumn(ctx context.Context, b *binder, snapshot CatalogSnapsh
 			})
 			stillRefsTable := slices.Contains(otherSpec.Table.Parents, table.ID())
 			stillRefsIndex := make(map[model.ObjectID]bool)
+			stillRefsColumn := make(map[model.ColumnID]bool)
+			for _, col := range otherSpec.Table.Columns {
+				for _, inh := range col.InheritedFrom {
+					if inh.Table == table.ID() {
+						stillRefsTable = true
+						stillRefsColumn[inh.Column] = true
+					}
+				}
+			}
 			for _, c := range otherSpec.Table.Constraints {
 				if c.Kind == model.ConstraintForeignKey {
 					if c.ReferencedObject == table.ID() {
 						stillRefsTable = true
+						for _, refCol := range c.ReferencedColumns {
+							stillRefsColumn[refCol] = true
+						}
 					}
 					if c.ReferencedIndex != 0 {
 						stillRefsIndex[c.ReferencedIndex] = true
@@ -979,8 +995,16 @@ func bindOnlineDropColumn(ctx context.Context, b *binder, snapshot CatalogSnapsh
 				}
 			}
 			otherSpec.Dependencies = slices.DeleteFunc(otherSpec.Dependencies, func(d model.Dependency) bool {
-				if d.Object == table.ID() && (d.Column == column.ID || (d.Column == 0 && !stillRefsTable)) {
-					return true
+				if d.Object == table.ID() {
+					if d.Column == column.ID {
+						return true
+					}
+					if d.Column == 0 && !stillRefsTable {
+						return true
+					}
+					if d.Column != 0 && droppedRefColumns[d.Column] && !stillRefsColumn[d.Column] {
+						return true
+					}
 				}
 				return droppedRefIndexes[d.Object] && !stillRefsIndex[d.Object]
 			})

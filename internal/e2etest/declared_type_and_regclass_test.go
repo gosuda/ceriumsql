@@ -57,11 +57,13 @@ func TestDeclaredTypeDefaultsAndPartitionBounds(t *testing.T) {
 		t.Fatalf("pp_enumpart count = %d, want 1", cnt)
 	}
 
-	// 4. Partial indexes (ordinary + CONCURRENTLY) referencing an enum type via CatalogAccess.
+	// 4. Partial indexes (ordinary + CONCURRENTLY), ALTER TABLE ADD COLUMN, and REINDEX referencing enum types.
 	exec(`CREATE INDEX invoices_open_idx ON invoices (id) WHERE state = 'open'`)
 	exec(`CREATE INDEX CONCURRENTLY invoices_paid_idx ON invoices (id) WHERE state = 'paid'`)
+	exec(`ALTER TABLE invoices ADD COLUMN alt_state invoice_status DEFAULT 'open'`)
+	exec(`REINDEX INDEX invoices_open_idx`)
 	var openCount int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM invoices WHERE state = 'open'`).Scan(&openCount); err != nil {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM invoices WHERE state = 'open' AND alt_state = 'open'`).Scan(&openCount); err != nil {
 		t.Fatalf("query invoices via partial enum index: %v", err)
 	}
 	if openCount != 1 {

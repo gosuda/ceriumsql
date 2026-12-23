@@ -59,7 +59,7 @@ func (transactions *Transactions) runTruncate(ctx context.Context, statement *zp
 		options.Binding.Bind.CurrentRole = transactions.settings.CurrentRole()
 		options.Binding.Bind.SessionUser = transactions.settings.SessionUser()
 		options.Binding.Owner = transactions.settings.Principal().OID()
-		options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		options.Binding.Bind.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 		options.Binding.Bind.Temporal = transactions.temporal
 		options.Binding.Identities = sequenceIdentityAllocator{jobs: transactions.sequences.config.Identities, transaction: transactions.transaction}
 		options.Binding.Encoder = transactions.options.KeyEncoder
@@ -221,7 +221,11 @@ func (transactions *Transactions) runTruncate(ctx context.Context, statement *zp
 }
 
 func (transactions *Transactions) bindTruncateTransactional(ctx context.Context, statement *zpgparse.TruncateStmt, options ObjectCommandOptions) (*bind.BoundTruncate, error) {
-	view, err := transactions.transaction.ReadView(ctx, options.Dependencies)
+	dependencies := slicesCloneReadDependencies(options.Dependencies)
+	if transactions.typeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), dependencies...)
+	}
+	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {
 		return nil, err
 	}

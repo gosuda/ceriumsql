@@ -105,7 +105,7 @@ func executeSequenceDDL(ctx context.Context, t *Transactions, create *zpgparse.C
 			options.Binding.Bind.SearchPath = append([]string{temporarySchemaName}, options.Binding.Bind.SearchPath...)
 		}
 		options.Binding.Owner = t.settings.Principal().OID()
-		options.Binding.Bind.Builtin = t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		options.Binding.Bind.Builtin = mergeSessionBuiltin(t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 		options.Binding.Bind.Temporal = t.temporal
 		options.Binding.Identities = sequenceIdentityAllocator{jobs: t.sequences.config.Identities, transaction: t.transaction}
 		var phase sequenceDDLBinding

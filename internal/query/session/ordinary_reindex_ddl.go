@@ -115,7 +115,7 @@ func configureReindexBinding(transactions *Transactions, options *ObjectCommandO
 	options.Binding.Bind.CurrentRole = transactions.settings.CurrentRole()
 	options.Binding.Bind.SessionUser = transactions.settings.SessionUser()
 	options.Binding.Owner = transactions.settings.Principal().OID()
-	options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+	options.Binding.Bind.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Binding.Bind.Builtin)
 	options.Binding.Bind.Temporal = transactions.temporal
 	options.Binding.Identities = sequenceIdentityAllocator{jobs: transactions.sequences.config.Identities, transaction: transactions.transaction}
 	options.Binding.Encoder = transactions.options.KeyEncoder
@@ -204,7 +204,11 @@ func (transactions *Transactions) runReindexHierarchy(ctx context.Context, state
 }
 
 func (transactions *Transactions) bindReindexTransactional(ctx context.Context, statement *zpgparse.ReindexStmt, options ObjectCommandOptions) (*bind.BoundSchemaDDL, error) {
-	view, err := transactions.transaction.ReadView(ctx, options.Dependencies)
+	dependencies := slicesCloneReadDependencies(options.Dependencies)
+	if transactions.typeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), dependencies...)
+	}
+	view, err := transactions.transaction.ReadView(ctx, dependencies)
 	if err != nil {
 		return nil, err
 	}
@@ -217,6 +221,9 @@ func (transactions *Transactions) bindReindexTransactional(ctx context.Context, 
 	}
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
+	}
+	if transactions.statementTypes != nil {
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	}
 	bound, bindErr := bind.BindReindexTransactional(ctx, statement, snapshot, options.Binding)
 	return bound, errors.Join(bindErr, snapshot.Close(), view.Close())

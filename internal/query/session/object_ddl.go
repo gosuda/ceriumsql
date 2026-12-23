@@ -1064,7 +1064,10 @@ func (transactions *Transactions) validateObjectConstraints(ctx context.Context,
 }
 
 func (transactions *Transactions) bindObjectCommand(ctx context.Context, node *zpgparse.Node, options ObjectCommandOptions) (*bind.BoundObjectCommand, error) {
-	dependencies := options.Dependencies
+	dependencies := slicesCloneReadDependencies(options.Dependencies)
+	if transactions.typeRuntime != nil {
+		dependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), dependencies...)
+	}
 	if node.GetDropRoleStmt() != nil {
 		// Role-name ACL references are discovered across object namespaces.
 		// Declare those reads under the existing catalog discovery budget.
@@ -1303,6 +1306,18 @@ func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.
 	if err != nil {
 		return nil, errors.Join(err, view.Close())
 	}
+	closeSnapshot := func() error {
+		var closeErr error
+		if snapshot != nil {
+			closeErr = errors.Join(closeErr, snapshot.Close())
+			snapshot = nil
+		}
+		if view != nil {
+			closeErr = errors.Join(closeErr, view.Close())
+			view = nil
+		}
+		return closeErr
+	}
 	var admission *DeclarationResult
 	err = func() error {
 		for _, dependency := range bound.Dependencies() {
@@ -1353,8 +1368,57 @@ func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.
 			}
 		}
 		if descriptorsNeedAdmission(overlay) {
-			if err := snapshot.AddSessionOverlay(overlay); err != nil {
+			// Close the pre-mutation snapshot and open a post-mutation ReadView
+			// so admission observes the exact post-drop, post-update catalog
+			// state (no dropped partitions or dropped FK tables in hierarchy
+			// or relational constraint scans).
+			if err := closeSnapshot(); err != nil {
 				return err
+			}
+			admitDeps, err := catalogDiscoveryDependencies(ctx, transactions.transaction, store, catalogDiscovery{}, dependencies, options.Limits.MetadataBytes)
+			if err != nil {
+				return err
+			}
+			if declarationNeedsHierarchy(overlay) {
+				admitDeps, err = declarationRelationalCatalogDependencies(ctx, transactions.transaction, store, admitDeps, options.Limits.MetadataBytes)
+				if err != nil {
+					return err
+				}
+			}
+			view, err = transactions.transaction.ReadView(ctx, admitDeps)
+			if err != nil {
+				return err
+			}
+			snapshot, err = store.TransactionSnapshot(view, catalog.BorrowReader)
+			if err != nil {
+				return err
+			}
+			inventory, relationalSchemas, err := declarationRelationalRequirements(ctx, snapshot, overlay, options.Limits.MetadataBytes)
+			if err != nil {
+				return err
+			}
+			if inventory || len(relationalSchemas) != 0 {
+				if err := closeSnapshot(); err != nil {
+					return err
+				}
+				if inventory {
+					admitDeps, err = declarationRelationalCatalogDependencies(ctx, transactions.transaction, store, admitDeps, options.Limits.MetadataBytes)
+					if err != nil {
+						return err
+					}
+				} else {
+					for _, schemaID := range relationalSchemas {
+						admitDeps = append(admitDeps, store.DescriptorDependency(schemaID))
+					}
+				}
+				view, err = transactions.transaction.ReadView(ctx, admitDeps)
+				if err != nil {
+					return err
+				}
+				snapshot, err = store.TransactionSnapshot(view, catalog.BorrowReader)
+				if err != nil {
+					return err
+				}
 			}
 			columns := options.Columns
 			columns.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Columns.Builtin)
@@ -1374,7 +1438,7 @@ func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.
 		}
 		return nil
 	}()
-	return admission, errors.Join(err, snapshot.Close(), view.Close())
+	return admission, errors.Join(err, closeSnapshot())
 }
 
 func descriptorsNeedAdmission(descriptors []*model.Descriptor) bool {
