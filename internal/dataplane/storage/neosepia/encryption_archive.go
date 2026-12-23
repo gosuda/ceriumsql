@@ -813,7 +813,7 @@ func writeEncryptionMeta(root *os.Root, c *storageCipher) (err error) {
 	if n != len(payload) {
 		return io.ErrShortWrite
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return err
 	}
 	closeErr := file.Close()
@@ -927,7 +927,7 @@ func writeCommitWithCipher(ctx context.Context, root *os.Root, position uint64, 
 	if err := bw.Flush(); err != nil {
 		return result, err
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return result, err
 	}
 	if fault != nil {
@@ -1602,7 +1602,7 @@ func (a *walArchiver) writeArchivedSegment(ctx context.Context, archiveRoot *os.
 	}
 	fileSync := a.fileSync
 	if fileSync == nil {
-		fileSync = (*os.File).Sync
+		fileSync = syncFile
 	}
 	if err := fileSync(dst); err != nil {
 		return 0, sum, err
@@ -1654,7 +1654,7 @@ func writeArchivedMeta(archiveRoot *os.Root, metaFile string, meta WALArchiveMet
 	if _, err := f.Write(data); err != nil {
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if err := syncFile(f); err != nil {
 		return err
 	}
 	closeErr := f.Close()

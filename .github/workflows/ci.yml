@@ -30,7 +30,12 @@ jobs:
           cache: true
       - name: Build
         if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
-        run: CGO_ENABLED=0 go build ./...
+        run: |
+          set -eu
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-buildid=" ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-buildid=" ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-buildid=" ./...
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags="-buildid=" ./...
       - name: "Vet (accepted baseline: generated ragel scanner unreachable code)"
         if: ${{ !cancelled() && steps.go_setup.outcome == 'success' }}
         run: |
@@ -185,7 +190,8 @@ jobs:
     # (test_setup) so shared setup fixtures exist on every shard without
     # duplicating test_setup on shard 1. This embedded-catalog test needs no
     # PostgreSQL service container. Every schedule file appears in exactly one
-    # shard.
+    # shard. Rebalancing shards requires regenerating affected
+    # testdata/postgres184/baseline/*.txt files.
     name: postgres 18.4 regression (shard ${{ matrix.shard }} of 7)
     runs-on: depot-ubuntu-24.04-4
     timeout-minutes: 45

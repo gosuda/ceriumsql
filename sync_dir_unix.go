@@ -12,6 +12,6 @@ func syncDirectory(directory string) error {
 	if err != nil {
 		return err
 	}
-	syncErr := handle.Sync()
+	syncErr := syncFile(handle)
 	return errors.Join(syncErr, handle.Close())
 }

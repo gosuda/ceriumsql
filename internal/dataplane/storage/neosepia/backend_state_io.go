@@ -101,7 +101,7 @@ func writeDatabaseState(ctx context.Context, root *os.Root, state databaseState,
 		}
 		offset = end
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return false, err
 	}
 	if fault != nil {

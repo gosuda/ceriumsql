@@ -138,7 +138,7 @@ func writeCheckpointBytes(ctx context.Context, root *os.Root, name string, data 
 		}
 		offset = end
 	}
-	return file.Sync()
+	return syncFile(file)
 }
 
 func (builder *checkpointBuilder) index(name string) (int, error) {

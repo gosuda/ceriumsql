@@ -109,7 +109,7 @@ func (backend *Backend) captureCheckpoint(ctx context.Context, spec storage.Snap
 	if count != len(checkpointMagic) {
 		return nil, io.ErrShortWrite
 	}
-	if err := handle.lock.Sync(); err != nil {
+	if err := syncFile(handle.lock); err != nil {
 		return nil, err
 	}
 	if err := syncCommitDirectory(handle.root); err != nil {

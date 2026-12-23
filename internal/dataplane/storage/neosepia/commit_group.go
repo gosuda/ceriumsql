@@ -102,7 +102,7 @@ func writeCommitGroupWithCipher(ctx context.Context, root *os.Root, items []stag
 			cleanupPrepared(0)
 			return 0, err
 		}
-		if err := file.Sync(); err != nil {
+		if err := syncFile(file); err != nil {
 			_ = file.Close()
 			_ = root.Remove(pending)
 			cleanupPrepared(0)

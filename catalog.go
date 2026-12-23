@@ -712,7 +712,7 @@ func writeFenceSecret(directory string, secret [nativeFenceSecretSize]byte, encr
 	if _, err := file.Write(encoded); err != nil {
 		return errors.Join(err, file.Close(), os.Remove(pendingPath))
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return errors.Join(err, file.Close(), os.Remove(pendingPath))
 	}
 	if err := file.Close(); err != nil {

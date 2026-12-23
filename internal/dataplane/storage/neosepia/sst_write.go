@@ -539,7 +539,7 @@ func (w *sstWriter) Finish(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return w.file.Sync()
+	return syncFile(w.file)
 }
 
 func encodeSSTEntry(data []byte, e sstEntry) {

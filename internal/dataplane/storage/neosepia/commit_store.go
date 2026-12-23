@@ -154,7 +154,7 @@ func writeCommit(ctx context.Context, root *os.Root, position uint64, batch stor
 			return result, err
 		}
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return result, err
 	}
 	if fault != nil {

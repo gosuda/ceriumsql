@@ -210,7 +210,7 @@ func (p *preparedRuns) writeManifestAtomic(
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return err
 	}
 	closeErr := file.Close()

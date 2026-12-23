@@ -410,7 +410,7 @@ func writeRunBaseWithCipher(ctx context.Context, root *os.Root, base runBase, me
 			return err
 		}
 	}
-	if err := file.Sync(); err != nil {
+	if err := syncFile(file); err != nil {
 		return err
 	}
 	if err := file.Close(); err != nil {

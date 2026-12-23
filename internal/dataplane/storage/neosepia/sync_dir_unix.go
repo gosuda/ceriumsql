@@ -13,5 +13,5 @@ func syncCommitDirectory(root *os.Root) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
-	return directory.Sync()
+	return syncFile(directory)
 }
