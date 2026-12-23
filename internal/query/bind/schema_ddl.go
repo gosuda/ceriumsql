@@ -994,6 +994,21 @@ func bindOnlineDropColumn(ctx context.Context, b *binder, snapshot CatalogSnapsh
 					}
 				}
 			}
+			for _, policy := range otherSpec.Table.Policies {
+				for _, def := range []*model.ExpressionDefinition{policy.Using, policy.WithCheck} {
+					if def == nil {
+						continue
+					}
+					for _, dep := range def.Dependencies {
+						if dep.Object == table.ID() {
+							stillRefsTable = true
+							if dep.Column != 0 {
+								stillRefsColumn[dep.Column] = true
+							}
+						}
+					}
+				}
+			}
 			otherSpec.Dependencies = slices.DeleteFunc(otherSpec.Dependencies, func(d model.Dependency) bool {
 				if d.Object == table.ID() {
 					if d.Column == column.ID {

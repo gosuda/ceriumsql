@@ -57,7 +57,7 @@ func TestDeclaredTypeDefaultsAndPartitionBounds(t *testing.T) {
 		t.Fatalf("pp_enumpart count = %d, want 1", cnt)
 	}
 
-	// 4. Partial indexes (ordinary + CONCURRENTLY), ALTER TABLE ADD COLUMN, and REINDEX referencing enum types.
+	// 4. Partial indexes (ordinary + CONCURRENTLY), ALTER TABLE ADD COLUMN, REINDEX, and TRUNCATE referencing enum types.
 	exec(`CREATE INDEX invoices_open_idx ON invoices (id) WHERE state = 'open'`)
 	exec(`CREATE INDEX CONCURRENTLY invoices_paid_idx ON invoices (id) WHERE state = 'paid'`)
 	exec(`ALTER TABLE invoices ADD COLUMN alt_state invoice_status DEFAULT 'open'`)
@@ -68,6 +68,10 @@ func TestDeclaredTypeDefaultsAndPartitionBounds(t *testing.T) {
 	}
 	if openCount != 1 {
 		t.Fatalf("invoices open count = %d, want 1", openCount)
+	}
+	exec(`TRUNCATE TABLE invoices`)
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM invoices`).Scan(&openCount); err != nil || openCount != 0 {
+		t.Fatalf("invoices count after TRUNCATE = (%d, %v), want (0, nil)", openCount, err)
 	}
 }
 

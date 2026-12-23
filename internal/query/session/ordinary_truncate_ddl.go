@@ -239,6 +239,9 @@ func (transactions *Transactions) bindTruncateTransactional(ctx context.Context,
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
 	}
+	if transactions.statementTypes != nil {
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
+	}
 	bound, bindErr := bind.BindTruncateTransactional(ctx, statement, snapshot, options.Binding)
 	return bound, errors.Join(bindErr, snapshot.Close(), view.Close())
 }

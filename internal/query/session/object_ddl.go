@@ -1379,11 +1379,13 @@ func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.
 			if err != nil {
 				return err
 			}
+			hasRelationalInventory := false
 			if declarationNeedsHierarchy(overlay) {
 				admitDeps, err = declarationRelationalCatalogDependencies(ctx, transactions.transaction, store, admitDeps, options.Limits.MetadataBytes)
 				if err != nil {
 					return err
 				}
+				hasRelationalInventory = true
 			}
 			view, err = transactions.transaction.ReadView(ctx, admitDeps)
 			if err != nil {
@@ -1397,7 +1399,7 @@ func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.
 			if err != nil {
 				return err
 			}
-			if inventory || len(relationalSchemas) != 0 {
+			if (inventory && !hasRelationalInventory) || (!hasRelationalInventory && len(relationalSchemas) != 0) {
 				if err := closeSnapshot(); err != nil {
 					return err
 				}

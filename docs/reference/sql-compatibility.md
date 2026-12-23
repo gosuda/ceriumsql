@@ -762,7 +762,7 @@ No resolved catalog objects.
 | internal/query/bind/schema_constraint_ddl.go:26 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/schema_constraint_ddl.go:693 | `constraint type is not deferrable` |
 | internal/query/bind/schema_constraint_ddl.go:702 | `constraint enforceability cannot be altered` |
-| internal/query/bind/schema_ddl.go:1964 | `cannot drop a partitioned index concurrently` |
+| internal/query/bind/schema_ddl.go:1979 | `cannot drop a partitioned index concurrently` |
 | internal/query/bind/select.go:252 | `row locking is not allowed with aggregate or window queries` |
 | internal/query/bind/select.go:361 | `row locking is not allowed with set-returning targets` |
 | internal/query/bind/select.go:41 | `row locking is not allowed with this query form` |
