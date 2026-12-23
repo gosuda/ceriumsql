@@ -32,7 +32,7 @@ func bindReindex(ctx context.Context, statement *zpgparse.ReindexStmt, snapshot 
 	if err != nil {
 		return nil, err
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_ReindexStmt{ReindexStmt: statement}})
+	b, err := schemaDDLBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_ReindexStmt{ReindexStmt: statement}})
 	if err != nil {
 		return nil, err
 	}

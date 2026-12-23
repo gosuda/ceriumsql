@@ -70,7 +70,21 @@ func executeOnlineSchema(ctx context.Context, transactions *Transactions, snapsh
 	options.Binding.Bind.CurrentRole = transactions.settings.CurrentRole()
 	options.Binding.Bind.SessionUser = transactions.settings.SessionUser()
 	options.Binding.Owner = transactions.settings.Principal().OID()
+	if options.Binding.Owner == 0 && options.Binding.Bind.CurrentRole != "" {
+		if published, resolveErr := snapshot.Resolve(operation, model.NamespaceName{Kind: model.ObjectRole, Name: options.Binding.Bind.CurrentRole}); resolveErr == nil && published.Descriptor != nil {
+			options.Binding.Owner = published.Descriptor.OID()
+		}
+	}
 	options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+	if catalogSnap, ok := snapshot.(*catalog.CatalogSnapshot); ok && transactions.typeRuntime != nil {
+		if err := transactions.activateDeclaredTypes(operation, catalogSnap, options.Binding.Bind.Builtin); err == nil {
+			options.Binding.Bind.Builtin.Types = transactions.statementTypes
+		} else if transactions.statementTypes != nil {
+			options.Binding.Bind.Builtin.Types = transactions.statementTypes
+		}
+	} else if transactions.statementTypes != nil {
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
+	}
 	options.Binding.Bind.Temporal = transactions.temporal
 	resources := transactions.settings.Resources()
 	if resources.EffectiveMaintenanceMemoryBytes <= 0 {

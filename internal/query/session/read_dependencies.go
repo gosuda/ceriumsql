@@ -480,6 +480,25 @@ func bindScanOccurrences(bound *bind.BoundStatement, dependencies []txn.ReadDepe
 }
 
 func openPreparedReadView(ctx context.Context, transaction *txn.Transaction, execution statementExecution, options PreparedExecution) (txn.ReadView, error) {
+	dependencies, err := preparedReadViewDependencies(ctx, execution, options)
+	if err != nil {
+		return nil, err
+	}
+	return openPreparedTransactionReadView(ctx, transaction, execution.prepared, dependencies)
+}
+
+func openPreparedExplainReadView(ctx context.Context, transaction *txn.Transaction, execution statementExecution, options PreparedExecution) (txn.ReadView, error) {
+	if execution.prepared == nil {
+		return transaction.ReadView(ctx, options.Dependencies)
+	}
+	dependencies, err := preparedReadViewDependencies(ctx, execution, options)
+	if err != nil {
+		return nil, err
+	}
+	return transaction.ReadView(ctx, dependencies)
+}
+
+func preparedReadViewDependencies(ctx context.Context, execution statementExecution, options PreparedExecution) ([]txn.ReadDependency, error) {
 	if execution.prepared == nil {
 		return nil, errPreparedInvocation
 	}
@@ -509,7 +528,7 @@ func openPreparedReadView(ctx context.Context, transaction *txn.Transaction, exe
 	if boundHasCatalogScan(execution.prepared.bound) {
 		dependencies = append(dependencies, catalogScanDependencies(options.Catalog, options.Environment.Catalog)...)
 	}
-	return openPreparedTransactionReadView(ctx, transaction, execution.prepared, dependencies)
+	return dependencies, nil
 }
 
 func openPreparedTransactionReadView(ctx context.Context, transaction *txn.Transaction, prepared *Prepared, dependencies []txn.ReadDependency) (txn.ReadView, error) {

@@ -684,8 +684,8 @@ No resolved catalog objects.
 | internal/query/bind/copy.go:209 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:213 | `COPY query must have a RETURNING clause` |
 | internal/query/bind/copy.go:217 | `COPY query must have a RETURNING clause` |
-| internal/query/bind/declaration.go:1045 | `cross-database reference is not supported` |
-| internal/query/bind/declaration.go:1176 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
+| internal/query/bind/declaration.go:1079 | `cross-database reference is not supported` |
+| internal/query/bind/declaration.go:1210 | `constraint enforceability is only supported for CHECK and FOREIGN KEY constraints` |
 | internal/query/bind/declaration_constraint.go:27 | `CHECK and NOT NULL constraints cannot be DEFERRABLE` |
 | internal/query/bind/declaration_constraint.go:30 | `NOT NULL constraint does not support NOT VALID` |
 | internal/query/bind/declaration_constraint.go:34 | `constraint does not support NOT VALID` |
@@ -784,10 +784,10 @@ No resolved catalog objects.
 | internal/query/bind/text_search_declaration.go:714 | `model.Error{Code: "0A000"}` |
 | internal/query/bind/text_search_declaration.go:834 | `unsupported ALTER TEXT SEARCH CONFIGURATION action` |
 | internal/query/bind/trigger.go:498 | `trigger WHEN condition cannot contain a subquery` |
-| internal/query/bind/type_declaration.go:1209 | `NOT VALID NOT NULL domain constraints are not supported` |
-| internal/query/bind/type_declaration.go:1381 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1418 | `serial is not valid for a composite attribute` |
-| internal/query/bind/type_declaration.go:1430 | `unsupported ALTER TYPE attribute command` |
+| internal/query/bind/type_declaration.go:1211 | `NOT VALID NOT NULL domain constraints are not supported` |
+| internal/query/bind/type_declaration.go:1383 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1420 | `serial is not valid for a composite attribute` |
+| internal/query/bind/type_declaration.go:1432 | `unsupported ALTER TYPE attribute command` |
 | internal/query/bind/type_declaration.go:266 | `only shell CREATE TYPE declarations are supported` |
 | internal/query/bind/type_declaration.go:376 | `serial is not valid for a composite attribute` |
 | internal/query/bind/type_declaration.go:584 | `domain constraints cannot be DEFERRABLE` |

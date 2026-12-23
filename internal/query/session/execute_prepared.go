@@ -824,7 +824,7 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 			}
 		}
 		if plainExplain {
-			view, err = transaction.ReadView(ctx, options.Dependencies)
+			view, err = openPreparedExplainReadView(ctx, transaction, execution, options)
 		} else {
 			view, err = openPreparedReadView(ctx, transaction, execution, options)
 		}

@@ -18,7 +18,7 @@ func bindGrantStatement(ctx context.Context, statement *zpgparse.GrantStmt, snap
 	if statement.Targtype == zpgparse.GrantTargetType_ACL_TARGET_DEFAULTS {
 		return nil, unsupported(Authorization, 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_GrantStmt{GrantStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_GrantStmt{GrantStmt: statement}}, routineObjectKind(statement.Objtype))
 	if err != nil {
 		return nil, err
 	}
@@ -576,7 +576,7 @@ func bindAlterOwner(ctx context.Context, statement *zpgparse.AlterOwnerStmt, sna
 	if statement == nil || statement.Newowner == nil {
 		return nil, bindError("42601", "invalid ALTER OWNER statement", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterOwnerStmt{AlterOwnerStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterOwnerStmt{AlterOwnerStmt: statement}}, routineObjectKind(statement.ObjectType))
 	if err != nil {
 		return nil, err
 	}

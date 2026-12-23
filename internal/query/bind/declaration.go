@@ -308,10 +308,22 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 			columnID := model.ColumnID(i + 1)
 			column := field
 			column.ID = columnID
+			column.Local = true
 			meta.Columns[i] = column
 			meta.TypedColumns[i] = model.TypedColumnMapping{Field: field.ID, Column: columnID}
 			meta.ColumnIDHighWatermark = columnID
 			columnNames[column.Name] = columnID
+		}
+	}
+	ordinaryInherits := statement.Partbound == nil && len(statement.InhRelations) > 0
+	var inheritance *tableInheritancePlan
+	if ordinaryInherits {
+		if meta.TypedOf != 0 {
+			return nil, bindError("42P16", "typed tables cannot inherit", 0)
+		}
+		inheritance, err = b.prepareTableInheritance(ctx, statement, snapshot, options, meta, columnNames)
+		if err != nil {
+			return nil, err
 		}
 	}
 	var partitionColumnOptions []*zpgparse.ColumnDef
@@ -370,8 +382,31 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 		if err := declarationName(c.Colname); err != nil {
 			return nil, err
 		}
-		if _, found := columnNames[c.Colname]; found {
-			return nil, bindError("42701", "column specified more than once", int(c.Location)+1)
+		if existingID, found := columnNames[c.Colname]; found {
+			existing, _ := declarationColumn(meta.Columns, existingID)
+			if existing == nil || existing.Local {
+				return nil, bindError("42701", "column specified more than once", int(c.Location)+1)
+			}
+			layout, serial, err := b.declarationColumnType(c.TypeName)
+			if err != nil {
+				return nil, err
+			}
+			if c.CollClause != nil {
+				layout, err = b.indexColumnCollation(layout, c.CollClause.Collname)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if !sameType(existing.Layout, layout) {
+				return nil, bindError("42804", "inherited columns with the same name have incompatible definitions", int(c.Location)+1)
+			}
+			existing.Local = true
+			serials[existingID] = serial
+			constraints, err = appendColumnConstraints(constraints, c.Constraints, existingID, options.Descriptors.MaxItems)
+			if err != nil {
+				return nil, err
+			}
+			continue
 		}
 		layout, serial, err := b.declarationColumnType(c.TypeName)
 		if err != nil {
@@ -387,18 +422,17 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 		id := meta.ColumnIDHighWatermark
 		serials[id] = serial
 		columnNames[c.Colname] = id
-		meta.Columns = append(meta.Columns, model.ColumnDescriptor{ID: id, Name: c.Colname, State: model.StatePublic, Layout: layout, Nullable: true})
+		meta.Columns = append(meta.Columns, model.ColumnDescriptor{ID: id, Name: c.Colname, State: model.StatePublic, Layout: layout, Nullable: true, Local: true})
 		constraints, err = appendColumnConstraints(constraints, c.Constraints, id, options.Descriptors.MaxItems)
 		if err != nil {
 			return nil, err
 		}
 	}
-	for i := range meta.Columns {
-		meta.Columns[i].Local = true
-	}
-	inheritance, err := b.prepareTableInheritance(ctx, statement, snapshot, options, meta, columnNames)
-	if err != nil {
-		return nil, err
+	if !ordinaryInherits {
+		inheritance, err = b.prepareTableInheritance(ctx, statement, snapshot, options, meta, columnNames)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if len(partitionColumnOptions) != 0 {
 		seenPartOpts := make(map[model.ColumnID]bool, len(partitionColumnOptions))

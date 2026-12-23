@@ -890,12 +890,14 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 			}
 			stageErr = transactions.stageTemporaryObjectCommand(ctx, bound, droppedTemp, options)
 		} else {
+			var lockedSet map[model.ObjectID]bool
 			if !lockedForValidation {
-				if err := transactions.lockObjectCommandDescriptors(ctx, bound); err != nil {
-					return err
+				lockedSet, stageErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, bound, options)
+				if stageErr != nil {
+					return stageErr
 				}
 			}
-			admission, stageErr = transactions.stageObjectCommandAdmission(ctx, bound, options)
+			admission, stageErr = transactions.stageObjectCommandAdmissionLocked(ctx, bound, options, lockedSet)
 		}
 		if stageErr != nil {
 			return stageErr
@@ -924,17 +926,67 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 	return result, err
 }
 func (transactions *Transactions) lockObjectCommandDescriptors(ctx context.Context, command *bind.BoundObjectCommand) error {
+	idSet := make(map[model.ObjectID]struct{}, len(command.Updates())+len(command.Drops()))
 	for _, update := range command.Updates() {
-		if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, update.Base.ID()); err != nil {
-			return err
-		}
+		idSet[update.Base.ID()] = struct{}{}
 	}
 	for _, descriptor := range command.Drops() {
-		if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, descriptor.ID()); err != nil {
+		idSet[descriptor.ID()] = struct{}{}
+	}
+	ids := make([]model.ObjectID, 0, len(idSet))
+	for id := range idSet {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if err := transactions.sequences.config.Catalog.LockDescriptor(ctx, transactions.transaction, id); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (transactions *Transactions) lockObjectCommandDescriptorsWithDrops(ctx context.Context, command *bind.BoundObjectCommand, options ObjectCommandOptions) (map[model.ObjectID]bool, error) {
+	store := transactions.sequences.config.Catalog
+	idSet := make(map[model.ObjectID]bool, len(command.Updates())+len(command.Drops()))
+	for _, update := range command.Updates() {
+		idSet[update.Base.ID()] = true
+	}
+	for _, descriptor := range command.Drops() {
+		idSet[descriptor.ID()] = true
+	}
+	if len(command.Drops()) != 0 {
+		dependencies := slicesCloneReadDependencies(options.Dependencies)
+		for _, dependency := range command.Dependencies() {
+			dependencies = append(dependencies, store.DescriptorDependency(dependency.Object))
+		}
+		for _, descriptor := range command.Drops() {
+			dependencies = append(dependencies, store.DescriptorDependency(descriptor.ID()))
+		}
+		plannedDrops, err := transactions.planObjectDrops(ctx, dependencies, command, options.MaxDescriptors)
+		if err != nil {
+			return nil, err
+		}
+		for _, descriptor := range plannedDrops {
+			idSet[descriptor.ID()] = true
+			if table, ok := descriptor.Table(); ok {
+				for _, parentID := range table.Parents {
+					idSet[parentID] = true
+				}
+			}
+		}
+	}
+	ids := make([]model.ObjectID, 0, len(idSet))
+	for id := range idSet {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if err := store.LockDescriptor(ctx, transactions.transaction, id); err != nil {
+			return nil, err
+		}
+	}
+	return idSet, nil
 }
 
 func (transactions *Transactions) validateObjectConstraints(ctx context.Context, command *bind.BoundObjectCommand, options ObjectCommandOptions) (err error) {
@@ -1159,6 +1211,10 @@ func (transactions *Transactions) stageObjectCommand(ctx context.Context, bound 
 // declaration admission result, which owns the mutation targets of the
 // relations the command created.
 func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Context, bound *bind.BoundObjectCommand, options ObjectCommandOptions) (*DeclarationResult, error) {
+	return transactions.stageObjectCommandAdmissionLocked(ctx, bound, options, nil)
+}
+
+func (transactions *Transactions) stageObjectCommandAdmissionLocked(ctx context.Context, bound *bind.BoundObjectCommand, options ObjectCommandOptions, lockedSet map[model.ObjectID]bool) (*DeclarationResult, error) {
 	if bound == nil {
 		return nil, errPreparedInvocation
 	}
@@ -1200,6 +1256,20 @@ func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Contex
 	plannedDrops, err := transactions.planObjectDrops(ctx, dependencies, bound, options.MaxDescriptors)
 	if err != nil {
 		return nil, err
+	}
+	if lockedSet != nil {
+		for _, descriptor := range plannedDrops {
+			if !lockedSet[descriptor.ID()] {
+				return nil, catalog.ErrDescriptorChanged
+			}
+			if table, ok := descriptor.Table(); ok {
+				for _, parentID := range table.Parents {
+					if !lockedSet[parentID] {
+						return nil, catalog.ErrDescriptorChanged
+					}
+				}
+			}
+		}
 	}
 	retired := append(objectUpdateRetirements(bound.Updates()), objectDescriptorRetirements(plannedDrops)...)
 	retirementID, err := transactions.prepareObjectRetirement(ctx, retired)
@@ -1244,6 +1314,20 @@ func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Contex
 		catalogUpdates := make([]catalog.ObjectUpdate, len(updates))
 		for i := range updates {
 			catalogUpdates[i] = catalog.ObjectUpdate{Base: updates[i].Base, Next: updates[i].Next}
+		}
+		if len(bound.Drops()) != 0 {
+			verifiedDrops, planErr := store.PlanObjectDrops(ctx, snapshot, bound.Drops(), bound.Cascade(), options.MaxDescriptors)
+			if planErr != nil {
+				return planErr
+			}
+			if len(verifiedDrops) != len(plannedDrops) {
+				return catalog.ErrDescriptorChanged
+			}
+			for i := range verifiedDrops {
+				if verifiedDrops[i].ID() != plannedDrops[i].ID() || verifiedDrops[i].Version() != plannedDrops[i].Version() {
+					return catalog.ErrDescriptorChanged
+				}
+			}
 		}
 		changes, _, err := store.ApplyObjectChanges(ctx, snapshot, catalog.ObjectChangeSet{Creates: bound.Creates(), Updates: catalogUpdates, Drops: bound.Drops(), Cascade: bound.Cascade(), MaxDescriptors: options.MaxDescriptors})
 		if err != nil {

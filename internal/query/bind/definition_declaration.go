@@ -2141,7 +2141,7 @@ func bindDropDefinition(ctx context.Context, statement *zpgparse.DropStmt, kind 
 	if statement == nil || statement.Concurrent {
 		return nil, bindError("42601", "invalid DROP "+kind.label(), 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_DropStmt{DropStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_DropStmt{DropStmt: statement}}, kind == definitionAggregate)
 	if err != nil {
 		return nil, err
 	}
@@ -2175,7 +2175,7 @@ func bindRenameDefinition(ctx context.Context, statement *zpgparse.RenameStmt, s
 	if statement == nil || statement.Newname == "" || statement.RenameType != zpgparse.ObjectType_OBJECT_AGGREGATE {
 		return nil, bindError("42601", "invalid aggregate rename", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_RenameStmt{RenameStmt: statement}})
+	b, err := declarationBinderDeclaredTypes(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_RenameStmt{RenameStmt: statement}})
 	if err != nil {
 		return nil, err
 	}
@@ -2210,7 +2210,7 @@ func bindSetDefinitionSchema(ctx context.Context, statement *zpgparse.AlterObjec
 	if statement == nil || statement.Newschema == "" {
 		return nil, bindError("42601", "invalid ALTER "+kind.label()+" SET SCHEMA", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterObjectSchemaStmt{AlterObjectSchemaStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterObjectSchemaStmt{AlterObjectSchemaStmt: statement}}, kind == definitionAggregate)
 	if err != nil {
 		return nil, err
 	}
@@ -2256,7 +2256,7 @@ func bindCommentDefinition(ctx context.Context, statement *zpgparse.CommentStmt,
 	if statement == nil || statement.Object == nil {
 		return nil, bindError("42601", "invalid COMMENT ON "+kind.label(), 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_CommentStmt{CommentStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_CommentStmt{CommentStmt: statement}}, kind == definitionAggregate)
 	if err != nil {
 		return nil, err
 	}

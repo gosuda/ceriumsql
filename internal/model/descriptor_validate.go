@@ -1600,7 +1600,7 @@ func validateTypeMetadata(metadata *TypeMetadata) error {
 		if err := metadata.Range.Subtype.Validate(); err != nil {
 			return err
 		}
-		if metadata.Range.OperatorClass == 0 || metadata.Range.Multirange == 0 || metadata.Range.Range == 0 || (metadata.Range.Canonical == 0) != (metadata.Range.CanonicalFunction == 0) || (metadata.Range.Difference == 0) != (metadata.Range.DifferenceFunction == 0) {
+		if metadata.Range.OperatorClass == 0 || metadata.Range.Multirange == 0 || metadata.Range.Range == 0 || (metadata.Range.Canonical != 0 && metadata.Range.CanonicalFunction == 0) || (metadata.Range.Difference != 0 && metadata.Range.DifferenceFunction == 0) {
 			return ErrInvalidDescriptor
 		}
 	default:

@@ -865,16 +865,18 @@ func (s *typeDeclarationState) resolveRangeRoutine(node *zpgparse.Node, paramete
 		return 0, 0, bindError("42601", "range support function requires an optionally qualified name", 0)
 	}
 	name := parts[len(parts)-1]
-	for signature := range builtin.SignaturesNamed(name) {
-		if int(signature.ArgumentCount) != len(parameters) {
-			continue
-		}
-		matches := signature.Result == result.Type.ID || signature.Result == 3831 || signature.Result == 4537
-		for i := range parameters {
-			matches = matches && (signature.Arguments[i] == parameters[i].Type.ID || signature.Arguments[i] == 3831 || signature.Arguments[i] == 2283)
-		}
-		if matches {
-			return 0, signature.ID, nil
+	if len(parts) == 1 || parts[0] == "pg_catalog" {
+		for signature := range builtin.SignaturesNamed(name) {
+			if int(signature.ArgumentCount) != len(parameters) {
+				continue
+			}
+			matches := signature.Result == result.Type.ID || signature.Result == 3831 || signature.Result == 4537
+			for i := range parameters {
+				matches = matches && (signature.Arguments[i] == parameters[i].Type.ID || signature.Arguments[i] == 3831 || signature.Arguments[i] == 2283)
+			}
+			if matches {
+				return 0, signature.ID, nil
+			}
 		}
 	}
 	path := s.options.Bind.SearchPath

@@ -291,37 +291,87 @@ func (named *sessionNamedObjects) planTemporaryDrops(ctx context.Context, reques
 			targets[d.ID()] = d
 		}
 	}
+	byID := make(map[model.ObjectID]*model.Descriptor)
 	dependents := make(map[model.ObjectID][]*model.Descriptor)
+	depsByID := make(map[model.ObjectID][]model.ObjectID)
+	autoChildren := make(map[model.ObjectID][]*model.Descriptor)
+	tableRowType := make(map[model.ObjectID]model.ObjectID)
 	for _, d := range named.temporaryDescriptors() {
 		id := d.ID()
-		inTargets := targets[id] != nil
+		byID[id] = d
 		spec, err := d.SpecWithin(ctx, limits)
 		if err != nil {
 			return nil, err
 		}
-		checkDep := func(depID model.ObjectID) error {
+		if spec.Table != nil {
+			if spec.Table.RowType != 0 {
+				tableRowType[id] = spec.Table.RowType
+			}
+			if spec.Table.PartitionBound != nil && spec.Table.PartitionState != model.PartitionDetachPending && len(spec.Table.Parents) == 1 {
+				autoChildren[spec.Table.Parents[0]] = append(autoChildren[spec.Table.Parents[0]], d)
+			}
+		}
+		if spec.Index != nil && spec.Index.Table != 0 {
+			autoChildren[spec.Index.Table] = append(autoChildren[spec.Index.Table], d)
+		}
+		if spec.Sequence != nil && spec.Sequence.OwnerTable != 0 {
+			autoChildren[spec.Sequence.OwnerTable] = append(autoChildren[spec.Sequence.OwnerTable], d)
+		}
+		if spec.Type != nil {
+			if spec.Type.Relation != 0 {
+				autoChildren[spec.Type.Relation] = append(autoChildren[spec.Type.Relation], d)
+			}
+			if spec.Type.DeclaredKind() == model.TypeKindArray && spec.Type.Base != 0 {
+				autoChildren[spec.Type.Base] = append(autoChildren[spec.Type.Base], d)
+			}
+		}
+		recordDep := func(depID model.ObjectID) {
 			if depID == 0 || depID == id {
-				return nil
+				return
 			}
-			if !inTargets && !cascade && targets[depID] != nil {
-				return &model.Error{Code: "2BP01", Message: "cannot drop object because other objects depend on it"}
-			}
+			depsByID[id] = append(depsByID[id], depID)
 			dependents[depID] = append(dependents[depID], d)
-			return nil
 		}
 		if d.Name().Parent != 0 {
-			if err := checkDep(d.Name().Parent); err != nil {
-				return nil, err
-			}
+			recordDep(d.Name().Parent)
 		}
 		if dt, ok := d.DeclaredType(); ok && dt.Relation != 0 {
-			if err := checkDep(dt.Relation); err != nil {
-				return nil, err
-			}
+			recordDep(dt.Relation)
 		}
 		for _, dep := range spec.Dependencies {
-			if err := checkDep(dep.Object); err != nil {
-				return nil, err
+			recordDep(dep.Object)
+		}
+	}
+	autoQueue := make([]model.ObjectID, 0, len(targets))
+	for id := range targets {
+		autoQueue = append(autoQueue, id)
+	}
+	slices.Sort(autoQueue)
+	for head := 0; head < len(autoQueue); head++ {
+		current := autoQueue[head]
+		children := slices.Clone(autoChildren[current])
+		if rowTypeID := tableRowType[current]; rowTypeID != 0 {
+			if rowType := byID[rowTypeID]; rowType != nil {
+				children = append(children, rowType)
+			}
+		}
+		for _, child := range children {
+			if child == nil || targets[child.ID()] != nil {
+				continue
+			}
+			targets[child.ID()] = child
+			autoQueue = append(autoQueue, child.ID())
+		}
+	}
+	if !cascade {
+		for id, deps := range depsByID {
+			if targets[id] != nil {
+				continue
+			}
+			for _, depID := range deps {
+				if targets[depID] != nil {
+					return nil, &model.Error{Code: "2BP01", Message: "cannot drop object because other objects depend on it"}
+				}
 			}
 		}
 	}

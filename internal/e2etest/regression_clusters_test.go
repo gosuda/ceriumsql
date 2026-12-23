@@ -1,0 +1,165 @@
+package e2etest
+
+import (
+	"testing"
+)
+
+func TestDropPartitionedTableAutoDropsPartitionsAndRespectsRestrict(t *testing.T) {
+	db, _ := openTestDB(t)
+	ctx := t.Context()
+
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("exec %q: %v", q, err)
+		}
+	}
+
+	// 1. DROP TABLE on partitioned parent (without CASCADE) auto-drops nested partitions and indexes.
+	exec(`CREATE TABLE prt (a INT, b INT) PARTITION BY RANGE (a)`)
+	exec(`CREATE TABLE prt_p1 PARTITION OF prt FOR VALUES FROM (0) TO (100) PARTITION BY LIST (b)`)
+	exec(`CREATE TABLE prt_p1_a PARTITION OF prt_p1 FOR VALUES IN (1, 2)`)
+	exec(`CREATE TABLE prt_p2 PARTITION OF prt FOR VALUES FROM (100) TO (200)`)
+	exec(`CREATE INDEX prt_a_idx ON prt (a)`)
+	exec(`INSERT INTO prt VALUES (10, 1), (150, 2)`)
+
+	exec(`DROP TABLE prt`)
+
+	// Recreating the same name must succeed (no stale partition/table left behind).
+	exec(`CREATE TABLE prt (a INT)`)
+	exec(`DROP TABLE prt`)
+
+	// 2. External view depending on a child partition still blocks DROP TABLE under RESTRICT (2BP01).
+	exec(`CREATE TABLE prt_ext (a INT) PARTITION BY RANGE (a)`)
+	exec(`CREATE TABLE prt_ext_1 PARTITION OF prt_ext FOR VALUES FROM (0) TO (10)`)
+	exec(`CREATE VIEW prt_ext_v AS SELECT a FROM prt_ext_1`)
+	if _, err := db.ExecContext(ctx, `DROP TABLE prt_ext`); sqlStateOf(err) != "2BP01" {
+		t.Fatalf("DROP TABLE prt_ext with view on child = %v (SQLSTATE=%q), want 2BP01", err, sqlStateOf(err))
+	}
+	exec(`DROP TABLE prt_ext CASCADE`)
+
+	// 3. Ordinary INHERITS child still blocks DROP TABLE parent under RESTRICT (2BP01).
+	exec(`CREATE TABLE inh_parent (id INT)`)
+	exec(`CREATE TABLE inh_child (extra TEXT) INHERITS (inh_parent)`)
+	if _, err := db.ExecContext(ctx, `DROP TABLE inh_parent`); sqlStateOf(err) != "2BP01" {
+		t.Fatalf("DROP TABLE inh_parent with INHERITS child = %v (SQLSTATE=%q), want 2BP01", err, sqlStateOf(err))
+	}
+	exec(`DROP TABLE inh_parent CASCADE`)
+}
+
+func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
+	db, _ := openTestDB(t)
+	ctx := t.Context()
+
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("exec %q: %v", q, err)
+		}
+	}
+
+	// Reproduces test_setup.sql road/shighway column order: parent columns FIRST, child columns AFTER.
+	exec(`CREATE TABLE road (name TEXT, code INT)`)
+	exec(`INSERT INTO road VALUES ('State Hwy 1', 101)`)
+	exec(`CREATE TABLE shighway (surface TEXT) INHERITS (road)`)
+	exec(`INSERT INTO shighway SELECT *, 'asphalt' FROM ONLY road`)
+
+	var name, surface string
+	var code int
+	if err := db.QueryRowContext(ctx, `SELECT * FROM shighway`).Scan(&name, &code, &surface); err != nil {
+		t.Fatalf("SELECT * FROM shighway: %v", err)
+	}
+	if name != "State Hwy 1" || code != 101 || surface != "asphalt" {
+		t.Fatalf("shighway row = (%q, %d, %q), want (State Hwy 1, 101, asphalt)", name, code, surface)
+	}
+
+	// Multi-parent diamond inheritance + local override + LIKE merging onto inherited column.
+	exec(`CREATE TABLE p1 (a INT, b TEXT)`)
+	exec(`CREATE TABLE p2 (b TEXT, c INT)`)
+	exec(`CREATE TABLE like_src (b TEXT NOT NULL, d INT DEFAULT 5)`)
+	exec(`CREATE TABLE diamond (LIKE like_src INCLUDING DEFAULTS, e TEXT) INHERITS (p1, p2)`)
+	exec(`INSERT INTO diamond (a, b, c, e) VALUES (1, 'ok', 2, 'tail')`)
+
+	var a, c, d int
+	var b, e string
+	if err := db.QueryRowContext(ctx, `SELECT * FROM diamond`).Scan(&a, &b, &c, &d, &e); err != nil {
+		t.Fatalf("SELECT * FROM diamond: %v", err)
+	}
+	if a != 1 || b != "ok" || c != 2 || d != 5 || e != "tail" {
+		t.Fatalf("diamond row = (%d, %q, %d, %d, %q), want (1, ok, 2, 5, tail)", a, b, c, d, e)
+	}
+
+	// Duplicate local column still fails 42701.
+	if _, err := db.ExecContext(ctx, `CREATE TABLE dup_local (x INT, x INT) INHERITS (p1)`); sqlStateOf(err) != "42701" {
+		t.Fatalf("duplicate local column = %v (SQLSTATE=%q), want 42701", err, sqlStateOf(err))
+	}
+}
+
+func TestPolymorphicRoutineDDLRangeTypesReindexAndExplainExecute(t *testing.T) {
+	db, _ := openTestDB(t)
+	ctx := t.Context()
+
+	exec := func(q string) {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("exec %q: %v", q, err)
+		}
+	}
+
+	// WS3-C: Polymorphic pseudo-types in DROP/ALTER/COMMENT/GRANT routine DDL.
+	exec(`CREATE FUNCTION poly_id(x anyelement) RETURNS anyelement LANGUAGE sql AS $$ SELECT x $$`)
+	exec(`COMMENT ON FUNCTION poly_id(anyelement) IS 'identity'`)
+	exec(`ALTER FUNCTION poly_id(anyelement) RENAME TO poly_id2`)
+	exec(`DROP FUNCTION poly_id2(anyelement)`)
+
+	exec(`CREATE FUNCTION poly_arr(x anyarray) RETURNS anyarray LANGUAGE sql AS $$ SELECT x $$`)
+	exec(`DROP FUNCTION poly_arr(anyarray)`)
+
+	// WS3-D: CREATE TYPE AS RANGE with builtin subtype_diff (float8mi) and collation "C".
+	exec(`CREATE TYPE float8range AS RANGE (subtype = float8, subtype_diff = float8mi)`)
+	exec(`CREATE TYPE textrange AS RANGE (subtype = text, collation = "C")`)
+	var contained bool
+	if err := db.QueryRowContext(ctx, `SELECT '[1.5, 4.5)'::float8range @> 2.5::float8`).Scan(&contained); err != nil {
+		t.Fatalf("float8range @>: %v", err)
+	}
+	if !contained {
+		t.Fatal("expected [1.5, 4.5) to contain 2.5")
+	}
+
+	// WS3-E: REINDEX INDEX CONCURRENTLY.
+	exec(`CREATE TABLE reidx_t (id INT PRIMARY KEY, v INT)`)
+	exec(`CREATE INDEX reidx_t_v ON reidx_t (v)`)
+	exec(`INSERT INTO reidx_t VALUES (1, 10), (2, 20)`)
+	exec(`REINDEX INDEX CONCURRENTLY reidx_t_v`)
+
+	// WS3-F: EXPLAIN EXECUTE with parameters and RLS.
+	exec(`CREATE TABLE exp_t (id INT PRIMARY KEY, v INT)`)
+	exec(`INSERT INTO exp_t VALUES (1, 100), (2, 200)`)
+	exec(`ALTER TABLE exp_t ENABLE ROW LEVEL SECURITY`)
+	exec(`CREATE POLICY exp_all ON exp_t USING (id > 0)`)
+
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("db.Conn: %v", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PREPARE p_exp(int) AS SELECT v FROM exp_t WHERE id = $1`); err != nil {
+		t.Fatalf("PREPARE: %v", err)
+	}
+	rows, err := conn.QueryContext(ctx, `EXPLAIN (COSTS OFF) EXECUTE p_exp(2)`)
+	if err != nil {
+		t.Fatalf("EXPLAIN EXECUTE: %v", err)
+	}
+	var lines int
+	for rows.Next() {
+		var line string
+		if err := rows.Scan(&line); err != nil {
+			t.Fatalf("scan explain: %v", err)
+		}
+		lines++
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || lines == 0 {
+		t.Fatalf("EXPLAIN EXECUTE lines=%d, err=%v", lines, err)
+	}
+}

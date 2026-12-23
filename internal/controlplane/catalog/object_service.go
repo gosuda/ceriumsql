@@ -83,7 +83,7 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 		}
 		effectiveUpdates = append(effectiveUpdates, update)
 	}
-	if set.Cascade && len(ordered) > len(set.Drops) {
+	if len(ordered) > len(set.Drops) {
 		type cascadedParent struct {
 			children map[model.ObjectID]bool
 		}
@@ -238,6 +238,9 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 	}
 	dependents := make(map[model.ObjectID][]*model.Descriptor)
 	depsByID := make(map[model.ObjectID][]model.Dependency)
+	byID := make(map[model.ObjectID]*model.Descriptor)
+	autoChildren := make(map[model.ObjectID][]*model.Descriptor)
+	tableRowType := make(map[model.ObjectID]model.ObjectID)
 	err := scanDescriptors(ctx, snapshot, s.catalogScanLimit(), kinds, scanMsg, func(descriptor *model.Descriptor) error {
 		if descriptor == nil {
 			return nil
@@ -247,15 +250,34 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 			return err
 		}
 		id := descriptor.ID()
+		byID[id] = descriptor
 		depsByID[id] = spec.Dependencies
-		inTargets := targets[id] != nil
+		if spec.Table != nil {
+			if spec.Table.RowType != 0 {
+				tableRowType[id] = spec.Table.RowType
+			}
+			if spec.Table.PartitionBound != nil && spec.Table.PartitionState != model.PartitionDetachPending && len(spec.Table.Parents) == 1 {
+				autoChildren[spec.Table.Parents[0]] = append(autoChildren[spec.Table.Parents[0]], descriptor)
+			}
+		}
+		if spec.Index != nil && spec.Index.Table != 0 {
+			autoChildren[spec.Index.Table] = append(autoChildren[spec.Index.Table], descriptor)
+		}
+		if spec.Sequence != nil && spec.Sequence.OwnerTable != 0 {
+			autoChildren[spec.Sequence.OwnerTable] = append(autoChildren[spec.Sequence.OwnerTable], descriptor)
+		}
+		if spec.Type != nil {
+			if spec.Type.Relation != 0 {
+				autoChildren[spec.Type.Relation] = append(autoChildren[spec.Type.Relation], descriptor)
+			}
+			if spec.Type.DeclaredKind() == model.TypeKindArray && spec.Type.Base != 0 {
+				autoChildren[spec.Type.Base] = append(autoChildren[spec.Type.Base], descriptor)
+			}
+		}
 		var seenDep map[model.ObjectID]struct{}
 		for _, dependency := range spec.Dependencies {
 			if dependency.Object == id || dependency.Object == 0 {
 				continue
-			}
-			if !inTargets && !cascade && targets[dependency.Object] != nil {
-				return &model.Error{Code: "2BP01", Message: depMsg}
 			}
 			if len(spec.Dependencies) > 1 {
 				if seenDep == nil {
@@ -272,6 +294,48 @@ func (s *Store) dropOrder(ctx context.Context, snapshot *CatalogSnapshot, reques
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Phase 2: BFS-expand DEPENDENCY_AUTO owned objects (declarative partitions,
+	// owned indexes, owned sequences, and companion row/array types) into targets.
+	autoQueue := make([]model.ObjectID, 0, len(targets))
+	for id := range targets {
+		autoQueue = append(autoQueue, id)
+	}
+	slices.Sort(autoQueue)
+	for head := 0; head < len(autoQueue); head++ {
+		current := autoQueue[head]
+		children := slices.Clone(autoChildren[current])
+		if rowTypeID := tableRowType[current]; rowTypeID != 0 {
+			if rowType := byID[rowTypeID]; rowType != nil {
+				children = append(children, rowType)
+			}
+		}
+		slices.SortFunc(children, func(left, right *model.Descriptor) int {
+			return cmp.Compare(left.ID(), right.ID())
+		})
+		for _, child := range children {
+			if child == nil || !allowed(child.Kind()) || targets[child.ID()] != nil {
+				continue
+			}
+			if uint64(len(targets)) >= uint64(maximum) {
+				return nil, &model.Error{Code: "54000", Message: limitMsg}
+			}
+			targets[child.ID()] = child
+			autoQueue = append(autoQueue, child.ID())
+		}
+	}
+	// Phase 3: under RESTRICT, reject any non-target dependent of the expanded target set.
+	if !cascade {
+		for id, deps := range depsByID {
+			if targets[id] != nil {
+				continue
+			}
+			for _, dependency := range deps {
+				if dependency.Object != id && targets[dependency.Object] != nil {
+					return nil, &model.Error{Code: "2BP01", Message: depMsg}
+				}
+			}
+		}
 	}
 	if cascade {
 		queue := make([]model.ObjectID, 0, len(targets))

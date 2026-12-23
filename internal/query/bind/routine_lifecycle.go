@@ -166,7 +166,7 @@ func bindDropRoutines(ctx context.Context, statement *zpgparse.DropStmt, snapsho
 	if statement == nil || !routineObjectKind(statement.RemoveType) {
 		return nil, bindError("42601", "invalid DROP routine", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_DropStmt{DropStmt: statement}})
+	b, err := declarationBinderDeclaredTypes(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_DropStmt{DropStmt: statement}})
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +200,7 @@ func bindRenameRoutine(ctx context.Context, statement *zpgparse.RenameStmt, snap
 	if statement == nil || statement.Newname == "" {
 		return nil, bindError("42601", "invalid routine rename", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_RenameStmt{RenameStmt: statement}})
+	b, err := declarationBinderDeclaredTypes(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_RenameStmt{RenameStmt: statement}})
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +233,7 @@ func bindSetRoutineSchema(ctx context.Context, statement *zpgparse.AlterObjectSc
 	if statement == nil || statement.Newschema == "" {
 		return nil, bindError("42601", "invalid routine SET SCHEMA", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterObjectSchemaStmt{AlterObjectSchemaStmt: statement}})
+	b, err := declarationBinderDeclaredTypes(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterObjectSchemaStmt{AlterObjectSchemaStmt: statement}})
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ func bindAlterRoutine(ctx context.Context, statement *zpgparse.AlterFunctionStmt
 	if statement == nil || !routineObjectKind(statement.Objtype) {
 		return nil, bindError("42601", "invalid ALTER routine", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterFunctionStmt{AlterFunctionStmt: statement}})
+	b, err := declarationBinderDeclaredTypes(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_AlterFunctionStmt{AlterFunctionStmt: statement}})
 	if err != nil {
 		return nil, err
 	}

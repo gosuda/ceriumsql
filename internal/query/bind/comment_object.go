@@ -36,7 +36,7 @@ func bindCommentDescribedObject(ctx context.Context, statement *zpgparse.Comment
 	if statement == nil || statement.Object == nil || !DescribedObjectCommentKind(statement.Objtype) {
 		return nil, bindError("42601", "invalid COMMENT ON", 0)
 	}
-	b, err := declarationBinder(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_CommentStmt{CommentStmt: statement}})
+	b, err := declarationBinderOptions(ctx, snapshot, options, &zpgparse.Node{Node: &zpgparse.Node_CommentStmt{CommentStmt: statement}}, routineObjectKind(statement.Objtype))
 	if err != nil {
 		return nil, err
 	}
