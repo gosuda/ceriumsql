@@ -779,7 +779,7 @@ func (d *pendingTableDeclaration) compile(ctx context.Context, snapshot CatalogS
 	for i := range meta.Columns {
 		col := &meta.Columns[i]
 		_, hasGenerated := generated[col.ID]
-		if defaults[col.ID] == nil && !hasGenerated && col.ConstantDefault == nil && col.Default == nil && col.Generated == nil {
+		if defaults[col.ID] == nil && !hasGenerated && col.ConstantDefault == nil && col.Default == nil && col.Generated == nil && !hasInheritedGenerated(d.inheritance, col.ID) {
 			domain, registered := b.options.CatalogRelations.InformationDomainByType(col.Layout.Type.ID)
 			if registered && domain.Definition.DefaultSQL != "" {
 				raw, err := b.defaultExpression(domain.Definition.DefaultSQL, 0)
@@ -892,7 +892,7 @@ func (d *pendingTableDeclaration) compile(ctx context.Context, snapshot CatalogS
 			b.dependencies = appendIndexDependency(b.dependencies, dep)
 		}
 	}
-	spec.Dependencies = tableLikePersistentDependencies(b.dependencies, d.like)
+	spec.Dependencies = tableLikePersistentDependencies(b.dependencies, d.like, d.inheritance)
 	table, err := model.NewDescriptor(ctx, spec, options.Descriptors)
 	if err != nil {
 		return nil, err

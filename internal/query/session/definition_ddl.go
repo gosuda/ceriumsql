@@ -120,10 +120,12 @@ func ExecuteDefinitionCommand(ctx context.Context, transactions *Transactions, n
 			}
 			return nil
 		}
-		if err := transactions.lockObjectCommandDescriptors(ctx, bound); err != nil {
+		lockedSet, err := transactions.lockObjectCommandDescriptorsWithDrops(ctx, bound, options)
+		if err != nil {
 			return err
 		}
-		return transactions.stageObjectCommand(ctx, bound, options)
+		_, err = transactions.stageObjectCommandAdmissionLocked(ctx, bound, options, lockedSet)
+		return err
 	})
 	err = errors.Join(err, transactions.markDataAccess())
 	complete = true

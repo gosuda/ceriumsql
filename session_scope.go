@@ -317,13 +317,21 @@ func (scope *sessionScope) prepareOptions(ctx context.Context, snapshot *catalog
 		}
 	}
 	resolvers := builtins
+	if database.native != nil {
+		if resolvers.InformationSchemaFunctions == nil {
+			resolvers.InformationSchemaFunctions = database.native.Registry
+		}
+		if resolvers.InformationSchemaTypes == nil {
+			resolvers.InformationSchemaTypes = database.native.Registry
+		}
+	}
 	resolvers.Types = types
 	keys := database.keys.WithResolveOptions(resolvers)
 	access, err := session.NewCatalogAccess(snapshot, reader, keys, session.CatalogAccessOptions{
 		MaxPaths: 64, MaxBytes: 4 << 20, CapabilityEpoch: 1,
 		IndexLimits:      schema.IndexLimits{MetadataBytes: 8 << 20, EntryBytes: 32 << 20, MaxColumns: 1024},
-		IndexExpressions: session.IndexExpressionOptions{Binding: limits, Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20},
-		Builtin:          builtins,
+		IndexExpressions: session.IndexExpressionOptions{Binding: limits, Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20, Builtin: resolvers},
+		Builtin:          resolvers,
 	})
 	if err != nil {
 		// A missing planner is reported by the optimizer as an unsupported scan,

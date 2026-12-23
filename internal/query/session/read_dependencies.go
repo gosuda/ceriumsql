@@ -212,7 +212,13 @@ func (transactions *Transactions) statementScanDependenciesWithTrial(ctx context
 		trial.ValidateBound = nil
 		paramsReady := true
 		if len(options.Environment.Parameters) != 0 {
-			reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Environment.Parameters, trial.Normalize.Builtin, options.Environment.Limits, options.Environment.TextSearch, options.Environment.Relations)
+			paramRelations := options.Environment.Relations
+			if paramRelations == nil && parametersNeedTextCoercion(bound, options.Environment.Parameters) {
+				if rel, relErr := parameterRelationsForSnapshot(snapshot, plan.Bind.CatalogRelations, plan.Bind.SearchPath, paramRelations, 4096); relErr == nil {
+					paramRelations = rel
+				}
+			}
+			reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Environment.Parameters, trial.Normalize.Builtin, options.Environment.Limits, options.Environment.TextSearch, paramRelations)
 			if paramErr != nil {
 				paramsReady = false
 			} else {

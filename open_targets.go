@@ -345,11 +345,20 @@ func (targets newStackMutationTargets) loadHierarchyTopology(ctx context.Context
 		rootDesc = parentDesc
 	}
 
+	builtins := targets.database.settings.BuiltinOptions(defaultCollation, defaultCollation)
+	runtimeOpts := *targets.database.typeRuntimeOptions(builtins)
+	types, typeErr := targets.database.declaredTypes.Runtime(ctx, snapshot, runtimeOpts)
+	if typeErr != nil {
+		return cachedHierarchyEntry{}, typeErr
+	}
+	resolved := runtimeOpts.Expressions.Builtin
+	resolved.Types = types
 	compiler, err := session.NewIndexExpressionCompiler(snapshot, session.IndexExpressionOptions{
 		Binding:     targets.database.irLimits(),
 		Evaluation:  expr.DefaultLimits(),
 		InputBytes:  1 << 20,
 		ResultBytes: 1 << 20,
+		Builtin:     resolved,
 	})
 	if err != nil {
 		return cachedHierarchyEntry{}, err

@@ -165,7 +165,12 @@ func (transactions *Transactions) bindCreateIndexTransactional(ctx context.Conte
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
 	}
-	compiler, err := NewIndexExpressionCompiler(snapshot, options.Indexes)
+	if transactions.statementTypes != nil {
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
+	}
+	indexes := options.Indexes
+	indexes.Builtin = mergeSessionBuiltin(options.Binding.Bind.Builtin, options.Indexes.Builtin)
+	compiler, err := NewIndexExpressionCompiler(snapshot, indexes)
 	if err == nil {
 		var bound *bind.BoundSchemaDDL
 		bound, err = bind.BindCreateIndexTransactional(ctx, statement, snapshot, options.Binding, compiler)

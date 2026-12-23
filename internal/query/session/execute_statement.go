@@ -276,7 +276,15 @@ func (transactions *Transactions) RunStatement(ctx context.Context, statement *z
 			}
 			defer func() { err = errors.Join(err, snapshot.Close()) }()
 			if len(options.Execution.Environment.Parameters) != 0 {
-				reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Execution.Environment.Parameters, planning.Normalize.Builtin, options.Execution.Environment.Limits, options.Execution.Environment.TextSearch, options.Execution.Environment.Relations)
+				paramRelations := options.Execution.Environment.Relations
+				if paramRelations == nil && parametersNeedTextCoercion(bound, options.Execution.Environment.Parameters) {
+					var relErr error
+					paramRelations, relErr = parameterRelationsForSnapshot(snapshot, planning.Bind.CatalogRelations, planning.Bind.SearchPath, paramRelations, 4096)
+					if relErr != nil {
+						return nil, relErr
+					}
+				}
+				reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Execution.Environment.Parameters, planning.Normalize.Builtin, options.Execution.Environment.Limits, options.Execution.Environment.TextSearch, paramRelations)
 				if paramErr != nil {
 					return nil, paramErr
 				}

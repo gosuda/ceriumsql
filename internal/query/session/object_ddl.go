@@ -868,11 +868,14 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 			return model.ErrInvalidDescriptor
 		}
 		temporaryCommand := objectCommandTemporary(ctx, bound, options.Binding.Descriptors)
+		var lockedSet map[model.ObjectID]bool
 		lockedForValidation := false
 		if len(bound.Validations()) != 0 {
 			if !temporaryCommand {
-				if err := transactions.lockObjectCommandDescriptors(ctx, bound); err != nil {
-					return err
+				var lockErr error
+				lockedSet, lockErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, bound, options)
+				if lockErr != nil {
+					return lockErr
 				}
 				lockedForValidation = true
 			}
@@ -890,7 +893,6 @@ func ExecuteObjectCommand(ctx context.Context, transactions *Transactions, node 
 			}
 			stageErr = transactions.stageTemporaryObjectCommand(ctx, bound, droppedTemp, options)
 		} else {
-			var lockedSet map[model.ObjectID]bool
 			if !lockedForValidation {
 				lockedSet, stageErr = transactions.lockObjectCommandDescriptorsWithDrops(ctx, bound, options)
 				if stageErr != nil {

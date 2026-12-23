@@ -56,6 +56,17 @@ func TestDeclaredTypeDefaultsAndPartitionBounds(t *testing.T) {
 	if cnt != 1 {
 		t.Fatalf("pp_enumpart count = %d, want 1", cnt)
 	}
+
+	// 4. Partial indexes (ordinary + CONCURRENTLY) referencing an enum type via CatalogAccess.
+	exec(`CREATE INDEX invoices_open_idx ON invoices (id) WHERE state = 'open'`)
+	exec(`CREATE INDEX CONCURRENTLY invoices_paid_idx ON invoices (id) WHERE state = 'paid'`)
+	var openCount int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM invoices WHERE state = 'open'`).Scan(&openCount); err != nil {
+		t.Fatalf("query invoices via partial enum index: %v", err)
+	}
+	if openCount != 1 {
+		t.Fatalf("invoices open count = %d, want 1", openCount)
+	}
 }
 
 func TestRegclassInputValidationAndExcludedXid(t *testing.T) {
@@ -105,9 +116,37 @@ func TestRegclassInputValidationAndExcludedXid(t *testing.T) {
 		t.Fatalf("regclass[] = %q, want {rc_demo,pg_class}", arr)
 	}
 
-	// 4. Excluded physical_storage type xid returns 0A000 (not MissingImplementationError).
+	// 4. Text-format regclass parameter coercion ($1::regclass) in query and EXPLAIN EXECUTE.
+	var relText string
+	if err := db.QueryRowContext(ctx, `SELECT $1::regclass::text`, "pg_class").Scan(&relText); err != nil {
+		t.Fatalf("SELECT $1::regclass::text ('pg_class'): %v", err)
+	}
+	if relText != "pg_class" {
+		t.Fatalf("$1::regclass::text = %q, want pg_class", relText)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT $1::regclass::text`, "rc_demo").Scan(&relText); err != nil {
+		t.Fatalf("SELECT $1::regclass::text ('rc_demo'): %v", err)
+	}
+	if relText != "rc_demo" {
+		t.Fatalf("$1::regclass::text = %q, want rc_demo", relText)
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("db.Conn: %v", err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PREPARE p_rc(regclass) AS SELECT $1::text`); err != nil {
+		t.Fatalf("PREPARE p_rc: %v", err)
+	}
+	rows, err := conn.QueryContext(ctx, `EXPLAIN (COSTS OFF) EXECUTE p_rc('rc_demo')`)
+	if err != nil {
+		t.Fatalf("EXPLAIN EXECUTE p_rc: %v", err)
+	}
+	rows.Close()
+
+	// 5. Excluded physical_storage type xid returns 0A000 (not MissingImplementationError).
 	var xidValid bool
-	err := db.QueryRowContext(ctx, `SELECT pg_input_is_valid('42', 'xid')`).Scan(&xidValid)
+	err = db.QueryRowContext(ctx, `SELECT pg_input_is_valid('42', 'xid')`).Scan(&xidValid)
 	if err == nil {
 		t.Fatal("expected 0A000 for excluded type xid, got nil error")
 	}

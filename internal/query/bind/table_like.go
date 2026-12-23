@@ -129,7 +129,7 @@ func (b *binder) appendTableLike(ctx context.Context, clause *zpgparse.TableLike
 			if existing == nil || existing.Local {
 				return bindError("42701", "column specified more than once", int(clause.Relation.Location)+1)
 			}
-			if !sameType(existing.Layout, original.Layout) || existing.GeneratedStored != original.GeneratedStored {
+			if !sameType(existing.Layout, original.Layout) {
 				return bindError("42804", "inherited columns with the same name have incompatible definitions", int(clause.Relation.Location)+1)
 			}
 			existing.Local = true
@@ -659,12 +659,20 @@ func cloneTableLikeIndexes(ctx context.Context, target *model.Descriptor, metada
 	return result, nil
 }
 
-func tableLikePersistentDependencies(dependencies []model.Dependency, plan *tableLikePlan) []model.Dependency {
+func tableLikePersistentDependencies(dependencies []model.Dependency, plan *tableLikePlan, inheritance *tableInheritancePlan) []model.Dependency {
 	if plan == nil {
 		return slices.Clone(dependencies)
 	}
+	keepParents := make(map[model.ObjectID]bool)
+	if inheritance != nil {
+		for _, parent := range inheritance.parents {
+			if parent != nil {
+				keepParents[parent.ID()] = true
+			}
+		}
+	}
 	result := slices.DeleteFunc(slices.Clone(dependencies), func(dependency model.Dependency) bool {
-		return plan.sourceObjects[dependency.Object]
+		return plan.sourceObjects[dependency.Object] && !keepParents[dependency.Object]
 	})
 	for _, dependency := range plan.dependencies {
 		result = appendIndexDependency(result, dependency)

@@ -75,13 +75,13 @@ func executeOnlineSchema(ctx context.Context, transactions *Transactions, snapsh
 			options.Binding.Owner = published.Descriptor.OID()
 		}
 	}
-	options.Binding.Bind.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+	baseBuiltin := transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+	options.Binding.Bind.Builtin = mergeSessionBuiltin(baseBuiltin, options.Binding.Bind.Builtin)
 	if catalogSnap, ok := snapshot.(*catalog.CatalogSnapshot); ok && transactions.typeRuntime != nil {
-		if err := transactions.activateDeclaredTypes(operation, catalogSnap, options.Binding.Bind.Builtin); err == nil {
-			options.Binding.Bind.Builtin.Types = transactions.statementTypes
-		} else if transactions.statementTypes != nil {
-			options.Binding.Bind.Builtin.Types = transactions.statementTypes
+		if err := transactions.activateDeclaredTypes(operation, catalogSnap, options.Binding.Bind.Builtin); err != nil {
+			return result, sessionTransactionError(err)
 		}
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	} else if transactions.statementTypes != nil {
 		options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	}

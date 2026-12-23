@@ -45,6 +45,32 @@ func TestDropPartitionedTableAutoDropsPartitionsAndRespectsRestrict(t *testing.T
 		t.Fatalf("DROP TABLE inh_parent with INHERITS child = %v (SQLSTATE=%q), want 2BP01", err, sqlStateOf(err))
 	}
 	exec(`DROP TABLE inh_parent CASCADE`)
+
+	// 4. Temporary table DROP parent+child and diamond CASCADE leave no stale parent counts or resurrected objects.
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		t.Fatalf("db.Conn: %v", err)
+	}
+	defer conn.Close()
+	connExec := func(q string) {
+		t.Helper()
+		if _, err := conn.ExecContext(ctx, q); err != nil {
+			t.Fatalf("conn exec %q: %v", q, err)
+		}
+	}
+	connExec(`CREATE TEMP TABLE tp_both (id INT)`)
+	connExec(`CREATE TEMP TABLE tc_both (extra TEXT) INHERITS (tp_both)`)
+	connExec(`DROP TABLE tp_both, tc_both`)
+	// Recreating tc_both must succeed (not resurrected by updates loop).
+	connExec(`CREATE TEMP TABLE tc_both (id INT)`)
+	connExec(`DROP TABLE tc_both`)
+
+	connExec(`CREATE TEMP TABLE tp1 (a INT)`)
+	connExec(`CREATE TEMP TABLE tp2 (b INT)`)
+	connExec(`CREATE TEMP TABLE tdc () INHERITS (tp1, tp2)`)
+	connExec(`DROP TABLE tp1 CASCADE`)
+	// tp2 has no remaining children; RESTRICT drop must succeed.
+	connExec(`DROP TABLE tp2`)
 }
 
 func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
@@ -93,6 +119,21 @@ func TestInheritsColumnOrderMatchesPostgres(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `CREATE TABLE dup_local (x INT, x INT) INHERITS (p1)`); sqlStateOf(err) != "42701" {
 		t.Fatalf("duplicate local column = %v (SQLSTATE=%q), want 42701", err, sqlStateOf(err))
 	}
+
+	// INHERITS + GENERATED / DEFAULT / LIKE validation matrix.
+	exec(`CREATE TABLE g_parent (a INT, g INT GENERATED ALWAYS AS (a * 2) STORED)`)
+	if _, err := db.ExecContext(ctx, `CREATE TABLE g_bad_def (g INT DEFAULT 5) INHERITS (g_parent)`); sqlStateOf(err) != "42804" {
+		t.Fatalf("DEFAULT on inherited generated column = %v (SQLSTATE=%q), want 42804", err, sqlStateOf(err))
+	}
+	exec(`CREATE TABLE g_plain_parent (a INT, x INT)`)
+	if _, err := db.ExecContext(ctx, `CREATE TABLE g_bad_gen (x INT GENERATED ALWAYS AS (a * 2) STORED) INHERITS (g_plain_parent)`); sqlStateOf(err) != "42804" {
+		t.Fatalf("GENERATED on inherited non-generated column = %v (SQLSTATE=%q), want 42804", err, sqlStateOf(err))
+	}
+	exec(`CREATE TABLE g_like_src (a INT, x INT GENERATED ALWAYS AS (a * 3) STORED)`)
+	// LIKE without INCLUDING GENERATED must succeed against a non-generated inherited column.
+	exec(`CREATE TABLE g_like_ok (LIKE g_like_src) INHERITS (g_plain_parent)`)
+	// LIKE p + INHERITS (p) must preserve the parent inheritance dependency.
+	exec(`CREATE TABLE g_like_self (LIKE g_plain_parent) INHERITS (g_plain_parent)`)
 }
 
 func TestPolymorphicRoutineDDLRangeTypesReindexAndExplainExecute(t *testing.T) {

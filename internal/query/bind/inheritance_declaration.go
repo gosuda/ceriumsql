@@ -322,6 +322,18 @@ func (state *declarationState) installInheritedDefaultOIDs(metadata *model.Table
 	return nil
 }
 
+func hasInheritedGenerated(plan *tableInheritancePlan, column model.ColumnID) bool {
+	if plan == nil {
+		return false
+	}
+	for _, source := range plan.columns {
+		if source.child == column && source.column.Generated != nil {
+			return true
+		}
+	}
+	return false
+}
+
 func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, metadata *model.TableMetadata, plan *tableInheritancePlan, snapshot CatalogSnapshot, options CreateDeclarationOptions) error {
 	if plan == nil {
 		return nil
@@ -338,10 +350,24 @@ func rebindInheritedExpressions(ctx context.Context, target *model.Descriptor, m
 		}
 		if !seenColumns[source.child] {
 			seenColumns[source.child] = true
-			explicitDefaults[source.child] = targetColumn.Default != nil
+			explicitDefaults[source.child] = targetColumn.Default != nil || targetColumn.ConstantDefault != nil
 			explicitGenerated[source.child] = targetColumn.Generated != nil
 		}
-		if !explicitDefaults[source.child] {
+		if explicitGenerated[source.child] {
+			if source.column.Generated == nil {
+				return bindError("42804", "inherited column is not a generated column", 0)
+			}
+			if targetColumn.GeneratedStored != source.column.GeneratedStored {
+				return bindError("42804", "inherited columns disagree about generation", 0)
+			}
+		}
+		if explicitDefaults[source.child] && source.column.Generated != nil {
+			return bindError("42804", "column inherits from generated column but specifies default", 0)
+		}
+		if targetColumn.IdentitySequence != 0 && source.column.Generated != nil {
+			return bindError("42804", "column inherits from generated column but specifies identity", 0)
+		}
+		if !explicitDefaults[source.child] && !explicitGenerated[source.child] && targetColumn.IdentitySequence == 0 {
 			var definition *model.ExpressionDefinition
 			if source.column.Default != nil {
 				var err error

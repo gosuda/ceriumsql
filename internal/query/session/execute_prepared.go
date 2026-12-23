@@ -18,6 +18,7 @@ import (
 	"gosuda.org/supersql/internal/model"
 	"gosuda.org/supersql/internal/query/bind"
 	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/supersql/internal/query/catalogrel"
 	qcopy "gosuda.org/supersql/internal/query/copy"
 	"gosuda.org/supersql/internal/query/exec"
 	"gosuda.org/supersql/internal/query/exec/expr"
@@ -807,19 +808,23 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 		execution.prepared, execution.bind, execution.prepareBound = prepared, nil, nil
 	} else {
 		var writes bool
-		if options.Routines != nil && !plainExplain && prepared != nil && prepared.bound != nil {
+		if options.Routines != nil && prepared != nil && prepared.bound != nil {
 			staticDiscovery, needsLayout, boundWrites := boundStaticCatalogNeeds(prepared.bound)
 			writes = boundWrites
-			if staticDiscovery {
-				needsDiscovery = true
-			}
-			if needsDiscovery {
-				widened, discoveryErr := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
-				if discoveryErr != nil {
-					return 0, discoveryErr
+			if !plainExplain {
+				if staticDiscovery {
+					needsDiscovery = true
 				}
-				options.Dependencies = widened
-			} else if needsLayout || (options.TypeRuntime != nil && prepared.builtins.Types == nil) {
+				if needsDiscovery {
+					widened, discoveryErr := widenCatalogDiscoveryDependencies(ctx, transaction, options.Catalog, owner.catalogDiscovery(), options.Dependencies, environment.Limits.MetadataBytes)
+					if discoveryErr != nil {
+						return 0, discoveryErr
+					}
+					options.Dependencies = widened
+				} else if needsLayout || (options.TypeRuntime != nil && prepared.builtins.Types == nil) {
+					options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
+				}
+			} else if needsLayout && len(environment.Parameters) != 0 {
 				options.Dependencies = append(slices.Clone(options.Dependencies), catalogLayoutDependencies(options.Catalog)...)
 			}
 		}
@@ -870,7 +875,38 @@ func runPreparedStatement(ctx context.Context, owner *Transactions, transaction 
 	environment.Builtin.InformationSchemaFunctions = prepared.builtins.InformationSchemaFunctions
 	environment.Builtin.InformationSchemaTypes = prepared.builtins.InformationSchemaTypes
 	if len(environment.Parameters) != 0 {
-		reconciled, paramErr := reconcileBoundParameters(ctx, prepared.bound, environment.Parameters, environment.Builtin, environment.Limits, environment.TextSearch, environment.Relations)
+		paramRelations := environment.Relations
+		var closeParamSnap func() error
+		if paramRelations == nil && options.Catalog != nil && parametersNeedTextCoercion(prepared.bound, environment.Parameters) {
+			paramSnap, snapErr := options.Catalog.TransactionSnapshot(view, catalog.BorrowReader)
+			if snapErr != nil {
+				return 0, snapErr
+			}
+			closeParamSnap = paramSnap.Close
+			if overlayErr := addTemporaryOverlay(paramSnap, &owner.named); overlayErr != nil {
+				return 0, errors.Join(overlayErr, closeParamSnap())
+			}
+			var catalogRelations *catalogrel.Registry
+			var pathBytes uint64 = 4096
+			if options.Routines != nil {
+				catalogRelations = options.Routines.Capabilities.CatalogRelations
+				if options.Routines.Capabilities.PathBytes != 0 {
+					pathBytes = options.Routines.Capabilities.PathBytes
+				}
+			}
+			if catalogRelations == nil {
+				catalogRelations, _ = environment.Builtin.InformationSchemaTypes.(*catalogrel.Registry)
+			}
+			var relErr error
+			paramRelations, relErr = NewRelationRuntime(paramSnap, catalogRelations, owner.searchPath(), pathBytes)
+			if relErr != nil {
+				return 0, errors.Join(relErr, closeParamSnap())
+			}
+		}
+		reconciled, paramErr := reconcileBoundParameters(ctx, prepared.bound, environment.Parameters, environment.Builtin, environment.Limits, environment.TextSearch, paramRelations)
+		if closeParamSnap != nil {
+			paramErr = errors.Join(paramErr, closeParamSnap())
+		}
 		if paramErr != nil {
 			return 0, paramErr
 		}
@@ -1058,6 +1094,32 @@ func validatePreparedDependencies(ctx context.Context, prepared *Prepared, store
 		}
 	}
 	return validatePreparedIndexes(ctx, prepared, snapshot)
+}
+
+func parametersNeedTextCoercion(bound *bind.BoundStatement, parameters []expr.ParameterValue) bool {
+	if bound == nil || len(parameters) == 0 {
+		return false
+	}
+	declared := bound.Parameters()
+	for _, parameter := range parameters {
+		if parameter.Number == 0 || uint64(parameter.Number) > uint64(len(declared)) {
+			continue
+		}
+		if !parameter.Value.IsNull && parameter.Value.Type == model.TypeString && declared[parameter.Number-1].Type.Storage != model.TypeString {
+			return true
+		}
+	}
+	return false
+}
+
+func parameterRelationsForSnapshot(snapshot RelationCatalog, catalogRelations *catalogrel.Registry, searchPath []string, fallback model.RelationRuntime, pathBytes uint64) (model.RelationRuntime, error) {
+	if fallback != nil || historicalNil(snapshot) {
+		return fallback, nil
+	}
+	if pathBytes == 0 {
+		pathBytes = 4096
+	}
+	return NewRelationRuntime(snapshot, catalogRelations, searchPath, pathBytes)
 }
 
 // reconcileBoundParameters aligns caller-supplied parameter values with the

@@ -39,7 +39,7 @@ func (scope *sessionScope) objectCommandOptions(builtins builtin.ResolveOptions)
 			Binding: limits, Evaluation: evaluation, InputBytes: 1 << 20, ResultBytes: 1 << 20, Builtin: builtins,
 		},
 		Indexes: session.IndexExpressionOptions{
-			Binding: limits, Evaluation: evaluation, InputBytes: 1 << 20, ResultBytes: 1 << 20,
+			Binding: limits, Evaluation: evaluation, InputBytes: 1 << 20, ResultBytes: 1 << 20, Builtin: builtins,
 		},
 		Limits:         schema.IndexLimits{MetadataBytes: metadata, EntryBytes: 32 << 20, MaxColumns: 1024},
 		PolicyBytes:    8 * metadata,
@@ -58,7 +58,7 @@ func (scope *sessionScope) statisticsCommandOptions(builtins builtin.ResolveOpti
 		TypeRuntime: scope.typeRuntimeOptions(builtins),
 		Binding:     scope.declarationOptions(builtins),
 		Expressions: session.IndexExpressionOptions{
-			Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+			Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20, Builtin: builtins,
 		},
 		Analyze: controlstats.AnalyzeOptions{
 			SampleRows: 30000, BatchRows: 1024, MostCommon: 100, HistogramBins: 100,
@@ -188,15 +188,24 @@ func (database *Catalog) schemaCommandExecution(ctx context.Context, scope *sess
 		},
 	}
 	if createConcurrent {
+		runtimeOpts := *database.typeRuntimeOptions(builtins)
+		types, typeErr := database.declaredTypes.Runtime(ctx, snapshot, runtimeOpts)
+		if typeErr != nil {
+			return nil, nil, errors.Join(typeErr, release())
+		}
+		resolved := runtimeOpts.Expressions.Builtin
+		resolved.Types = types
 		expressions, compileErr := session.NewIndexExpressionCompiler(snapshot, session.IndexExpressionOptions{
 			Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+			Builtin: resolved,
 		})
 		if compileErr != nil {
 			return nil, nil, errors.Join(compileErr, release())
 		}
+		bindOpts := scope.bindOptions(resolved)
 		execution.ConcurrentIndex = session.ConcurrentIndexOptions{
 			Binding: bind.CreateIndexOptions{
-				Bind: scope.bindOptions(builtins), Descriptors: database.limits,
+				Bind: bindOpts, Descriptors: database.limits,
 				ObjectID: allocation.ObjectID, OID: allocation.OID,
 				Physical:    model.PhysicalIdentity{Generation: 1, EncodingVersion: 1},
 				Expressions: expressions,

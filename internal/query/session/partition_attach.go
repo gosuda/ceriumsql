@@ -421,6 +421,7 @@ func (transactions *Transactions) populatePartitionAttachment(ctx context.Contex
 	if err != nil {
 		return 0, err
 	}
+	catalogDependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), catalogDependencies...)
 	view, snapshot, err := transactions.openAttachmentSnapshot(ctx, catalogDependencies)
 	if err != nil {
 		return 0, err
@@ -434,19 +435,30 @@ func (transactions *Transactions) populatePartitionAttachment(ctx context.Contex
 	if !sameAttachmentDescriptors(discovered.children, scan.children) || !sameAttachmentDescriptors(plannedLeaves, confirmedLeaves) {
 		return 0, catalog.ErrDescriptorChanged
 	}
+	attachBuiltins := mergeSessionBuiltin(transactions.settings.BuiltinOptions(environment.Builtin.Collation, environment.Builtin.DefaultCollation), invocation.Execution.ObjectDDL.Binding.Bind.Builtin)
+	if err := transactions.activateDeclaredTypes(ctx, snapshot, attachBuiltins); err != nil {
+		return 0, err
+	}
+	if transactions.statementTypes != nil {
+		attachBuiltins.Types = transactions.statementTypes
+	}
 	router, err := partition.NewRouter(ctx, partition.Options{
 		Parent: parent, Children: scan.children, Encoder: transactions.options.KeyEncoder,
-		Builtin: transactions.settings.BuiltinOptions(environment.Builtin.Collation, environment.Builtin.DefaultCollation),
+		Builtin: attachBuiltins,
 		Limits:  partition.Limits{MaxChildren: int(maximumDescriptors), MaxKeys: invocation.Execution.ObjectDDL.Binding.Descriptors.MaxItems, MaxBytes: invocation.Execution.ObjectDDL.Binding.Descriptors.MaxBytes},
 	})
 	if err != nil {
 		return 0, err
 	}
-	compiler, err := NewIndexExpressionCompiler(snapshot, invocation.Execution.ObjectDDL.Indexes)
+	indexOpts := invocation.Execution.ObjectDDL.Indexes
+	indexOpts.Builtin = mergeSessionBuiltin(attachBuiltins, indexOpts.Builtin)
+	compiler, err := NewIndexExpressionCompiler(snapshot, indexOpts)
 	if err != nil {
 		return 0, err
 	}
-	columnCompiler, err := NewColumnExpressionCompiler(snapshot, invocation.Execution.ObjectDDL.Columns)
+	columnOpts := invocation.Execution.ObjectDDL.Columns
+	columnOpts.Builtin = mergeSessionBuiltin(attachBuiltins, columnOpts.Builtin)
+	columnCompiler, err := NewColumnExpressionCompiler(snapshot, columnOpts)
 	if err != nil {
 		return 0, err
 	}
@@ -548,6 +560,7 @@ func (transactions *Transactions) populateInheritanceAttachment(ctx context.Cont
 	if err != nil {
 		return 0, err
 	}
+	catalogDependencies = append(catalogLayoutDependencies(transactions.sequences.config.Catalog), catalogDependencies...)
 	view, snapshot, err := transactions.openAttachmentSnapshot(ctx, catalogDependencies)
 	if err != nil {
 		return 0, err
@@ -560,7 +573,16 @@ func (transactions *Transactions) populateInheritanceAttachment(ctx context.Cont
 	if !sameAttachmentDescriptors(discovered, members) {
 		return 0, catalog.ErrDescriptorChanged
 	}
-	compiler, err := NewColumnExpressionCompiler(snapshot, invocation.Execution.ObjectDDL.Columns)
+	attachBuiltins := mergeSessionBuiltin(transactions.settings.BuiltinOptions(invocation.Execution.ObjectDDL.Binding.Bind.Collation, invocation.Execution.ObjectDDL.Binding.Bind.DefaultCollation), invocation.Execution.ObjectDDL.Binding.Bind.Builtin)
+	if err := transactions.activateDeclaredTypes(ctx, snapshot, attachBuiltins); err != nil {
+		return 0, err
+	}
+	if transactions.statementTypes != nil {
+		attachBuiltins.Types = transactions.statementTypes
+	}
+	columnOpts := invocation.Execution.ObjectDDL.Columns
+	columnOpts.Builtin = mergeSessionBuiltin(attachBuiltins, columnOpts.Builtin)
+	compiler, err := NewColumnExpressionCompiler(snapshot, columnOpts)
 	if err != nil {
 		return 0, err
 	}
@@ -934,11 +956,22 @@ func (transactions *Transactions) populateHierarchyIndexes(ctx context.Context, 
 		return 0, errors.Join(err, snapshot.Close(), view.Close())
 	}
 	defer func() { err = errors.Join(err, snapshot.Close(), view.Close()) }()
-	indexCompiler, err := NewIndexExpressionCompiler(snapshot, invocation.Execution.ObjectDDL.Indexes)
+	attachBuiltins := mergeSessionBuiltin(transactions.settings.BuiltinOptions(invocation.Execution.ObjectDDL.Binding.Bind.Collation, invocation.Execution.ObjectDDL.Binding.Bind.DefaultCollation), invocation.Execution.ObjectDDL.Binding.Bind.Builtin)
+	if err := transactions.activateDeclaredTypes(ctx, snapshot, attachBuiltins); err != nil {
+		return 0, err
+	}
+	if transactions.statementTypes != nil {
+		attachBuiltins.Types = transactions.statementTypes
+	}
+	indexOpts := invocation.Execution.ObjectDDL.Indexes
+	indexOpts.Builtin = mergeSessionBuiltin(attachBuiltins, indexOpts.Builtin)
+	indexCompiler, err := NewIndexExpressionCompiler(snapshot, indexOpts)
 	if err != nil {
 		return 0, err
 	}
-	columnCompiler, err := NewColumnExpressionCompiler(snapshot, invocation.Execution.ObjectDDL.Columns)
+	columnOpts := invocation.Execution.ObjectDDL.Columns
+	columnOpts.Builtin = mergeSessionBuiltin(attachBuiltins, columnOpts.Builtin)
+	columnCompiler, err := NewColumnExpressionCompiler(snapshot, columnOpts)
 	if err != nil {
 		return 0, err
 	}

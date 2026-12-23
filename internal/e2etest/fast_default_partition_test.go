@@ -102,19 +102,22 @@ func TestInheritedAndFKFastDefaultUpdate(t *testing.T) {
 		t.Fatalf("inh_p = (%d, %d), want (2, 7)", id, tag)
 	}
 
-	// Foreign key referencing table with fast-default NOT NULL column (relational_policy.go).
+	// Foreign key referencing table with fast-default NOT NULL columns on both
+	// parent and child, updating the referenced key to exercise relational_policy.go
+	// scanRelationalRows and newRelationalTable.
 	exec(`CREATE TABLE fk_parent (k INT PRIMARY KEY)`)
 	exec(`INSERT INTO fk_parent VALUES (10)`)
 	exec(`ALTER TABLE fk_parent ADD COLUMN v INT NOT NULL DEFAULT 99`)
-	exec(`CREATE TABLE fk_child (id INT PRIMARY KEY, pk INT REFERENCES fk_parent(k))`)
+	exec(`CREATE TABLE fk_child (id INT PRIMARY KEY, pk INT REFERENCES fk_parent(k) ON UPDATE CASCADE)`)
 	exec(`INSERT INTO fk_child VALUES (1, 10)`)
-	exec(`UPDATE fk_parent SET v = 100 WHERE k = 10`)
+	exec(`ALTER TABLE fk_child ADD COLUMN ctag INT NOT NULL DEFAULT 42`)
+	exec(`UPDATE fk_parent SET k = 20, v = 100 WHERE k = 10`)
 
-	var v int
-	if err := db.QueryRowContext(ctx, `SELECT v FROM fk_parent WHERE k = 10`).Scan(&v); err != nil {
-		t.Fatalf("query fk_parent: %v", err)
+	var pk, ctag int
+	if err := db.QueryRowContext(ctx, `SELECT pk, ctag FROM fk_child WHERE id = 1`).Scan(&pk, &ctag); err != nil {
+		t.Fatalf("query fk_child: %v", err)
 	}
-	if v != 100 {
-		t.Fatalf("fk_parent.v = %d, want 100", v)
+	if pk != 20 || ctag != 42 {
+		t.Fatalf("fk_child = (%d, %d), want (20, 42)", pk, ctag)
 	}
 }

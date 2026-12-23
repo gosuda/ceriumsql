@@ -83,7 +83,7 @@ func (s *Store) ApplyObjectChanges(ctx context.Context, snapshot *CatalogSnapsho
 		}
 		effectiveUpdates = append(effectiveUpdates, update)
 	}
-	if len(ordered) > len(set.Drops) {
+	if len(ordered) > len(requestedDrops) {
 		type cascadedParent struct {
 			children map[model.ObjectID]bool
 		}

@@ -88,7 +88,7 @@
 | 42723 | 42 | syntax error or access rule violation | 5 | internal/query/bind/definition_declaration.go:1549 | bindError call |
 | 42725 | 42 | syntax error or access rule violation | 12 | internal/query/bind/aggregate_invocation.go:60 | bindError call, model.Error Code field, sqlError call |
 | 42803 | 42 | syntax error or access rule violation | 11 | internal/query/bind/aggregate_scope.go:56 | bindError call |
-| 42804 | 42 | syntax error or access rule violation | 416 | internal/controlplane/schema/index_encoding.go:362 | bindError call, model.Error Code field, sqlError call |
+| 42804 | 42 | syntax error or access rule violation | 420 | internal/controlplane/schema/index_encoding.go:362 | bindError call, model.Error Code field, sqlError call |
 | 42809 | 42 | syntax error or access rule violation | 93 | internal/query/bind/aggregate_order.go:202 | bindError call, model.Error Code field, sqlError call |
 | 42830 | 42 | syntax error or access rule violation | 5 | internal/query/bind/declaration_constraint.go:238 | bindError call |
 | 42846 | 42 | syntax error or access rule violation | 5 | internal/query/bind/record_coerce.go:11 | bindError call |

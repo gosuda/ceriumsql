@@ -292,18 +292,6 @@ func (database *Catalog) compose(ctx context.Context) error {
 	options := database.transactionOptions()
 	builtins := database.settings.BuiltinOptions(defaultCollation, defaultCollation)
 	database.declaredTypes = session.NewDeclaredTypeCache()
-	keyEncoders, err := session.NewDeclaredTypeKeyEncoderFactory(database.keys, *database.typeRuntimeOptions(builtins), database.declaredTypes)
-	if err != nil {
-		return err
-	}
-	indexExpressionOptions := session.IndexExpressionOptions{
-		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-		Builtin: builtins,
-	}
-	columnExpressionOptions := session.ColumnExpressionOptions{
-		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-		Builtin: builtins,
-	}
 	snapshotBuiltins := func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (builtin.ResolveOptions, error) {
 		runtimeOpts := *database.typeRuntimeOptions(builtins)
 		types, err := database.declaredTypes.Runtime(ctx, snapshot, runtimeOpts)
@@ -313,6 +301,24 @@ func (database *Catalog) compose(ctx context.Context) error {
 		resolved := runtimeOpts.Expressions.Builtin
 		resolved.Types = types
 		return resolved, nil
+	}
+	if err := database.limits.Validate(); err != nil {
+		return err
+	}
+	keyEncoders := func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (schema.KeyCodec, error) {
+		resolved, err := snapshotBuiltins(ctx, snapshot)
+		if err != nil {
+			return nil, err
+		}
+		return database.keys.WithResolveOptions(resolved), nil
+	}
+	indexExpressionOptions := session.IndexExpressionOptions{
+		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+		Builtin: builtins,
+	}
+	columnExpressionOptions := session.ColumnExpressionOptions{
+		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+		Builtin: builtins,
 	}
 	if database.policies, err = schema.NewIndexPolicyProvider(ctx, schema.IndexPolicyOptions{
 		Catalog: database.catalog, Views: database.manager, Jobs: database.indexJobs,
@@ -438,21 +444,19 @@ func (database *Catalog) compose(ctx context.Context) error {
 		txns:      database.txns,
 		id:        1,
 	}
-	if !database.readOnly {
-		database.schedulerStarted = true
-		go func() {
-			// The scheduler's execution error is collected by Close before the
-			// backend is released; a background scheduler without a collector
-			// would drop job failures silently.
-			database.schedulerErr <- database.scheduler.Run(database.workerCtx)
-		}()
-	}
 	if err := database.openCatalog(ctx); err != nil {
 		return err
 	}
 	if database.readOnly {
 		return nil
 	}
+	database.schedulerStarted = true
+	go func() {
+		// The scheduler's execution error is collected by Close before the
+		// backend is released; a background scheduler without a collector
+		// would drop job failures silently.
+		database.schedulerErr <- database.scheduler.Run(database.workerCtx)
+	}()
 	// The retention coordinator refuses to run without the durable policy, so the
 	// policy is installed before the loop starts and one code path serves both a
 	// fresh directory and a pre-existing one that predates the policy.

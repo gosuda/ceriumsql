@@ -812,7 +812,7 @@ No resolved catalog objects.
 | internal/query/session/cursor.go:965 | `model.Error{Code: "0A000"}` |
 | internal/query/session/cursor.go:971 | `model.Error{Code: "0A000"}` |
 | internal/query/session/cursor.go:977 | `model.Error{Code: "0A000"}` |
-| internal/query/session/execute_prepared.go:32 | `model.Error{Code: "0A000"}` |
+| internal/query/session/execute_prepared.go:33 | `model.Error{Code: "0A000"}` |
 | internal/query/session/named_execute.go:349 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:111 | `model.Error{Code: "0A000"}` |
 | internal/query/session/prepare.go:113 | `model.Error{Code: "0A000"}` |

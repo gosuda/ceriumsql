@@ -614,25 +614,27 @@ func (transactions *Transactions) executeAnalyze(ctx context.Context, bound *bin
 	}
 	var warnings []model.Error
 	err = func() error {
-		compiler, err := NewIndexExpressionCompiler(snapshot, options.Expressions)
+		resolve := builtin.ResolveOptions{
+			InformationSchemaFunctions: options.Binding.Bind.CatalogRelations,
+			InformationSchemaTypes:     options.Binding.Bind.CatalogRelations,
+		}
+		if options.TypeRuntime != nil {
+			runtimeOptions := *options.TypeRuntime
+			runtimeOptions.Expressions.Builtin = mergeSessionBuiltin(runtimeOptions.Expressions.Builtin, resolve)
+			types, err := transactions.declaredTypeRuntime(ctx, snapshot, runtimeOptions)
+			if err != nil {
+				return err
+			}
+			resolve.Types = types
+		}
+		exprOptions := options.Expressions
+		exprOptions.Builtin = mergeSessionBuiltin(exprOptions.Builtin, resolve)
+		compiler, err := NewIndexExpressionCompiler(snapshot, exprOptions)
 		if err != nil {
 			return err
 		}
 		keyEncoder := options.KeyEncoder
 		if encoder, ok := options.KeyEncoder.(*builtin.KeyEncoder); ok {
-			resolve := builtin.ResolveOptions{
-				InformationSchemaFunctions: options.Binding.Bind.CatalogRelations,
-				InformationSchemaTypes:     options.Binding.Bind.CatalogRelations,
-			}
-			if options.TypeRuntime != nil {
-				runtimeOptions := *options.TypeRuntime
-				runtimeOptions.Expressions.Builtin = resolve
-				types, err := transactions.declaredTypeRuntime(ctx, snapshot, runtimeOptions)
-				if err != nil {
-					return err
-				}
-				resolve.Types = types
-			}
 			keyEncoder = encoder.WithResolveOptions(resolve)
 		}
 		var mutations []storage.Mutation
