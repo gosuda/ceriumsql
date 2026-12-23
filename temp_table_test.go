@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func queryIntSlice(t *testing.T, ctx context.Context, conn *sql.Conn, query string, args ...any) []int {

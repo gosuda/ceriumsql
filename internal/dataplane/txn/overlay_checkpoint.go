@@ -3,7 +3,7 @@ package txn
 import (
 	"errors"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 var errOverlayCheckpoint = errors.New("overlay checkpoint belongs to another transaction")

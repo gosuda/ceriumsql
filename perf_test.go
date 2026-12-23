@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bytes"
@@ -269,12 +269,12 @@ func TestPhase4PerfSpillFileEncryptedAndRotatesIVOnSavepointRollback(t *testing.
 	spillDir := filepath.Join(dir, nativeSpoolDirectory)
 	findSpillFile := func() (string, []byte) {
 		t.Helper()
-		matches, globErr := filepath.Glob(filepath.Join(spillDir, "supersql-txn-*"))
+		matches, globErr := filepath.Glob(filepath.Join(spillDir, "ceriumsql-txn-*"))
 		if globErr != nil {
 			t.Fatalf("glob spill files: %v", globErr)
 		}
 		if len(matches) == 0 {
-			t.Fatalf("expected spilled supersql-txn-* file in %s, found none", spillDir)
+			t.Fatalf("expected spilled ceriumsql-txn-* file in %s, found none", spillDir)
 		}
 		raw, readErr := os.ReadFile(matches[0])
 		if readErr != nil {

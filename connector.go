@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -19,30 +19,30 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	expr "gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/physical"
-	"gosuda.org/supersql/internal/query/session"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	expr "gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (scope *sessionScope) compatIsolationEnabled() bool {
 	if scope == nil || scope.settings == nil {
 		return true
 	}
-	if val, err := scope.settings.CurrentSetting("supersql.strict_isolation", true); err == nil && !val.IsNull {
+	if val, err := scope.settings.CurrentSetting("ceriumsql.strict_isolation", true); err == nil && !val.IsNull {
 		switch strings.ToLower(strings.TrimSpace(val.StrVal)) {
 		case "on", "true", "1", "yes":
 			return false
 		}
 	}
-	for _, key := range []string{"supersql.compat_isolation", "app.allow_weaker_isolation"} {
+	for _, key := range []string{"ceriumsql.compat_isolation", "app.allow_weaker_isolation"} {
 		if val, err := scope.settings.CurrentSetting(key, true); err == nil && !val.IsNull {
 			switch strings.ToLower(strings.TrimSpace(val.StrVal)) {
 			case "off", "false", "0", "no":
@@ -794,7 +794,7 @@ var _ driver.Tx = (*transaction)(nil)
 
 func (tx *transaction) Commit() error {
 	if !tx.finished.CompareAndSwap(false, true) {
-		return errors.New("supersql: transaction already finished")
+		return errors.New("ceriumsql: transaction already finished")
 	}
 	_, err := tx.conn.execSQL(tx.ctx, "COMMIT", nil)
 	if err != nil && tx.conn != nil && tx.conn.scope != nil && tx.conn.scope.txns != nil &&
@@ -813,7 +813,7 @@ func (tx *transaction) Commit() error {
 
 func (tx *transaction) Rollback() error {
 	if !tx.finished.CompareAndSwap(false, true) {
-		return errors.New("supersql: transaction already finished")
+		return errors.New("ceriumsql: transaction already finished")
 	}
 	rollbackCtx := context.Background()
 	if tx.ctx != nil {
@@ -1153,7 +1153,7 @@ type driverResult struct {
 var _ driver.Result = driverResult{}
 
 func (r driverResult) LastInsertId() (int64, error) {
-	return 0, errors.New("supersql: no generated integer key is associated with the statement")
+	return 0, errors.New("ceriumsql: no generated integer key is associated with the statement")
 }
 
 func (r driverResult) RowsAffected() (int64, error) { return r.rowsAffected, nil }

@@ -4,8 +4,8 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Permuting a complete block retains variable-width payloads and array children:

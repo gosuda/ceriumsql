@@ -1,6 +1,6 @@
 //go:build darwin
 
-package supersql
+package ceriumsql
 
 import (
 	"errors"

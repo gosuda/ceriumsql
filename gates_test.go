@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
 )
 
 // sqlStateOf extracts the SQLSTATE from an engine error.
@@ -342,7 +342,7 @@ func TestSerializableOnlyIsolation(t *testing.T) {
 	}
 
 	// Opt into strict isolation checking on c1: every weaker level rejected with 0A000.
-	if err := exec(c1, `SET supersql.compat_isolation = 'off'`); err != nil {
+	if err := exec(c1, `SET ceriumsql.compat_isolation = 'off'`); err != nil {
 		t.Fatalf("disable compat_isolation: %v", err)
 	}
 	for _, level := range []sql.IsolationLevel{

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SequenceAllocations is borrowed; closing a session never closes its allocator.

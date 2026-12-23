@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func TestReadOnlyTransitionRestoresSavepointModeAndPreservesSnapshot(t *testing.T) {

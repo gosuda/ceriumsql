@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/viewmutation"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/viewmutation"
 )
 
 type stubCatalog map[model.ObjectID]*model.Descriptor

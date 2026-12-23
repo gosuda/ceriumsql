@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func geoCircleArea(circle geoCircle) (float64, error) {

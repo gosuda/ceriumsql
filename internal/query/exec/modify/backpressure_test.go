@@ -8,13 +8,13 @@ import (
 	"syscall"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	execution "gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	execution "gosuda.org/ceriumsql/internal/query/exec"
 )
 
 // The failure is armed by observed transaction writes, not by a spill filename

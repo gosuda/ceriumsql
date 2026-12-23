@@ -7,12 +7,12 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	exsort "gosuda.org/supersql/internal/query/exec/sort"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	exsort "gosuda.org/ceriumsql/internal/query/exec/sort"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 // The transport tag is payload, never a comparator key. Sorting the multiplexed

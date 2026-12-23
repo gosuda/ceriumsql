@@ -17,7 +17,7 @@ import (
 	"os"
 	"strings"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // ErrInvalidEncryptionKey reports a missing, malformed, or mismatched AES-256
@@ -39,8 +39,8 @@ const (
 	encryptionDefaultChunk    = 64 << 10
 	encryptionMaxChunk        = 4 << 20
 	encryptionFinalBit        = uint32(1 << 31)
-	encryptionKeyDomain       = "supersql-enc-key-v1"
-	encryptionDEKInfo         = "supersql-nse2-dek-v1"
+	encryptionKeyDomain       = "ceriumsql-enc-key-v1"
+	encryptionDEKInfo         = "ceriumsql-nse2-dek-v1"
 )
 
 type backupCipher struct {
@@ -50,7 +50,7 @@ type backupCipher struct {
 }
 
 // KeyFingerprint computes the canonical key fingerprint
-// SHA-256("supersql-enc-key-v1" || key) for a 32-byte AES-256 key.
+// SHA-256("ceriumsql-enc-key-v1" || key) for a 32-byte AES-256 key.
 func KeyFingerprint(key []byte) ([sha256.Size]byte, error) {
 	if len(key) != encryptionKeySize {
 		return [sha256.Size]byte{}, fmt.Errorf("%w: expected %d-byte AES-256 key, got %d bytes", ErrInvalidEncryptionKey, encryptionKeySize, len(key))

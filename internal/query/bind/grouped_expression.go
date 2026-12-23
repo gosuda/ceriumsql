@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (b *binder) groupedExpression(node *zpgparse.Node, s *scope, arrayTarget *model.TypeLayout) (expression, bool, error) {

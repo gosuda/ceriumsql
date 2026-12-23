@@ -1,5 +1,5 @@
 // Package pgwire implements an optional, pure-Go (CGO_ENABLED=0) PostgreSQL
-// v3.0 wire protocol server over a SuperSQL Connector.
+// v3.0 wire protocol server over a CeriumSQL Connector.
 //
 // Each accepted TCP (or TLS-upgraded) client connection opens its own isolated
 // SQL session via Connector.Connect, keeping transactions, session settings,

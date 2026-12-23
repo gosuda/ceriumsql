@@ -4,11 +4,11 @@ import (
 	"google.golang.org/protobuf/proto"
 	"slices"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (b *binder) bindConflict(s *scope, target mutationTarget, clause *zpgparse.OnConflictClause, spec *ir.RelSpec) error {

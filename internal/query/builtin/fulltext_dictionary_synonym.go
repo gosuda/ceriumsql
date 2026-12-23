@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // nativeSynonymDictionary is PostgreSQL's synonym dictionary: an exact-match

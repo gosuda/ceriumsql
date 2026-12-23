@@ -3,10 +3,10 @@ package exec
 import (
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/query/exec/exchange"
-	exjoin "gosuda.org/supersql/internal/query/exec/join"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/query/exec/exchange"
+	exjoin "gosuda.org/ceriumsql/internal/query/exec/join"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 type partitionInputAdapter struct{ partitionedCursor }

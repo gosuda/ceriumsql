@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func floatTrigCall(t *testing.T, id model.FunctionID, inputs ...float64) (model.Value, error) {

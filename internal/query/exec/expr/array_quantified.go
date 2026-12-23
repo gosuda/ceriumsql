@@ -1,8 +1,8 @@
 package expr
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func evalArrayQuantified(e *evaluation, in instruction) error {

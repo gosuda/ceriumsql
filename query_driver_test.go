@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // TestWS5ProductionLimitsScaleAndSequences verifies that production budgets and
@@ -562,7 +562,7 @@ func TestWS5QueryRowReturningSurfacesDeferredError(t *testing.T) {
 
 // TestWS5DriverHardeningAndPublicAPI verifies CheckNamedValue custom scalar
 // types and uint64, partial CompactionConfig merge, HistoryRetention option,
-// structured *supersql.Error, column type metadata, RowsNextResultSet,
+// structured *ceriumsql.Error, column type metadata, RowsNextResultSet,
 // prepared statement plan caching, E081=NO, and maintenanceLast recovery clear.
 func TestWS5DriverHardeningAndPublicAPI(t *testing.T) {
 	ctx := t.Context()
@@ -657,11 +657,11 @@ func TestWS5DriverHardeningAndPublicAPI(t *testing.T) {
 			t.Fatalf("INSERT ws5_meta: %v", err)
 		}
 
-		// Structured *supersql.Error + Unwrap + SQLState.
+		// Structured *ceriumsql.Error + Unwrap + SQLState.
 		_, dupErr := db.ExecContext(ctx, `INSERT INTO ws5_meta VALUES (1, 'dup', false, 0, '550e8400-e29b-41d4-a716-446655440000', '{}', '2026-01-02T03:04:05Z')`)
 		var sqlErr *Error
 		if !errors.As(dupErr, &sqlErr) {
-			t.Fatalf("expected *supersql.Error, got %T (%v)", dupErr, dupErr)
+			t.Fatalf("expected *ceriumsql.Error, got %T (%v)", dupErr, dupErr)
 		}
 		if sqlErr.Code != "23505" || sqlErr.SQLState() != "23505" || SQLState(dupErr) != "23505" {
 			t.Fatalf("structured Error code = %q, SQLState = %q", sqlErr.Code, SQLState(dupErr))

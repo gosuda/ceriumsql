@@ -8,13 +8,13 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/exec/join"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/exec/join"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func markOptions(t *testing.T, q *runtime.Query, kind ir.SubqueryKind, memory uint64) join.Options {

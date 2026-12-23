@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileArrayMembership(signature Signature, element Callable, lookupErr error) scalarKernel {

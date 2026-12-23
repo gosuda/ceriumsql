@@ -3,7 +3,7 @@
 // License: PostgreSQL (see testdata/postgres184/COPYRIGHT)
 package bind
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func builtinFunctionFeature(id model.FunctionID) FeatureID {
 	switch id {

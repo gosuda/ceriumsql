@@ -6,12 +6,12 @@ import (
 	"slices"
 	"strings"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/controlplane/statistics"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/controlplane/statistics"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 // RelationID identifies a fixed embedded_pg18 logical catalog projection. It is

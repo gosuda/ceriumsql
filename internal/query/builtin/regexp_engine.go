@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/columnar"
 )
 
 type regexpSyntax uint8

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (e *evaluation) beginCallAdmission() (uint64, error) {

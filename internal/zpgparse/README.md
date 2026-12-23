@@ -6,10 +6,10 @@ Provides parsing, deparsing, normalization, fingerprints, statement splitting, a
 
 ## Internal package
 
-This source is maintained within the SuperSQL module.
+This source is maintained within the CeriumSQL module.
 
 ```go
-import pg "gosuda.org/supersql/internal/zpgparse"
+import pg "gosuda.org/ceriumsql/internal/zpgparse"
 
 tree, err := pg.Parse("SELECT id FROM accounts WHERE balance > 100")
 ```

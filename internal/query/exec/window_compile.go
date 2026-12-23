@@ -4,13 +4,13 @@ import (
 	"errors"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	exwindow "gosuda.org/supersql/internal/query/exec/window"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	exwindow "gosuda.org/ceriumsql/internal/query/exec/window"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (c *invocation) window(id physical.NodeID, node physical.NodeSpec, layouts []model.TypeLayout, children []storage.BatchCursor) (storage.BatchCursor, error) {

@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func TestStandaloneIndexPreservesRepeatedColumns(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Object ACLs store role names, so their references are checked explicitly

@@ -4,11 +4,11 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/exec/rowstore"
-	"gosuda.org/supersql/internal/query/exec/setop"
-	"gosuda.org/supersql/internal/query/exec/window"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec/rowstore"
+	"gosuda.org/ceriumsql/internal/query/exec/setop"
+	"gosuda.org/ceriumsql/internal/query/exec/window"
 )
 
 func setWindowEnvironment(t *testing.T) exec.Environment {

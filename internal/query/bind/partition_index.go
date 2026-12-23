@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strconv"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func clonePartitionIndexes(ctx context.Context, b *binder, child *model.Descriptor, metadata *model.TableMetadata, plan *tableInheritancePlan, snapshot CatalogSnapshot, options CreateDeclarationOptions, ids map[model.ObjectID]bool, proposed map[model.ObjectID]*model.Descriptor) ([]*model.Descriptor, []ObjectMutation, error) {

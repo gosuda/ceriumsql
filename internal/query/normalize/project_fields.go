@@ -1,8 +1,8 @@
 package normalize
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (n *normalizer) composeProjection(id ir.RelID, source ir.Rel, first relResult, depth uint32) (ir.RelID, relResult) {

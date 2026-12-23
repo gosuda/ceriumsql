@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/explain"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/explain"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func scanPlan(t *testing.T, text string) *fragment.FragmentGraph {

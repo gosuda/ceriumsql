@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -412,7 +412,7 @@ func TestObservabilityQueryObserverAndSlowQuery(t *testing.T) {
 		if strings.Contains(strings.ToLower(ev.SQL), "obs_does_not_exist") && ev.Err != nil {
 			var pubErr *Error
 			if !errors.As(ev.Err, &pubErr) || pubErr.Code != "42P01" {
-				t.Errorf("undefined table event Err = %v, want *supersql.Error 42P01", ev.Err)
+				t.Errorf("undefined table event Err = %v, want *ceriumsql.Error 42P01", ev.Err)
 			}
 			sawUndefinedErr = true
 		}

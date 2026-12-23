@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func timetzInput(ctx context.Context, text string, precision int64, options ResolveOptions, session namedTimeZone, budget CallBudget) (model.Value, error) {

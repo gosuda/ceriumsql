@@ -13,11 +13,11 @@ import (
 	"sync"
 	"testing"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 type f5Fixture struct {

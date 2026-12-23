@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var recordComparisonIDs = [...]model.FunctionID{2981, 2982, 2983, 2984, 2985, 2986, 2987}

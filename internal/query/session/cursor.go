@@ -13,18 +13,18 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/catalogrel"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/exec/rowstore"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/catalogrel"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec/rowstore"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 const (
@@ -1336,7 +1336,7 @@ func appendHiddenCursorPKColumns(sel *zpgparse.SelectStmt, target *zpgparse.Rang
 		cloned.TargetList = append(cloned.TargetList, &zpgparse.Node{
 			Node: &zpgparse.Node_ResTarget{
 				ResTarget: &zpgparse.ResTarget{
-					Name: fmt.Sprintf("__supersql_cursor_key_%d", i),
+					Name: fmt.Sprintf("__ceriumsql_cursor_key_%d", i),
 					Val: &zpgparse.Node{
 						Node: &zpgparse.Node_ColumnRef{
 							ColumnRef: &zpgparse.ColumnRef{Fields: fields},

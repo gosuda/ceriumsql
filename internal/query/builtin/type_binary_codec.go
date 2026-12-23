@@ -8,7 +8,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // TypeBinaryCodec is a snapshot-pinned unary PostgreSQL binary value codec.

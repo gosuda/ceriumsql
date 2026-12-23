@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type barrierConstraintDeferral struct {

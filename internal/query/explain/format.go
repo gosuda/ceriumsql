@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 type Format uint8
@@ -214,7 +214,7 @@ func writeXML(ctx context.Context, output io.Writer, graph *fragment.FragmentGra
 		return err
 	}
 	w.raw(`<?xml version="1.0" encoding="UTF-8"?>`)
-	w.raw("\n<Explain xmlns=\"https://gosuda.org/supersql/explain/v1\"><Plan>")
+	w.raw("\n<Explain xmlns=\"https://gosuda.org/ceriumsql/explain/v1\"><Plan>")
 	for index := range graph.Plan().NodeCount() {
 		id := physical.NodeID(index + 1)
 		node, cloneErr := graph.Plan().CloneNode(ctx, id, options.Limits.MaxNodeBytes)
@@ -370,7 +370,7 @@ func writeYAML(ctx context.Context, output io.Writer, graph *fragment.FragmentGr
 	if err != nil {
 		return err
 	}
-	w.raw("---\nFormat: supersql.plan.v1\nRoot: ")
+	w.raw("---\nFormat: ceriumsql.plan.v1\nRoot: ")
 	w.raw(strconv.FormatUint(uint64(graph.Plan().Root()), 10))
 	if options.Analysis != nil {
 		w.raw("\nExecution Nanoseconds: ")

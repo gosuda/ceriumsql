@@ -5,12 +5,12 @@ import (
 	"errors"
 	"sync"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
-	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	exaggregate "gosuda.org/ceriumsql/internal/query/exec/aggregate"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
 )
 
 const defaultAggregateInitBudget = 1 << 20

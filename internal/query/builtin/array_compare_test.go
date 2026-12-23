@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 var arrayComparisonIDs = [...]model.FunctionID{744, 390, 391, 392, 393, 396, 382}

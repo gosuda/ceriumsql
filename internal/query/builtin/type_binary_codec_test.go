@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestTypeBinaryCodecRoundTripsNestedDeclaredValues(t *testing.T) {

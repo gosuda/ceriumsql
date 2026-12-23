@@ -3,7 +3,7 @@ package session
 import (
 	"math"
 
-	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec"
 )
 
 // constrainEnvironment propagates the session's effective work_mem and

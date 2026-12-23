@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // Resolve a known submission under the database writer lock. Directory sync

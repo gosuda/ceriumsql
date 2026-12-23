@@ -10,13 +10,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 const SemanticVersion uint32 = 1
 
-const programFormat = "supersql.procedural/1"
+const programFormat = "ceriumsql.procedural/1"
 
 type datumKind uint8
 

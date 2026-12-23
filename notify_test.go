@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"

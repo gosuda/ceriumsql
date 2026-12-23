@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // RowSourceFunction is an intrinsic IR identity. It is never resolved through

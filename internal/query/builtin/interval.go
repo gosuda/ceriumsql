@@ -3,7 +3,7 @@ package builtin
 import (
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // IntervalStyle selects PostgreSQL's independent interval input/output policy.

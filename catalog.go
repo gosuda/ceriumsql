@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bytes"
@@ -15,21 +15,21 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	controlstats "gosuda.org/supersql/internal/controlplane/statistics"
-	"gosuda.org/supersql/internal/dataplane/notify"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/catalogrel"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	controlstats "gosuda.org/ceriumsql/internal/controlplane/statistics"
+	"gosuda.org/ceriumsql/internal/dataplane/notify"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/catalogrel"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 // Catalog is one opened native database. It owns the backend, workers,
@@ -691,7 +691,7 @@ func readFenceSecret(directory string, encryptionKey []byte) ([nativeFenceSecret
 		return secret, false, err
 	}
 	if corrupt {
-		return secret, false, fmt.Errorf("supersql: %s is corrupt", nativeFenceSecretFile)
+		return secret, false, fmt.Errorf("ceriumsql: %s is corrupt", nativeFenceSecretFile)
 	}
 	return secret, false, nil
 }

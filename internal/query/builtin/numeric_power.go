@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/decimalint"
 )
 
 func numericExponentiate(ctx context.Context, work *decimalint.Workspace, base, exponent decimal) (result decimal, err error) {

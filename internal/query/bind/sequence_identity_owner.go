@@ -1,6 +1,6 @@
 package bind
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func (b *binder) rejectIdentityOwnerChange(sequence, table model.ObjectID, column model.ColumnID) error {
 	if table == 0 || column == 0 {

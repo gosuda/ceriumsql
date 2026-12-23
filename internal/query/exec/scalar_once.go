@@ -6,10 +6,10 @@ import (
 	"io"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	exapply "gosuda.org/supersql/internal/query/exec/apply"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	exapply "gosuda.org/ceriumsql/internal/query/exec/apply"
 )
 
 // Scalar cardinality needs at most two rows. The producer stores that bounded

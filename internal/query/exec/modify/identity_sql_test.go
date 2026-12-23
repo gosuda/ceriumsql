@@ -4,13 +4,13 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/session"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func createIdentityTable(t *testing.T, f *sessionExecutionFixture, dependencies []txn.ReadDependency, sql string) (session.TableCommandResult, error) {

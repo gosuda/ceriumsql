@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"encoding/json"
@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
 )
 
 func TestRegressionEchoPostgres184(t *testing.T) {
@@ -355,9 +355,9 @@ func TestRegressionFixturesAndFourWorkerCursorCapacity(t *testing.T) {
 }
 
 func TestRegressionScheduleLoadsCopyFixtures(t *testing.T) {
-	t.Setenv("SUPERSQL_REGRESS_FILES", "")
-	t.Setenv("SUPERSQL_REGRESS_DUMP", "")
-	t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "")
+	t.Setenv("CERIUMSQL_REGRESS_FILES", "")
+	t.Setenv("CERIUMSQL_REGRESS_DUMP", "")
+	t.Setenv("CERIUMSQL_REGRESS_PREAMBLE", "")
 	corpus := t.TempDir()
 	for _, directory := range []string{"sql", "expected", "data", "baseline"} {
 		if err := os.Mkdir(filepath.Join(corpus, directory), 0o755); err != nil {

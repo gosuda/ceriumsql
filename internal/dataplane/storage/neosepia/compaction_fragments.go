@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 
-	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/columnar"
 )
 
 // Retained fragments keep their source's level. Their bounds become occupied

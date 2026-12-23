@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileTimetzRuntime(signature Signature, options ResolveOptions, session namedTimeZone) scalarKernel {

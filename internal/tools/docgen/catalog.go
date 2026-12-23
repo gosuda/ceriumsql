@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 // Expected catalog sizes. They are the pin of the embedded profile: a change in

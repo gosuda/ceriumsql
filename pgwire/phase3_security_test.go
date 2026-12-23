@@ -23,9 +23,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type phase3Clock struct {
@@ -90,7 +90,7 @@ func (c *phase3Clock) ToUTC(value clock.Instant) (clock.UTCProjection, error) {
 }
 
 type phase3Server struct {
-	connector *supersql.Connector
+	connector *ceriumsql.Connector
 	server    *Server
 	addr      string
 }
@@ -103,10 +103,10 @@ func startPhase3Server(t *testing.T, cfg Config) *phase3Server {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newPhase3Clock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -225,7 +225,7 @@ func TestPhase3FailClosedRoleAuthAndCanLogin(t *testing.T) {
 	}
 
 	// Built-in superuser aliases connect as superuser.
-	for _, builtin := range []string{"postgres", "supersql", "embedded"} {
+	for _, builtin := range []string{"postgres", "ceriumsql", "embedded"} {
 		c, err := pgx.Connect(ctx, fmt.Sprintf("postgres://%s:pw@%s/postgres?sslmode=disable", builtin, ts.addr))
 		if err != nil {
 			t.Fatalf("connect built-in %q: %v", builtin, err)

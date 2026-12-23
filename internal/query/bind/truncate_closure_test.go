@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type truncateClosureSnapshot struct {

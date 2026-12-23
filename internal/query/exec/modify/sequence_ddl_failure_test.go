@@ -7,11 +7,11 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 var errSequencePublicationFault = errors.New("sequence publication durability fault")

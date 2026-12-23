@@ -5,8 +5,8 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // gatherDecodedBlock selects decoded PAX lanes without row values. Byte payloads remain

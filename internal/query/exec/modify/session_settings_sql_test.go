@@ -7,11 +7,11 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/session"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func settingsSQL(t *testing.T, f *sessionExecutionFixture, sql string) (session.ExecutionResult, [][]model.Value, error) {

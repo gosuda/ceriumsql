@@ -1,9 +1,9 @@
 package bind
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (b *binder) distinctFrom(node *zpgparse.A_Expr, s *scope, name string) (expression, error) {

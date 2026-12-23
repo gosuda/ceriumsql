@@ -16,7 +16,7 @@ import (
 
 import (
 	"fmt"
-	pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 	"strings"
 )
 

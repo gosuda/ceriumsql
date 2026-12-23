@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"gosuda.org/supersql/clock"
+	"gosuda.org/ceriumsql/clock"
 )
 
 const (
@@ -146,7 +146,7 @@ func encodeGSTL1(initialTAI uint32, entries []leapEntry) clock.ScaleDescriptor {
 
 func deriveEpoch(leapHistoryID [32]byte, uncertainty time.Duration) clock.Epoch {
 	configHash := sha256.New()
-	configHash.Write([]byte("supersql/clock/local/v1/config\x00"))
+	configHash.Write([]byte("ceriumsql/clock/local/v1/config\x00"))
 	var width [8]byte
 	binary.BigEndian.PutUint64(width[:], uint64(uncertainty))
 	configHash.Write(width[:])
@@ -154,7 +154,7 @@ func deriveEpoch(leapHistoryID [32]byte, uncertainty time.Duration) clock.Epoch 
 	configHash.Sum(configID[:0])
 
 	assuranceHash := sha256.New()
-	assuranceHash.Write([]byte("supersql/clock/local/v1/assurance\x00"))
+	assuranceHash.Write([]byte("ceriumsql/clock/local/v1/assurance\x00"))
 	assuranceHash.Write(leapHistoryID[:])
 	assuranceHash.Write(configID[:])
 	var full [32]byte

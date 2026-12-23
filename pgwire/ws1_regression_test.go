@@ -22,9 +22,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // --- WS1-2: Server.Serve vs Close WaitGroup race, multi-listener, fatal Accept drain ---
@@ -73,17 +73,17 @@ func (l *fatalAcceptListener) Close() error {
 
 func (l *fatalAcceptListener) Addr() net.Addr { return l.inner.Addr() }
 
-func openWS1Connector(t *testing.T) *supersql.Connector {
+func openWS1Connector(t *testing.T) *ceriumsql.Connector {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "ssql-pgwire-ws1-*")
 	if err != nil {
 		t.Fatalf("MkdirTemp: %v", err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newPhase3Clock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -436,7 +436,7 @@ func TestWS1SuspendedPortalNoPeekAndNoSelfDeadlock(t *testing.T) {
 			_ = srvPipe.Close()
 			_ = cliPipe.Close()
 		}()
-		srv, err := NewServer(&supersql.Connector{}, Config{})
+		srv, err := NewServer(&ceriumsql.Connector{}, Config{})
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
@@ -954,7 +954,7 @@ func TestWS1TxStatusSyncAfterFailedCommit(t *testing.T) {
 			txStatus:   txStatusInTx,
 			portals:    make(map[string]*portal),
 		}
-		cc.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit}, &supersql.Error{Code: "23505", Message: "duplicate"})
+		cc.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit}, &ceriumsql.Error{Code: "23505", Message: "duplicate"})
 		if cc.txStatus != txStatusIdle || mc.calls.Load() != 1 {
 			t.Fatalf("with reporter: txStatus=%q calls=%d, want 'I'/1", cc.txStatus, mc.calls.Load())
 		}
@@ -971,14 +971,14 @@ func TestWS1TxStatusSyncAfterFailedCommit(t *testing.T) {
 
 		// Fallback (non-txStatusReporter driver): non-indeterminate COMMIT errors reset to 'I'.
 		fb := &clientConn{txStatus: txStatusInTx, portals: make(map[string]*portal)}
-		fb.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit}, &supersql.Error{Code: "23505", Message: "deferred unique"})
+		fb.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit}, &ceriumsql.Error{Code: "23505", Message: "deferred unique"})
 		if fb.txStatus != txStatusIdle {
 			t.Fatalf("fallback failed COMMIT(23505) txStatus = %q, want 'I'", fb.txStatus)
 		}
 
 		// Fallback COMMIT AND CHAIN failure enters chained tx 'T'.
 		fb.txStatus = txStatusInTx
-		fb.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit, chain: true}, &supersql.Error{Code: "23503", Message: "deferred fk"})
+		fb.updateTxStatusOnError(txStmtInfo{kind: txStmtCommit, chain: true}, &ceriumsql.Error{Code: "23503", Message: "deferred fk"})
 		if fb.txStatus != txStatusInTx {
 			t.Fatalf("fallback failed COMMIT AND CHAIN(23503) txStatus = %q, want 'T'", fb.txStatus)
 		}
@@ -1114,7 +1114,7 @@ func TestWS1TxStatusSyncAfterFailedCommit(t *testing.T) {
 
 type mockSignalNotifyConn struct {
 	mu     sync.Mutex
-	queue  []supersql.Notification
+	queue  []ceriumsql.Notification
 	signal chan struct{}
 }
 
@@ -1122,7 +1122,7 @@ func (m *mockSignalNotifyConn) Prepare(string) (driver.Stmt, error) { return nil
 func (m *mockSignalNotifyConn) Close() error                        { return nil }
 func (m *mockSignalNotifyConn) Begin() (driver.Tx, error)           { return nil, errors.New("unused") }
 func (m *mockSignalNotifyConn) NotificationSignal() <-chan struct{} { return m.signal }
-func (m *mockSignalNotifyConn) DrainNotifications() []supersql.Notification {
+func (m *mockSignalNotifyConn) DrainNotifications() []ceriumsql.Notification {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.queue) == 0 {
@@ -1132,7 +1132,7 @@ func (m *mockSignalNotifyConn) DrainNotifications() []supersql.Notification {
 	m.queue = nil
 	return out
 }
-func (m *mockSignalNotifyConn) push(n supersql.Notification) {
+func (m *mockSignalNotifyConn) push(n ceriumsql.Notification) {
 	m.mu.Lock()
 	m.queue = append(m.queue, n)
 	m.mu.Unlock()
@@ -1163,7 +1163,7 @@ func TestWS1NotificationsFIFOAndWriteTimeout(t *testing.T) {
 			_ = cliPipe.Close()
 		}()
 		sc := &mockSignalNotifyConn{signal: make(chan struct{}, 1)}
-		srv, err := NewServer(&supersql.Connector{}, Config{WriteTimeout: -1})
+		srv, err := NewServer(&ceriumsql.Connector{}, Config{WriteTimeout: -1})
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
@@ -1227,7 +1227,7 @@ func TestWS1NotificationsFIFOAndWriteTimeout(t *testing.T) {
 		}()
 
 		for i := range total {
-			sc.push(supersql.Notification{Channel: "ch", Payload: fmt.Sprintf("%04d", i), PID: 1})
+			sc.push(ceriumsql.Notification{Channel: "ch", Payload: fmt.Sprintf("%04d", i), PID: 1})
 			if i%3 == 0 {
 				if err := cc.drainDriverNotifications(); err != nil {
 					t.Fatalf("drainDriverNotifications: %v", err)
@@ -1277,7 +1277,7 @@ func TestWS1NotificationsFIFOAndWriteTimeout(t *testing.T) {
 					_ = cliPipe.Close()
 				}()
 				rec := &deadlineRecordingConn{Conn: srvPipe}
-				srv, err := NewServer(&supersql.Connector{}, Config{WriteTimeout: tc.cfgTimeout})
+				srv, err := NewServer(&ceriumsql.Connector{}, Config{WriteTimeout: tc.cfgTimeout})
 				if err != nil {
 					t.Fatalf("NewServer: %v", err)
 				}
@@ -1799,7 +1799,7 @@ func TestWS1HotPathDeadlineWriterBufferReuseAndPreParsedAST(t *testing.T) {
 			_ = cliPipe.Close()
 		}()
 		rec := &deadlineRecordingConn{Conn: srvPipe}
-		srv, err := NewServer(&supersql.Connector{}, Config{WriteTimeout: 5 * time.Second})
+		srv, err := NewServer(&ceriumsql.Connector{}, Config{WriteTimeout: 5 * time.Second})
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
@@ -1867,7 +1867,7 @@ func TestWS1HotPathDeadlineWriterBufferReuseAndPreParsedAST(t *testing.T) {
 		}()
 
 		spy := &spyParsedDriverConn{}
-		srv, err := NewServer(&supersql.Connector{}, Config{})
+		srv, err := NewServer(&ceriumsql.Connector{}, Config{})
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}

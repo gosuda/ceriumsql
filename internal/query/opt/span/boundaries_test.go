@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/opt/span"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/opt/span"
 )
 
 func TestBoundParameterMustMatchEveryGraphDeclaration(t *testing.T) {

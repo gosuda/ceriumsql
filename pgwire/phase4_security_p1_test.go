@@ -26,7 +26,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 func generateP4SelfSignedTLS(t *testing.T) *tls.Config {
@@ -118,7 +118,7 @@ func readP4UntilReady(t *testing.T, r *bufio.Reader) (types []byte, errCodes []s
 
 func TestPhase4TLSEnforcementAndRequireTLS(t *testing.T) {
 	// 1a. RequireTLS: true with TLSConfig: nil must fail NewServer.
-	if _, err := NewServer(&supersql.Connector{}, Config{RequireTLS: true}); err == nil {
+	if _, err := NewServer(&ceriumsql.Connector{}, Config{RequireTLS: true}); err == nil {
 		t.Fatal("expected NewServer to fail when RequireTLS=true and TLSConfig=nil")
 	}
 
@@ -284,7 +284,7 @@ func TestPhase4SCRAMSHA256Authentication(t *testing.T) {
 				switch user {
 				case "postgres":
 					return "plain-pw-11", nil
-				case "supersql":
+				case "ceriumsql":
 					return preHashed, nil
 				default:
 					return "", errors.New("user not found")
@@ -300,7 +300,7 @@ func TestPhase4SCRAMSHA256Authentication(t *testing.T) {
 		_ = c1.Close(ctx)
 
 		// Pre-hashed SCRAM-SHA-256$... verifier succeeds.
-		c2, err := pgx.Connect(ctx, fmt.Sprintf("postgres://supersql:hashed-pw-99@%s/postgres?sslmode=disable", ts.addr))
+		c2, err := pgx.Connect(ctx, fmt.Sprintf("postgres://ceriumsql:hashed-pw-99@%s/postgres?sslmode=disable", ts.addr))
 		if err != nil {
 			t.Fatalf("PasswordLookup pre-hashed verifier connect: %v", err)
 		}
@@ -312,7 +312,7 @@ func TestPhase4SCRAMSHA256Authentication(t *testing.T) {
 		_ = c2.Close(ctx)
 
 		// Wrong password against pre-hashed verifier -> 28P01.
-		_, err = pgx.Connect(ctx, fmt.Sprintf("postgres://supersql:wrong@%s/postgres?sslmode=disable", ts.addr))
+		_, err = pgx.Connect(ctx, fmt.Sprintf("postgres://ceriumsql:wrong@%s/postgres?sslmode=disable", ts.addr))
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "28P01" {
 			t.Fatalf("expected 28P01 on wrong password for pre-hashed user, got %v", err)
@@ -370,7 +370,7 @@ func TestPhase4SCRAMSHA256Authentication(t *testing.T) {
 // --- 3. Pre-Auth MaxConnections Starvation & Default Timeouts ---
 
 func TestPhase4DefaultTimeoutsNormalization(t *testing.T) {
-	conn := &supersql.Connector{}
+	conn := &ceriumsql.Connector{}
 	defaultSrv, err := NewServer(conn, Config{})
 	if err != nil {
 		t.Fatalf("NewServer default: %v", err)

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/columnar"
 )
 
 // Input trees share one exact node allocation. The second root follows every

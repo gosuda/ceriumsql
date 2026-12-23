@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/testclock"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/testclock"
 )
 
 var (
@@ -35,13 +35,13 @@ func newTestClock() *testclock.Clock {
 func testDirectory(t testing.TB) string {
 	t.Helper()
 	templateOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "supersql-e2e-template-*")
+		dir, err := os.MkdirTemp("", "ceriumsql-e2e-template-*")
 		if err != nil {
 			templateErr = err
 			return
 		}
 		templateDir = dir
-		database, err := supersql.Open(context.Background(), supersql.OpenOptions{Directory: dir, Clock: newTestClock()})
+		database, err := ceriumsql.Open(context.Background(), ceriumsql.OpenOptions{Directory: dir, Clock: newTestClock()})
 		if err != nil {
 			templateErr = err
 			return
@@ -58,9 +58,9 @@ func testDirectory(t testing.TB) string {
 	return directory
 }
 
-func openTestDB(t *testing.T) (*sql.DB, *supersql.Connector) {
+func openTestDB(t *testing.T) (*sql.DB, *ceriumsql.Connector) {
 	t.Helper()
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory: testDirectory(t),
 		Clock:     newTestClock(),
 	})
@@ -79,9 +79,9 @@ func openTestDB(t *testing.T) (*sql.DB, *supersql.Connector) {
 	return db, connector
 }
 
-func mustConnector(t *testing.T, ctx context.Context) *supersql.Connector {
+func mustConnector(t *testing.T, ctx context.Context) *ceriumsql.Connector {
 	t.Helper()
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory: testDirectory(t),
 		Clock:     newTestClock(),
 	})
@@ -97,7 +97,7 @@ func mustConnector(t *testing.T, ctx context.Context) *supersql.Connector {
 }
 
 func sqlStateOf(err error) string {
-	return supersql.SQLState(err)
+	return ceriumsql.SQLState(err)
 }
 
 // repoRoot walks upward from the current working directory until go.mod is found.

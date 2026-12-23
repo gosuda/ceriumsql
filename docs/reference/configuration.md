@@ -3,7 +3,7 @@
 
 Every resource envelope an embedder can set, with the default construction observed in source. Defaults are read from the source literal of the documented constructor, never duplicated by hand.
 
-## `supersql.OpenOptions`
+## `ceriumsql.OpenOptions`
 
 OpenOptions configures Open. Clock is required and borrowed: the host owns
 provider startup and shutdown and must close the database before closing the
@@ -33,7 +33,7 @@ provider, because a live database holds fences certified by that provider.
 
 Open rejects an empty `Directory` with `ErrDirectoryRequired`, a nil or unavailable `Clock` with `ErrClockRequired`, and maps an incompatible directory layout to `*UpgradeRequired`. A nonzero `Compaction` replaces the whole backend envelope rather than merging field by field.
 
-## `supersql.CompactionConfig`
+## `ceriumsql.CompactionConfig`
 
 `CompactionConfig` is a type alias of `neosepia.Limits`: the NeoSepia backend resource envelope covering resident handles, WAL, mutation and run preparation, read budgets and plan budgets. The zero value selects the defaults below; `neosepia.Open` rejects any zero bound or non-positive count, so a partially filled envelope is invalid rather than partially defaulted.
 
@@ -142,7 +142,7 @@ The root package's `Catalog.irLimits` supplies the default envelope for statemen
 | internal/query/session/setting_command.go:21 | MaxBytes=bytes MaxDepth=64 MaxNodes=4096 MaxOperands=4096 MaxSlots=4096 |
 | session_scope.go:127 | MaxBytes=16 << 20 MaxDepth=100 MaxNodes=10000 MaxOperands=20000 MaxSlots=10000 SourceBytes=1 << 20 |
 
-## `supersql.CopyOptions`
+## `ceriumsql.CopyOptions`
 
 CopyOptions bounds one caller-supplied COPY stream. MaxRecordBytes caps a
 single encoded record; zero rejects the call rather than defaulting to an
@@ -153,7 +153,7 @@ unbounded read. Report receives per-record diagnostics during COPY FROM.
 | MaxRecordBytes | uint64 |  |
 | Report | func(context.Context, CopyDiagnostic) |  |
 
-## `supersql.MaintenanceConfig`
+## `ceriumsql.MaintenanceConfig`
 
 MaintenanceConfig bounds the background maintenance loop started by Open.
 Maintenance reclaims published commit segments and obsolete run files through

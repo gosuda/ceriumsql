@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // ErrScopeDependency identifies a CTE declared below the destination scope.

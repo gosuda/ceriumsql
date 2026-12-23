@@ -3,7 +3,7 @@ package normalize_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func TestProjectionCompositionPreservesMayError(t *testing.T) {

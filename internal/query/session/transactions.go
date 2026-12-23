@@ -11,16 +11,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/notify"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	execution "gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/notify"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	execution "gosuda.org/ceriumsql/internal/query/exec"
 )
 
 type TransactionManager interface {

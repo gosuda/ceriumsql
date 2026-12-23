@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func intervalJustifyHours(_ context.Context, args []model.Value, callBudget CallBudget) (model.Value, error) {

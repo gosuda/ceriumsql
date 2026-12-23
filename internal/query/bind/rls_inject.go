@@ -3,9 +3,9 @@ package bind
 import (
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // applyScanRLS wraps a physical table scan in a security-barrier Filter

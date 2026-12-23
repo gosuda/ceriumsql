@@ -1,22 +1,22 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/controlplane/maintenance"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/controlplane/maintenance"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 // ErrInvalidEncryptionKey reports a missing, malformed, or mismatched 32-byte
 // AES-256-GCM encryption key during encrypted backup, restore, or WAL archiving.
-var ErrInvalidEncryptionKey = errors.New("supersql: invalid or missing encryption key")
+var ErrInvalidEncryptionKey = errors.New("ceriumsql: invalid or missing encryption key")
 
 // BackupOptions configures full hot checkpoint backups created by
 // Catalog.CreateHotBackupWithOptions.

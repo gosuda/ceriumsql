@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"cmp"
@@ -7,9 +7,9 @@ import (
 	"math"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // defaultCollation is the native build's one collation (C, OID 950). Key
@@ -42,13 +42,13 @@ var (
 	// ErrClockRequired reports a missing or typed-nil Clock. The native stack has
 	// no local-estimate or offline-write fallback, so a database cannot be opened
 	// without a certified clock.
-	ErrClockRequired = errors.New("supersql: Open requires an explicit clock.Clock")
+	ErrClockRequired = errors.New("ceriumsql: Open requires an explicit clock.Clock")
 	// ErrDirectoryRequired reports an empty OpenOptions.Directory.
-	ErrDirectoryRequired = errors.New("supersql: Open requires a database directory")
+	ErrDirectoryRequired = errors.New("ceriumsql: Open requires a database directory")
 	// ErrDatabaseClosed reports use of a database after Close.
-	ErrDatabaseClosed = errors.New("supersql: database is closed")
+	ErrDatabaseClosed = errors.New("ceriumsql: database is closed")
 	// ErrMissingStatement reports SQL text that parsed to no statement.
-	ErrMissingStatement = errors.New("supersql: no statement to execute")
+	ErrMissingStatement = errors.New("ceriumsql: no statement to execute")
 )
 
 // UpgradeRequired reports a directory that holds a legacy database. Open never
@@ -61,7 +61,7 @@ type UpgradeRequired struct {
 
 // Error returns the upgrade-required message.
 func (e *UpgradeRequired) Error() string {
-	return "supersql: " + e.Directory + " holds a legacy database that requires an offline upgrade"
+	return "ceriumsql: " + e.Directory + " holds a legacy database that requires an offline upgrade"
 }
 
 // Unwrap keeps the storage layer's own format verdict reachable.

@@ -8,7 +8,7 @@ import (
 	"time"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var (

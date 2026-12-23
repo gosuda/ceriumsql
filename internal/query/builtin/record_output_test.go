@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func recordOutputLayout(id model.TypeID, fields ...model.TypeLayout) model.TypeLayout {

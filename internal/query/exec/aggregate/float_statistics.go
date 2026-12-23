@@ -3,7 +3,7 @@ package aggregate
 import (
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (op operation) statistical() bool {

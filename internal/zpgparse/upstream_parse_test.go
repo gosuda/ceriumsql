@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/testing/protocmp"
-	pg_query "gosuda.org/supersql/internal/zpgparse"
-	"gosuda.org/supersql/internal/zpgparse/parser"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse/parser"
 )
 
 var parseTests = []struct {

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestParsedInsertSelectGenerateSeries(t *testing.T) {

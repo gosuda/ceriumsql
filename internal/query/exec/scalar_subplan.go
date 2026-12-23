@@ -4,12 +4,12 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
-	exapply "gosuda.org/supersql/internal/query/exec/apply"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
+	exapply "gosuda.org/ceriumsql/internal/query/exec/apply"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func scalarSubqueryID(owner physical.NodeID, port uint32) expr.SubqueryID {

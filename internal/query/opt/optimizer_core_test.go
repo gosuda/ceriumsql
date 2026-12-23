@@ -3,11 +3,11 @@ package opt
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/opt/span"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/opt/span"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func findPlanScans(t *testing.T, plan *physical.Plan, maxBytes uint64) map[model.ObjectID]physical.NodeSpec {

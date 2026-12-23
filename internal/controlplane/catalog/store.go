@@ -8,9 +8,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // The top three uint64 ObjectIDs are reserved for catalog collections. User and

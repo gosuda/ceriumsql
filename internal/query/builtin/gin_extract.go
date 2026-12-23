@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // GINSupportedType reports whether a column type supports GIN inverted indexing

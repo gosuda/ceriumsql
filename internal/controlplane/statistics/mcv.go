@@ -5,7 +5,7 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const mcvWireMagic uint64 = 0x4d43560000000001

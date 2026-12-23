@@ -6,10 +6,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/query/opt"
-	"gosuda.org/supersql/internal/query/physical"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/query/opt"
+	"gosuda.org/ceriumsql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 func TestSessionPreparedDerivesDescriptorAndScanReads(t *testing.T) {

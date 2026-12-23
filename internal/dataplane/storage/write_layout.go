@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // ObjectLayout is immutable schema data borrowed with a mutation batch. It

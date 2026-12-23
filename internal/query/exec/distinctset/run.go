@@ -9,8 +9,8 @@ import (
 	"io"
 	"math"
 
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const (

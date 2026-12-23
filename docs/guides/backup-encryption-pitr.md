@@ -2,11 +2,11 @@
 
 For small databases a nightly hot backup copied off-host (e.g. to S3 or another volume) is usually enough. Once data grows or you want to recover to a timestamp before a bad migration, turn on WAL archiving and chain incremental backups on top of a base hot backup. Pruning old backup directories and archived WAL files is up to your own retention job.
 
-Destination paths for backups and restores have to be empty directories or not exist yet, with an existing parent directory. Restore calls return an open `*supersql.Catalog` that you should close when done.
+Destination paths for backups and restores have to be empty directories or not exist yet, with an existing parent directory. Restore calls return an open `*ceriumsql.Catalog` that you should close when done.
 
 ## At-rest encryption
 
-Pass a 32-byte key in `OpenOptions.EncryptionKey`, generated with `crypto/rand` and kept outside the data directory (SuperSQL never writes raw key bytes to disk). WAL files and new SST runs are encrypted in 64 KiB AES-256-GCM chunks, and opening an encrypted directory without the right key fails with `supersql.ErrInvalidEncryptionKey`.
+Pass a 32-byte key in `OpenOptions.EncryptionKey`, generated with `crypto/rand` and kept outside the data directory (CeriumSQL never writes raw key bytes to disk). WAL files and new SST runs are encrypted in 64 KiB AES-256-GCM chunks, and opening an encrypted directory without the right key fails with `ceriumsql.ErrInvalidEncryptionKey`.
 
 Live encryption and backup encryption are independent layers. Taking a backup copies the live files as they sit on disk, and passing a backup key wraps those copies a second time. If both are enabled, restoring needs both keys.
 
@@ -20,12 +20,12 @@ if err := db.CreateHotBackup(ctx, "/backups/base"); err != nil {
 }
 ```
 
-For backup-layer encryption, call `db.CreateHotBackupWithOptions(ctx, dir, supersql.BackupOptions{EncryptionKey: backupKey})` instead.
+For backup-layer encryption, call `db.CreateHotBackupWithOptions(ctx, dir, ceriumsql.BackupOptions{EncryptionKey: backupKey})` instead.
 
 Incremental backups copy only files added since the parent backup and track inherited files in `backup.manifest`. Keep the base backup and every intermediate directory until you cut a new base, because losing a middle hop breaks the chain. All encrypted hops in one chain have to share the same `backupKey`.
 
 ```go
-_, err := db.CreateIncrementalBackup(ctx, "/backups/base", supersql.IncrementalBackupOptions{
+_, err := db.CreateIncrementalBackup(ctx, "/backups/base", ceriumsql.IncrementalBackupOptions{
 	Destination:   "/backups/inc-1",
 	EncryptionKey: backupKey,
 })
@@ -34,21 +34,21 @@ _, err := db.CreateIncrementalBackup(ctx, "/backups/base", supersql.IncrementalB
 To restore a single hot backup or an incremental chain into a fresh directory:
 
 ```go
-openOpts := supersql.OpenOptions{
+openOpts := ceriumsql.OpenOptions{
 	Directory:     restoreDir,
 	Clock:         localclock.New(),
 	EncryptionKey: liveKey, // nil if the source DB wasn't encrypted
 }
 
 // Single backup (use RestoreEncryptedCheckpoint if backupKey was set)
-restored, err := supersql.RestoreCheckpoint(ctx, "/backups/base", openOpts)
+restored, err := ceriumsql.RestoreCheckpoint(ctx, "/backups/base", openOpts)
 
 // Incremental chain
-restored, err = supersql.RestoreIncremental(ctx, []string{
+restored, err = ceriumsql.RestoreIncremental(ctx, []string{
 	"/backups/base",
 	"/backups/inc-1",
 	"/backups/inc-2",
-}, supersql.IncrementalRestoreOptions{
+}, ceriumsql.IncrementalRestoreOptions{
 	Open:          openOpts,
 	EncryptionKey: backupKey,
 })
@@ -74,7 +74,7 @@ A few caveats if you archive to shared storage:
 `RestorePITR` replays contiguous archived WAL on top of a base backup up to `targetTS` (a `clock.Instant` from the source database's clock, such as a timestamp your app logged earlier):
 
 ```go
-restored, result, err := supersql.RestorePITR(ctx, "/backups/base", "/backups/wal", targetTS, supersql.PITRRestoreOptions{
+restored, result, err := ceriumsql.RestorePITR(ctx, "/backups/base", "/backups/wal", targetTS, ceriumsql.PITRRestoreOptions{
 	Open:          openOpts,
 	EncryptionKey: backupKey,
 	WALArchiveKey: archiveKey,

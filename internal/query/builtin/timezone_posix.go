@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/query/builtin/internal/tzrule"
+import "gosuda.org/ceriumsql/internal/query/builtin/internal/tzrule"
 
 const timezoneUnixEpoch = int64(946684800)
 

@@ -7,7 +7,7 @@ import (
 	goruntime "runtime"
 	"sync"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type PoolConfig struct {

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec/window"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec/window"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func TestUnsupportedFunctionRejectsBeforeReading(t *testing.T) {

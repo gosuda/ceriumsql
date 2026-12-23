@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 // TestCloseSucceedsAfterLongSessionWithRealisticClock is the end-to-end guard for
@@ -32,7 +32,7 @@ func TestCloseSucceedsAfterLongSessionWithRealisticClock(t *testing.T) {
 	ctx := t.Context()
 	clk := newTestClock()
 	clk.SetNow(1_700_000_000_000_000_000)
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{Directory: t.TempDir(), Clock: clk})
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{Directory: t.TempDir(), Clock: clk})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestCloseSucceedsAfterLongSessionWithRealisticClock(t *testing.T) {
 func TestIdleCatalogDoesNotRepublishState(t *testing.T) {
 	ctx := t.Context()
 	directory := testDirectory(t)
-	database, err := supersql.Open(ctx, supersql.OpenOptions{Directory: directory, Clock: newTestClock()})
+	database, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{Directory: directory, Clock: newTestClock()})
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -314,7 +314,7 @@ func TestPhase8AutocommitSelectMisclassificationP1M1(t *testing.T) {
 			}
 			var discard any
 			err = tx.QueryRowContext(ctx, tc.query).Scan(&discard)
-			if got := supersql.SQLState(err); got != "25006" {
+			if got := ceriumsql.SQLState(err); got != "25006" {
 				t.Fatalf("BEGIN READ ONLY %s: SQLSTATE = %q (err=%v), want 25006", tc.query, got, err)
 			}
 			if rbErr := tx.Rollback(); rbErr != nil {
@@ -333,7 +333,7 @@ func TestPhase8AutocommitSelectMisclassificationP1M1(t *testing.T) {
 			}
 			var discard any
 			err := conn.QueryRowContext(ctx, tc.query).Scan(&discard)
-			if got := supersql.SQLState(err); got != "25006" {
+			if got := ceriumsql.SQLState(err); got != "25006" {
 				t.Fatalf("default_transaction_read_only=on %s: SQLSTATE = %q (err=%v), want 25006", tc.query, got, err)
 			}
 		})
@@ -362,7 +362,7 @@ func TestPhase8NotifyBoundsAndSavepointP1M2(t *testing.T) {
 	// 1. Single autocommit query staging > 8 MiB of 8000-byte payloads must fail
 	//    with SQLSTATE 54000 instead of exhausting memory, and leave session usable.
 	_, err = conn.ExecContext(ctx, `SELECT pg_notify('p8_oom', repeat('x', 8000)) FROM generate_series(1, 2000)`)
-	if got := supersql.SQLState(err); got != "54000" {
+	if got := ceriumsql.SQLState(err); got != "54000" {
 		t.Fatalf("large pg_notify batch SQLSTATE = %q (err=%v), want 54000", got, err)
 	}
 	if got := queryInt(t, ctx, conn, `SELECT 1`); got != 1 {
@@ -371,7 +371,7 @@ func TestPhase8NotifyBoundsAndSavepointP1M2(t *testing.T) {
 
 	// 2. Single autocommit query staging > 16384 tiny notifications hits entry count limit.
 	_, err = conn.ExecContext(ctx, `SELECT pg_notify('p8_cnt', '') FROM generate_series(1, 17000)`)
-	if got := supersql.SQLState(err); got != "54000" {
+	if got := ceriumsql.SQLState(err); got != "54000" {
 		t.Fatalf("high-count pg_notify batch SQLSTATE = %q (err=%v), want 54000", got, err)
 	}
 

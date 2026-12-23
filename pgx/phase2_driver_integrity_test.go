@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql/pgx"
 )
 
 func assertPhase2PgErr(t *testing.T, err error, wantCode string) {

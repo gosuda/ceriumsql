@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // VectorKernel operates on verified dense registers. Active lanes are unique,

@@ -51,7 +51,7 @@ SELECT full_path FROM tree ORDER BY id;
 
 ## `COPY`
 
-`COPY ... FROM STDIN` and `COPY ... TO STDOUT` work for text, CSV, and binary streams through `Catalog.CopyFrom`/`CopyTo` and `supersql/pgx`. Host file paths (`COPY t FROM '/path'`) and `PROGRAM` return `0A000`.
+`COPY ... FROM STDIN` and `COPY ... TO STDOUT` work for text, CSV, and binary streams through `Catalog.CopyFrom`/`CopyTo` and `ceriumsql/pgx`. Host file paths (`COPY t FROM '/path'`) and `PROGRAM` return `0A000`.
 
 ## Time-travel reads
 

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"gosuda.org/supersql/clock"
+	"gosuda.org/ceriumsql/clock"
 )
 
 // Clock is a deterministic certified clock. It never reads wall time: every

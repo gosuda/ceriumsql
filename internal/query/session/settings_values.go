@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
 )
 
 type settingID uint8
@@ -109,7 +109,7 @@ var settingDefinitions = [settingCount]settingDefinition{
 	tempFileLimit:             {"temp_file_limit", "-1", memorySetting, -1, math.MaxInt32},
 	serverEncoding:            {"server_encoding", "UTF8", readOnlySetting, 0, 0},
 	// These identify the dialect target, not a running PostgreSQL server.
-	serverVersion:       {"server_version", "18.4 (SuperSQL embedded_pg18 dialect)", readOnlySetting, 0, 0},
+	serverVersion:       {"server_version", "18.4 (CeriumSQL embedded_pg18 dialect)", readOnlySetting, 0, 0},
 	serverVersionNumber: {"server_version_num", "180004", readOnlySetting, 0, 0},
 	integerDatetimes:    {"integer_datetimes", "on", readOnlySetting, 0, 0},
 	maxIdentifierLength: {"max_identifier_length", "63", readOnlySetting, 0, 0},

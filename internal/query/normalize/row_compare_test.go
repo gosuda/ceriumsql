@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/normalize"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/normalize"
 )
 
 func (f *fixture) rowComparisonCall(name string, parameter ir.LayoutID, args ...ir.ScalarID) ir.ScalarID {

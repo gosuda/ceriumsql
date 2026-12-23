@@ -3,7 +3,7 @@
 
 Every resource envelope an embedder can set, with the default construction observed in source. Defaults are read from the source literal of the documented constructor, never duplicated by hand.
 
-## `supersql.OpenOptions`
+## `ceriumsql.OpenOptions`
 
 OpenOptions configures Open in the fixture.
 
@@ -16,7 +16,7 @@ OpenOptions configures Open in the fixture.
 
 Open rejects an empty `Directory` with `ErrDirectoryRequired`, a nil or unavailable `Clock` with `ErrClockRequired`, and maps an incompatible directory layout to `*UpgradeRequired`. A nonzero `Compaction` replaces the whole backend envelope rather than merging field by field.
 
-## `supersql.CompactionConfig`
+## `ceriumsql.CompactionConfig`
 
 `CompactionConfig` is a type alias of `neosepia.Limits`: the NeoSepia backend resource envelope covering resident handles, WAL, mutation and run preparation, read budgets and plan budgets. The zero value selects the defaults below; `neosepia.Open` rejects any zero bound or non-positive count, so a partially filled envelope is invalid rather than partially defaulted.
 
@@ -64,7 +64,7 @@ The root package's `Catalog.irLimits` supplies the default envelope for statemen
 
 No construction site in non-test source.
 
-## `supersql.CopyOptions`
+## `ceriumsql.CopyOptions`
 
 CopyOptions bounds one caller-supplied COPY stream.
 
@@ -73,7 +73,7 @@ CopyOptions bounds one caller-supplied COPY stream.
 | MaxRecordBytes | uint64 |  |
 | Report | func(any, any) |  |
 
-## `supersql.MaintenanceConfig`
+## `ceriumsql.MaintenanceConfig`
 
 MaintenanceConfig bounds the background maintenance loop started by Open.
 

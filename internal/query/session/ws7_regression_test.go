@@ -8,21 +8,21 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/notify"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/procedural"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/notify"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/procedural"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type ws7RelationCatalog struct {
@@ -1009,7 +1009,7 @@ func TestWS7CursorCurrentOfInheritanceAndKeylessPartialProjection(t *testing.T) 
 				Columns: []model.ColumnDescriptor{
 					{ID: 1, Name: "f1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
 					{ID: 2, Name: "f2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
-					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+					{ID: 3, Name: "__ceriumsql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
 				},
 				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
 			},
@@ -1028,7 +1028,7 @@ func TestWS7CursorCurrentOfInheritanceAndKeylessPartialProjection(t *testing.T) 
 				Columns: []model.ColumnDescriptor{
 					{ID: 1, Name: "f1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
 					{ID: 2, Name: "f2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
-					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+					{ID: 3, Name: "__ceriumsql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
 				},
 				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
 			},
@@ -1046,7 +1046,7 @@ func TestWS7CursorCurrentOfInheritanceAndKeylessPartialProjection(t *testing.T) 
 				Columns: []model.ColumnDescriptor{
 					{ID: 1, Name: "col1", State: model.StatePublic, Layout: int8Layout, Nullable: false},
 					{ID: 2, Name: "col2", State: model.StatePublic, Layout: int8Layout, Nullable: false},
-					{ID: 3, Name: "__supersql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
+					{ID: 3, Name: "__ceriumsql_row_identity", State: model.StatePublic, Layout: sysIDLayout, Nullable: false, SystemIdentity: true},
 				},
 				PrimaryKey: []model.KeyElement{{Column: 3, Type: sysIDLayout.Type}},
 			},

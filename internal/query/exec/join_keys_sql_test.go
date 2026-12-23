@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/normalize"
-	"gosuda.org/supersql/internal/query/opt"
-	"gosuda.org/supersql/internal/query/physical"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/normalize"
+	"gosuda.org/ceriumsql/internal/query/opt"
+	"gosuda.org/ceriumsql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // hashJoinFragment runs the SQL pipeline, requires the executed plan to hold

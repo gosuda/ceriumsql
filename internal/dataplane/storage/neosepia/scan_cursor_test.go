@@ -7,9 +7,9 @@ import (
 	"os"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func scanFixture(t *testing.T, runs []*sstFile, timestamp model.Timestamp, spec paxScanSpec) storage.BatchCursor {

@@ -5,11 +5,11 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
-	"gosuda.org/supersql/internal/query/exec/exchange"
-	"gosuda.org/supersql/internal/query/exec/groupingset"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	exaggregate "gosuda.org/ceriumsql/internal/query/exec/aggregate"
+	"gosuda.org/ceriumsql/internal/query/exec/exchange"
+	"gosuda.org/ceriumsql/internal/query/exec/groupingset"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 type partitionAggregateOutput struct {

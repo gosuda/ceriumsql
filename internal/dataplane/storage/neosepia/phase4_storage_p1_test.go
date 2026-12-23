@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func makePhase4StrBatch(t *testing.T, fixture backendFixture, txNum uint64, ts model.Timestamp, target storage.ObjectRef, cols []storage.ColumnLayout, k int64, values ...model.Value) storage.MutationBatch {

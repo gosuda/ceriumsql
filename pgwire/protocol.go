@@ -9,8 +9,8 @@ import (
 	"io"
 	"strconv"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 const (
@@ -78,7 +78,7 @@ func toWireError(err error, severity string) wireError {
 		}
 		return out
 	}
-	var sqlErr *supersql.Error
+	var sqlErr *ceriumsql.Error
 	if errors.As(err, &sqlErr) {
 		code := sqlErr.Code
 		if code == "" {
@@ -125,7 +125,7 @@ func toWireError(err error, severity string) wireError {
 			Message:  "canceling statement due to statement timeout",
 		}
 	}
-	code := supersql.SQLState(err)
+	code := ceriumsql.SQLState(err)
 	if code == "" {
 		code = "XX000"
 	}

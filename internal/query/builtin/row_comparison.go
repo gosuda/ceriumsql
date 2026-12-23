@@ -4,7 +4,7 @@ import (
 	"iter"
 	"sort"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // RowComparisonInfo is a B-tree operator interpretation, including cross-type

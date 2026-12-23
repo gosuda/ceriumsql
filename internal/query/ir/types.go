@@ -3,7 +3,7 @@
 // Utility orchestration belongs to session, outside this relational boundary.
 package ir
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 type ScalarID uint32
 type RelID uint32

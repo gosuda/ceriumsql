@@ -5,8 +5,8 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestDictionaryNullDoesNotAddressPayload(t *testing.T) {

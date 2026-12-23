@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type declarationIdentities struct{ next model.ObjectID }
@@ -117,7 +117,7 @@ func TestTableDeclarationUsesAssignmentDefaultCoercion(t *testing.T) {
 }
 
 func TestTableDeclarationPreservesNoSQLPrimaryKey(t *testing.T) {
-	bound, err := bindTableDeclaration(t, `CREATE TABLE declared (__supersql_row_identity text)`, tableSnapshot(t))
+	bound, err := bindTableDeclaration(t, `CREATE TABLE declared (__ceriumsql_row_identity text)`, tableSnapshot(t))
 	if err != nil {
 		t.Fatal(err)
 	}

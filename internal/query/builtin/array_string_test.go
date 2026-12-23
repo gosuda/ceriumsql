@@ -9,8 +9,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func arrayToStringCallable(t *testing.T, id model.FunctionID, elementID model.TypeID, storage model.DataType, options builtin.ResolveOptions) builtin.Callable {

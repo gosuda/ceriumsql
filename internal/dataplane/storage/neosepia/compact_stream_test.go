@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func TestRetainedRunWriteFailurePreservesInput(t *testing.T) {

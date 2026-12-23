@@ -2,7 +2,7 @@
 
 ## Transactions and savepoints
 
-All read-write transactions run at `SERIALIZABLE` under Strict 2PL. Most ORMs and drivers open `READ COMMITTED` transactions by default, so `supersql.compat_isolation` starts `'on'` and upgrades them to `SERIALIZABLE` instead of failing on `BEGIN`. Long running write transactions hold locks until commit, which means high contention workloads should keep transactions short and set `lock_timeout`. If you want non-serializable requests rejected with `0A000`, run `SET supersql.compat_isolation = 'off'`.
+All read-write transactions run at `SERIALIZABLE` under Strict 2PL. Most ORMs and drivers open `READ COMMITTED` transactions by default, so `ceriumsql.compat_isolation` starts `'on'` and upgrades them to `SERIALIZABLE` instead of failing on `BEGIN`. Long running write transactions hold locks until commit, which means high contention workloads should keep transactions short and set `lock_timeout`. If you want non-serializable requests rejected with `0A000`, run `SET ceriumsql.compat_isolation = 'off'`.
 
 `ROLLBACK TO SAVEPOINT` unwinds uncommitted writes, DDL, and staged `NOTIFY` calls while keeping locks until the outer transaction ends. `RELEASE SAVEPOINT` works like Postgres.
 
@@ -25,7 +25,7 @@ SELECT id FROM tx_test ORDER BY id;
 
 Notifications are transactional. `LISTEN`, `NOTIFY`, `UNLISTEN`, and `pg_notify()` only deliver on `COMMIT`, drop on `ROLLBACK` or savepoint rollback, and deduplicate identical `(channel, payload)` pairs within one commit. Channel names cap at 63 bytes and payloads at 8000 bytes.
 
-In Go, read them with `db.Subscribe(channel)` or `supersql/pgx` `WaitForNotification`. Postgres clients over `pgwire` get async `'A'` frames.
+In Go, read them with `db.Subscribe(channel)` or `ceriumsql/pgx` `WaitForNotification`. Postgres clients over `pgwire` get async `'A'` frames.
 
 ## `EXPLAIN`
 

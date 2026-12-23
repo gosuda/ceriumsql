@@ -4,7 +4,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type boundGrouping struct {

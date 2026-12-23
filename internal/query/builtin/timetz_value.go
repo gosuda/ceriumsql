@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Timetz uses PostgreSQL's twelve-byte wire representation: local microseconds

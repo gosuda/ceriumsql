@@ -3,8 +3,8 @@ package bind_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func TestBindUnnestScalarAliasesAndOrdinality(t *testing.T) {

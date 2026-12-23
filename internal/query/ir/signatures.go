@@ -3,7 +3,7 @@ package ir
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (b *Builder) AddSignature(ctx context.Context, spec SignatureSpec) (SignatureID, error) {

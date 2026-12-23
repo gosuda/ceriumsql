@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func TestSourceBudgetFollowsRetainedSelection(t *testing.T) {

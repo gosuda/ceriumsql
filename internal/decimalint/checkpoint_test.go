@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/decimalint"
 )
 
 func TestCheckpointRetainsSelectedResultsAfterEarlierValuesClose(t *testing.T) {

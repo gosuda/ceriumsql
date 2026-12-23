@@ -4,7 +4,7 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // KeyLayoutBytes includes root column headers and physical child metadata.

@@ -8,11 +8,11 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type IndexExpressionParameter struct {
@@ -52,17 +52,17 @@ const (
 func (p rowExpressionPurpose) encoding() (string, uint32) {
 	switch p {
 	case rowStoredGenerated:
-		return "supersql.stored-generated", storedGeneratedVersion
+		return "ceriumsql.stored-generated", storedGeneratedVersion
 	case rowCheck:
-		return "supersql.check", checkExpressionVersion
+		return "ceriumsql.check", checkExpressionVersion
 	case rowDomainCheck:
-		return "supersql.domain-check", domainCheckExpressionVersion
+		return "ceriumsql.domain-check", domainCheckExpressionVersion
 	case rowGenerationTransform:
-		return "supersql.generation-transform", generationTransformVersion
+		return "ceriumsql.generation-transform", generationTransformVersion
 	case rowStatistics:
-		return "supersql.statistics-expression", statisticsExpressionVersion
+		return "ceriumsql.statistics-expression", statisticsExpressionVersion
 	default:
-		return "supersql.index-expression", indexExpressionSemanticVersion
+		return "ceriumsql.index-expression", indexExpressionSemanticVersion
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func nestedJSONBArray(depth int, leaf string) string {

@@ -9,11 +9,11 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/ordered"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/ordered"
 )
 
 const batchEncodeFixedOverhead = uint64(4 + 16 + 8 + 16 + 32 + 32 + 8 + 8)

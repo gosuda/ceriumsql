@@ -4,7 +4,7 @@
 
 package zpgparse
 
-import pgproto "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+import pgproto "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 
 type QuerySource = pgproto.QuerySource
 

@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func timestampCalendarDatum(t *testing.T, year, month, day, hour, minute int64, second float64) model.Value {

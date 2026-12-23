@@ -14,7 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type nativeSchemaRuntime interface {
@@ -35,7 +35,7 @@ type nativeObjectDescriptionRuntime interface {
 func compileNativeBasic(signature Signature) scalarKernel {
 	switch signature.ID {
 	case 89:
-		return nativeConstantText("PostgreSQL 18.4 compatible SuperSQL embedded_pg18")
+		return nativeConstantText("PostgreSQL 18.4 compatible CeriumSQL embedded_pg18")
 	case 710, 745, 746:
 		return compileNativeUser(signature.ID)
 	case 861:
@@ -137,7 +137,7 @@ func compileNativeUser(id model.FunctionID) scalarKernel {
 	return func(ctx context.Context, _ []model.Value, budget CallBudget) (model.Value, error) {
 		if budget.Settings != nil {
 			if id == 710 || id == 745 {
-				value, err := budget.Settings.CurrentSetting(ctx, "supersql.active_role", true)
+				value, err := budget.Settings.CurrentSetting(ctx, "ceriumsql.active_role", true)
 				if err != nil {
 					return model.Value{}, err
 				}

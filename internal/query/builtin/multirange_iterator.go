@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // MultirangeIterator borrows one immutable payload. NextBorrowed results remain

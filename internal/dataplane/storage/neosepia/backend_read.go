@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func (backend *Backend) OpenSnapshot(ctx context.Context, spec storage.SnapshotSpec) (storage.SnapshotReader, error) {

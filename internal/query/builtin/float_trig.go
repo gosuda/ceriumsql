@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const floatTrigRadiansPerDegree float64 = 0.0174532925199432957692

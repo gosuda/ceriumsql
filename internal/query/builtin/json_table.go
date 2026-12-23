@@ -6,7 +6,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type JSONTableColumnKind uint8

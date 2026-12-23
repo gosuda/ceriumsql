@@ -3,7 +3,7 @@ package builtin
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var nativeTestFormatLocale = model.FormatLocale{

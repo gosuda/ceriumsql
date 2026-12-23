@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
 )
 
 // openTestDB opens one connector-backed sql.DB over a fresh directory.

@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec/rowstore"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec/rowstore"
 )
 
 type tileState struct {

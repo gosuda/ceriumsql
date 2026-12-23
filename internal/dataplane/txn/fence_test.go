@@ -4,9 +4,9 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
 )
 
 func TestClosedFenceRejectsReplayAndChangedPublicationBarrier(t *testing.T) {

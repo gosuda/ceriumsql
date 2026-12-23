@@ -1,20 +1,20 @@
 # Go Drivers, pgx, pgwire, and ORMs
 
-You can talk to SuperSQL through `database/sql` (`gosuda.org/supersql`), an in-process `pgx/v5` pool (`gosuda.org/supersql/pgx`), or an optional Postgres v3 TCP server (`gosuda.org/supersql/pgwire`). All three are pure Go (`CGO_ENABLED=0`).
+You can talk to CeriumSQL through `database/sql` (`gosuda.org/ceriumsql`), an in-process `pgx/v5` pool (`gosuda.org/ceriumsql/pgx`), or an optional Postgres v3 TCP server (`gosuda.org/ceriumsql/pgwire`). All three are pure Go (`CGO_ENABLED=0`).
 
-For Go services, use `database/sql` or `supersql/pgx` to stay in-process with no sockets. Turn on `pgwire` when you want `psql` access or need to connect an ORM like GORM, Ent, or Bun.
+For Go services, use `database/sql` or `ceriumsql/pgx` to stay in-process with no sockets. Turn on `pgwire` when you want `psql` access or need to connect an ORM like GORM, Ent, or Bun.
 
 ## `database/sql`
 
-Pass a connector from `OpenConnector` to `sql.OpenDB`. Calling `sql.Open("supersql", ...)` returns an error because `OpenOptions.Clock` doesn't fit in a DSN string. Closing `db` closes the connector and catalog as well.
+Pass a connector from `OpenConnector` to `sql.OpenDB`. Calling `sql.Open("ceriumsql", ...)` returns an error because `OpenOptions.Clock` doesn't fit in a DSN string. Closing `db` closes the connector and catalog as well.
 
 ```go
-opts := supersql.OpenOptions{
+opts := ceriumsql.OpenOptions{
 	Directory: dir,
 	Clock:     localclock.New(),
 }
 
-connector, err := supersql.OpenConnector(ctx, opts)
+connector, err := ceriumsql.OpenConnector(ctx, opts)
 if err != nil {
 	return err
 }
@@ -23,18 +23,18 @@ db := sql.OpenDB(connector)
 defer db.Close()
 ```
 
-`sqlc` works straight on `*sql.DB`, and `sqlx` wraps it with `sqlx.NewDb(db, "postgres")`. To check Postgres SQLSTATE codes, unwrap `*supersql.Error`:
+`sqlc` works straight on `*sql.DB`, and `sqlx` wraps it with `sqlx.NewDb(db, "postgres")`. To check Postgres SQLSTATE codes, unwrap `*ceriumsql.Error`:
 
 ```go
-var sqlErr *supersql.Error
+var sqlErr *ceriumsql.Error
 if errors.As(err, &sqlErr) && sqlErr.Code == "23505" {
 	return ErrConflict
 }
 ```
 
-## In-process `supersql/pgx`
+## In-process `ceriumsql/pgx`
 
-If your code already uses `pgxpool`, `gosuda.org/supersql/pgx` implements the standard pool API in-process, including `SendBatch`, `CopyFrom`, named args, and `WaitForNotification`.
+If your code already uses `pgxpool`, `gosuda.org/ceriumsql/pgx` implements the standard pool API in-process, including `SendBatch`, `CopyFrom`, named args, and `WaitForNotification`.
 
 ```go
 pool, err := pgx.OpenPool(ctx, opts)
@@ -71,10 +71,10 @@ log.Printf("%s: %s", notif.Channel, notif.Payload)
 
 ## `pgwire` TCP listener and ORMs
 
-`pgwire.NewServerFromCatalog` serves an open `*supersql.Catalog` over Postgres v3 TCP.
+`pgwire.NewServerFromCatalog` serves an open `*ceriumsql.Catalog` over Postgres v3 TCP.
 
 ```go
-cat, err := supersql.Open(ctx, opts)
+cat, err := ceriumsql.Open(ctx, opts)
 if err != nil {
 	return err
 }
@@ -113,4 +113,4 @@ gdb, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 
 If you bind outside `127.0.0.1`, set `pgwire.Config.TLSConfig` and connect with `sslmode=require` or `verify-full`.
 
-Most ORMs start `READ COMMITTED` transactions by default. That works out of the box because `supersql.compat_isolation` starts `'on'` and upgrades them to `SERIALIZABLE`. If an ORM migrator emits `TABLESPACE`, `CREATE EXTENSION`, `VACUUM`, or `GiST`/`Hash` indexes, those fail with `0A000`.
+Most ORMs start `READ COMMITTED` transactions by default. That works out of the box because `ceriumsql.compat_isolation` starts `'on'` and upgrades them to `SERIALIZABLE`. If an ORM migrator emits `TABLESPACE`, `CREATE EXTENSION`, `VACUUM`, or `GiST`/`Hash` indexes, those fail with `0A000`.

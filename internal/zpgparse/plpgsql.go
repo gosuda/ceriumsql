@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gosuda.org/supersql/internal/zpgparse/internal/neoparse"
-	pgproto "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
-	"gosuda.org/supersql/internal/zpgparse/internal/plpgsql"
+	"gosuda.org/ceriumsql/internal/zpgparse/internal/neoparse"
+	pgproto "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
+	"gosuda.org/ceriumsql/internal/zpgparse/internal/plpgsql"
 )
 
 type PLpgSQLExpression = plpgsql.Expression

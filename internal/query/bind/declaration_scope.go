@@ -1,6 +1,6 @@
 package bind
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 // declarationScope is private to expression compilation before publication.
 // It never reports private objects as catalog publications.

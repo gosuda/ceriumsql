@@ -1,8 +1,8 @@
 package normalize
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 // Only a whole filter predicate is unmasked here. CASE and boolean combinations

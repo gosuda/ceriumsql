@@ -4,7 +4,7 @@ import (
 	"iter"
 	"sort"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // MaxCallArguments is PostgreSQL's bound on passed arguments, not the number

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestArrayFetchRejectsInvalidContracts(t *testing.T) {

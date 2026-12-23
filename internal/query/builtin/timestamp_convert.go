@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileTimestamp(signature Signature) scalarKernel {

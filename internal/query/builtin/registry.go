@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type InformationSchemaFunctionResolver interface {

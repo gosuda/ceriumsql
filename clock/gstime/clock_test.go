@@ -14,7 +14,7 @@ import (
 	"gosuda.org/gstime"
 	rawclock "gosuda.org/gstime/clock"
 
-	"gosuda.org/supersql/clock"
+	"gosuda.org/ceriumsql/clock"
 )
 
 func testHistory(t *testing.T, entries ...gstime.LeapEntry) *gstime.LeapHistory {

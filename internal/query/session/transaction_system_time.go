@@ -3,9 +3,9 @@ package session
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // SetSystemTime selects one historical snapshot for an explicit read-only block

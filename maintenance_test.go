@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bufio"
@@ -15,14 +15,14 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/testclock"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/testclock"
 )
 
 // retentionTestClock positions the deterministic test clock at a fixed instant
@@ -266,11 +266,11 @@ func TestOpenRejectsInvalidMaintenanceInterval(t *testing.T) {
 // It acknowledges every committed row on stdout so the parent can kill it at an
 // arbitrary acknowledged boundary.
 func TestMaintenanceSigkillHelper(t *testing.T) {
-	directory := os.Getenv("SUPERSQL_MAINTENANCE_SIGKILL_DIRECTORY")
+	directory := os.Getenv("CERIUMSQL_MAINTENANCE_SIGKILL_DIRECTORY")
 	if directory == "" {
 		t.Skip("subprocess helper")
 	}
-	first, err := strconv.Atoi(os.Getenv("SUPERSQL_MAINTENANCE_SIGKILL_FIRST"))
+	first, err := strconv.Atoi(os.Getenv("CERIUMSQL_MAINTENANCE_SIGKILL_FIRST"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,8 +319,8 @@ func TestMaintenanceSigkillRecovery(t *testing.T) {
 		first := last + 1
 		command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMaintenanceSigkillHelper$")
 		command.Env = append(os.Environ(),
-			"SUPERSQL_MAINTENANCE_SIGKILL_DIRECTORY="+directory,
-			"SUPERSQL_MAINTENANCE_SIGKILL_FIRST="+strconv.Itoa(first),
+			"CERIUMSQL_MAINTENANCE_SIGKILL_DIRECTORY="+directory,
+			"CERIUMSQL_MAINTENANCE_SIGKILL_FIRST="+strconv.Itoa(first),
 			"TMPDIR="+t.TempDir(),
 		)
 		stdout, err := command.StdoutPipe()
@@ -397,8 +397,8 @@ const soakInserts = 2000
 // TestCatalogSoakBoundedGrowth is the env-gated soak: sustained writes through
 // sql.DB keep commits/ and runs/ inside fixed bounds, and reopen stays fast.
 func TestCatalogSoakBoundedGrowth(t *testing.T) {
-	if os.Getenv("SUPERSQL_SOAK") == "" {
-		t.Skip("set SUPERSQL_SOAK=1 to run the sustained growth soak")
+	if os.Getenv("CERIUMSQL_SOAK") == "" {
+		t.Skip("set CERIUMSQL_SOAK=1 to run the sustained growth soak")
 	}
 	ctx := t.Context()
 	directory := testDirectory(t)

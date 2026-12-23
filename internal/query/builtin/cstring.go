@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func copyCString(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

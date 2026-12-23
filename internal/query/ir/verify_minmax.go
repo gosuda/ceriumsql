@@ -1,6 +1,6 @@
 package ir
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func (g *Graph) validateMinMax(n Scalar, args []ScalarID) error {
 	if len(args) == 0 || !validID(n.Signature, g.signatures) {

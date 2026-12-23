@@ -7,10 +7,10 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (c *invocation) sharedPartitionProducer(input partitionedCursor, layouts []model.TypeLayout) (*sharedProducer, error) {

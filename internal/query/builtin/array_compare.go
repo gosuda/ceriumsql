@@ -6,7 +6,7 @@ import (
 	"math"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileArrayComparison(signature Signature, element Callable, lookupErr error) scalarKernel {

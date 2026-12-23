@@ -6,7 +6,7 @@ import (
 	"hash"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // HashPushdownPlan covers execution metadata, excluding Binding itself. A
@@ -20,7 +20,7 @@ func HashPushdownPlan(ctx context.Context, plan PushdownPlan, maxBytes uint64) (
 	}
 	writer := planHashWriter{ctx: ctx, hash: sha256.New(), remaining: maxBytes}
 	encoder := mutationEncoder{writer: &writer}
-	encoder.bytes([]byte("supersql-pushdown-plan-v1"))
+	encoder.bytes([]byte("ceriumsql-pushdown-plan-v1"))
 	encoder.objectLayout(ObjectLayout{Target: plan.Request.Target, Columns: plan.Request.Layout})
 	if plan.Request.Occurrence != 0 {
 		encoder.bytes([]byte("scan-occurrence"))

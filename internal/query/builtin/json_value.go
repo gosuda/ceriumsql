@@ -4,7 +4,7 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // JSONFormat controls only the outer array or composite separator.

@@ -6,10 +6,10 @@ import (
 	"io"
 	"math"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/model"
-	externalsort "gosuda.org/supersql/internal/query/exec/sort"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/model"
+	externalsort "gosuda.org/ceriumsql/internal/query/exec/sort"
 )
 
 // DISTINCT passes reorder the source. Carry its ordinal through those passes

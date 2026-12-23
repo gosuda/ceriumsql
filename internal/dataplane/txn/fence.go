@@ -6,9 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // FenceAuthority authenticates database-local closed-read barriers. Root
@@ -56,7 +56,7 @@ func (a *FenceAuthority) VerifyReadFence(ctx context.Context, fence storage.Read
 }
 
 func (a *FenceAuthority) tag(fence storage.ReadFence) [16]byte {
-	const domain = "supersql/closed-read-fence/v1"
+	const domain = "ceriumsql/closed-read-fence/v1"
 	var data [len(domain) + 96]byte
 	copy(data[:], domain)
 	payload := data[len(domain):]

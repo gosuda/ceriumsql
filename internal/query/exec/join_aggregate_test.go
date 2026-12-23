@@ -4,12 +4,12 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec"
-	exaggregate "gosuda.org/supersql/internal/query/exec/aggregate"
-	exjoin "gosuda.org/supersql/internal/query/exec/join"
-	exsort "gosuda.org/supersql/internal/query/exec/sort"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	exaggregate "gosuda.org/ceriumsql/internal/query/exec/aggregate"
+	exjoin "gosuda.org/ceriumsql/internal/query/exec/join"
+	exsort "gosuda.org/ceriumsql/internal/query/exec/sort"
 )
 
 func statefulEnvironment(t *testing.T) exec.Environment {

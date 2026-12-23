@@ -3,10 +3,10 @@ package exec_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
 )
 
 func TestSQLTimestampBinsBeforeOrigin(t *testing.T) {

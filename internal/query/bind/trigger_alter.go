@@ -5,9 +5,9 @@ import (
 	"math"
 	"slices"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func TriggerStateAlter(statement *zpgparse.AlterTableStmt) bool {

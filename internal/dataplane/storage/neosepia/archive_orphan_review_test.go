@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func assertOrphanPreserved(t *testing.T, directory string, position uint64, metadata []byte) {

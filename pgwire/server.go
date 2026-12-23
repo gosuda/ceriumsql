@@ -15,13 +15,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 const (
 	defaultMaxConnections     = 128
 	defaultMaxPreAuthPerIP    = 32
-	defaultApplicationVersion = "18.4 (SuperSQL)"
+	defaultApplicationVersion = "18.4 (CeriumSQL)"
 	defaultReadTimeout        = 30 * time.Second
 	defaultWriteTimeout       = 30 * time.Second
 	defaultIdleTimeout        = 5 * time.Minute
@@ -44,9 +44,9 @@ type NotifySender func(Notification) error
 
 // Config configures a PostgreSQL v3.0 wire protocol Server.
 type Config struct {
-	// Connector supplies isolated SuperSQL sessions per client connection.
+	// Connector supplies isolated CeriumSQL sessions per client connection.
 	// If passed to NewServer directly, that argument takes precedence.
-	Connector *supersql.Connector
+	Connector *ceriumsql.Connector
 
 	// Password enables SCRAM-SHA-256 authentication when non-empty and both
 	// PasswordLookup and AuthFunc are nil. It may be either a plaintext
@@ -109,7 +109,7 @@ type Config struct {
 	IdleTimeout time.Duration
 
 	// ApplicationVersion is reported in the server_version ParameterStatus.
-	// Defaults to "18.4 (SuperSQL)".
+	// Defaults to "18.4 (CeriumSQL)".
 	ApplicationVersion string
 
 	// Logger receives optional diagnostic log lines.
@@ -123,9 +123,9 @@ type Config struct {
 }
 
 // Server accepts PostgreSQL v3.0 wire protocol connections and routes each
-// client to its own isolated SuperSQL session.
+// client to its own isolated CeriumSQL session.
 type Server struct {
-	connector        *supersql.Connector
+	connector        *ceriumsql.Connector
 	cfg              Config
 	maxConns         int
 	maxPreAuth       int
@@ -155,7 +155,7 @@ type Server struct {
 
 // NewServer constructs a PostgreSQL v3.0 wire protocol Server over connector.
 // The server borrows connector and never closes it when Server.Close is called.
-func NewServer(connector *supersql.Connector, cfg Config) (*Server, error) {
+func NewServer(connector *ceriumsql.Connector, cfg Config) (*Server, error) {
 	if connector == nil {
 		connector = cfg.Connector
 	}
@@ -231,12 +231,12 @@ func NewServer(connector *supersql.Connector, cfg Config) (*Server, error) {
 }
 
 // NewServerFromCatalog is a convenience constructor wrapping an already opened
-// *supersql.Catalog. Closing the returned Server does not close db.
-func NewServerFromCatalog(db *supersql.Catalog, cfg Config) (*Server, error) {
+// *ceriumsql.Catalog. Closing the returned Server does not close db.
+func NewServerFromCatalog(db *ceriumsql.Catalog, cfg Config) (*Server, error) {
 	if db == nil {
 		return nil, errors.New("pgwire: catalog is required")
 	}
-	return NewServer(supersql.NewConnectorWithCatalog(db), cfg)
+	return NewServer(ceriumsql.NewConnectorWithCatalog(db), cfg)
 }
 
 // ListenAndServe listens on TCP address addr (e.g. "127.0.0.1:5432" or
@@ -416,7 +416,7 @@ func (s *Server) BroadcastNotify(senderPID int32, channel, payload string) {
 
 // Close stops accepting new connections, closes all active client connections,
 // and waits for all connection goroutines to finish. It does not close the
-// underlying *supersql.Connector.
+// underlying *ceriumsql.Connector.
 func (s *Server) Close() error {
 	s.mu.Lock()
 	if s.closed {

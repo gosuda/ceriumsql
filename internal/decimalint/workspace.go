@@ -7,7 +7,7 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/columnar"
 )
 
 const limbBase uint64 = 1000000000

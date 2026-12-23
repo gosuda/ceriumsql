@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func copyFile(ctx context.Context, root *os.Root, expected storage.CheckpointFile, source io.ReadCloser, scratch []byte) (err error) {

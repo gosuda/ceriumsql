@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/controlplane/maintenance"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/testclock"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/controlplane/maintenance"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/testclock"
 )
 
 func testEncryptionKey(t *testing.T) []byte {

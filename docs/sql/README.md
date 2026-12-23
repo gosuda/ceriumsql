@@ -1,6 +1,6 @@
 # SQL Reference
 
-SuperSQL speaks the Postgres 18 SQL and PL/pgSQL dialect. Most day-to-day Postgres queries, DDL, indexes, roles, RLS, and PL/pgSQL work as expected, except that writes are always `SERIALIZABLE` and server/heap-only commands (`CREATE DATABASE`, `VACUUM`, `TABLESPACE`, `CREATE EXTENSION`, etc.) return `0A000`.
+CeriumSQL speaks the Postgres 18 SQL and PL/pgSQL dialect. Most day-to-day Postgres queries, DDL, indexes, roles, RLS, and PL/pgSQL work as expected, except that writes are always `SERIALIZABLE` and server/heap-only commands (`CREATE DATABASE`, `VACUUM`, `TABLESPACE`, `CREATE EXTENSION`, etc.) return `0A000`.
 
 - [PostgreSQL 18 differences and extensions](pg18-differences.md)
 - [Queries and DML](queries-and-dml.md)

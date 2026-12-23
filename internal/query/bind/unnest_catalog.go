@@ -3,8 +3,8 @@ package bind
 import (
 	"errors"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var errUnnestTypeFound = errors.New("unnest composite type found")

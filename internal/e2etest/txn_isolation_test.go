@@ -12,11 +12,11 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"gosuda.org/supersql"
-	clocklocal "gosuda.org/supersql/clock/local"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/pgwire"
-	ssqlpgx "gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql"
+	clocklocal "gosuda.org/ceriumsql/clock/local"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/pgwire"
+	ssqlpgx "gosuda.org/ceriumsql/pgx"
 )
 
 func TestCompatIsolationUpgrade(t *testing.T) {
@@ -101,9 +101,9 @@ func TestCompatIsolationUpgrade(t *testing.T) {
 		t.Fatalf("SET SESSION CHARACTERISTICS by default: %v", err)
 	}
 
-	// 2. Setting supersql.compat_isolation = 'off' enforces strict 0A000 rejection.
-	if _, err := conn.ExecContext(ctx, `SET supersql.compat_isolation = 'off'`); err != nil {
-		t.Fatalf("SET supersql.compat_isolation = 'off': %v", err)
+	// 2. Setting ceriumsql.compat_isolation = 'off' enforces strict 0A000 rejection.
+	if _, err := conn.ExecContext(ctx, `SET ceriumsql.compat_isolation = 'off'`); err != nil {
+		t.Fatalf("SET ceriumsql.compat_isolation = 'off': %v", err)
 	}
 	if tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted}); err == nil {
 		_ = tx.Rollback()
@@ -118,9 +118,9 @@ func TestCompatIsolationUpgrade(t *testing.T) {
 		t.Fatalf("BEGIN ISOLATION LEVEL READ COMMITTED with compat_isolation=off SQLSTATE = %q, want 0A000 (%v)", got, err)
 	}
 
-	// 3. After RESET supersql.compat_isolation, default automatic escalation is restored.
-	if _, err := conn.ExecContext(ctx, `RESET supersql.compat_isolation`); err != nil {
-		t.Fatalf("RESET supersql.compat_isolation: %v", err)
+	// 3. After RESET ceriumsql.compat_isolation, default automatic escalation is restored.
+	if _, err := conn.ExecContext(ctx, `RESET ceriumsql.compat_isolation`); err != nil {
+		t.Fatalf("RESET ceriumsql.compat_isolation: %v", err)
 	}
 	tx3, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
@@ -131,12 +131,12 @@ func TestCompatIsolationUpgrade(t *testing.T) {
 	}
 }
 
-func requireSupersqlCode(t *testing.T, err error, want string) {
+func requireCeriumsqlCode(t *testing.T, err error, want string) {
 	t.Helper()
 	if err == nil {
 		t.Fatalf("expected SQLSTATE %s, got nil error", want)
 	}
-	var sqlErr *supersql.Error
+	var sqlErr *ceriumsql.Error
 	if errors.As(err, &sqlErr) && sqlErr.Code == want {
 		return
 	}
@@ -151,7 +151,7 @@ func requireSupersqlCode(t *testing.T, err error, want string) {
 	t.Fatalf("got error %v, want SQLSTATE %s", err, want)
 }
 
-func startTestPgwirePool(t *testing.T, ctx context.Context, db *supersql.Catalog) *pgxpool.Pool {
+func startTestPgwirePool(t *testing.T, ctx context.Context, db *ceriumsql.Catalog) *pgxpool.Pool {
 	t.Helper()
 	srv, err := pgwire.NewServerFromCatalog(db, pgwire.Config{
 		Password: "lock-test-password",
@@ -175,7 +175,7 @@ func startTestPgwirePool(t *testing.T, ctx context.Context, db *supersql.Catalog
 		t.Fatal("pgwire server failed to bind address")
 	}
 
-	poolCfg, err := pgxpool.ParseConfig("postgres://supersql:lock-test-password@" + addr + "/postgres?sslmode=disable")
+	poolCfg, err := pgxpool.ParseConfig("postgres://ceriumsql:lock-test-password@" + addr + "/postgres?sslmode=disable")
 	if err != nil {
 		t.Fatalf("pgxpool.ParseConfig: %v", err)
 	}
@@ -190,12 +190,12 @@ func startTestPgwirePool(t *testing.T, ctx context.Context, db *supersql.Catalog
 
 // TestSelectForUpdateNowaitAndSkipLocked verifies SELECT ... FOR UPDATE /
 // FOR NO KEY UPDATE / FOR SHARE / FOR KEY SHARE with NOWAIT and SKIP LOCKED
-// across database/sql, supersql/pgx, and pgwire, both single-session and across
+// across database/sql, ceriumsql/pgx, and pgwire, both single-session and across
 // concurrent transactions, with and without ORDER BY, LIMIT, WHERE, and
 // secondary indexes.
 func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 	ctx := t.Context()
-	db, err := supersql.Open(ctx, supersql.OpenOptions{
+	db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory: t.TempDir(),
 		Clock:     clocklocal.New(),
 	})
@@ -204,7 +204,7 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	sqlDB := sql.OpenDB(supersql.NewConnectorWithCatalog(db))
+	sqlDB := sql.OpenDB(ceriumsql.NewConnectorWithCatalog(db))
 	defer func() { _ = sqlDB.Close() }()
 
 	for _, stmt := range []string{
@@ -340,7 +340,7 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 		}
 		var dummy int
 		err = txNowait.QueryRowContext(ctx, `SELECT id FROM jobs WHERE id = 1 FOR UPDATE NOWAIT`).Scan(&dummy)
-		requireSupersqlCode(t, err, "55P03")
+		requireCeriumsqlCode(t, err, "55P03")
 		_ = txNowait.Rollback()
 
 		// Concurrent NOWAIT on unlocked row 3 must succeed immediately.
@@ -452,7 +452,7 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 		}
 		var dummy int
 		err = tx3.QueryRowContext(ctx, `SELECT id FROM jobs WHERE id = 3 FOR UPDATE NOWAIT`).Scan(&dummy)
-		requireSupersqlCode(t, err, "55P03")
+		requireCeriumsqlCode(t, err, "55P03")
 		_ = tx3.Rollback()
 
 		if err := tx2.Commit(); err != nil {
@@ -463,9 +463,9 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 		}
 	})
 
-	// 4. End-to-end verification through supersql/pgx and pgwire (jackc/pgx/v5).
+	// 4. End-to-end verification through ceriumsql/pgx and pgwire (jackc/pgx/v5).
 	t.Run("PgxAndPgwire", func(t *testing.T) {
-		// supersql/pgx native adapter.
+		// ceriumsql/pgx native adapter.
 		spool := ssqlpgx.NewPoolFromCatalog(db)
 		defer spool.Close()
 
@@ -489,7 +489,7 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 		}
 		var dummy int
 		err = pgxTx2.QueryRow(ctx, `SELECT id FROM jobs WHERE id = 3 FOR UPDATE NOWAIT`).Scan(&dummy)
-		requireSupersqlCode(t, err, "55P03")
+		requireCeriumsqlCode(t, err, "55P03")
 		_ = pgxTx2.Rollback(ctx)
 
 		// pgwire via upstream jackc/pgx/v5 while ssqlpgx holds the lock on row 3.
@@ -524,7 +524,7 @@ func TestSelectForUpdateNowaitAndSkipLocked(t *testing.T) {
 // explicit non-DEFAULT values.
 func TestGeneratedStoredColumnsEndToEnd(t *testing.T) {
 	ctx := t.Context()
-	db, err := supersql.Open(ctx, supersql.OpenOptions{
+	db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory: t.TempDir(),
 		Clock:     clocklocal.New(),
 	})
@@ -533,7 +533,7 @@ func TestGeneratedStoredColumnsEndToEnd(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	sqlDB := sql.OpenDB(supersql.NewConnectorWithCatalog(db))
+	sqlDB := sql.OpenDB(ceriumsql.NewConnectorWithCatalog(db))
 	defer func() { _ = sqlDB.Close() }()
 
 	for _, stmt := range []string{
@@ -724,7 +724,7 @@ func TestGeneratedStoredColumnsEndToEnd(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := sqlDB.ExecContext(ctx, tc.sql)
-			requireSupersqlCode(t, err, "428C9")
+			requireCeriumsqlCode(t, err, "428C9")
 		})
 	}
 }

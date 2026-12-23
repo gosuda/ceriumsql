@@ -4,8 +4,8 @@ import (
 	"errors"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (b *binder) markAggregateScope(s *scope) (*ir.ScopeMark, error) {

@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func testQuery(t *testing.T, fs FileSystem, config QueryConfig) *Query {

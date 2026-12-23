@@ -3,7 +3,7 @@ package zpgparse
 import (
 	"testing"
 
-	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 func deparseSelectTree(expr *p.Node) *ParseResult {

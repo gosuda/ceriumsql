@@ -3,7 +3,7 @@ package bind
 import (
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SequenceOwnershipError identifies semantic OWNED BY checks performed after

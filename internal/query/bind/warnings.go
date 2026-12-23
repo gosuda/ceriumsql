@@ -3,7 +3,7 @@ package bind
 import (
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (b *binder) addWarning(warning model.Error) error {

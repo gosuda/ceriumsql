@@ -10,20 +10,20 @@ import (
 	jackpgx "github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"gosuda.org/supersql"
-	clocklocal "gosuda.org/supersql/clock/local"
-	"gosuda.org/supersql/pgwire"
-	ssqlpgx "gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql"
+	clocklocal "gosuda.org/ceriumsql/clock/local"
+	"gosuda.org/ceriumsql/pgwire"
+	ssqlpgx "gosuda.org/ceriumsql/pgx"
 )
 
 // TestEcosystemORMAndSQLCPatterns exercises real-world sqlc, GORM, Ent, and Bun
-// query/migration/introspection patterns across database/sql, supersql/pgx, and
+// query/migration/introspection patterns across database/sql, ceriumsql/pgx, and
 // upstream github.com/jackc/pgx/v5 over pgwire.
 func TestEcosystemORMAndSQLCPatterns(t *testing.T) {
 	ctx := t.Context()
 	clk := clocklocal.New()
 
-	db, err := supersql.Open(ctx, supersql.OpenOptions{
+	db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory: t.TempDir(),
 		Clock:     clk,
 	})
@@ -33,7 +33,7 @@ func TestEcosystemORMAndSQLCPatterns(t *testing.T) {
 	defer db.Close()
 
 	// 1. GORM / Ent-style schema migration + introspection via database/sql.
-	sqlDB := sql.OpenDB(supersql.NewConnectorWithCatalog(db))
+	sqlDB := sql.OpenDB(ceriumsql.NewConnectorWithCatalog(db))
 	defer sqlDB.Close()
 
 	migrations := []string{
@@ -131,7 +131,7 @@ func TestEcosystemORMAndSQLCPatterns(t *testing.T) {
 		t.Fatalf("version = %d, want 2", newVersion)
 	}
 
-	// 3. supersql/pgx native adapter: batch + Query.
+	// 3. ceriumsql/pgx native adapter: batch + Query.
 	spool := ssqlpgx.NewPoolFromCatalog(db)
 	defer spool.Close()
 
@@ -173,7 +173,7 @@ func TestEcosystemORMAndSQLCPatterns(t *testing.T) {
 		t.Fatal("pgwire server failed to bind address")
 	}
 
-	poolCfg, err := pgxpool.ParseConfig("postgres://supersql:orm-test-password@" + addr + "/postgres?sslmode=disable")
+	poolCfg, err := pgxpool.ParseConfig("postgres://ceriumsql:orm-test-password@" + addr + "/postgres?sslmode=disable")
 	if err != nil {
 		t.Fatalf("pgxpool.ParseConfig: %v", err)
 	}
@@ -247,7 +247,7 @@ func TestICUCollationsEndToEnd(t *testing.T) {
 	ctx := t.Context()
 	clk := clocklocal.New()
 
-	db, err := supersql.Open(ctx, supersql.OpenOptions{
+	db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory: t.TempDir(),
 		Clock:     clk,
 	})
@@ -256,7 +256,7 @@ func TestICUCollationsEndToEnd(t *testing.T) {
 	}
 	defer db.Close()
 
-	sqlDB := sql.OpenDB(supersql.NewConnectorWithCatalog(db))
+	sqlDB := sql.OpenDB(ceriumsql.NewConnectorWithCatalog(db))
 	defer sqlDB.Close()
 
 	// 1. Predefined en-US-x-icu vs C ordering (case folding / linguistic order).

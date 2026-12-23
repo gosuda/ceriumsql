@@ -1,4 +1,4 @@
-module gosuda.org/supersql
+module gosuda.org/ceriumsql
 
 go 1.27.5
 

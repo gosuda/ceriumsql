@@ -3,8 +3,8 @@ package bind
 import (
 	"slices"
 
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func joinUsingNames(join *zpgparse.JoinExpr, left, right []column) ([]string, error) {

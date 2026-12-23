@@ -6,7 +6,7 @@
 package romanian
 
 import(
-  snowballRuntime "gosuda.org/supersql/internal/query/builtin/snowball/runtime"
+  snowballRuntime "gosuda.org/ceriumsql/internal/query/builtin/snowball/runtime"
 )
 
 var A_0 = []*snowballRuntime.Among{

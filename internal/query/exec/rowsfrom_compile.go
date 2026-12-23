@@ -3,10 +3,10 @@ package exec
 import (
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	exrowsfrom "gosuda.org/supersql/internal/query/exec/rowsfrom"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	exrowsfrom "gosuda.org/ceriumsql/internal/query/exec/rowsfrom"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (c *invocation) rowsFrom(node physical.NodeSpec, layouts []model.TypeLayout, children []storage.BatchCursor, ordinality bool) (storage.BatchCursor, error) {

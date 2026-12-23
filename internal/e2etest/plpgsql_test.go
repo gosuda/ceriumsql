@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/procedural"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/procedural"
 )
 
 func TestPhase5PLpgSQLMultiSRFAndScalarNoDeadlock(t *testing.T) {

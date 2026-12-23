@@ -3,10 +3,10 @@ package bind
 import (
 	"slices"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (b *binder) inheritanceRelation(root, rootNamespace *model.Descriptor, rootTable *model.TableMetadata, inherit bool, scope *scope, position int, occurrence model.ScanOccurrence) (relation, bool, error) {
@@ -441,9 +441,9 @@ func (b *binder) projectRelationIdentity(input relation, scope *scope, descripto
 	}{
 		{name: "tableoid", layout: b.primitive(26), value: int64(descriptor.OID()), system: true},
 		{layout: b.primitive(20), value: int64(descriptor.ID())},
-		{name: "__supersql_descriptor_version", layout: b.primitive(20), value: int64(descriptor.Version())},
-		{name: "__supersql_generation", layout: b.primitive(20), value: int64(physical.Generation)},
-		{name: "__supersql_encoding_version", layout: b.primitive(20), value: int64(physical.EncodingVersion)},
+		{name: "__ceriumsql_descriptor_version", layout: b.primitive(20), value: int64(descriptor.Version())},
+		{name: "__ceriumsql_generation", layout: b.primitive(20), value: int64(physical.Generation)},
+		{name: "__ceriumsql_encoding_version", layout: b.primitive(20), value: int64(physical.EncodingVersion)},
 	}
 	columns := make([]column, 0, len(input.columns)+len(identity))
 	bindings := make([]ir.Binding, 0, len(input.columns)+len(identity))
@@ -493,9 +493,9 @@ func (b *binder) emptyInheritanceRelation(root *model.Descriptor, table *model.T
 	}{
 		{name: "tableoid", layout: b.primitive(26), tableoid: true},
 		{layout: b.primitive(20)},
-		{name: "__supersql_descriptor_version", layout: b.primitive(20)},
-		{name: "__supersql_generation", layout: b.primitive(20)},
-		{name: "__supersql_encoding_version", layout: b.primitive(20)},
+		{name: "__ceriumsql_descriptor_version", layout: b.primitive(20)},
+		{name: "__ceriumsql_generation", layout: b.primitive(20)},
+		{name: "__ceriumsql_encoding_version", layout: b.primitive(20)},
 	} {
 		slot, err := b.slot(scope, system.layout, false, 0, 0)
 		if err != nil {

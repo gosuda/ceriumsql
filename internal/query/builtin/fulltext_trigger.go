@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // FullTextTriggerContext contains the immutable table layout and one borrowed

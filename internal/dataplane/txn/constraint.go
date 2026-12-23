@@ -3,9 +3,9 @@ package txn
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // ConstraintIdentity is the stable catalog identity used by SET CONSTRAINTS.

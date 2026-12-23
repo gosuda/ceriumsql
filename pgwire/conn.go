@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type preparedStmt struct {
@@ -529,7 +529,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	c.preAuthDeadline = time.Time{}
 
 	// 3. Enforce MaxConnections immediately after authentication succeeds and
-	// before opening a SuperSQL session.
+	// before opening a CeriumSQL session.
 	if !c.server.acquireSlot() {
 		_ = c.writeAndFlush(encodeErrorResponse(wireError{
 			Severity: "FATAL",
@@ -540,7 +540,7 @@ func (c *clientConn) serve(ctx context.Context) {
 	}
 	defer c.server.releaseSlot()
 
-	// 4. Open isolated SuperSQL session for this TCP connection.
+	// 4. Open isolated CeriumSQL session for this TCP connection.
 	dc, err := c.server.connector.Connect(connCtx)
 	if err != nil {
 		_ = c.writeAndFlush(encodeErrorResponse(toWireError(err, "FATAL")))
@@ -827,7 +827,7 @@ func (c *clientConn) authenticateCleartext(ctx context.Context) error {
 		if errors.As(authErr, &explicit) {
 			we = *explicit
 			we.Severity = "FATAL"
-		} else if code := supersql.SQLState(authErr); code != "" {
+		} else if code := ceriumsql.SQLState(authErr); code != "" {
 			we.Code = code
 			we.Message = authErr.Error()
 		}
@@ -894,7 +894,7 @@ func (c *clientConn) applyStartupParams(ctx context.Context, params map[string]s
 }
 
 func isBuiltinBootstrapSuperuser(user string) bool {
-	return user == "" || user == "postgres" || user == "supersql" || user == "embedded"
+	return user == "" || user == "postgres" || user == "ceriumsql" || user == "embedded"
 }
 
 type authenticatedUserBinder interface {
@@ -902,11 +902,11 @@ type authenticatedUserBinder interface {
 }
 
 // bindAuthenticatedRole verifies and binds the SQL session to the authenticated
-// username. Every non-empty username (including "postgres", "supersql", and
+// username. Every non-empty username (including "postgres", "ceriumsql", and
 // "embedded") is checked against pg_catalog.pg_roles first so operator-managed
 // rolcanlogin and rolsuper flags always take effect. Only if no matching catalog
 // role exists AND the username is a built-in bootstrap superuser alias ("",
-// "postgres", "supersql", "embedded") does it fall back to the built-in
+// "postgres", "ceriumsql", "embedded") does it fall back to the built-in
 // bootstrap superuser. Usernames with leading/trailing whitespace and reserved
 // names ("default", "none") are rejected fail-closed with FATAL 28000.
 func (c *clientConn) bindAuthenticatedRole(ctx context.Context) error {
@@ -1317,7 +1317,7 @@ func (c *clientConn) updateTxStatusOnError(info txStmtInfo, err error) {
 			return
 		}
 	}
-	state := supersql.SQLState(err)
+	state := ceriumsql.SQLState(err)
 	if state == "25P02" {
 		c.txStatus = txStatusFailed
 		return
@@ -1426,17 +1426,17 @@ func (c *clientConn) handleSimpleQuery(ctx context.Context, body []byte) error {
 }
 
 type notificationDrainer interface {
-	DrainNotifications() []supersql.Notification
+	DrainNotifications() []ceriumsql.Notification
 }
 
 type notificationSignalConn interface {
 	NotificationSignal() <-chan struct{}
-	DrainNotifications() []supersql.Notification
+	DrainNotifications() []ceriumsql.Notification
 }
 
 type notificationDriverConn interface {
-	WaitForNotification(ctx context.Context) (supersql.Notification, error)
-	DrainNotifications() []supersql.Notification
+	WaitForNotification(ctx context.Context) (ceriumsql.Notification, error)
+	DrainNotifications() []ceriumsql.Notification
 }
 
 func (c *clientConn) drainDriverNotificationsLocked(nd notificationDrainer, flush bool) error {
@@ -2277,7 +2277,7 @@ func (c *clientConn) describeStatement(ctx context.Context, ps *preparedStmt, bo
 	cols, err := c.runProtectedProbe(ctx, probeSQL, probeArgs)
 	if err != nil && boundArgs == nil && len(probeOIDs) > 0 {
 		// Retry with empty-string fallback for completely untyped parameters
-		// (e.g. "SELECT $1") so SuperSQL binds them as text like PostgreSQL.
+		// (e.g. "SELECT $1") so CeriumSQL binds them as text like PostgreSQL.
 		fallbackArgs := buildProbeArgs(probeOIDs, true)
 		if retryCols, retryErr := c.runProtectedProbe(ctx, probeSQL, fallbackArgs); retryErr == nil {
 			cols = retryCols

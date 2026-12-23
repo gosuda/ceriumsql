@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func resolveArrayFill(signature Signature, arguments []model.TypeLayout, result model.TypeLayout, options ResolveOptions) (Callable, error) {
 	_, element, err := arrayCodecLayout(result, options)

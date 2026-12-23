@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type InformationSchemaFunction uint8

@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 const routineDefaultVersion = 2
@@ -212,7 +212,7 @@ func encodeRoutineDefault(ctx context.Context, graph *ir.Graph, root ir.ScalarID
 	if err := budget.charge(headers); err != nil {
 		return nil, err
 	}
-	encoding := routineDefaultEncoding{Format: "supersql.routine-default", Version: routineDefaultVersion, Root: root, Layouts: make([]routineDefaultLayout, graph.LayoutCount()), Signatures: make([]ir.SignatureSpec, graph.SignatureCount()), Scalars: make([]routineDefaultScalar, graph.ScalarCount())}
+	encoding := routineDefaultEncoding{Format: "ceriumsql.routine-default", Version: routineDefaultVersion, Root: root, Layouts: make([]routineDefaultLayout, graph.LayoutCount()), Signatures: make([]ir.SignatureSpec, graph.SignatureCount()), Scalars: make([]routineDefaultScalar, graph.ScalarCount())}
 	encoding.Collation, encoding.CollationStrength = collation.id, collation.strength
 	encoding.Identities = identities
 	jsonBound := uint64(256) + uint64(len(encoding.Layouts))*256 + uint64(len(encoding.Signatures))*512 + uint64(len(encoding.Scalars))*1024

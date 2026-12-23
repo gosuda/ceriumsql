@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func timestampMonthDays(year, month int64) int64 {

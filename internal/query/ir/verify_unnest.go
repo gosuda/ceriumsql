@@ -1,6 +1,6 @@
 package ir
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func (g *Graph) validateUnnest(n Rel, outputs []model.SlotID) error {
 	if n.JSONTableRoot != 0 {

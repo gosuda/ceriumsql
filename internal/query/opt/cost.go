@@ -5,8 +5,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (o *optimizer) newExpression(node physical.NodeSpec, children []*expression, producer *expression) *expression {

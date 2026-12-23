@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 // Keep the query small enough for the existing fixture's IR limits. Replaying

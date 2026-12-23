@@ -11,8 +11,8 @@ import (
 	"time"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var (

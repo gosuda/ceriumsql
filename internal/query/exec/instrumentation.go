@@ -6,11 +6,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	exmodify "gosuda.org/supersql/internal/query/exec/modify"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	exmodify "gosuda.org/ceriumsql/internal/query/exec/modify"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 // MeasuredCount distinguishes a measured zero from an unavailable metric.

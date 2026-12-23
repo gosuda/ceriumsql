@@ -5,13 +5,13 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/opt"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/opt"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func compiledMark(t *testing.T, kind ir.SubqueryKind, operator string, negate bool, values []model.Value) *fragment.FragmentGraph {

@@ -3,7 +3,7 @@ package bind_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 // PostgreSQL 18.4 reference: src/backend/parser/parse_func.c,

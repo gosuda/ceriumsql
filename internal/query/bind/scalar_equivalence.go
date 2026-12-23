@@ -4,7 +4,7 @@ import (
 	"bytes"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // Parser source offsets do not participate in grouping-expression identity.

@@ -3,7 +3,7 @@ package neosepia
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // The caller serializes publication and validates the fence before selecting

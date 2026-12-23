@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (transactions *Transactions) bindTableLockCommand(ctx context.Context, statement *zpgparse.RawStmt, options StatementExecution) (prepared *Prepared, err error) {

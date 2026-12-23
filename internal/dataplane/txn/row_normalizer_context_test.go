@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestRowNormalizerRejectsCanceledConstruction(t *testing.T) {

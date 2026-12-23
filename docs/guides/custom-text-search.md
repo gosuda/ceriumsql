@@ -34,11 +34,11 @@ func koBigrams(_ context.Context, input string) ([]string, error) {
 	return out, nil
 }
 
-db, err := supersql.Open(ctx, supersql.OpenOptions{
+db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 	Directory: dir,
 	Clock:     localclock.New(),
-	TextSearchAnalyzers: map[string]supersql.TextSearchAnalyzer{
-		"ko_bigram": supersql.SimpleTextSearchAnalyzer(koBigrams),
+	TextSearchAnalyzers: map[string]ceriumsql.TextSearchAnalyzer{
+		"ko_bigram": ceriumsql.SimpleTextSearchAnalyzer(koBigrams),
 	},
 })
 ```
@@ -49,7 +49,7 @@ Bigrams are noisy (e.g. `배송이` also emits `송이`) and don't strip punctua
 
 ## SQL usage
 
-Once registered, the config name works anywhere Postgres takes a `regconfig` (`to_tsvector`, `to_tsquery`, `plainto_tsquery`, `SET default_text_search_config`). Query operators (`&`, `|`, `!`, `<->`) are still parsed by SuperSQL and only individual terms go to your analyzer.
+Once registered, the config name works anywhere Postgres takes a `regconfig` (`to_tsvector`, `to_tsquery`, `plainto_tsquery`, `SET default_text_search_config`). Query operators (`&`, `|`, `!`, `<->`) are still parsed by CeriumSQL and only individual terms go to your analyzer.
 
 ```sql
 CREATE TABLE tickets (

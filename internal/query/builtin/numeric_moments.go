@@ -6,8 +6,8 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/decimalint"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type NumericStatistic uint8

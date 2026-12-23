@@ -1,17 +1,17 @@
 # Observability and Tuning
 
-SuperSQL runs inside your Go process, so slow queries and memory spikes hit your own heap.
+CeriumSQL runs inside your Go process, so slow queries and memory spikes hit your own heap.
 
 ## Slow queries and metrics
 
 To log slow queries, set `SlowQueryThreshold` and `OnSlowQuery`:
 
 ```go
-db, err := supersql.Open(ctx, supersql.OpenOptions{
+db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 	Directory:          dir,
 	Clock:              localclock.New(),
 	SlowQueryThreshold: 100 * time.Millisecond,
-	OnSlowQuery: func(ctx context.Context, ev supersql.QueryEvent) {
+	OnSlowQuery: func(ctx context.Context, ev ceriumsql.QueryEvent) {
 		slog.WarnContext(ctx, "slow query",
 			"sql", ev.SQL,
 			"duration", ev.Duration,
@@ -27,7 +27,7 @@ For `/metrics` endpoints, call `db.Metrics(ctx)`. The numbers I'd actually graph
 
 ## Background ANALYZE
 
-SuperSQL counts row changes per table and runs background `ANALYZE` automatically once mutations pass `AutoAnalyzeMinRows + AutoAnalyzeScaleFactor * live_rows` (defaults are 50 and 0.2 in `OpenOptions.Maintenance`). During large bulk imports it's usually better to turn it off with `AutoAnalyzeDisabled: true` and run `ANALYZE` or `db.RunAutoAnalyze(ctx)` once the load finishes.
+CeriumSQL counts row changes per table and runs background `ANALYZE` automatically once mutations pass `AutoAnalyzeMinRows + AutoAnalyzeScaleFactor * live_rows` (defaults are 50 and 0.2 in `OpenOptions.Maintenance`). During large bulk imports it's usually better to turn it off with `AutoAnalyzeDisabled: true` and run `ANALYZE` or `db.RunAutoAnalyze(ctx)` once the load finishes.
 
 ## Memory and timeouts
 

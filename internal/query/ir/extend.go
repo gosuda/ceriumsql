@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Extend owns a copy of graph's arenas and constants, preserving every existing

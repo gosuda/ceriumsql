@@ -1,6 +1,6 @@
 package neoparse
 
-import pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+import pg_query "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 
 func grammarSetLocation(value any, location int) {
 	switch n := value.(type) {

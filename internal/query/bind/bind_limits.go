@@ -3,9 +3,9 @@ package bind
 import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (b *binder) checkAST(message protoreflect.Message, depth uint32, remaining *uint32, bytes *uint64) error {

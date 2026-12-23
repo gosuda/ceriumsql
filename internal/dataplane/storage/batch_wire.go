@@ -9,7 +9,7 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // MaxAllocation includes immutable metadata and each cursor's frame and decoded

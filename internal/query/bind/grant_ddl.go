@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func bindGrantStatement(ctx context.Context, statement *zpgparse.GrantStmt, snapshot CatalogSnapshot, options CreateDeclarationOptions) (*BoundObjectCommand, error) {
@@ -62,7 +62,7 @@ func bindGrantStatement(ctx context.Context, statement *zpgparse.GrantStmt, snap
 		grantor = explicitGrantor
 	}
 	if isBuiltinSuperuserAlias(grantor) {
-		grantor = "supersql"
+		grantor = "ceriumsql"
 	}
 	updates := make([]ObjectMutation, 0, len(targets))
 	seenTargets := make(map[model.ObjectID]struct{}, len(targets))

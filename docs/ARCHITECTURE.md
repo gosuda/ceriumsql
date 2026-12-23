@@ -1,10 +1,10 @@
 # Architecture
 
-SuperSQL runs inside your Go binary with `CGO_ENABLED=0`. Opening a data directory takes `.lock` in that directory so only one process opens it at a time; there is no server daemon and no replication.
+CeriumSQL runs inside your Go binary with `CGO_ENABLED=0`. Opening a data directory takes `.lock` in that directory so only one process opens it at a time; there is no server daemon and no replication.
 
 ## Repo layout
 
-The root package `gosuda.org/supersql` exposes the `database/sql` connector, `Catalog`, backup entry points, and `LISTEN`/`NOTIFY`. `pgx/` wraps the same engine behind a `pgx/v5` pool, and `pgwire/` adds an optional Postgres wire-protocol TCP listener. Timestamp clocks are in `clock/local` and `clock/gstime`.
+The root package `gosuda.org/ceriumsql` exposes the `database/sql` connector, `Catalog`, backup entry points, and `LISTEN`/`NOTIFY`. `pgx/` wraps the same engine behind a `pgx/v5` pool, and `pgwire/` adds an optional Postgres wire-protocol TCP listener. Timestamp clocks are in `clock/local` and `clock/gstime`.
 
 Most of the implementation sits under `internal/`:
 

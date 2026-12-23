@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (p *Plan) validateNode(ctx context.Context, id NodeID) error {

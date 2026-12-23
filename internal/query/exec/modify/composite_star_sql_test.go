@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestParsedUpdateCompositeStarReturnsOldAndNewFields(t *testing.T) {

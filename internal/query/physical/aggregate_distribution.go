@@ -3,7 +3,7 @@ package physical
 import (
 	"slices"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func validateAggregateDistribution(node, input NodeSpec, graph *ir.Graph, logical ir.Rel) error {

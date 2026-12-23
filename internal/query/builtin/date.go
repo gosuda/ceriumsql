@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SQL date uses signed days from 2000-01-01, not clock.Instant nanoseconds.

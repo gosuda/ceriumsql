@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -239,7 +239,7 @@ func TestCustomTextSearchValidationAndLifecycle(t *testing.T) {
 			}
 			var sqlErr *Error
 			if !errors.As(err, &sqlErr) || sqlErr.Code != "22023" {
-				t.Fatalf("Open(%s) error = %v, want *supersql.Error SQLSTATE 22023", tc.name, err)
+				t.Fatalf("Open(%s) error = %v, want *ceriumsql.Error SQLSTATE 22023", tc.name, err)
 			}
 		})
 	}

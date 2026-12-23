@@ -6,7 +6,7 @@
 
 package builtin
 
-import "gosuda.org/supersql/internal/query/builtin/internal/tzrule"
+import "gosuda.org/ceriumsql/internal/query/builtin/internal/tzrule"
 
 const TimeZoneDataVersion = "2026b"
 const TimeZoneDataSHA256 = "d8cf809c2518270a93056b396c96de0b6545441c01eead3bd7bad73dbbeb6e01"

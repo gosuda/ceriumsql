@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type geoPoint struct{ x, y float64 }

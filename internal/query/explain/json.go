@@ -10,7 +10,7 @@ import (
 	"math"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var ErrInvalid = errors.New("invalid plan explanation request")

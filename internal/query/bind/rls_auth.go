@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // normalizeRoleName returns the canonical lowercase role identifier, or "" for
@@ -32,7 +32,7 @@ func normalizeOwnerName(currentRole string) string {
 }
 
 func isBuiltinSuperuserAlias(role string) bool {
-	return role == "" || role == "embedded" || role == "supersql" || role == "postgres"
+	return role == "" || role == "embedded" || role == "ceriumsql" || role == "postgres"
 }
 
 func isPredefinedRole(role string) bool {

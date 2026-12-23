@@ -7,7 +7,7 @@ import (
 	"math"
 	"os"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 type statePoint uint8

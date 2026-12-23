@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func identityDMLSnapshot(t *testing.T, always bool) metadataSnapshot {

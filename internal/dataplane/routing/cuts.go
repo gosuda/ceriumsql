@@ -6,7 +6,7 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // Prefix cuts bracket all complete tuples extending a leading tuple. In

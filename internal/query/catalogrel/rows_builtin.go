@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 type catalogCollationName struct {
@@ -1213,7 +1213,7 @@ func yesNo(value bool) string {
 
 func emitImplementationInfo(relation Relation, emit rowEmitter) error {
 	rows := [][]fieldValue{
-		{fv("implementation_info_id", stringValue("17")), fv("implementation_info_name", stringValue("DBMS NAME")), fv("character_value", stringValue("SuperSQL"))},
+		{fv("implementation_info_id", stringValue("17")), fv("implementation_info_name", stringValue("DBMS NAME")), fv("character_value", stringValue("CeriumSQL"))},
 		{fv("implementation_info_id", stringValue("18")), fv("implementation_info_name", stringValue("DBMS VERSION")), fv("character_value", stringValue("18.4"))},
 	}
 	for _, row := range rows {

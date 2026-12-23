@@ -1,6 +1,6 @@
 package storage
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 type ScanDirection uint8
 

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // nativeIspellDictionary is PostgreSQL's Ispell/Hunspell dictionary. It stores

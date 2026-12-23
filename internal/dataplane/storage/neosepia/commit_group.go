@@ -9,8 +9,8 @@ import (
 	"math"
 	"os"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/ordered"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/ordered"
 )
 
 const maxGroupCommitBatch = 64

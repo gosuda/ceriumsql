@@ -1,10 +1,10 @@
-package supersql
+package ceriumsql
 
 import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func openPhase4DDLOwnershipDB(t *testing.T) (func(string) outcome, func(string, string)) {

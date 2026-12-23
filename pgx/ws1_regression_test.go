@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/clock"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/clock"
 )
 
 type ws1TestClock struct {
@@ -82,10 +82,10 @@ func (c *ws1TestClock) ToUTC(value clock.Instant) (clock.UTCProjection, error) {
 func openWS1TestPool(t *testing.T, maxConns int32) *Pool {
 	t.Helper()
 	pool, err := OpenPoolWithConfig(t.Context(), PoolConfig{
-		OpenOptions: supersql.OpenOptions{
+		OpenOptions: ceriumsql.OpenOptions{
 			Directory:   t.TempDir(),
 			Clock:       newWS1TestClock(),
-			Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 		},
 		MaxConns: maxConns,
 		MinConns: maxConns,
@@ -109,10 +109,10 @@ func TestWS1AfterConnectResetBaselineAndPreparedPersistence(t *testing.T) {
 	discardSetup.Store(true)
 
 	pool, err := OpenPoolWithConfig(ctx, PoolConfig{
-		OpenOptions: supersql.OpenOptions{
+		OpenOptions: ceriumsql.OpenOptions{
 			Directory:   t.TempDir(),
 			Clock:       newWS1TestClock(),
-			Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 		},
 		MaxConns: 1,
 		MinConns: 1,
@@ -290,13 +290,13 @@ func TestWS1AfterConnectResetBaselineAndPreparedPersistence(t *testing.T) {
 	}
 
 	// NewPoolFromConnector / NewPoolFromCatalog also wraps with hookConn and persists prepared statements.
-	cat, err := supersql.Open(ctx, supersql.OpenOptions{
+	cat, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory:   t.TempDir(),
 		Clock:       newWS1TestClock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
-		t.Fatalf("supersql.Open: %v", err)
+		t.Fatalf("ceriumsql.Open: %v", err)
 	}
 	defer func() { _ = cat.Close() }()
 
@@ -719,10 +719,10 @@ func TestWS1PoolAcquireHookPanicReclaimsSlot(t *testing.T) {
 		var afterConnectCalls atomic.Int32
 
 		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
-			OpenOptions: supersql.OpenOptions{
+			OpenOptions: ceriumsql.OpenOptions{
 				Directory:   t.TempDir(),
 				Clock:       newWS1TestClock(),
-				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+				Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 			},
 			MaxConns: 1,
 			MinConns: 1,
@@ -772,10 +772,10 @@ func TestWS1PoolAcquireHookPanicReclaimsSlot(t *testing.T) {
 		var afterConnectCalls atomic.Int32
 
 		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
-			OpenOptions: supersql.OpenOptions{
+			OpenOptions: ceriumsql.OpenOptions{
 				Directory:   t.TempDir(),
 				Clock:       newWS1TestClock(),
-				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+				Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 			},
 			MaxConns: 1,
 			MinConns: 1,
@@ -856,10 +856,10 @@ func TestWS1PoolAcquireHookPanicReclaimsSlot(t *testing.T) {
 		var afterConnectCalls atomic.Int32
 
 		pool, err := OpenPoolWithConfig(ctx, PoolConfig{
-			OpenOptions: supersql.OpenOptions{
+			OpenOptions: ceriumsql.OpenOptions{
 				Directory:   t.TempDir(),
 				Clock:       newWS1TestClock(),
-				Maintenance: supersql.MaintenanceConfig{Disabled: true},
+				Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 			},
 			MaxConns: 1,
 			MinConns: 1,

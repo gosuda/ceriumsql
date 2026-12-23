@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 // TypeIO identifies PostgreSQL I/O operations and their type parameter. It does
 // not establish that the selected functions have executable implementations.

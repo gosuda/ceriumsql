@@ -3,8 +3,8 @@ package bind_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/normalize"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/normalize"
 )
 
 func TestRowOrderingNormalizesInputsBeforeRuntimeShortCircuit(t *testing.T) {

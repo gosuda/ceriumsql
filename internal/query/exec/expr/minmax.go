@@ -1,6 +1,6 @@
 package expr
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func evalMinMax(e *evaluation, in instruction) error {
 	out := &e.state.registers[in.dst]

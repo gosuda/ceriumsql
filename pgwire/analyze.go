@@ -7,7 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 var parseOpts = zpgparse.ParseOptions{
@@ -940,7 +940,7 @@ func stripTrailingSemicolonsSQL(s string) string {
 
 // buildDescribeProbe constructs a side-effect-free 0-row SELECT probe query
 // that discovers exact result column names, OIDs, and modifiers through
-// SuperSQL's binder for non-queryDescriber drivers. For SHOW and EXPLAIN it
+// CeriumSQL's binder for non-queryDescriber drivers. For SHOW and EXPLAIN it
 // returns static columns directly.
 func buildDescribeProbe(raw *zpgparse.RawStmt, rawSQL string) (staticCols []columnDesc, probeSQL string, ok bool) {
 	if raw == nil || raw.Stmt == nil {

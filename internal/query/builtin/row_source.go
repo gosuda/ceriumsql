@@ -3,8 +3,8 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // RowSourcePlan owns immutable type and semantic metadata, never invocation values.

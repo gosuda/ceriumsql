@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql"
-	localclock "gosuda.org/supersql/clock/local"
-	"gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql"
+	localclock "gosuda.org/ceriumsql/clock/local"
+	"gosuda.org/ceriumsql/pgx"
 )
 
 func readExplainPlan(t *testing.T, ctx context.Context, db *sql.DB, query string, args ...any) string {
@@ -52,10 +52,10 @@ func assertBoundedPKScan(t *testing.T, label, plan string) {
 
 func TestAlphaGateOLTPExplainPlans(t *testing.T) {
 	ctx := t.Context()
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory:   t.TempDir(),
 		Clock:       localclock.New(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -194,10 +194,10 @@ func TestAlphaGateLargeTOASTAndHotBackupRestore(t *testing.T) {
 	backupDir := t.TempDir()
 	restoreDir := t.TempDir()
 
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory:   srcDir,
 		Clock:       localclock.New(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -244,10 +244,10 @@ func TestAlphaGateLargeTOASTAndHotBackupRestore(t *testing.T) {
 	if err := connector.Catalog().CreateHotBackup(ctx, backupDir); err != nil {
 		t.Fatalf("CreateHotBackup: %v", err)
 	}
-	restored, err := supersql.RestoreCheckpoint(ctx, backupDir, supersql.OpenOptions{
+	restored, err := ceriumsql.RestoreCheckpoint(ctx, backupDir, ceriumsql.OpenOptions{
 		Directory:   restoreDir,
 		Clock:       localclock.New(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("RestoreCheckpoint: %v", err)
@@ -273,12 +273,12 @@ func TestAlphaGateLargeTOASTAndHotBackupRestore(t *testing.T) {
 func TestAlphaGateExternalModuleErgonomics(t *testing.T) {
 	ctx := t.Context()
 
-	// 1. database/sql with localclock.New(), partial CompactionConfig override, and *supersql.Error
-	sqlConn, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	// 1. database/sql with localclock.New(), partial CompactionConfig override, and *ceriumsql.Error
+	sqlConn, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory:   t.TempDir(),
 		Clock:       localclock.New(),
-		Compaction:  supersql.CompactionConfig{ResidentBytes: 128 << 20},
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Compaction:  ceriumsql.CompactionConfig{ResidentBytes: 128 << 20},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector with partial CompactionConfig: %v", err)
@@ -293,17 +293,17 @@ func TestAlphaGateExternalModuleErgonomics(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, dupErr := db.ExecContext(ctx, `INSERT INTO users VALUES (2, 'a@example.com')`)
-	var superErr *supersql.Error
+	var superErr *ceriumsql.Error
 	if !errors.As(dupErr, &superErr) || superErr.SQLState() != "23505" {
-		t.Fatalf("expected *supersql.Error 23505, got %T: %v", dupErr, dupErr)
+		t.Fatalf("expected *ceriumsql.Error 23505, got %T: %v", dupErr, dupErr)
 	}
 
 	// 2. pgx.OpenPool with localclock.New(), partial CompactionConfig override, and *pgx.PgError
-	pool, err := pgx.OpenPool(ctx, supersql.OpenOptions{
+	pool, err := pgx.OpenPool(ctx, ceriumsql.OpenOptions{
 		Directory:   t.TempDir(),
 		Clock:       localclock.New(),
-		Compaction:  supersql.CompactionConfig{ResidentBytes: 128 << 20},
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Compaction:  ceriumsql.CompactionConfig{ResidentBytes: 128 << 20},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("pgx.OpenPool: %v", err)
@@ -322,6 +322,6 @@ func TestAlphaGateExternalModuleErgonomics(t *testing.T) {
 		t.Fatalf("expected *pgx.PgError 23505, got %T: %v", pgDupErr, pgDupErr)
 	}
 	if !errors.As(pgDupErr, &superErr) || superErr.SQLState() != "23505" {
-		t.Fatalf("expected *pgx.PgError to unwrap to *supersql.Error 23505")
+		t.Fatalf("expected *pgx.PgError to unwrap to *ceriumsql.Error 23505")
 	}
 }

@@ -20,7 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // diffStep is one statement in the differential script. query steps compare
@@ -37,15 +37,15 @@ type diffStep struct {
 }
 
 // TestPG184Differential replays a required-profile script against an isolated
-// PostgreSQL 18.4 reference (SUPERSQL_PG184_DSN) and this engine, comparing
+// PostgreSQL 18.4 reference (CERIUMSQL_PG184_DSN) and this engine, comparing
 // SQLSTATEs, result column counts, typed values, and affected counts. Type
 // identity is compared through pg_typeof/format_type names and the
 // information_schema presentation; typmods travel with those names.
 // Unexplained mismatches fail the test.
 func TestPG184Differential(t *testing.T) {
-	dsn := os.Getenv("SUPERSQL_PG184_DSN")
+	dsn := os.Getenv("CERIUMSQL_PG184_DSN")
 	if dsn == "" {
-		t.Skip("SUPERSQL_PG184_DSN is not set; differential gate unperformed")
+		t.Skip("CERIUMSQL_PG184_DSN is not set; differential gate unperformed")
 	}
 	ctx := t.Context()
 
@@ -72,7 +72,7 @@ func TestPG184Differential(t *testing.T) {
 		t.Fatalf("reference server_version_num = %q, want 180004", versionNum)
 	}
 
-	schema := fmt.Sprintf("supersql_diff_%d", time.Now().UnixNano())
+	schema := fmt.Sprintf("ceriumsql_diff_%d", time.Now().UnixNano())
 	for _, setup := range []string{
 		`CREATE SCHEMA ` + schema,
 		`SET search_path = ` + schema,
@@ -102,7 +102,7 @@ func TestPG184Differential(t *testing.T) {
 	if _, err := ours.ExecContext(ctx, `SET TimeZone = 'UTC'`); err != nil {
 		t.Fatalf("embedded TimeZone: %v", err)
 	}
-	if _, err := ours.ExecContext(ctx, `SET supersql.compat_isolation = 'off'`); err != nil {
+	if _, err := ours.ExecContext(ctx, `SET ceriumsql.compat_isolation = 'off'`); err != nil {
 		t.Fatalf("embedded compat_isolation: %v", err)
 	}
 	var isolation string
@@ -399,7 +399,7 @@ var diffScript = []diffStep{
 	{sql: `SELEC bogus`, query: true},
 	{sql: `INSERT INTO diff_dom VALUES (2, -1)`},
 	{sql: `SELECT m::text FROM diff_enum WHERE m = 'happy'`, query: true},
-	// Newly supported parity steps: both PG 18.4 and SuperSQL execute them cleanly.
+	// Newly supported parity steps: both PG 18.4 and CeriumSQL execute them cleanly.
 	{sql: `GRANT SELECT ON diff_t TO PUBLIC`},
 	{sql: `LISTEN diff_chan`},
 	{sql: `UNLISTEN diff_chan`},

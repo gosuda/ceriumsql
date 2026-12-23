@@ -3,7 +3,7 @@ package zpgparse_test
 import (
 	"testing"
 
-	pg_query "gosuda.org/supersql/internal/zpgparse"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 var splitTests = []struct {

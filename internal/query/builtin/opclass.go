@@ -3,7 +3,7 @@ package builtin
 import (
 	"iter"
 	"sort"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // OperatorClassInfo describes a pinned pg_catalog identity, not an executable key codec.

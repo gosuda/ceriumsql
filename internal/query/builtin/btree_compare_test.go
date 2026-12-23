@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func btreeComparisonCallable(t *testing.T, id model.FunctionID, options builtin.ResolveOptions) builtin.Callable {

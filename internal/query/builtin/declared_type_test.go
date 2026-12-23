@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var declaredTypeTestLimits = model.DescriptorLimits{MaxBytes: 1 << 20, MaxItems: 64, MaxDepth: 16}

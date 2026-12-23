@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql"
-	localclock "gosuda.org/supersql/clock/local"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/storage/neosepia"
+	"gosuda.org/ceriumsql"
+	localclock "gosuda.org/ceriumsql/clock/local"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage/neosepia"
 )
 
 func TestArchiveFallbackPITR(t *testing.T) {
@@ -28,7 +28,7 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			calls := neosepia.RejectArchiveHardlinksForTest(t)
 			clk := localclock.New()
 			archive := filepath.Join(t.TempDir(), "archive")
-			connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+			connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 				Directory:     filepath.Join(t.TempDir(), "source"),
 				Clock:         clk,
 				EncryptionKey: liveKey,
@@ -53,7 +53,7 @@ func TestArchiveFallbackPITR(t *testing.T) {
 				}
 			}
 			backup := filepath.Join(t.TempDir(), "backup")
-			if err := connector.Catalog().CreateHotBackupWithOptions(t.Context(), backup, supersql.BackupOptions{EncryptionKey: backupKey}); err != nil {
+			if err := connector.Catalog().CreateHotBackupWithOptions(t.Context(), backup, ceriumsql.BackupOptions{EncryptionKey: backupKey}); err != nil {
 				t.Fatal(err)
 			}
 			before := calls.Load()
@@ -70,8 +70,8 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if _, err := db.ExecContext(t.Context(), "INSERT INTO events VALUES (3, 300)"); err != nil {
 				t.Fatal(err)
 			}
-			restored, result, err := supersql.RestorePITR(t.Context(), backup, archive, target.Latest, supersql.PITRRestoreOptions{
-				Open: supersql.OpenOptions{
+			restored, result, err := ceriumsql.RestorePITR(t.Context(), backup, archive, target.Latest, ceriumsql.PITRRestoreOptions{
+				Open: ceriumsql.OpenOptions{
 					Directory:     filepath.Join(t.TempDir(), "restored"),
 					Clock:         clk,
 					EncryptionKey: liveKey,
@@ -82,7 +82,7 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			restoredConnector := supersql.NewConnectorWithCatalog(restored)
+			restoredConnector := ceriumsql.NewConnectorWithCatalog(restored)
 			restoredDB := sql.OpenDB(restoredConnector)
 			t.Cleanup(func() {
 				if err := errors.Join(restoredDB.Close(), restoredConnector.Close()); err != nil {
@@ -176,8 +176,8 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if got, err := os.ReadFile(filepath.Join(archive, sidecar)); err != nil || !bytes.Equal(got, originalMeta) {
 				t.Fatalf("repair changed the original sidecar: %q, %v", got, err)
 			}
-			restoredAgain, resultAgain, err := supersql.RestorePITR(t.Context(), backup, archive, target.Latest, supersql.PITRRestoreOptions{
-				Open: supersql.OpenOptions{
+			restoredAgain, resultAgain, err := ceriumsql.RestorePITR(t.Context(), backup, archive, target.Latest, ceriumsql.PITRRestoreOptions{
+				Open: ceriumsql.OpenOptions{
 					Directory:     filepath.Join(t.TempDir(), "restored-again"),
 					Clock:         clk,
 					EncryptionKey: liveKey,
@@ -188,7 +188,7 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			restoredAgainConnector := supersql.NewConnectorWithCatalog(restoredAgain)
+			restoredAgainConnector := ceriumsql.NewConnectorWithCatalog(restoredAgain)
 			restoredAgainDB := sql.OpenDB(restoredAgainConnector)
 			t.Cleanup(func() {
 				if err := errors.Join(restoredAgainDB.Close(), restoredAgainConnector.Close()); err != nil {
@@ -227,8 +227,8 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			restoredFull, resultFull, err := supersql.RestorePITR(t.Context(), backup, archive, afterInsert.Latest, supersql.PITRRestoreOptions{
-				Open: supersql.OpenOptions{
+			restoredFull, resultFull, err := ceriumsql.RestorePITR(t.Context(), backup, archive, afterInsert.Latest, ceriumsql.PITRRestoreOptions{
+				Open: ceriumsql.OpenOptions{
 					Directory:     filepath.Join(t.TempDir(), "restored-full"),
 					Clock:         clk,
 					EncryptionKey: liveKey,
@@ -239,7 +239,7 @@ func TestArchiveFallbackPITR(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			restoredFullConnector := supersql.NewConnectorWithCatalog(restoredFull)
+			restoredFullConnector := ceriumsql.NewConnectorWithCatalog(restoredFull)
 			restoredFullDB := sql.OpenDB(restoredFullConnector)
 			t.Cleanup(func() {
 				if err := errors.Join(restoredFullDB.Close(), restoredFullConnector.Close()); err != nil {

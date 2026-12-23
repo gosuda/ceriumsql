@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 type TableLockMode uint8

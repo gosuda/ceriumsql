@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // TestAnalyzeTableLayoutPreservesNullabilityAndDefaults pins that the ANALYZE

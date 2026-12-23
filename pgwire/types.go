@@ -267,7 +267,7 @@ func supportsBinaryOutput(oid uint32) bool {
 }
 
 // decodeParam converts a wire-encoded parameter value into a driver.Value for
-// SuperSQL execution. raw == nil represents SQL NULL.
+// CeriumSQL execution. raw == nil represents SQL NULL.
 func decodeParam(oid uint32, format int16, raw []byte) (driver.Value, error) {
 	if raw == nil {
 		return nil, nil
@@ -331,7 +331,7 @@ func decodeTextParam(oid uint32, raw []byte) (driver.Value, error) {
 		}
 		return v, nil
 	default:
-		// Leaving text parameters as string allows SuperSQL's binder to perform
+		// Leaving text parameters as string allows CeriumSQL's binder to perform
 		// exact context-sensitive type inference and typinput coercion (covering
 		// date, timestamp, timestamptz, uuid, numeric, json, jsonb, arrays, and
 		// untyped OID 0 parameters).

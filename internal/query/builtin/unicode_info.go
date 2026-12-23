@@ -4,7 +4,7 @@ import (
 	"context"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileUnicodeInfo(signature Signature) scalarKernel {

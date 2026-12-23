@@ -1,7 +1,7 @@
 package bind
 
 import (
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (b *binder) syntaxOperator(s *scope, name string, args []expression, pos int) (expression, error) {

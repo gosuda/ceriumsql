@@ -1,13 +1,13 @@
 # PostgreSQL 18 Differences and Extensions
 
-SuperSQL targets Postgres 18 (`server_version_num = 180004`) and supports most single-database SQL.
+CeriumSQL targets Postgres 18 (`server_version_num = 180004`) and supports most single-database SQL.
 
 ## Extensions
 
 | Feature | Usage | Notes |
 | --- | --- | --- |
 | Time-travel reads | `SELECT ... FROM t AS OF SYSTEM TIME '<timestamptz>'` | Lock-free historical read within `OpenOptions.HistoryRetention` (default 24h) |
-| Isolation compat mode | `SET supersql.compat_isolation = 'on'` | Default on; upgrades `READ COMMITTED` and `REPEATABLE READ` from ORMs to `SERIALIZABLE` (`'off'` returns `0A000`) |
+| Isolation compat mode | `SET ceriumsql.compat_isolation = 'on'` | Default on; upgrades `READ COMMITTED` and `REPEATABLE READ` from ORMs to `SERIALIZABLE` (`'off'` returns `0A000`) |
 | Pure-Go ICU collations | `COLLATE "en-US-x-icu"`, `"ko-KR-x-icu"`, `"en-US-u-ks-level2"` | Same sort order across OSes with no CGo or `libicu` |
 | Custom Go text search | `OpenOptions.TextSearchAnalyzers` or `db.RegisterTextSearchAnalyzer` | Register Go tokenizers as Postgres `regconfig` names |
 | Embedded wire server | `pgwire.NewServerFromCatalog(db, cfg)` | Serves an open catalog over Postgres v3 TCP |
@@ -27,7 +27,7 @@ All read-write transactions run at `SERIALIZABLE` under Strict 2PL. We picked St
 
 ## Unsupported features (`0A000`)
 
-Unimplemented Postgres features return `0A000` with a feature ID on `*supersql.Error`. See [sql-compatibility.md](../reference/sql-compatibility.md) for the generated list. A few quick examples:
+Unimplemented Postgres features return `0A000` with a feature ID on `*ceriumsql.Error`. See [sql-compatibility.md](../reference/sql-compatibility.md) for the generated list. A few quick examples:
 
 <!-- doctest:expect-error 0A000 -->
 ```sql

@@ -23,7 +23,7 @@ func NewPrincipal(name string, oid OID) Principal {
 	if normalized == "" || normalized == "none" {
 		return Principal{oid: oid}
 	}
-	isDefaultSuper := normalized == defaultPrincipalName || normalized == "supersql" || normalized == "postgres"
+	isDefaultSuper := normalized == defaultPrincipalName || normalized == "ceriumsql" || normalized == "postgres"
 	return Principal{
 		name:      normalized,
 		oid:       oid,

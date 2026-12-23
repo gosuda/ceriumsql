@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/pgx"
 )
 
 type failingAfterRowsSource struct {
@@ -356,47 +356,47 @@ func TestPhase8PoolAndConnCopyFromFailureReturnsZero(t *testing.T) {
 func assertPoolClosedOps(t *testing.T, ctx context.Context, pool *pgx.Pool) {
 	t.Helper()
 
-	if err := pool.Ping(ctx); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if err := pool.Ping(ctx); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		t.Errorf("Ping: expected ErrDatabaseClosed, got %v", err)
 	}
-	if pc, err := pool.Acquire(ctx); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if pc, err := pool.Acquire(ctx); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		if pc != nil {
 			pc.Release()
 		}
 		t.Errorf("Acquire: expected ErrDatabaseClosed, got %v", err)
 	}
-	if _, err := pool.Exec(ctx, `SELECT 1`); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if _, err := pool.Exec(ctx, `SELECT 1`); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		t.Errorf("Exec: expected ErrDatabaseClosed, got %v", err)
 	}
-	if rows, err := pool.Query(ctx, `SELECT 1`); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if rows, err := pool.Query(ctx, `SELECT 1`); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		if rows != nil {
 			rows.Close()
 		}
 		t.Errorf("Query: expected ErrDatabaseClosed, got %v", err)
 	}
 	var one int64
-	if err := pool.QueryRow(ctx, `SELECT 1`).Scan(&one); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if err := pool.QueryRow(ctx, `SELECT 1`).Scan(&one); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		t.Errorf("QueryRow.Scan: expected ErrDatabaseClosed, got %v", err)
 	}
-	if tx, err := pool.Begin(ctx); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if tx, err := pool.Begin(ctx); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		if tx != nil {
 			_ = tx.Rollback(ctx)
 		}
 		t.Errorf("Begin: expected ErrDatabaseClosed, got %v", err)
 	}
-	if tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable}); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.Serializable}); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		if tx != nil {
 			_ = tx.Rollback(ctx)
 		}
 		t.Errorf("BeginTx: expected ErrDatabaseClosed, got %v", err)
 	}
 	n, err := pool.CopyFrom(ctx, pgx.Identifier{"t"}, []string{"id"}, pgx.CopyFromRows([][]any{{int64(1)}}))
-	if !errors.Is(err, supersql.ErrDatabaseClosed) || n != 0 {
+	if !errors.Is(err, ceriumsql.ErrDatabaseClosed) || n != 0 {
 		t.Errorf("CopyFrom: expected (0, ErrDatabaseClosed), got (%d, %v)", n, err)
 	}
 	b := &pgx.Batch{}
 	b.Queue(`SELECT 1`)
-	if err := pool.SendBatch(ctx, b).Close(); !errors.Is(err, supersql.ErrDatabaseClosed) {
+	if err := pool.SendBatch(ctx, b).Close(); !errors.Is(err, ceriumsql.ErrDatabaseClosed) {
 		t.Errorf("SendBatch.Close: expected ErrDatabaseClosed, got %v", err)
 	}
 }
@@ -427,12 +427,12 @@ func TestPhase8NewPoolFromCatalogClosedAndNil(t *testing.T) {
 	})
 
 	t.Run("closed_catalog_before_pool", func(t *testing.T) {
-		cat, err := supersql.Open(ctx, supersql.OpenOptions{
+		cat, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 			Directory: t.TempDir(),
 			Clock:     newTestClock(),
 		})
 		if err != nil {
-			t.Fatalf("supersql.Open: %v", err)
+			t.Fatalf("ceriumsql.Open: %v", err)
 		}
 		if err := cat.Close(); err != nil {
 			t.Fatalf("cat.Close: %v", err)
@@ -447,12 +447,12 @@ func TestPhase8NewPoolFromCatalogClosedAndNil(t *testing.T) {
 	})
 
 	t.Run("closed_catalog_with_idle_pooled_conn", func(t *testing.T) {
-		cat, err := supersql.Open(ctx, supersql.OpenOptions{
+		cat, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 			Directory: t.TempDir(),
 			Clock:     newTestClock(),
 		})
 		if err != nil {
-			t.Fatalf("supersql.Open: %v", err)
+			t.Fatalf("ceriumsql.Open: %v", err)
 		}
 		pool := pgx.NewPoolFromCatalog(cat)
 		defer pool.Close()

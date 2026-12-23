@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/statistics"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/statistics"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func emitStatistics(ctx context.Context, snapshot Snapshot, view ReadView, relation Relation, options SourceOptions, emit rowEmitter) error {
@@ -230,7 +230,7 @@ func statsVisibleForRole(ctx context.Context, snapshot Snapshot, options SourceO
 }
 
 func isDefaultSuperuserRole(role, defaultRoleName string) bool {
-	if role == "" || role == "none" || role == "embedded" || role == "supersql" || role == "postgres" {
+	if role == "" || role == "none" || role == "embedded" || role == "ceriumsql" || role == "postgres" {
 		return true
 	}
 	return defaultRoleName != "" && strings.EqualFold(role, defaultRoleName)

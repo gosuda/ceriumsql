@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 type RowLockStrength uint8

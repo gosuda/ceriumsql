@@ -10,12 +10,12 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/catalogrel"
-	"gosuda.org/supersql/internal/query/viewmutation"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/catalogrel"
+	"gosuda.org/ceriumsql/internal/query/viewmutation"
 )
 
 type RelationCatalog interface {

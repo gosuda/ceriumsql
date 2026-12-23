@@ -3,7 +3,7 @@ package builtin
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileSettings(signature Signature) scalarKernel {

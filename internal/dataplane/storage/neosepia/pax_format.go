@@ -5,9 +5,9 @@ import (
 	"errors"
 	"hash/crc32"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // PAX v2 uses little-endian fields and absolute, 8-aligned payload offsets.

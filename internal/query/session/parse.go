@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // Parse captures lexical settings together with the owned AST and extension

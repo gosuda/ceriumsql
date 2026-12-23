@@ -2,7 +2,7 @@ package builtin
 
 import (
 	"math"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SQL timestamps use microseconds since 2000-01-01, never wall-clock units.

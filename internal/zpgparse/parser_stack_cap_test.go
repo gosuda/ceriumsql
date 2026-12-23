@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func TestParserStackCapSQLOverflow(t *testing.T) {

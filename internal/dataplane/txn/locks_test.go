@@ -9,7 +9,7 @@ import (
 	"time"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func testLockRegistry(t *testing.T, maxOwners, maxLocks int, maxBytes uint64) *lockRegistry {

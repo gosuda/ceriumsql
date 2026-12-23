@@ -3,9 +3,9 @@ package bind
 import (
 	"reflect"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (b *binder) conflictExpressionEqual(a *BoundIndexExpression, ai ir.ScalarID, c *BoundIndexExpression, ci ir.ScalarID) (bool, error) {

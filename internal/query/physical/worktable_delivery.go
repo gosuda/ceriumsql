@@ -3,7 +3,7 @@ package physical
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (p *Plan) validateCTEDelivery(ctx context.Context, node NodeSpec) error {

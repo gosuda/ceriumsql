@@ -8,8 +8,8 @@ import (
 	"sort"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (transaction *Transaction) target(ctx context.Context, target storage.ObjectRef) (transactionTarget, error) {

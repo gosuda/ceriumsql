@@ -3,7 +3,7 @@ package txn
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 var errHistoricalWriteTransaction = &model.Error{Code: "25006", Message: "AS OF SYSTEM TIME requires a read-only transaction"}

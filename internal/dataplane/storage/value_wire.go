@@ -5,7 +5,7 @@ import (
 	"context"
 	"io"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const valueWireMagic = 0x3156534e // NSV1

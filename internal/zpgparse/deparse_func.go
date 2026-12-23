@@ -1,6 +1,6 @@
 package zpgparse
 
-import p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+import p "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 
 func (w *deparseWriter) funcCall(n *p.FuncCall) { w.funcCallIn(n, deparseExpressionA) }
 

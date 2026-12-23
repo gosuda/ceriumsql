@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 // Deparse reconstructs SQL from a PostgreSQL raw parse tree.

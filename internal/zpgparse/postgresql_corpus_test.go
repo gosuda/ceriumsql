@@ -11,7 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
-	pg "gosuda.org/supersql/internal/zpgparse"
+	pg "gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type postgresFixture struct {

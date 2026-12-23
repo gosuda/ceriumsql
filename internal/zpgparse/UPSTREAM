@@ -10,8 +10,9 @@ to
 Root Go package renamed from pg_query to zpgparse.
 
 Upstream .git, .github, go.mod and go.sum excluded; dependencies and the
-existing goyacc tool declaration are managed by the SuperSQL root module.
+existing goyacc tool declaration are managed by the CeriumSQL root module.
 Upstream parser sources, generators, generated code, tests and fixtures retained.
 Upstream BSD-3-Clause notices are restored in THIRD_PARTY_NOTICES.md.
 README installation and license references adapted for this internal copy.
-Module path later relocated to gosuda.org/supersql/internal/zpgparse.
+Module path later relocated to gosuda.org/supersql/internal/zpgparse, and then to
+gosuda.org/ceriumsql/internal/zpgparse.

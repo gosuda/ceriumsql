@@ -3,7 +3,7 @@ package bind
 import (
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (b *binder) deferWriteError(err error) {

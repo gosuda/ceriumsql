@@ -3,7 +3,7 @@ package ir
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (g *Graph) compatibleOutputs(a, b extent) bool {

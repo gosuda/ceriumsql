@@ -4,12 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project is
 pre-1.0: the API is unstable and may change between commits.
 
-## [Unreleased] — v0.1.0-alpha
+## [Unreleased] - v0.1.0-alpha
 
-Pre-alpha release of `gosuda.org/supersql`: a pure-Go (`CGO_ENABLED=0`)
+Pre-alpha release of `gosuda.org/ceriumsql` (renamed from SuperSQL /
+`gosuda.org/supersql`): a pure-Go (`CGO_ENABLED=0`)
 embedded PostgreSQL-18-compatible relational engine with NeoSepia PAX v2
 columnar storage, a Cascades statistics-driven optimizer, certified-clock
 MVCC/SSI, and full operational tooling.
+
+### Changed
+
+- Project, root Go package, Go module path, environment variables, and GUC
+  prefixes renamed from SuperSQL (`gosuda.org/supersql`, `SUPERSQL_*`) to
+  CeriumSQL (`gosuda.org/ceriumsql`, `CERIUMSQL_*`).
 
 ### Added
 

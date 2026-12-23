@@ -6,9 +6,9 @@ import (
 	"math"
 	"strconv"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/decimalint"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileNumeric(signature Signature, op primitiveOp) scalarKernel {

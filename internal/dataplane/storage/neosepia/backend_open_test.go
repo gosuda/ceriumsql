@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func TestBackendRejectsLegacyDirectoryWithoutChangingIt(t *testing.T) {

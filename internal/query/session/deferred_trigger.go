@@ -6,11 +6,11 @@ import (
 	"maps"
 	"slices"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/procedural"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/procedural"
 )
 
 func (transactions *Transactions) flushDeferredTriggerNames(ctx context.Context, names map[constraintModeID]struct{}, all bool) (flushed int, err error) {

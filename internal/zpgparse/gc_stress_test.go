@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	pg_query "gosuda.org/supersql/internal/zpgparse"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse"
 )
 
-// Consumer-observable port of SuperSQL internal/neoparse
+// Consumer-observable port of CeriumSQL internal/neoparse
 // TestParseRetainsSemanticValuesAcrossGC. It stresses the public API while a
 // background goroutine forces GC, proving deeply nested string/int constants
 // survive goyacc semantic-value handling without unsafe lifetime bugs.

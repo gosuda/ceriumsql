@@ -17,7 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 // --- P1-N5: Whitespace usernames & pg_roles-first authentication ---
@@ -28,7 +28,7 @@ func TestPhase6WhitespaceUsernameRejectedAndPgRolesFirst(t *testing.T) {
 	t.Run("WhitespaceUsernamesFailClosed", func(t *testing.T) {
 		ts := startPhase3Server(t, Config{})
 
-		for _, badUser := range []string{"   ", "\t  \n", " postgres ", " supersql "} {
+		for _, badUser := range []string{"   ", "\t  \n", " postgres ", " ceriumsql "} {
 			rawConn, err := net.Dial("tcp", ts.addr)
 			if err != nil {
 				t.Fatalf("Dial(%q): %v", badUser, err)
@@ -120,13 +120,13 @@ func TestPhase6WhitespaceUsernameRejectedAndPgRolesFirst(t *testing.T) {
 			t.Fatalf("demoted postgres expected 42501 on ungranted table, got %v", err)
 		}
 
-		// Operator creates explicit catalog role "supersql" with NOLOGIN -> also rejected with 28000!
-		if _, err := admin.Exec(ctx, `CREATE ROLE supersql NOLOGIN`); err != nil {
-			t.Fatalf("CREATE ROLE supersql NOLOGIN: %v", err)
+		// Operator creates explicit catalog role "ceriumsql" with NOLOGIN -> also rejected with 28000!
+		if _, err := admin.Exec(ctx, `CREATE ROLE ceriumsql NOLOGIN`); err != nil {
+			t.Fatalf("CREATE ROLE ceriumsql NOLOGIN: %v", err)
 		}
-		_, err = pgx.Connect(ctx, fmt.Sprintf("postgres://supersql:pw@%s/postgres?sslmode=disable", ts.addr))
+		_, err = pgx.Connect(ctx, fmt.Sprintf("postgres://ceriumsql:pw@%s/postgres?sslmode=disable", ts.addr))
 		if !errors.As(err, &pgErr) || pgErr.Code != "28000" {
-			t.Fatalf("expected 28000 for supersql with NOLOGIN in pg_roles, got %v", err)
+			t.Fatalf("expected 28000 for ceriumsql with NOLOGIN in pg_roles, got %v", err)
 		}
 	})
 }
@@ -140,10 +140,10 @@ func TestPhase6ServeGracefulDrainOnContextCancel(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newPhase3Clock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -330,7 +330,7 @@ func TestPhase6PerIPPreAuthLimit(t *testing.T) {
 	})
 
 	t.Run("MultiIPIsolationAndCleanup", func(t *testing.T) {
-		srv, err := NewServer(&supersql.Connector{}, Config{MaxPreAuthPerIP: 2})
+		srv, err := NewServer(&ceriumsql.Connector{}, Config{MaxPreAuthPerIP: 2})
 		if err != nil {
 			t.Fatalf("NewServer: %v", err)
 		}
@@ -395,14 +395,14 @@ func TestPhase6PerIPPreAuthLimit(t *testing.T) {
 
 func TestPhase6WriteTimeoutUnblocksStalledReader(t *testing.T) {
 	// Verify Config.WriteTimeout normalization.
-	defSrv, err := NewServer(&supersql.Connector{}, Config{})
+	defSrv, err := NewServer(&ceriumsql.Connector{}, Config{})
 	if err != nil {
 		t.Fatalf("NewServer default: %v", err)
 	}
 	if defSrv.writeTimeout != defaultWriteTimeout {
 		t.Fatalf("default writeTimeout = %v, want %v", defSrv.writeTimeout, defaultWriteTimeout)
 	}
-	disabledSrv, err := NewServer(&supersql.Connector{}, Config{WriteTimeout: -1})
+	disabledSrv, err := NewServer(&ceriumsql.Connector{}, Config{WriteTimeout: -1})
 	if err != nil {
 		t.Fatalf("NewServer disabled: %v", err)
 	}
@@ -411,7 +411,7 @@ func TestPhase6WriteTimeoutUnblocksStalledReader(t *testing.T) {
 	}
 
 	// Unread net.Pipe stalls writes immediately until WriteTimeout fires.
-	srv, err := NewServer(&supersql.Connector{}, Config{WriteTimeout: 60 * time.Millisecond})
+	srv, err := NewServer(&ceriumsql.Connector{}, Config{WriteTimeout: 60 * time.Millisecond})
 	if err != nil {
 		t.Fatalf("NewServer custom WriteTimeout: %v", err)
 	}

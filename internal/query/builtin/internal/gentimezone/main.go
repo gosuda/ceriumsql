@@ -197,7 +197,7 @@ func (g *generator) render() ([]byte, error) {
 	out.WriteString("// License: public-domain (see THIRD_PARTY_NOTICES.md)\n")
 	out.WriteString("// Sources: src/timezone/data/tzdata.zi, PostgreSQL-compiled TZif, src/timezone/tznames/Default and its includes.\n")
 	out.WriteString("// Digest frames: uint64 big-endian name length, name, uint64 big-endian data length, data; source then sorted zones then set/include traversal.\n\npackage builtin\n\n")
-	out.WriteString("import \"gosuda.org/supersql/internal/query/builtin/internal/tzrule\"\n\n")
+	out.WriteString("import \"gosuda.org/ceriumsql/internal/query/builtin/internal/tzrule\"\n\n")
 	fmt.Fprintf(&out, "const TimeZoneDataVersion = %q\nconst TimeZoneDataSHA256 = %q\n", g.version, fmt.Sprintf("%x", g.digest.Sum(nil)))
 	out.WriteString("const timezoneZoneBytes = \"\" +\n")
 	for start := 0; start < len(g.data); start += 128 {

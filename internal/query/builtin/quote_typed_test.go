@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func typedQuoteLayout(id model.TypeID, storage model.DataType) model.TypeLayout {

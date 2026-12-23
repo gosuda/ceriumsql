@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func (b *binder) expandCompositeStar(node *zpgparse.Node, s *scope) ([]expression, []string, bool, error) {

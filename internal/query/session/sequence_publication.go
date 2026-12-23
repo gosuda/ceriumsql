@@ -6,9 +6,9 @@ import (
 	"time"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SequenceDDLConfig borrows database services and the caller's sequence session.

@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // BenchmarkStoragePushdown measures the storage scan contract against the
@@ -24,7 +24,7 @@ import (
 //
 // Reported artifacts per sub-benchmark: ns/op, B/op, allocs/op, a row+value
 // checksum, decoded rows, pruned blocks (ScanObserver), and rows/s.
-// SUPERSQL_BENCH_ROWS overrides the default 1,048,576-row fixture for smoke
+// CERIUMSQL_BENCH_ROWS overrides the default 1,048,576-row fixture for smoke
 // runs; committed measurements must use the default.
 
 const (
@@ -48,7 +48,7 @@ type benchFixture struct {
 }
 
 func benchRowCount(b *testing.B) int {
-	if raw := os.Getenv("SUPERSQL_BENCH_ROWS"); raw != "" {
+	if raw := os.Getenv("CERIUMSQL_BENCH_ROWS"); raw != "" {
 		if rows, err := strconv.Atoi(raw); err == nil && rows > 0 {
 			return rows
 		}

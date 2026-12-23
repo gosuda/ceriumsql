@@ -7,7 +7,7 @@ import (
 	"math"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // DecodeMutation owns every returned payload. Allocation is charged before each

@@ -1,6 +1,6 @@
 # Roles, Grants, and Row-Level Security
 
-Embedded connections open as the `supersql` superuser, which skips privilege checks and RLS. If you want least-privilege enforcement in-process, switch roles with `SET ROLE` (or `SET LOCAL ROLE` inside a transaction). Over `pgwire`, a connection starts as the role matching its login name.
+Embedded connections open as the `ceriumsql` superuser, which skips privilege checks and RLS. If you want least-privilege enforcement in-process, switch roles with `SET ROLE` (or `SET LOCAL ROLE` inside a transaction). Over `pgwire`, a connection starts as the role matching its login name.
 
 Roles, grants, and RLS policies are stored in the MVCC catalog alongside tables, so `CREATE ROLE` or `GRANT` inside an aborted transaction rolls back too.
 

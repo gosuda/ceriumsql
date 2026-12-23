@@ -6,9 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 type testCollationResolver struct {
@@ -114,12 +114,12 @@ func TestICUCollationComparisonsAndKeys(t *testing.T) {
 		go func(id int) {
 			defer wg.Done()
 			for range 50 {
-				cmp, err := builtin.CompareCollationText(ctx, customID, resolver, "SuperSQL", "supersql")
+				cmp, err := builtin.CompareCollationText(ctx, customID, resolver, "CeriumSQL", "ceriumsql")
 				if err != nil || cmp != 0 {
 					t.Errorf("goroutine %d: custom CI compare = %d, %v", id, cmp, err)
 					return
 				}
-				if _, err := customEnc.EncodePrefix(ctx, customLayout, []model.Value{model.StringVal("SuperSQL")}, 1<<16); err != nil {
+				if _, err := customEnc.EncodePrefix(ctx, customLayout, []model.Value{model.StringVal("CeriumSQL")}, 1<<16); err != nil {
 					t.Errorf("goroutine %d: custom encode: %v", id, err)
 					return
 				}

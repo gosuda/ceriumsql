@@ -9,12 +9,12 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	exsort "gosuda.org/supersql/internal/query/exec/sort"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	exsort "gosuda.org/ceriumsql/internal/query/exec/sort"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (c *invocation) topK(input storage.BatchCursor, node physical.NodeSpec, slots []physical.Slot, layouts []model.TypeLayout, offset, count uint64) (storage.BatchCursor, error) {

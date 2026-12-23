@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
 )
 
 const maxCustomSettings = 256
@@ -305,8 +305,8 @@ func (s *Settings) pushSecurityDefinerRole(ownerName string) (prevCurrent, prevR
 	prevCurrent, prevRetained = s.state.currentRole, s.state.retainedRole
 	s.securityDefinerDepth++
 	normalized := strings.ToLower(strings.TrimSpace(ownerName))
-	if normalized == "" || normalized == "embedded" || normalized == "supersql" || normalized == "postgres" {
-		s.state.currentRole = "supersql"
+	if normalized == "" || normalized == "embedded" || normalized == "ceriumsql" || normalized == "postgres" {
+		s.state.currentRole = "ceriumsql"
 	} else {
 		s.state.currentRole = strings.Clone(normalized)
 	}
@@ -701,7 +701,7 @@ func (s *Settings) savepointIndexLocked(name string) (int, error) {
 
 func isProtectedRoleSetting(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "role", "session_authorization", "supersql.active_role", "supersql.session_user":
+	case "role", "session_authorization", "ceriumsql.active_role", "ceriumsql.session_user":
 		return true
 	default:
 		return false
@@ -724,7 +724,7 @@ func (s *Settings) CurrentSetting(name string, missingOK bool) (model.Value, err
 			return model.StringVal(s.state.sessionUser), nil
 		}
 		return model.StringVal(model.Principal{}.Name()), nil
-	case "supersql.active_role":
+	case "ceriumsql.active_role":
 		if role := s.currentRoleLocked(); role != "" {
 			return model.StringVal(role), nil
 		}
@@ -732,7 +732,7 @@ func (s *Settings) CurrentSetting(name string, missingOK bool) (model.Value, err
 			return model.NullVal(model.TypeString), nil
 		}
 		return model.Value{}, &model.Error{Code: "42704", Message: "unrecognized configuration parameter", Detail: name}
-	case "supersql.session_user":
+	case "ceriumsql.session_user":
 		if s.state.sessionUser != "" {
 			return model.StringVal(s.state.sessionUser), nil
 		}

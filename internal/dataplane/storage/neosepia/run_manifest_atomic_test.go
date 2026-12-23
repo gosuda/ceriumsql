@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func syntheticPreparedRuns(root *os.Root, position uint64, counts ...uint64) *preparedRuns {

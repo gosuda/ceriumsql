@@ -653,7 +653,7 @@
     ],
     "embedded_rows": [
       [
-        "__supersql_row_identity",
+        "__ceriumsql_row_identity",
         "false"
       ],
       [

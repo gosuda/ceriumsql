@@ -11,10 +11,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // TestWS2ConcurrentCommitsAndSnapshotsNoSpuriousIndeterminate verifies that

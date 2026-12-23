@@ -12,7 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"gosuda.org/supersql/clock"
+	"gosuda.org/ceriumsql/clock"
 )
 
 func TestScaleValidationAndOwnership(t *testing.T) {

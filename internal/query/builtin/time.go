@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // SQL time stores microseconds since midnight, including the distinct 24:00 end.

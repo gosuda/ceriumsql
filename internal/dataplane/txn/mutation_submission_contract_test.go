@@ -14,8 +14,8 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // The capture owns canonical bytes, never the transaction's sealed sequence.

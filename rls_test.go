@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestMultiTenantGUCAndRowLevelSecurity(t *testing.T) {
@@ -72,7 +72,7 @@ func TestMultiTenantGUCAndRowLevelSecurity(t *testing.T) {
 		USING (tenant_id = current_setting('app.tenant_id', true))
 		WITH CHECK (tenant_id = current_setting('app.tenant_id', true))`)
 
-	// 2. Table owner ('supersql') bypasses RLS by default when FORCE is not set.
+	// 2. Table owner ('ceriumsql') bypasses RLS by default when FORCE is not set.
 	out := mustExec(`SELECT count(*) FROM tenant_docs`)
 	if out.Rows[0][0].IntVal != 3 {
 		t.Fatalf("owner count = %d, want 3", out.Rows[0][0].IntVal)
@@ -879,16 +879,16 @@ func TestNativeRLSPenetrationMatrix(t *testing.T) {
 	mustExec(`SET app.tenant_id = 't1'`)
 
 	// 1. Role escalation attempts via set_config / SET / routine SET must fail with 42501.
-	requireErrCode(`SELECT set_config('supersql.active_role', 'supersql', false)`, "42501")
-	requireErrCode(`SELECT set_config('supersql.session_user', 'supersql', false)`, "42501")
-	requireErrCode(`SELECT set_config('role', 'supersql', false)`, "42501")
-	requireErrCode(`SELECT set_config('session_authorization', 'supersql', false)`, "42501")
-	requireErrCode(`SET supersql.active_role = 'supersql'`, "42501")
-	requireErrCode(`CREATE FUNCTION esc_fn1() RETURNS int LANGUAGE SQL SET supersql.active_role = 'supersql' AS 'SELECT 1'`, "42501")
-	requireErrCode(`CREATE FUNCTION esc_fn2() RETURNS int LANGUAGE SQL SET role = 'supersql' AS 'SELECT 1'`, "42501")
-	requireErrCode(`CREATE FUNCTION esc_fn3() RETURNS int LANGUAGE SQL SET supersql."session_user" = 'supersql' AS 'SELECT 1'`, "42501")
+	requireErrCode(`SELECT set_config('ceriumsql.active_role', 'ceriumsql', false)`, "42501")
+	requireErrCode(`SELECT set_config('ceriumsql.session_user', 'ceriumsql', false)`, "42501")
+	requireErrCode(`SELECT set_config('role', 'ceriumsql', false)`, "42501")
+	requireErrCode(`SELECT set_config('session_authorization', 'ceriumsql', false)`, "42501")
+	requireErrCode(`SET ceriumsql.active_role = 'ceriumsql'`, "42501")
+	requireErrCode(`CREATE FUNCTION esc_fn1() RETURNS int LANGUAGE SQL SET ceriumsql.active_role = 'ceriumsql' AS 'SELECT 1'`, "42501")
+	requireErrCode(`CREATE FUNCTION esc_fn2() RETURNS int LANGUAGE SQL SET role = 'ceriumsql' AS 'SELECT 1'`, "42501")
+	requireErrCode(`CREATE FUNCTION esc_fn3() RETURNS int LANGUAGE SQL SET ceriumsql."session_user" = 'ceriumsql' AS 'SELECT 1'`, "42501")
 	mustExec(`CREATE FUNCTION benign_fn() RETURNS int LANGUAGE SQL AS 'SELECT 1'`)
-	requireErrCode(`ALTER FUNCTION benign_fn() SET supersql.active_role = 'supersql'`, "42501")
+	requireErrCode(`ALTER FUNCTION benign_fn() SET ceriumsql.active_role = 'ceriumsql'`, "42501")
 
 	// 2. EXPLAIN ANALYZE SELECT/UPDATE/DELETE under restricted role enforces RLS.
 	mustExec(`EXPLAIN ANALYZE SELECT * FROM secret`)

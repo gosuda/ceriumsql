@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 // TypeCollatable follows catalog collation support, including array element types.
 func TypeCollatable(typ model.Type) bool {

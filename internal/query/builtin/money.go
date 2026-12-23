@@ -8,7 +8,7 @@ import (
 	"math"
 	"strconv"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Money uses the embedded C/POSIX monetary profile: two fractional digits,

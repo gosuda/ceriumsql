@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 // Notification represents a PostgreSQL LISTEN/NOTIFY message delivered to a Conn.
@@ -15,7 +15,7 @@ type Notification struct {
 }
 
 type notificationWaiter interface {
-	WaitForNotification(ctx context.Context) (supersql.Notification, error)
+	WaitForNotification(ctx context.Context) (ceriumsql.Notification, error)
 }
 
 // WaitForNotification blocks until a notification arrives on any channel this
@@ -25,7 +25,7 @@ func (c *Conn) WaitForNotification(ctx context.Context) (*Notification, error) {
 	if c == nil || c.sqlConn == nil {
 		return nil, errors.New("pgx: connection is closed")
 	}
-	var got supersql.Notification
+	var got ceriumsql.Notification
 	err := c.sqlConn.Raw(func(driverConn any) error {
 		if hc, ok := driverConn.(*hookConn); ok {
 			driverConn = hc.inner

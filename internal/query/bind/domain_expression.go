@@ -3,11 +3,11 @@ package bind
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 const domainCheckExpressionVersion uint32 = 1
@@ -53,7 +53,7 @@ func BindDomainCheck(ctx context.Context, definition *model.ExpressionDefinition
 	if err != nil {
 		return nil, err
 	}
-	encoding, _, err := decodeRowExpression(ctx, definition.Encoding, limits, "supersql.domain-check", domainCheckExpressionVersion)
+	encoding, _, err := decodeRowExpression(ctx, definition.Encoding, limits, "ceriumsql.domain-check", domainCheckExpressionVersion)
 	if err != nil {
 		return nil, err
 	}

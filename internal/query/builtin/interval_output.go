@@ -4,7 +4,7 @@ import (
 	"context"
 	"strconv"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // The longest verbose output has 1 prefix byte, field widths 16+8+17+18+9+16,

@@ -9,9 +9,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type ObjectMutation struct {
@@ -598,7 +598,7 @@ func materializedTable(columns []model.ColumnDescriptor, owner model.OID, persis
 	physical := slices.Clone(columns)
 	identity := model.ColumnID(len(physical) + 1)
 	layout := model.TypeLayout{Type: model.Type{ID: 17, Storage: model.TypeBytes, Modifier: -1}}
-	physical = append(physical, model.ColumnDescriptor{ID: identity, Name: "__supersql_row_identity", State: model.StatePublic, Layout: layout, SystemIdentity: true})
+	physical = append(physical, model.ColumnDescriptor{ID: identity, Name: "__ceriumsql_row_identity", State: model.StatePublic, Layout: layout, SystemIdentity: true})
 	return &model.TableMetadata{Owner: owner, ColumnIDHighWatermark: identity, Columns: physical, PrimaryKey: []model.KeyElement{{Column: identity, Type: layout.Type}}, Persistence: persistence}
 }
 

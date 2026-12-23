@@ -6,9 +6,9 @@ import (
 	"io"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec"
 )
 
 func TestSQLNumericSeriesDisplayScale(t *testing.T) {

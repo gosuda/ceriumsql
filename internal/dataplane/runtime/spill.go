@@ -429,7 +429,7 @@ func (q *Query) NewSpill(ctx context.Context) (*Spill, error) {
 	fs := q.fs
 	q.mu.Unlock()
 
-	file, err := fs.CreateTemp(dir, "supersql-query-*")
+	file, err := fs.CreateTemp(dir, "ceriumsql-query-*")
 	if err != nil {
 		claim.Release()
 		q.mu.Lock()

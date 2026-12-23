@@ -5,8 +5,8 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // A cut lies before or after every extension of its prefix. This distinguishes

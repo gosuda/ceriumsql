@@ -3,7 +3,7 @@ package catalogrel
 import (
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type NativeViewSource struct {

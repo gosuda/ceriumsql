@@ -9,7 +9,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type TypeScalarCall func(context.Context, []model.Value, CallBudget) (model.Value, error)

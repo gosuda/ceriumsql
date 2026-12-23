@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileNumericHash(signature Signature) scalarKernel {

@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 func testDirectory(t testing.TB) string {
 	t.Helper()
 	templateOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "supersql-template-*")
+		dir, err := os.MkdirTemp("", "ceriumsql-template-*")
 		if err != nil {
 			templateErr = err
 			return

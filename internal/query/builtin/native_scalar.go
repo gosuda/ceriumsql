@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func resolveNativeScalar(signature Signature, options ResolveOptions) (scalarKernel, uint64, error) {
 	switch signature.ID {

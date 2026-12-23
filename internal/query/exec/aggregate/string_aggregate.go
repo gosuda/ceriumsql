@@ -4,7 +4,7 @@ import (
 	"context"
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const stringAggregateCopyBytes = 32 << 10

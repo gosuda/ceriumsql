@@ -3,7 +3,7 @@ package session
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
 )
 
 type trackedRoutineReadView struct {

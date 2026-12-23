@@ -3,7 +3,7 @@ package builtin
 import (
 	"strings"
 
-	"gosuda.org/supersql/internal/query/builtin/internal/tzrule"
+	"gosuda.org/ceriumsql/internal/query/builtin/internal/tzrule"
 )
 
 type namedTimeZone struct {

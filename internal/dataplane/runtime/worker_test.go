@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestGroupCloseJoinsQueuedWorkAndBlockedProducerCleanup(t *testing.T) {

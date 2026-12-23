@@ -4,8 +4,8 @@ import (
 	"context"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (p *Plan) validateScalarSubplans(ctx context.Context, n NodeSpec, b *copier) error {

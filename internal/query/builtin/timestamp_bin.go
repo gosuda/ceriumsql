@@ -2,7 +2,7 @@ package builtin
 
 import (
 	"context"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileTimestampBin(signature Signature) scalarKernel {

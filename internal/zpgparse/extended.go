@@ -1,8 +1,8 @@
 package zpgparse
 
-import "gosuda.org/supersql/internal/zpgparse/internal/neoparse"
+import "gosuda.org/ceriumsql/internal/zpgparse/internal/neoparse"
 
-// ParseOptions configures SuperSQL extensions and request-local PostgreSQL
+// ParseOptions configures CeriumSQL extensions and request-local PostgreSQL
 // lexical settings. Its zero value accepts only PostgreSQL syntax and uses
 // PostgreSQL 18.4 lexical defaults.
 type ParseOptions = neoparse.ParseOptions

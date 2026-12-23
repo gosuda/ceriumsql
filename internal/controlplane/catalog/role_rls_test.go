@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func roleDescriptor(t *testing.T, id model.ObjectID, oid model.OID, name string, meta model.RoleMetadata) *model.Descriptor {

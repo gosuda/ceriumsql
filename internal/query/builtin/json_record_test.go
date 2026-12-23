@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func jsonRecordTestLayout(field model.TypeLayout) model.TypeLayout {

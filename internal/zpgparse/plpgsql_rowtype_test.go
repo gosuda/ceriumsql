@@ -3,7 +3,7 @@ package zpgparse_test
 import (
 	"testing"
 
-	pg_query "gosuda.org/supersql/internal/zpgparse"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // rowtypePlPgSQLTests pins the datum list for %ROWTYPE declarations. Upstream

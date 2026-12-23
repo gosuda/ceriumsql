@@ -16,8 +16,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 const mutationLogHeaderBytes = 20
@@ -288,7 +288,7 @@ func (l *mutationLog) reserve(ctx context.Context, total, scratch uint64) error 
 	if l.limits.DisableSpill || total > l.limits.SpillBytes {
 		return errMutationLogBudget
 	}
-	rawFile, err := os.CreateTemp(l.limits.SpillDirectory, "supersql-txn-*")
+	rawFile, err := os.CreateTemp(l.limits.SpillDirectory, "ceriumsql-txn-*")
 	if err != nil {
 		return err
 	}

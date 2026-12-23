@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
 )
 
 func TestBackendReopenPreservesLiveCheckpointLease(t *testing.T) {
@@ -56,7 +56,7 @@ func TestBackendReopenPreservesLiveCheckpointLease(t *testing.T) {
 }
 
 func TestCheckpointProcessExitLeavesReclaimableLinks(t *testing.T) {
-	if directory := os.Getenv("SUPERSQL_CHECKPOINT_CHILD_DIR"); directory != "" {
+	if directory := os.Getenv("CERIUMSQL_CHECKPOINT_CHILD_DIR"); directory != "" {
 		state := databaseStateFixture()
 		authority, err := txn.NewFenceAuthority([32]byte{1})
 		if err != nil {
@@ -87,7 +87,7 @@ func TestCheckpointProcessExitLeavesReclaimableLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCheckpointProcessExitLeavesReclaimableLinks$")
-	command.Env = append(os.Environ(), "SUPERSQL_CHECKPOINT_CHILD_DIR="+fixture.config.Directory)
+	command.Env = append(os.Environ(), "CERIUMSQL_CHECKPOINT_CHILD_DIR="+fixture.config.Directory)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("checkpoint child: %v\n%s", err, output)
 	}

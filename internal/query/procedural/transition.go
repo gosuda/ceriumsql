@@ -7,8 +7,8 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func expandTransitionRelations(ctx context.Context, raw *zpgparse.RawStmt, parameters []Parameter, trigger *TriggerContext) (*zpgparse.RawStmt, []Parameter, error) {

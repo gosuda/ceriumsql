@@ -3,7 +3,7 @@ package bind
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestHasObjectPrivilegeAndGrantOption(t *testing.T) {
@@ -36,7 +36,7 @@ func TestHasObjectPrivilegeAndGrantOption(t *testing.T) {
 	}
 
 	// Default superuser (""), explicit superuser ("admin"), and owner hold all privileges and grant option.
-	for _, role := range []string{"", "supersql", "admin", "owner"} {
+	for _, role := range []string{"", "ceriumsql", "admin", "owner"} {
 		if !hasObjectPrivilege(roles, role, tableDesc, model.PrivilegeAllTable, false) {
 			t.Fatalf("role %q denied PrivilegeAllTable", role)
 		}

@@ -1,6 +1,6 @@
 package expr
 
-import "gosuda.org/supersql/internal/query/builtin"
+import "gosuda.org/ceriumsql/internal/query/builtin"
 
 func evalJSONBStore(e *evaluation, in instruction) error {
 	out := &e.state.registers[in.dst]

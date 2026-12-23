@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func widthBucketArrayCallable(t *testing.T, elementID model.TypeID, storage model.DataType, options ResolveOptions) Callable {

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (n *normalizer) scalar(id ir.ScalarID, depth uint32) scalarResult {

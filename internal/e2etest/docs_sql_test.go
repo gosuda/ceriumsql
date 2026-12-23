@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql"
-	clocklocal "gosuda.org/supersql/clock/local"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql"
+	clocklocal "gosuda.org/ceriumsql/clock/local"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type sqlDocBlock struct {
@@ -22,7 +22,7 @@ type sqlDocBlock struct {
 
 // TestDocsSQLExamples parses every `<!-- doctest -->` and
 // `<!-- doctest:expect-error SQLSTATE -->` fenced SQL code block in
-// docs/sql/*.md and executes it against a fresh SuperSQL database so the SQL
+// docs/sql/*.md and executes it against a fresh CeriumSQL database so the SQL
 // documentation stays verified against the real engine.
 func TestDocsSQLExamples(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(repoRoot(t), "docs", "sql", "*.md"))
@@ -60,7 +60,7 @@ func TestDocsSQLExamples(t *testing.T) {
 func runSQLDocBlock(t *testing.T, blk sqlDocBlock) {
 	t.Helper()
 	ctx := t.Context()
-	db, err := supersql.Open(ctx, supersql.OpenOptions{
+	db, err := ceriumsql.Open(ctx, ceriumsql.OpenOptions{
 		Directory: t.TempDir(),
 		Clock:     clocklocal.New(),
 	})
@@ -69,7 +69,7 @@ func runSQLDocBlock(t *testing.T, blk sqlDocBlock) {
 	}
 	defer func() { _ = db.Close() }()
 
-	sqlDB := sql.OpenDB(supersql.NewConnectorWithCatalog(db))
+	sqlDB := sql.OpenDB(ceriumsql.NewConnectorWithCatalog(db))
 	defer func() { _ = sqlDB.Close() }()
 
 	// Use a single dedicated connection so session-scoped statements (BEGIN,
@@ -125,7 +125,7 @@ func runSQLDocBlock(t *testing.T, blk sqlDocBlock) {
 			if err == nil {
 				t.Fatalf("%s:%d: expected SQLSTATE %s for %q, got nil error", blk.file, blk.line, blk.expectCode, stmt)
 			}
-			var sqlErr *supersql.Error
+			var sqlErr *ceriumsql.Error
 			if !errors.As(err, &sqlErr) || sqlErr.Code != blk.expectCode {
 				t.Fatalf("%s:%d: statement %q got error %v, want SQLSTATE %s", blk.file, blk.line, stmt, err, blk.expectCode)
 			}

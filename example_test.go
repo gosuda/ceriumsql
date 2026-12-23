@@ -1,4 +1,4 @@
-package supersql_test
+package ceriumsql_test
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 // committed rows read back.
 func ExampleOpenConnector() {
 	ctx := context.Background()
-	dir, err := os.MkdirTemp("", "supersql-example-*")
+	dir, err := os.MkdirTemp("", "ceriumsql-example-*")
 	if err != nil {
 		panic(err)
 	}

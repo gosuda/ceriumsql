@@ -5,8 +5,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 // Relation constants depend on object identity, not mutable sequence parameters.

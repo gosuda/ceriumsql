@@ -3,8 +3,8 @@ package exec_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/exec/rowstore"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/exec/rowstore"
 )
 
 func TestMaterializedCTEHasIndependentConsumers(t *testing.T) {

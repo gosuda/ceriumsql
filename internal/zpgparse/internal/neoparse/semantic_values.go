@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 type FloatVal struct{ Str string }

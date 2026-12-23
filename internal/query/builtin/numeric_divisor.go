@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/decimalint"
 )
 
 func numericGCDLCM(ctx context.Context, work *decimalint.Workspace, left, right decimal, op primitiveOp) (result decimal, err error) {

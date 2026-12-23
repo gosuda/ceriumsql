@@ -1,6 +1,6 @@
 //go:build !windows
 
-package supersql
+package ceriumsql
 
 import (
 	"errors"

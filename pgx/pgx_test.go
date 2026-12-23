@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/testclock"
-	"gosuda.org/supersql/pgx"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/testclock"
+	"gosuda.org/ceriumsql/pgx"
 )
 
 func newTestClock() *testclock.Clock {
@@ -25,10 +25,10 @@ func openTestPool(t *testing.T) *pgx.Pool {
 		t.Fatalf("MkdirTemp: %v", err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	pool, err := pgx.OpenPool(t.Context(), supersql.OpenOptions{
+	pool, err := pgx.OpenPool(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newTestClock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenPool: %v", err)
@@ -215,14 +215,14 @@ func TestPgxTransactionsAndNestedSavepoints(t *testing.T) {
 
 	// 2. Strict isolation opt-out on an acquired connection
 	if err := pool.AcquireFunc(ctx, func(pc *pgx.PoolConn) error {
-		if _, err := pc.Exec(ctx, `SET supersql.compat_isolation = 'off'`); err != nil {
+		if _, err := pc.Exec(ctx, `SET ceriumsql.compat_isolation = 'off'`); err != nil {
 			return err
 		}
 		if tx, err := pc.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}); err == nil {
 			_ = tx.Rollback(ctx)
 			t.Fatal("expected BeginTx(ReadCommitted) to fail when compat_isolation=off")
 		}
-		if _, err := pc.Exec(ctx, `RESET supersql.compat_isolation`); err != nil {
+		if _, err := pc.Exec(ctx, `RESET ceriumsql.compat_isolation`); err != nil {
 			return err
 		}
 		return nil
@@ -345,9 +345,9 @@ func TestPgxPgErrorMapping(t *testing.T) {
 		if pgErr.Severity != "ERROR" {
 			t.Fatalf("PgError.Severity = %q, want ERROR", pgErr.Severity)
 		}
-		var sErr *supersql.Error
+		var sErr *ceriumsql.Error
 		if !errors.As(err, &sErr) {
-			t.Fatalf("PgError.Unwrap() should preserve *supersql.Error chain")
+			t.Fatalf("PgError.Unwrap() should preserve *ceriumsql.Error chain")
 		}
 		return pgErr
 	}
@@ -729,10 +729,10 @@ func TestPgxDeferrablePoolHooksDeallocateAndAtomicClose(t *testing.T) {
 	discardNextRelease := false
 
 	pool, err := pgx.OpenPoolWithConfig(ctx, pgx.PoolConfig{
-		OpenOptions: supersql.OpenOptions{
+		OpenOptions: ceriumsql.OpenOptions{
 			Directory:   dir,
 			Clock:       newTestClock(),
-			Maintenance: supersql.MaintenanceConfig{Disabled: true},
+			Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 		},
 		MaxConns: 4,
 		BeforeConnect: func(_ context.Context, _ *pgx.PoolConfig) error {

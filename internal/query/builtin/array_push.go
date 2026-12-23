@@ -4,7 +4,7 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func appendArray(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

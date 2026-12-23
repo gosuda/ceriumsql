@@ -8,7 +8,7 @@ import (
 	"hash/crc32"
 	"io"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // ComputeChecksum hashes the canonical batch, excluding checksum fields. It

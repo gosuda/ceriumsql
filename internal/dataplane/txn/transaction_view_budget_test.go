@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // catalogDependencies builds a declared read set shaped like the one binding

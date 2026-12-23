@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func TestOrderedSetSeparatesDirectAndAggregatedArguments(t *testing.T) {

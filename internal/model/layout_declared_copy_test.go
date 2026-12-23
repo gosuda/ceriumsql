@@ -3,7 +3,7 @@ package model_test
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Declared signature layouts may carry pseudo-type marker leaves inside a

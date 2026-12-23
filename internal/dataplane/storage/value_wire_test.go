@@ -7,8 +7,8 @@ import (
 	"math"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestValueWirePreservesFloatingPointBits(t *testing.T) {

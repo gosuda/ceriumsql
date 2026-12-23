@@ -1,4 +1,4 @@
-# Continuous integration for the SuperSQL repository.
+# Continuous integration for the CeriumSQL repository.
 #
 # Actions are pinned to full commit SHAs because a tag can be moved; the
 # trailing comment records the release tag each SHA was resolved from.
@@ -170,7 +170,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      SUPERSQL_PG184_DSN: postgres://postgres:pw@localhost:5432/postgres?sslmode=disable
+      CERIUMSQL_PG184_DSN: postgres://postgres:pw@localhost:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -185,8 +185,8 @@ jobs:
     # finish in one process inside the 180-minute job budget: one Catalog is
     # reused for the whole run, so per-statement cost grows along the schedule
     # (exceeding 360 minutes in a single process). Each shard runs a disjoint
-    # file subset (SUPERSQL_REGRESS_FILES keeps schedule order) in its own
-    # process with a fresh Catalog, prefixed with SUPERSQL_REGRESS_PREAMBLE
+    # file subset (CERIUMSQL_REGRESS_FILES keeps schedule order) in its own
+    # process with a fresh Catalog, prefixed with CERIUMSQL_REGRESS_PREAMBLE
     # (test_setup) so shared setup fixtures exist on every shard without
     # duplicating test_setup on shard 1. This embedded-catalog test needs no
     # PostgreSQL service container. Every schedule file appears in exactly one
@@ -224,9 +224,9 @@ jobs:
         # The workflow has no schedule trigger, so the corpus is always the
         # pinned 18.4 reference; the test default is the same value.
         env:
-          SUPERSQL_REGRESS_CORPORA: postgres184
-          SUPERSQL_REGRESS_PREAMBLE: test_setup
-          SUPERSQL_REGRESS_FILES: ${{ matrix.files }}
+          CERIUMSQL_REGRESS_CORPORA: postgres184
+          CERIUMSQL_REGRESS_PREAMBLE: test_setup
+          CERIUMSQL_REGRESS_FILES: ${{ matrix.files }}
         run: NEOSEPIA_POSTGRES_REGRESS=1 go test -count=1 -timeout 0 -run '^TestPostgres18OfficialRegression$' -v .
 
   pg184-verdict:

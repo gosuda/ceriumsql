@@ -4,8 +4,8 @@ import (
 	"iter"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func (b *binder) signaturesNamed(name string) iter.Seq[builtin.Signature] {

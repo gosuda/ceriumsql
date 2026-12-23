@@ -3,7 +3,7 @@ package builtin
 import (
 	"strings"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // jsonDatetimeText converts ISO SQL output to the SQL/JSON datetime spelling.

@@ -3,11 +3,11 @@ package exec
 import (
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/query/exec/aggregate"
-	"gosuda.org/supersql/internal/query/exec/groupingset"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/query/exec/aggregate"
+	"gosuda.org/ceriumsql/internal/query/exec/groupingset"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func (c *invocation) groupingSets(node physical.NodeSpec, graph *ir.Graph, relation ir.Rel, input storage.BatchCursor, options aggregate.Options) (storage.BatchCursor, error) {

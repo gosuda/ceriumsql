@@ -9,9 +9,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // DeclarationIdentityAllocator reserves identities in the caller's statement.
@@ -707,9 +707,9 @@ func BindCreateTable(ctx context.Context, statement *zpgparse.CreateStmt, snapsh
 		if len(meta.Columns) >= options.Descriptors.MaxItems {
 			return nil, model.ErrDescriptorLimit
 		}
-		name := "__supersql_row_identity"
+		name := "__ceriumsql_row_identity"
 		for suffix := 1; columnNames[name] != 0; suffix++ {
-			name = "__supersql_row_identity_" + strconv.Itoa(suffix)
+			name = "__ceriumsql_row_identity_" + strconv.Itoa(suffix)
 		}
 		column := meta.ColumnIDHighWatermark + 1
 		layout := model.TypeLayout{Type: model.Type{ID: 17, Storage: model.TypeBytes, Modifier: -1}}

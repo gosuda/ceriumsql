@@ -12,16 +12,16 @@ func TestProtectedRoleSettingsRejectPrivilegeEscalation(t *testing.T) {
 	// All direct writes via Set, Reset, or SetConfig to role/session identity
 	// parameters must fail with SQLSTATE 42501.
 	protected := []string{
-		"supersql.active_role",
-		"SuperSQL.Active_Role",
-		"supersql.session_user",
-		"SUPERSQL.SESSION_USER",
+		"ceriumsql.active_role",
+		"CeriumSQL.Active_Role",
+		"ceriumsql.session_user",
+		"CERIUMSQL.SESSION_USER",
 		"role",
 		"ROLE",
 		"session_authorization",
 		"SESSION_AUTHORIZATION",
 	}
-	val := "supersql"
+	val := "ceriumsql"
 	for _, name := range protected {
 		if _, err := s.SetConfig(ctx, name, &val, false); err == nil {
 			t.Fatalf("SetConfig(%q, false) succeeded, want 42501", name)
@@ -38,7 +38,7 @@ func TestProtectedRoleSettingsRejectPrivilegeEscalation(t *testing.T) {
 		} else {
 			requireCode(t, err, "42501")
 		}
-		if _, err := s.Set(ctx, name, "supersql", SessionScope); err == nil {
+		if _, err := s.Set(ctx, name, "ceriumsql", SessionScope); err == nil {
 			t.Fatalf("Set(%q) succeeded, want 42501", name)
 		} else {
 			requireCode(t, err, "42501")

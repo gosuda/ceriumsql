@@ -3,8 +3,8 @@ package neosepia
 import (
 	"sync"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 // Source metadata is admitted separately. This invocation-owned ledger accounts

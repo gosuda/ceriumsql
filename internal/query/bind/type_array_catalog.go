@@ -1,8 +1,8 @@
 package bind
 
 import (
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func (b *binder) declaredArrayType(element model.TypeLayout, parent model.ObjectID, pos int) (model.TypeID, error) {

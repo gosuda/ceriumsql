@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 type primitiveOp uint8
 

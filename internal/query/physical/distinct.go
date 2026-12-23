@@ -3,7 +3,7 @@ package physical
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (p *Plan) validateDistinctOrder(ctx context.Context, n NodeSpec, logical ir.Rel) error {

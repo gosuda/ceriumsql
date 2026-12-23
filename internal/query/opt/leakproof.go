@@ -1,9 +1,9 @@
 package opt
 
 import (
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 const defaultLeakproofMaxDepth uint32 = 64
@@ -391,7 +391,7 @@ func isStringComparisonFn(id model.FunctionID) bool {
 
 // isCertifiedLeakproofComparisonFn is the explicit, audited allowlist of 138
 // built-in comparison functions verified directly against both PostgreSQL 18.4's
-// proleakproof metadata (builtin.Signature.Leakproof == true) and SuperSQL's
+// proleakproof metadata (builtin.Signature.Leakproof == true) and CeriumSQL's
 // internal/query/builtin/ kernel implementations to have zero SQL error paths
 // and zero side effects.
 //

@@ -1,6 +1,6 @@
 package ir
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func (g *Graph) validateSeries(n Rel, outputs []model.SlotID) error {
 	if len(outputs) < 1 || len(outputs) > 2 || n.expressions.count < 2 || n.expressions.count > 4 {

@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"gosuda.org/supersql/internal/query/builtin/internal/tzrule"
+	"gosuda.org/ceriumsql/internal/query/builtin/internal/tzrule"
 )
 
 type zone struct {

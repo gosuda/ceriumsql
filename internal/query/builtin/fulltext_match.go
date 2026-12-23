@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type tsMatchSpan struct{ start, end int }

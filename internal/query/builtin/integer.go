@@ -3,7 +3,7 @@ package builtin
 import (
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func integerLimits(id model.TypeID) (int64, int64) {

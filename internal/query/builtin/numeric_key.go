@@ -6,8 +6,8 @@ import (
 	"errors"
 	"strings"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/decimalint"
 )
 
 const (

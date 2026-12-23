@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type inheritedColumnSource struct {

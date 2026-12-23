@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func arrayPositionTestCallable(t *testing.T, id model.FunctionID, elementID model.TypeID, storage model.DataType, options ResolveOptions) Callable {

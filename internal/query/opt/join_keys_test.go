@@ -3,9 +3,9 @@ package opt
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 func joinHasAlgorithm(t *testing.T, plan *physical.Plan, maxBytes uint64, alg physical.Algorithm) bool {

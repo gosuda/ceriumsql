@@ -4,9 +4,9 @@ import (
 	"context"
 	"strconv"
 
-	"gosuda.org/supersql/internal/query/catalogrel"
+	"gosuda.org/ceriumsql/internal/query/catalogrel"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type settingRuntime struct {

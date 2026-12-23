@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bytes"
@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestGrantRevokeTableViewSequenceSchemaFunction(t *testing.T) {
@@ -158,7 +158,7 @@ func TestGrantRevokeTableViewSequenceSchemaFunction(t *testing.T) {
 	mustExec(`RESET ROLE`)
 	mustExec(`GRANT SELECT ON items_view, items_invoker, items_mv TO bob`)
 	mustExec(`SET ROLE bob`)
-	// bob has NO SELECT on items, yet items_view runs under owner (supersql) -> succeeds!
+	// bob has NO SELECT on items, yet items_view runs under owner (ceriumsql) -> succeeds!
 	out = mustExec(`SELECT count(*) FROM items_view`)
 	if out.Rows[0][0].IntVal != 4 {
 		t.Fatalf("bob items_view count = %d, want 4", out.Rows[0][0].IntVal)
@@ -645,7 +645,7 @@ func TestGrantRevokeGrantorIsolation(t *testing.T) {
 	mustExec(`CREATE TABLE shared_tbl (id int PRIMARY KEY)`)
 	mustExec(`INSERT INTO shared_tbl VALUES (1)`)
 
-	// Owner (supersql) grants SELECT to carol, and SELECT WITH GRANT OPTION to alice.
+	// Owner (ceriumsql) grants SELECT to carol, and SELECT WITH GRANT OPTION to alice.
 	mustExec(`GRANT SELECT ON shared_tbl TO carol`)
 	mustExec(`GRANT SELECT ON shared_tbl TO alice WITH GRANT OPTION`)
 

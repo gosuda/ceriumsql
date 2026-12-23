@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // The state tests supply only the catalog entries they use. This is not a

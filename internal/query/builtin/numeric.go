@@ -6,9 +6,9 @@ import (
 
 	"strings"
 
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/decimalint"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Decimal work bounds are independent of the caller's output quota.

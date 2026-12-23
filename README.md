@@ -1,13 +1,13 @@
-# SuperSQL
+# CeriumSQL
 
-SuperSQL is an embedded PostgreSQL 18 database written in pure Go (`CGO_ENABLED=0`). Transactions default to serializable isolation and read timestamps from an explicit `clock.Clock` passed when opening the database, using `clock/local` for a single process or `clock/gstime` with an external clock. Because opening a database requires a clock, there is no `sql.Open` DSN driver.
+CeriumSQL is an embedded PostgreSQL 18 database written in pure Go (`CGO_ENABLED=0`). Transactions default to serializable isolation and read timestamps from an explicit `clock.Clock` passed when opening the database, using `clock/local` for a single process or `clock/gstime` with an external clock. Because opening a database requires a clock, there is no `sql.Open` DSN driver.
 
 ## Install
 
 Requires Go 1.27+. The repository is private for now, so configure GitHub credentials and `GOPRIVATE`:
 
 ```sh
-GOPRIVATE=gosuda.org/supersql go get gosuda.org/supersql@<commit-sha>
+GOPRIVATE=gosuda.org/ceriumsql go get gosuda.org/ceriumsql@<commit-sha>
 ```
 
 Inside `gosuda/0` the root `go.work` picks this up locally.
@@ -26,12 +26,12 @@ import (
 	"fmt"
 	"io"
 
-	supersql "gosuda.org/supersql"
-	localclock "gosuda.org/supersql/clock/local"
+	ceriumsql "gosuda.org/ceriumsql"
+	localclock "gosuda.org/ceriumsql/clock/local"
 )
 
 func runReadme(ctx context.Context, dir string, out io.Writer) error {
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory: dir,
 		Clock:     localclock.New(),
 	})
@@ -79,7 +79,7 @@ func runReadme(ctx context.Context, dir string, out io.Writer) error {
 
 <!-- docgen:end readme-example -->
 
-Besides `database/sql`, the module ships `gosuda.org/supersql/pgx` (an in-process `pgx/v5`-compatible pool) and `gosuda.org/supersql/pgwire` (a Postgres v3 TCP listener for `psql` or ORMs).
+Besides `database/sql`, the module ships `gosuda.org/ceriumsql/pgx` (an in-process `pgx/v5`-compatible pool) and `gosuda.org/ceriumsql/pgwire` (a Postgres v3 TCP listener for `psql` or ORMs).
 
 ## Compatibility
 

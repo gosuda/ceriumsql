@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
@@ -16,8 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gosuda.org/supersql/internal/model"
-	qcopy "gosuda.org/supersql/internal/query/copy"
+	"gosuda.org/ceriumsql/internal/model"
+	qcopy "gosuda.org/ceriumsql/internal/query/copy"
 )
 
 // regressUpdate rewrites the committed per-file regression baselines under
@@ -37,9 +37,9 @@ var regressUpdate = flag.Bool("update", false, "rewrite the regression baseline 
 // testdata/postgres184 is the pinned PostgreSQL 18.4 reference corpus and runs
 // by default. testdata/postgres is the REL_18_STABLE auxiliary corpus; 189 of
 // its 233 files are byte-identical to the reference, so it runs only when
-// SUPERSQL_REGRESS_CORPORA names it (comma-separated: postgres184,postgres).
-// SUPERSQL_REGRESS_FILES narrows a run to the named schedule files.
-// SUPERSQL_REGRESS_PREAMBLE names schedule files (such as test_setup) that are
+// CERIUMSQL_REGRESS_CORPORA names it (comma-separated: postgres184,postgres).
+// CERIUMSQL_REGRESS_FILES narrows a run to the named schedule files.
+// CERIUMSQL_REGRESS_PREAMBLE names schedule files (such as test_setup) that are
 // always included in schedule order without duplication when narrowing a run.
 func TestPostgres18OfficialRegression(t *testing.T) {
 	if os.Getenv("NEOSEPIA_POSTGRES_REGRESS") != "1" {
@@ -53,11 +53,11 @@ func TestPostgres18OfficialRegression(t *testing.T) {
 	}
 }
 
-// regressionCorpora returns the corpora SUPERSQL_REGRESS_CORPORA names, in the
+// regressionCorpora returns the corpora CERIUMSQL_REGRESS_CORPORA names, in the
 // order given; unset selects the 18.4 reference corpus.
 func regressionCorpora(t *testing.T) []string {
 	t.Helper()
-	raw := os.Getenv("SUPERSQL_REGRESS_CORPORA")
+	raw := os.Getenv("CERIUMSQL_REGRESS_CORPORA")
 	if raw == "" {
 		raw = "postgres184"
 	}
@@ -68,7 +68,7 @@ func regressionCorpora(t *testing.T) []string {
 		case "postgres184", "postgres":
 			corpora = append(corpora, filepath.Join("testdata", name))
 		default:
-			t.Fatalf("SUPERSQL_REGRESS_CORPORA names %q; want postgres184 or postgres", name)
+			t.Fatalf("CERIUMSQL_REGRESS_CORPORA names %q; want postgres184 or postgres", name)
 		}
 	}
 	return corpora
@@ -211,7 +211,7 @@ func runRegressionSchedule(t *testing.T, corpus string, unsupported map[string]b
 	var totals regressionCounts
 	byState := make(map[string]int)
 	unsupportedLeaks := 0
-	// The diagnostic is inert unless SUPERSQL_REGRESS_DUMP names a directory.
+	// The diagnostic is inert unless CERIUMSQL_REGRESS_DUMP names a directory.
 	dump := newRegressionDump(t, corpus)
 	for _, name := range files {
 		source, err := os.ReadFile(filepath.Join(corpus, "sql", name+".sql"))
@@ -512,7 +512,7 @@ type regCluster struct {
 }
 
 // regressionDump collects per-corpus failure detail for the C2 triage rule when
-// SUPERSQL_REGRESS_DUMP names a directory. A nil dump is inert, so the default
+// CERIUMSQL_REGRESS_DUMP names a directory. A nil dump is inert, so the default
 // test behavior is unchanged.
 type regressionDump struct {
 	corpusDir string
@@ -523,10 +523,10 @@ type regressionDump struct {
 }
 
 // newRegressionDump returns the diagnostic sink for one corpus, or nil when
-// SUPERSQL_REGRESS_DUMP is unset.
+// CERIUMSQL_REGRESS_DUMP is unset.
 func newRegressionDump(t *testing.T, corpus string) *regressionDump {
 	t.Helper()
-	dir := os.Getenv("SUPERSQL_REGRESS_DUMP")
+	dir := os.Getenv("CERIUMSQL_REGRESS_DUMP")
 	if dir == "" {
 		return nil
 	}
@@ -626,7 +626,7 @@ func (dump *regressionDump) write(t *testing.T, totals regressionCounts, unsuppo
 	}
 	t.Helper()
 	header := fmt.Sprintf(
-		"# SUPERSQL_REGRESS_DUMP corpus=%s\n# statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d\n",
+		"# CERIUMSQL_REGRESS_DUMP corpus=%s\n# statements=%d pass=%d expected_error=%d unsupported=%d dependent=%d client=%d unexpected_success=%d failed=%d\n",
 		dump.corpus, totals.total(), totals[regPass], totals[regExpectedError], totals[regUnsupported],
 		totals[regDependent], totals[regClient], totals[regUnexpectedSuccess], totals[regFailed])
 
@@ -1396,14 +1396,14 @@ func isDollarTagByte(c byte) bool {
 }
 
 // selectRegressionFiles narrows the schedule to the comma-separated file names
-// in SUPERSQL_REGRESS_FILES, keeping schedule order. Unset runs every file.
-// When SUPERSQL_REGRESS_PREAMBLE is set (for example, "test_setup"), those
+// in CERIUMSQL_REGRESS_FILES, keeping schedule order. Unset runs every file.
+// When CERIUMSQL_REGRESS_PREAMBLE is set (for example, "test_setup"), those
 // schedule files are always included in schedule order without duplication so
 // sharded runs preserve shared setup fixtures.
 func selectRegressionFiles(t *testing.T, files []string) []string {
 	t.Helper()
-	preamble := parseRegressionFileList(os.Getenv("SUPERSQL_REGRESS_PREAMBLE"))
-	raw := os.Getenv("SUPERSQL_REGRESS_FILES")
+	preamble := parseRegressionFileList(os.Getenv("CERIUMSQL_REGRESS_PREAMBLE"))
+	raw := os.Getenv("CERIUMSQL_REGRESS_FILES")
 	if raw == "" {
 		if len(preamble) > 0 {
 			known := make(map[string]bool, len(files))
@@ -1412,7 +1412,7 @@ func selectRegressionFiles(t *testing.T, files []string) []string {
 			}
 			for _, name := range preamble {
 				if !known[name] {
-					t.Fatalf("SUPERSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
+					t.Fatalf("CERIUMSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
 				}
 			}
 		}
@@ -1433,7 +1433,7 @@ func selectRegressionFiles(t *testing.T, files []string) []string {
 		}
 	}
 	for name := range wanted {
-		t.Fatalf("SUPERSQL_REGRESS_FILES/SUPERSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
+		t.Fatalf("CERIUMSQL_REGRESS_FILES/CERIUMSQL_REGRESS_PREAMBLE names %q, which the schedule does not list", name)
 	}
 	return selected
 }
@@ -1455,8 +1455,8 @@ func TestSelectRegressionFilesPreamble(t *testing.T) {
 	schedule := []string{"test_setup", "boolean", "int4", "select", "join"}
 
 	t.Run("full_schedule_when_files_unset", func(t *testing.T) {
-		t.Setenv("SUPERSQL_REGRESS_FILES", "")
-		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		t.Setenv("CERIUMSQL_REGRESS_FILES", "")
+		t.Setenv("CERIUMSQL_REGRESS_PREAMBLE", "test_setup")
 		got := selectRegressionFiles(t, schedule)
 		if strings.Join(got, ",") != "test_setup,boolean,int4,select,join" {
 			t.Fatalf("got %v, want full schedule", got)
@@ -1464,8 +1464,8 @@ func TestSelectRegressionFilesPreamble(t *testing.T) {
 	})
 
 	t.Run("prepends_preamble_in_schedule_order", func(t *testing.T) {
-		t.Setenv("SUPERSQL_REGRESS_FILES", "join,int4")
-		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		t.Setenv("CERIUMSQL_REGRESS_FILES", "join,int4")
+		t.Setenv("CERIUMSQL_REGRESS_PREAMBLE", "test_setup")
 		got := selectRegressionFiles(t, schedule)
 		if strings.Join(got, ",") != "test_setup,int4,join" {
 			t.Fatalf("got %v, want [test_setup int4 join]", got)
@@ -1473,8 +1473,8 @@ func TestSelectRegressionFilesPreamble(t *testing.T) {
 	})
 
 	t.Run("deduplicates_when_preamble_already_in_shard", func(t *testing.T) {
-		t.Setenv("SUPERSQL_REGRESS_FILES", "test_setup,boolean")
-		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "test_setup")
+		t.Setenv("CERIUMSQL_REGRESS_FILES", "test_setup,boolean")
+		t.Setenv("CERIUMSQL_REGRESS_PREAMBLE", "test_setup")
 		got := selectRegressionFiles(t, schedule)
 		if strings.Join(got, ",") != "test_setup,boolean" {
 			t.Fatalf("got %v, want [test_setup boolean]", got)
@@ -1482,8 +1482,8 @@ func TestSelectRegressionFilesPreamble(t *testing.T) {
 	})
 
 	t.Run("no_preamble_selects_only_requested_files", func(t *testing.T) {
-		t.Setenv("SUPERSQL_REGRESS_FILES", "select,boolean")
-		t.Setenv("SUPERSQL_REGRESS_PREAMBLE", "")
+		t.Setenv("CERIUMSQL_REGRESS_FILES", "select,boolean")
+		t.Setenv("CERIUMSQL_REGRESS_PREAMBLE", "")
 		got := selectRegressionFiles(t, schedule)
 		if strings.Join(got, ",") != "boolean,select" {
 			t.Fatalf("got %v, want [boolean select]", got)

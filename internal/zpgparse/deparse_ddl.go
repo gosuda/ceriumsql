@@ -1,7 +1,7 @@
 package zpgparse
 
 import (
-	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 func (w *deparseWriter) create(n *p.CreateStmt, foreign bool) {

@@ -3,9 +3,9 @@ package window
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (c *cursor) configureNumericRanges(ctx context.Context, available uint64) (uint64, error) {

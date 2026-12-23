@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestTimestampArithmeticPreservesPositiveRange(t *testing.T) {

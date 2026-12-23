@@ -6,9 +6,9 @@ import (
 	"io"
 	"time"
 
-	"gosuda.org/supersql/internal/query/exec"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/physical"
 )
 
 type Limits struct {
@@ -52,7 +52,7 @@ func WriteJSON(ctx context.Context, output io.Writer, graph *fragment.FragmentGr
 	if err != nil {
 		return err
 	}
-	w.raw(`{"Format":"supersql.plan.v1","Root":`)
+	w.raw(`{"Format":"ceriumsql.plan.v1","Root":`)
 	w.fixed(graph.Plan().Root())
 	if options.Planning != nil {
 		w.raw(`,"Planning Nanoseconds":`)

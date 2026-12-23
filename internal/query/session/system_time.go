@@ -13,13 +13,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // UTCConverter is borrowed; conversion must not acquire a live clock reading.
@@ -119,7 +119,7 @@ func ResolveSystemTime(ctx context.Context, parsed *zpgparse.ExtendedParseResult
 		compilerParameters[i] = expr.Parameter{Number: parameter.Number, Layout: paramTypes[parameter.Number-1]}
 	}
 	identity := sha256.New()
-	identity.Write([]byte("supersql/system-time/v1"))
+	identity.Write([]byte("ceriumsql/system-time/v1"))
 	systemTimeHashNumber(identity, uint64(statementIndex))
 	systemTimeHashNumber(identity, uint64(len(clauses)))
 	if err := systemTimeHashAST(identity, statement.Stmt, &budget); err != nil {

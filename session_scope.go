@@ -1,26 +1,26 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
 	"errors"
 	"sync/atomic"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/controlplane/schema"
-	controlstats "gosuda.org/supersql/internal/controlplane/statistics"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec/expr"
-	"gosuda.org/supersql/internal/query/fragment"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/query/normalize"
-	"gosuda.org/supersql/internal/query/opt"
-	"gosuda.org/supersql/internal/query/physical"
-	"gosuda.org/supersql/internal/query/procedural"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	controlstats "gosuda.org/ceriumsql/internal/controlplane/statistics"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec/expr"
+	"gosuda.org/ceriumsql/internal/query/fragment"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/normalize"
+	"gosuda.org/ceriumsql/internal/query/opt"
+	"gosuda.org/ceriumsql/internal/query/physical"
+	"gosuda.org/ceriumsql/internal/query/procedural"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 // sessionScope is one SQL session: its own settings, per-session sequence state

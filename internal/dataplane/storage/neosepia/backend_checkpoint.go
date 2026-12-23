@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 const checkpointMagic = "NSCP0001"

@@ -3,7 +3,7 @@ package ir
 import (
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func TestUnnestRejectsMalformedContracts(t *testing.T) {

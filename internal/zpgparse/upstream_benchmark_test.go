@@ -3,8 +3,8 @@ package zpgparse_test
 import (
 	"testing"
 
-	pg_query "gosuda.org/supersql/internal/zpgparse"
-	"gosuda.org/supersql/internal/zpgparse/parser"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/zpgparse/parser"
 )
 
 // Prevent compiler optimizations by assigning all results to global variables

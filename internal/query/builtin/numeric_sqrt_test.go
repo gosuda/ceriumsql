@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/decimalint"
+	"gosuda.org/ceriumsql/internal/decimalint"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func sqrtWorkspace(t *testing.T) *decimalint.Workspace {

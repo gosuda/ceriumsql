@@ -1,18 +1,18 @@
-package supersql
+package ceriumsql
 
 import (
 	"context"
 	"errors"
 	goruntime "runtime"
 
-	"gosuda.org/supersql/internal/controlplane/schema"
-	"gosuda.org/supersql/internal/dataplane/runtime"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/dataplane/txn"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/catalogrel"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/internal/controlplane/schema"
+	"gosuda.org/ceriumsql/internal/dataplane/runtime"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/txn"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/catalogrel"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 // ensureHistoryPolicy installs the durable retention policy when the database
@@ -96,7 +96,7 @@ func (database *Catalog) openCatalog(ctx context.Context) error {
 		Sequences:  database.sequences,
 		Features:   newStackSQLMetadata{}, Standards: newStackSQLMetadata{},
 		Database: catalogrel.Database{
-			OID: 16384, Name: "supersql", Owner: principal.OID(), Encoding: 6,
+			OID: 16384, Name: "ceriumsql", Owner: principal.OID(), Encoding: 6,
 			Collation: "C", CharacterType: "C", LocaleProvider: 'c', CollationOID: defaultCollation,
 			AllowConnections: true, ConnectionLimit: -1,
 			RoleOID: principal.OID(), RoleName: principal.Name(), RoleInherit: true,

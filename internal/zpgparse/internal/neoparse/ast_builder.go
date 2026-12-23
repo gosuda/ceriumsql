@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	pg_query "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	pg_query "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 func grammarUtilityRelation(relation, persistence any) *RangeVar {

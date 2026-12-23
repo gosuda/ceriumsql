@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func (b *binder) routineDefault(definition *model.ExpressionDefinition, target model.TypeLayout, scope *scope, pos int) (expression, error) {
@@ -27,7 +27,7 @@ func (b *binder) routineDefault(definition *model.ExpressionDefinition, target m
 	if err := decoder.Decode(&encoding); err != nil {
 		return expression{}, bindError("22023", "invalid routine default encoding", pos)
 	}
-	if encoding.Format != "supersql.routine-default" || encoding.Version != routineDefaultVersion || encoding.Root == 0 || int(encoding.Root) > len(encoding.Scalars) {
+	if encoding.Format != "ceriumsql.routine-default" || encoding.Version != routineDefaultVersion || encoding.Root == 0 || int(encoding.Root) > len(encoding.Scalars) {
 		return expression{}, bindError("22023", "invalid routine default root", pos)
 	}
 	if encoding.CollationStrength > collationExplicit {

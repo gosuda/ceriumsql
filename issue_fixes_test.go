@@ -1,4 +1,4 @@
-package supersql
+package ceriumsql
 
 import (
 	"bytes"
@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
-	qcopy "gosuda.org/supersql/internal/query/copy"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	qcopy "gosuda.org/ceriumsql/internal/query/copy"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func TestBatch1CoreIssueFixes(t *testing.T) {

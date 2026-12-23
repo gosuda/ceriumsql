@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func concatenateArrays(ctx context.Context, arguments []model.Value, callBudget CallBudget) (model.Value, error) {

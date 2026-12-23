@@ -1,9 +1,9 @@
-package supersql
+package ceriumsql
 
 import (
 	"errors"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // Error is a structured SQL diagnostic returned by the engine and its

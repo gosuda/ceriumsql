@@ -1,6 +1,6 @@
 package bind
 
-import "gosuda.org/supersql/internal/zpgparse"
+import "gosuda.org/ceriumsql/internal/zpgparse"
 
 // Components remain separate: a quoted identifier may itself contain dots.
 type relationQualifier struct {

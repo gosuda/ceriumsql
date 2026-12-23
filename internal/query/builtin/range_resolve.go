@@ -1,6 +1,6 @@
 package builtin
 
-import "gosuda.org/supersql/internal/model"
+import "gosuda.org/ceriumsql/internal/model"
 
 func rangeCallFamily(signature Signature, arguments []model.TypeLayout, result model.TypeLayout, options ResolveOptions) (RangeFamilyInfo, error) {
 	var family RangeFamilyInfo

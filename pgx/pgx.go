@@ -1,5 +1,5 @@
 // Package pgx provides a cleanroom, zero-external-dependency, in-process
-// pgx/v5-compatible API over supersql.
+// pgx/v5-compatible API over ceriumsql.
 package pgx
 
 import (
@@ -21,8 +21,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 var (
@@ -88,7 +88,7 @@ func sqlState(err error) string {
 	if errors.As(err, &pgErr) && pgErr.Code != "" {
 		return pgErr.Code
 	}
-	return supersql.SQLState(err)
+	return ceriumsql.SQLState(err)
 }
 
 func wrapPgError(err error) error {
@@ -99,7 +99,7 @@ func wrapPgError(err error) error {
 	if errors.As(err, &existing) {
 		return err
 	}
-	var sqlErr *supersql.Error
+	var sqlErr *ceriumsql.Error
 	if !errors.As(err, &sqlErr) {
 		return err
 	}
@@ -740,7 +740,7 @@ func (ident Identifier) Sanitize() string {
 
 // PoolConfig configures a Pool.
 type PoolConfig struct {
-	OpenOptions     supersql.OpenOptions
+	OpenOptions     ceriumsql.OpenOptions
 	MaxConns        int32
 	MinConns        int32
 	MaxConnLifetime time.Duration
@@ -914,7 +914,7 @@ func (s PoolStat) IdleConns() int32 { return int32(s.stats.Idle) }
 
 // Pool is a concurrency-safe connection pool compatible with pgxpool.Pool.
 type Pool struct {
-	connector     *supersql.Connector
+	connector     *ceriumsql.Connector
 	db            *sql.DB
 	ownsConnector bool
 	closed        atomic.Bool
@@ -923,14 +923,14 @@ type Pool struct {
 	afterRelease  func(*Conn) bool
 }
 
-// OpenPool opens a supersql database and returns a Pool over it.
-func OpenPool(ctx context.Context, opts supersql.OpenOptions) (*Pool, error) {
+// OpenPool opens a ceriumsql database and returns a Pool over it.
+func OpenPool(ctx context.Context, opts ceriumsql.OpenOptions) (*Pool, error) {
 	return OpenPoolWithConfig(ctx, PoolConfig{OpenOptions: opts})
 }
 
-// OpenPoolWithConfig opens a supersql database with pool sizing and lifecycle hooks.
+// OpenPoolWithConfig opens a ceriumsql database with pool sizing and lifecycle hooks.
 func OpenPoolWithConfig(ctx context.Context, cfg PoolConfig) (*Pool, error) {
-	connector, err := supersql.OpenConnector(ctx, cfg.OpenOptions)
+	connector, err := ceriumsql.OpenConnector(ctx, cfg.OpenOptions)
 	if err != nil {
 		return nil, wrapPgError(err)
 	}
@@ -962,10 +962,10 @@ func OpenPoolWithConfig(ctx context.Context, cfg PoolConfig) (*Pool, error) {
 	return pool, nil
 }
 
-// NewPoolFromConnector creates a Pool over an existing supersql.Connector.
+// NewPoolFromConnector creates a Pool over an existing ceriumsql.Connector.
 // Calling Close on the returned Pool closes its sql.DB pool; the caller retains
 // ownership of closing the Connector unless OpenPool constructed it.
-func NewPoolFromConnector(connector *supersql.Connector) *Pool {
+func NewPoolFromConnector(connector *ceriumsql.Connector) *Pool {
 	if connector == nil {
 		return &Pool{}
 	}
@@ -976,12 +976,12 @@ func NewPoolFromConnector(connector *supersql.Connector) *Pool {
 	}
 }
 
-// NewPoolFromCatalog creates a Pool over an already-opened supersql.Catalog.
-func NewPoolFromCatalog(catalog *supersql.Catalog) *Pool {
+// NewPoolFromCatalog creates a Pool over an already-opened ceriumsql.Catalog.
+func NewPoolFromCatalog(catalog *ceriumsql.Catalog) *Pool {
 	if catalog == nil {
 		return &Pool{}
 	}
-	connector := supersql.NewConnectorWithCatalog(catalog)
+	connector := ceriumsql.NewConnectorWithCatalog(catalog)
 	return NewPoolFromConnector(connector)
 }
 
@@ -1007,8 +1007,8 @@ func (p *Pool) StdDB() *sql.DB {
 	return p.db
 }
 
-// Catalog returns the underlying *supersql.Catalog.
-func (p *Pool) Catalog() *supersql.Catalog {
+// Catalog returns the underlying *ceriumsql.Catalog.
+func (p *Pool) Catalog() *ceriumsql.Catalog {
 	if p == nil || p.connector == nil {
 		return nil
 	}
@@ -1026,7 +1026,7 @@ func (p *Pool) Stat() PoolStat {
 // Ping verifies the pool can acquire a session and communicate with the engine.
 func (p *Pool) Ping(ctx context.Context) error {
 	if p == nil || p.db == nil {
-		return supersql.ErrDatabaseClosed
+		return ceriumsql.ErrDatabaseClosed
 	}
 	return wrapPgError(p.db.PingContext(ctx))
 }
@@ -1034,7 +1034,7 @@ func (p *Pool) Ping(ctx context.Context) error {
 // Acquire checks out an isolated session connection from the pool.
 func (p *Pool) Acquire(ctx context.Context) (*PoolConn, error) {
 	if p == nil || p.db == nil {
-		return nil, supersql.ErrDatabaseClosed
+		return nil, ceriumsql.ErrDatabaseClosed
 	}
 	for attempt := 0; attempt < 4; attempt++ {
 		pc, retry, err := p.acquireOnce(ctx)
@@ -1273,8 +1273,8 @@ type Conn struct {
 	prepared  map[string]string
 }
 
-// OpenConn opens a single dedicated session connection over supersql.OpenOptions.
-func OpenConn(ctx context.Context, opts supersql.OpenOptions) (*Conn, error) {
+// OpenConn opens a single dedicated session connection over ceriumsql.OpenOptions.
+func OpenConn(ctx context.Context, opts ceriumsql.OpenOptions) (*Conn, error) {
 	pool, err := OpenPool(ctx, opts)
 	if err != nil {
 		return nil, err

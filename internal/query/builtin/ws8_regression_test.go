@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type ws8TestRandom struct {
@@ -514,7 +514,7 @@ func TestWS8UUIDRolesSizesSleepInRangeAndTypmod(t *testing.T) {
 		MemoryBytes: 1 << 20,
 		Temporal:    ws8TestTemporal{ts: 0}, // 2000-01-01T00:00:00Z
 		Settings: ws8TestSettings{values: map[string]string{
-			"supersql.active_role":  "role_alice",
+			"ceriumsql.active_role":  "role_alice",
 			"session_authorization": "login_bob",
 		}},
 	}
@@ -548,7 +548,7 @@ func TestWS8UUIDRolesSizesSleepInRangeAndTypmod(t *testing.T) {
 	_, err = uuidv7Shift.Call(ctx, []model.Value{{Type: model.TypeInterval, IntervalVal: model.Interval{Months: -480}}}, budget)
 	requireReplacementSQLState(t, err, "22008")
 
-	// WS8-10: current_user/getpgusername read supersql.active_role, session_user reads session_authorization.
+	// WS8-10: current_user/getpgusername read ceriumsql.active_role, session_user reads session_authorization.
 	curUser, err := Resolve(745, ResolveOptions{})
 	if err != nil {
 		t.Fatal(err)

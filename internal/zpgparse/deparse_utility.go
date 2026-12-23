@@ -3,7 +3,7 @@ package zpgparse
 import (
 	"strings"
 
-	p "gosuda.org/supersql/internal/zpgparse/internal/pgproto"
+	p "gosuda.org/ceriumsql/internal/zpgparse/internal/pgproto"
 )
 
 func (w *deparseWriter) utilityStmt(node *p.Node) bool {

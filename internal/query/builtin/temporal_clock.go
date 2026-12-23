@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func temporalTransactionTimestamp(ctx context.Context, budget CallBudget) (int64, error) {

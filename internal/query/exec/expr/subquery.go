@@ -8,9 +8,9 @@ import (
 	"slices"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 var errArraySubqueryNull = &model.Error{Code: "22004", Message: "cannot accumulate null arrays"}

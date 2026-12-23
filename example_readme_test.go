@@ -1,4 +1,4 @@
-package supersql_test
+package ceriumsql_test
 
 import (
 	"context"
@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"io"
 
-	supersql "gosuda.org/supersql"
-	localclock "gosuda.org/supersql/clock/local"
+	ceriumsql "gosuda.org/ceriumsql"
+	localclock "gosuda.org/ceriumsql/clock/local"
 )
 
 func runReadme(ctx context.Context, dir string, out io.Writer) error {
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory: dir,
 		Clock:     localclock.New(),
 	})

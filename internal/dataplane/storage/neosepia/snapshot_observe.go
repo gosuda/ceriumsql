@@ -5,7 +5,7 @@ import (
 	"errors"
 	"math"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 var _ storage.SnapshotObserver = (*snapshotReader)(nil)

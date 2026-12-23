@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // matviewDB opens a connector-backed database with the shared base table used
@@ -811,7 +811,7 @@ func TestPhase5ModifyTriggerOnConflictBeforeUpdate(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected SQLSTATE 21000 for row inserted earlier in same command, got nil")
 		}
-		if got := supersql.SQLState(err); got != "21000" {
+		if got := ceriumsql.SQLState(err); got != "21000" {
 			t.Fatalf("SQLSTATE = %q (%v), want 21000", got, err)
 		}
 	})
@@ -860,7 +860,7 @@ func TestPhase5ModifyTriggerOnConflictBeforeUpdate(t *testing.T) {
 		if err == nil {
 			t.Fatalf("expected SQLSTATE 21000 for two applied updates on same row, got nil")
 		}
-		if got := supersql.SQLState(err); got != "21000" {
+		if got := ceriumsql.SQLState(err); got != "21000" {
 			t.Fatalf("SQLSTATE = %q (%v), want 21000", got, err)
 		}
 	})

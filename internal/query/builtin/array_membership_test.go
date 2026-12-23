@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func membershipCallable(t *testing.T, id model.FunctionID, layout model.TypeLayout, options ResolveOptions) Callable {

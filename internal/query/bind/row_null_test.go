@@ -2,8 +2,8 @@ package bind_test
 
 import (
 	"testing"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 func TestBindExplicitRowNullMetadata(t *testing.T) {

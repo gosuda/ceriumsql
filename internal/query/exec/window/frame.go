@@ -3,7 +3,7 @@ package window
 import (
 	"context"
 
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 type span struct{ start, end int64 }

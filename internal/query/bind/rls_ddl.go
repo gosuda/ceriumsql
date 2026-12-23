@@ -10,10 +10,10 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/controlplane/catalog"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/ir"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/controlplane/catalog"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // IsRoleOrPolicyCommand reports whether node is a native role or RLS policy
@@ -131,7 +131,7 @@ func bindCreateRole(ctx context.Context, statement *zpgparse.CreateRoleStmt, sna
 	}
 	grantorName := normalizeRoleName(options.Bind.CurrentRole)
 	if isBuiltinSuperuserAlias(grantorName) {
-		grantorName = "supersql"
+		grantorName = "ceriumsql"
 	}
 	for _, target := range memberTargets {
 		if target == roleName {
@@ -431,7 +431,7 @@ func bindGrantRole(ctx context.Context, statement *zpgparse.GrantRoleStmt, snaps
 		grantor = explicitGrantor
 	}
 	if isBuiltinSuperuserAlias(grantor) {
-		grantor = "supersql"
+		grantor = "ceriumsql"
 	}
 	var adminOpt, inheritOpt, setOpt *bool
 	for _, optNode := range statement.Opt {

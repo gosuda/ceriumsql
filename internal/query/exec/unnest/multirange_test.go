@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
-	"gosuda.org/supersql/internal/query/exec/unnest"
-	"gosuda.org/supersql/internal/query/ir"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/query/exec/unnest"
+	"gosuda.org/ceriumsql/internal/query/ir"
 )
 
 func TestMultirangeByteBackpressurePreservesPendingRangeAndOrdinality(t *testing.T) {

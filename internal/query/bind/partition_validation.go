@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/partition"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/partition"
 )
 
 func (b *binder) validatePartitionAttachment(ctx context.Context, parent, candidate *model.Descriptor, options CreateDeclarationOptions) error {

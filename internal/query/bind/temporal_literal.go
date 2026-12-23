@@ -3,8 +3,8 @@ package bind
 import (
 	"math"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 // Row expressions persist ASTs rather than constants. Record only the literal

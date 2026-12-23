@@ -8,8 +8,8 @@ import (
 	"errors"
 	"io"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec/rowstore"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec/rowstore"
 )
 
 // Each tape holds header, sorted rows, header, sorted rows, ... . Header rows

@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"context"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileUUID(signature Signature) scalarKernel {

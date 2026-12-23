@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 // encodeMultirange borrows an already sorted, disjoint, non-adjacent sequence.

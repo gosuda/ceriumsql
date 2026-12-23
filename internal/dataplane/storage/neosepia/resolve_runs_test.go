@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
 )
 
 func TestResolveRunsCancellationDoesNotInferAbort(t *testing.T) {

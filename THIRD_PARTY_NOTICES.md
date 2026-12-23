@@ -1,6 +1,6 @@
 # Third-party notices
 
-SuperSQL is distributed under the BSD-3-Clause license; see `LICENSE`
+CeriumSQL is distributed under the BSD-3-Clause license; see `LICENSE`
 (Copyright (c) 2026, gFire Special Interest Group). It depends on the third-party Go
 modules listed under "Go modules" and embeds the third-party sources and data listed
 under "Vendored sources and data". Every entry names its version, its license (SPDX

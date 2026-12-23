@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/query/session"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/query/session"
 )
 
 func temporalSessionFixture(t *testing.T) *sessionExecutionFixture {

@@ -75,7 +75,7 @@ func writeOpenOptions(g *generator, writer *mdWriter) error {
 	if !ok {
 		return fmt.Errorf("%s: OpenOptions not found", openOptionsFile)
 	}
-	writer.heading(2, "`supersql.OpenOptions`")
+	writer.heading(2, "`ceriumsql.OpenOptions`")
 	if doc := docFor(file, "OpenOptions"); doc != "" {
 		writer.paragraph(doc)
 	}
@@ -125,7 +125,7 @@ func writeCompactionConfig(g *generator, writer *mdWriter) error {
 			defaults = g.fieldValues(literal)
 		}
 	}
-	writer.heading(2, "`supersql.CompactionConfig`")
+	writer.heading(2, "`ceriumsql.CompactionConfig`")
 	writer.paragraph("`CompactionConfig` is a type alias of `neosepia.Limits`: the NeoSepia backend resource envelope covering resident handles, WAL, mutation and run preparation, read budgets and plan budgets. The zero value selects the defaults below; `neosepia.Open` rejects any zero bound or non-positive count, so a partially filled envelope is invalid rather than partially defaulted.")
 	writer.paragraph(fmt.Sprintf("%d fields; defaults are the `return Limits{...}` literal of `DefaultLimits` in `%s`.", len(fields), neosepiaConfigFile))
 	rows := make([][]string, 0, len(fields))
@@ -202,7 +202,7 @@ func writeCopyOptions(g *generator, writer *mdWriter) {
 	if err != nil || !ok {
 		return
 	}
-	writer.heading(2, "`supersql.CopyOptions`")
+	writer.heading(2, "`ceriumsql.CopyOptions`")
 	if doc := docFor(file, "CopyOptions"); doc != "" {
 		writer.paragraph(doc)
 	}
@@ -230,7 +230,7 @@ func writeMaintenanceConfig(g *generator, writer *mdWriter) {
 		if !ok {
 			continue
 		}
-		writer.heading(2, "`supersql.MaintenanceConfig`")
+		writer.heading(2, "`ceriumsql.MaintenanceConfig`")
 		if doc := docFor(file, "MaintenanceConfig"); doc != "" {
 			writer.paragraph(doc)
 		}

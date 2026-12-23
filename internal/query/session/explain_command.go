@@ -10,13 +10,13 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/locks"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/bind"
-	"gosuda.org/supersql/internal/query/exec"
-	qexplain "gosuda.org/supersql/internal/query/explain"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/locks"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/bind"
+	"gosuda.org/ceriumsql/internal/query/exec"
+	qexplain "gosuda.org/ceriumsql/internal/query/explain"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 type explainInvocation struct {

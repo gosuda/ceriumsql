@@ -7,10 +7,10 @@ import (
 	"reflect"
 	"testing"
 
-	"gosuda.org/supersql/internal/dataplane/routing"
-	"gosuda.org/supersql/internal/dataplane/storage"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/builtin"
+	"gosuda.org/ceriumsql/internal/dataplane/routing"
+	"gosuda.org/ceriumsql/internal/dataplane/storage"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/builtin"
 )
 
 func encoder(t *testing.T) storage.KeyEncoder {

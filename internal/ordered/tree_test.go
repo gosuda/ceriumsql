@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"gosuda.org/supersql/internal/ordered"
+	"gosuda.org/ceriumsql/internal/ordered"
 )
 
 type key int

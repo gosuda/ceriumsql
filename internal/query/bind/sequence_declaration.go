@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strconv"
 
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/zpgparse"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/zpgparse"
 )
 
 // BoundSequenceDefinition owns a configuration without autonomous allocation state.

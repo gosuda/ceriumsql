@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"testing"
 
-	"gosuda.org/supersql"
+	"gosuda.org/ceriumsql"
 )
 
 // These tests pin the differential-gate mismatches found against PostgreSQL
@@ -213,8 +213,8 @@ func TestAddUniqueConstraintOnIndexedTable(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `INSERT INTO tbl_include_unique1 VALUES (11, 2, 33)`); err != nil {
 		t.Fatalf("distinct (c1, c2) insert: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO tbl_include_unique1 VALUES (1, 2, 99)`); supersql.SQLState(err) != "23505" {
-		t.Fatalf("duplicate (c1, c2) insert err = %v (SQLSTATE %q), want 23505", err, supersql.SQLState(err))
+	if _, err := db.ExecContext(ctx, `INSERT INTO tbl_include_unique1 VALUES (1, 2, 99)`); ceriumsql.SQLState(err) != "23505" {
+		t.Fatalf("duplicate (c1, c2) insert err = %v (SQLSTATE %q), want 23505", err, ceriumsql.SQLState(err))
 	}
 	var rows int
 	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM tbl_include_unique1 WHERE c3 = 9`).Scan(&rows); err != nil {

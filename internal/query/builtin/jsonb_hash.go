@@ -5,7 +5,7 @@ import (
 	"math/bits"
 	"unsafe"
 
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 func compileJSONBHash(signature Signature) scalarKernel {

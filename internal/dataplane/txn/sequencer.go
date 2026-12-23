@@ -4,8 +4,8 @@ import (
 	"context"
 	"math"
 
-	"gosuda.org/supersql/clock"
-	"gosuda.org/supersql/internal/model"
+	"gosuda.org/ceriumsql/clock"
+	"gosuda.org/ceriumsql/internal/model"
 )
 
 type sequencingClock interface {

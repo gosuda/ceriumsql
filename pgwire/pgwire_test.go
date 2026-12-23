@@ -30,9 +30,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"gosuda.org/supersql"
-	"gosuda.org/supersql/internal/testclock"
-	"gosuda.org/supersql/pgwire"
+	"gosuda.org/ceriumsql"
+	"gosuda.org/ceriumsql/internal/testclock"
+	"gosuda.org/ceriumsql/pgwire"
 )
 
 func newTestClock() *testclock.Clock {
@@ -40,7 +40,7 @@ func newTestClock() *testclock.Clock {
 }
 
 type testServer struct {
-	connector *supersql.Connector
+	connector *ceriumsql.Connector
 	server    *pgwire.Server
 	addr      string
 	serveErr  chan error
@@ -54,10 +54,10 @@ func startTestServer(t *testing.T, cfg pgwire.Config) *testServer {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newTestClock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -230,8 +230,8 @@ func TestPgxSimpleAndExtendedTypes(t *testing.T) {
 	defer func() { _ = conn.Close(ctx) }()
 
 	// Verify server metadata reported during startup.
-	if v := conn.PgConn().ParameterStatus("server_version"); v != "18.4 (SuperSQL)" {
-		t.Fatalf("server_version = %q, want 18.4 (SuperSQL)", v)
+	if v := conn.PgConn().ParameterStatus("server_version"); v != "18.4 (CeriumSQL)" {
+		t.Fatalf("server_version = %q, want 18.4 (CeriumSQL)", v)
 	}
 	if ts.server.ActiveConnections() != 1 {
 		t.Fatalf("ActiveConnections = %d, want 1", ts.server.ActiveConnections())
@@ -289,7 +289,7 @@ func TestPgxSimpleAndExtendedTypes(t *testing.T) {
 		) RETURNING id
 	`,
 		int64(1), int16(42), int32(-1000), int64(9000000000),
-		float32(3.5), float64(6.25), true, "hello supersql", wantBytes,
+		float32(3.5), float64(6.25), true, "hello ceriumsql", wantBytes,
 		pgtype.UUID{Bytes: wantUUID, Valid: true},
 		pgtype.Date{Time: wantDate, Valid: true},
 		pgtype.Timestamp{Time: wantTS, Valid: true},
@@ -342,7 +342,7 @@ func TestPgxSimpleAndExtendedTypes(t *testing.T) {
 		if id != 1 || i2 != 42 || i4 != -1000 || i8 != 9000000000 {
 			t.Fatalf("mode=%v ints mismatch: %d %d %d %d", mode, id, i2, i4, i8)
 		}
-		if f4 != 3.5 || f8 != 6.25 || !b || txt != "hello supersql" {
+		if f4 != 3.5 || f8 != 6.25 || !b || txt != "hello ceriumsql" {
 			t.Fatalf("mode=%v scalars mismatch: %v %v %v %q", mode, f4, f8, b, txt)
 		}
 		if !bytes.Equal(rawBytes, wantBytes) {
@@ -1008,10 +1008,10 @@ func TestPgxWaitForNotificationAndListenAndServe(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
-	connector, err := supersql.OpenConnector(ctx, supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(ctx, ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newTestClock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)
@@ -1173,10 +1173,10 @@ func TestPreAuthShutdownAndRepeatedSSLReject(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 
-	connector, err := supersql.OpenConnector(t.Context(), supersql.OpenOptions{
+	connector, err := ceriumsql.OpenConnector(t.Context(), ceriumsql.OpenOptions{
 		Directory:   dir,
 		Clock:       newTestClock(),
-		Maintenance: supersql.MaintenanceConfig{Disabled: true},
+		Maintenance: ceriumsql.MaintenanceConfig{Disabled: true},
 	})
 	if err != nil {
 		t.Fatalf("OpenConnector: %v", err)

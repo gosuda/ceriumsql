@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"gosuda.org/supersql/internal/columnar"
-	"gosuda.org/supersql/internal/model"
-	"gosuda.org/supersql/internal/query/exec"
+	"gosuda.org/ceriumsql/internal/columnar"
+	"gosuda.org/ceriumsql/internal/model"
+	"gosuda.org/ceriumsql/internal/query/exec"
 )
 
 const pairedStatisticsProjection = `regr_count(y,x),regr_avgx(y,x),regr_avgy(y,x),
