@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -162,11 +163,38 @@ func (r *relationRuntime) ResolveRelation(ctx context.Context, text string, maxB
 		}
 		return 0, err
 	}
+	if oid, ok := r.resolveCatalogRelation(parts); ok {
+		return oid, nil
+	}
 	descriptor, _, err := bind.ResolveRelationName(ctx, r.catalog, r.path, parts)
 	if err != nil {
 		return 0, err
 	}
 	return descriptor.OID(), nil
+}
+
+func (r *relationRuntime) resolveCatalogRelation(parts []string) (model.OID, bool) {
+	if r.catalogRelations == nil || len(parts) == 0 || len(parts) > 2 {
+		return 0, false
+	}
+	name := parts[len(parts)-1]
+	if len(parts) == 2 {
+		if rel, ok := r.catalogRelations.Lookup(parts[0], name); ok && rel.Identity.RelationOID != 0 {
+			return rel.Identity.RelationOID, true
+		}
+		return 0, false
+	}
+	if !slices.Contains(r.path, "pg_catalog") {
+		if rel, ok := r.catalogRelations.Lookup("pg_catalog", name); ok && rel.Identity.RelationOID != 0 {
+			return rel.Identity.RelationOID, true
+		}
+	}
+	for _, schema := range r.path {
+		if rel, ok := r.catalogRelations.Lookup(schema, name); ok && rel.Identity.RelationOID != 0 {
+			return rel.Identity.RelationOID, true
+		}
+	}
+	return 0, false
 }
 func relationObject(kind model.ObjectKind) bool {
 	switch kind {
@@ -195,6 +223,17 @@ func (r *relationRuntime) RelationName(ctx context.Context, oid model.OID, maxBy
 	}
 	published, err := r.catalog.ResolveOID(ctx, oid)
 	if errors.Is(err, catalog.ErrUnknownObject) {
+		if r.catalogRelations != nil {
+			for _, rel := range r.catalogRelations.All() {
+				if rel.Identity.RelationOID != oid {
+					continue
+				}
+				if visibleOID, ok := r.resolveCatalogRelation([]string{rel.Name}); ok && visibleOID == oid {
+					return builtin.QuoteQualifiedName(ctx, []string{rel.Name}, maxBytes)
+				}
+				return builtin.QuoteQualifiedName(ctx, []string{rel.Namespace, rel.Name}, maxBytes)
+			}
+		}
 		return numericRelationName(oid, maxBytes)
 	}
 	if err != nil {

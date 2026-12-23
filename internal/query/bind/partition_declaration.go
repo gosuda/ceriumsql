@@ -293,7 +293,7 @@ func (b *binder) foldConstantScalar(ctx context.Context, id ir.ScalarID, layout 
 	maximum := min(limit, uint64(1<<62))
 	callable, err := builtin.ResolveTyped(ctx, signature.Function, layouts, layout, options, maximum)
 	if err != nil {
-		return model.Value{}, model.ErrValueBudget
+		return model.Value{}, err
 	}
 	remaining := maximum - callable.OwnedBytes()
 	value, err := callable.Call(ctx, arguments, builtin.CallBudget{OutputBytes: int64(remaining), MemoryBytes: remaining, Temporal: b.options.Temporal})

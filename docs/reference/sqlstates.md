@@ -17,7 +17,7 @@
 | 21000 | 21 | cardinality violation | 12 | internal/query/builtin/multirange_scalar.go:265 | model.Error Code field, sqlError call |
 | 22000 | 22 | data exception | 8 | internal/query/builtin/array_push.go:17 | sqlError call |
 | 22001 | 22 | data exception | 4 | internal/query/builtin/bit_string.go:183 | sqlError call |
-| 22003 | 22 | data exception | 117 | internal/controlplane/schema/identity.go:132 | bindError call, model.Error Code field, sqlError call |
+| 22003 | 22 | data exception | 118 | internal/controlplane/schema/identity.go:132 | bindError call, model.Error Code field, sqlError call |
 | 22004 | 22 | data exception | 26 | internal/query/builtin/aggregate_collection_scalar.go:89 | model.Error Code field, sqlError call |
 | 22005 | 22 | data exception | 2 | internal/query/procedural/execute.go:1644 | sqlError call |
 | 22007 | 22 | data exception | 4 | internal/query/builtin/interval_input.go:51 | sqlError call |
@@ -116,10 +116,10 @@
 | 44000 | 44 | with check option violation | 1 | internal/query/exec/modify/view.go:129 | model.Error Code field |
 | 53200 | 53 | insufficient resources | 24 | internal/controlplane/schema/jobs.go:59 | model.Error Code field |
 | 53300 | 53 | insufficient resources | 3 | internal/dataplane/txn/locks.go:25 | model.Error Code field |
-| 54000 | 54 | program limit exceeded | 501 | internal/controlplane/catalog/object_service.go:237 | bindError call, model.Error Code field, sqlError call |
+| 54000 | 54 | program limit exceeded | 502 | internal/controlplane/catalog/object_service.go:237 | bindError call, model.Error Code field, sqlError call |
 | 54001 | 54 | program limit exceeded | 23 | internal/query/bind/view_mutation.go:240 | bindError call, sqlError call |
 | 54023 | 54 | program limit exceeded | 3 | internal/query/bind/aggregate_order.go:14 | bindError call |
-| 55000 | 55 | object not in prerequisite state | 187 | bootstrap.go:87 | bindError call, model.Error Code field, sqlError call |
+| 55000 | 55 | object not in prerequisite state | 188 | bootstrap.go:87 | bindError call, model.Error Code field, sqlError call |
 | 55006 | 55 | object not in prerequisite state | 3 | internal/controlplane/schema/index_scheduler.go:27 | model.Error Code field |
 | 55P03 | 55 | object not in prerequisite state | 4 | internal/dataplane/txn/locks.go:28 | model.Error Code field |
 | 55P04 | 55 | object not in prerequisite state | 1 | internal/query/builtin/declared_type.go:742 | model.Error Code field |

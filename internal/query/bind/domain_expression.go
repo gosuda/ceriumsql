@@ -5,6 +5,7 @@ import (
 
 	"gosuda.org/supersql/internal/dataplane/storage"
 	"gosuda.org/supersql/internal/model"
+	"gosuda.org/supersql/internal/query/builtin"
 	"gosuda.org/supersql/internal/query/ir"
 	"gosuda.org/supersql/internal/zpgparse"
 )
@@ -42,13 +43,13 @@ func RedefineDomainCheck(ctx context.Context, definition *model.ExpressionDefini
 	return redefined, bound.Dependencies, nil
 }
 
-func BindDomainCheck(ctx context.Context, definition *model.ExpressionDefinition, domain model.ObjectID, constraint model.ObjectID, base model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits) (*BoundColumnExpression, error) {
+func BindDomainCheck(ctx context.Context, definition *model.ExpressionDefinition, domain model.ObjectID, constraint model.ObjectID, base model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits, runtime ...builtin.ResolveOptions) (*BoundColumnExpression, error) {
 	if domain == 0 || constraint == 0 {
 		return nil, bindError("22023", "domain CHECK identities are required", 0)
 	}
 	boolean := model.TypeLayout{Type: model.Type{ID: 16, Modifier: -1, Storage: model.TypeBoolean}}
 	columns := []storage.ColumnLayout{{ID: 1, Type: base.Type, Children: base.Children}}
-	bound, err := bindRowExpression(ctx, definition, 0, columns, boolean, snapshot, limits, rowDomainCheck, constraint)
+	bound, err := bindRowExpression(ctx, definition, 0, columns, boolean, snapshot, limits, optionalBuiltinOptions(runtime), rowDomainCheck, constraint)
 	if err != nil {
 		return nil, err
 	}

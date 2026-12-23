@@ -296,25 +296,58 @@ func (database *Catalog) compose(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	indexExpressionOptions := session.IndexExpressionOptions{
+		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+		Builtin: builtins,
+	}
+	columnExpressionOptions := session.ColumnExpressionOptions{
+		Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
+		Builtin: builtins,
+	}
+	snapshotBuiltins := func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (builtin.ResolveOptions, error) {
+		runtimeOpts := *database.typeRuntimeOptions(builtins)
+		types, err := database.declaredTypes.Runtime(ctx, snapshot, runtimeOpts)
+		if err != nil {
+			return builtin.ResolveOptions{}, err
+		}
+		resolved := runtimeOpts.Expressions.Builtin
+		resolved.Types = types
+		return resolved, nil
+	}
 	if database.policies, err = schema.NewIndexPolicyProvider(ctx, schema.IndexPolicyOptions{
 		Catalog: database.catalog, Views: database.manager, Jobs: database.indexJobs,
 		Encoders: keyEncoders,
-		Expressions: session.IndexExpressionOptions{
-			Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-		}.ForSnapshot,
-		Columns: session.ColumnExpressionOptions{
-			Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-			Builtin: builtins,
-		}.ForSnapshot,
-		Generations: session.GenerationExpressionOptions{
-			Columns: session.ColumnExpressionOptions{
-				Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-				Builtin: builtins,
-			},
-			Indexes: session.IndexExpressionOptions{
-				Binding: database.irLimits(), Evaluation: expr.DefaultLimits(), InputBytes: 1 << 20, ResultBytes: 1 << 20,
-			},
-		}.ForSnapshot,
+		Expressions: func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (schema.IndexExpressions, error) {
+			resolved, err := snapshotBuiltins(ctx, snapshot)
+			if err != nil {
+				return nil, err
+			}
+			opts := indexExpressionOptions
+			opts.Builtin = resolved
+			return opts.ForSnapshot(ctx, snapshot)
+		},
+		Columns: func(ctx context.Context, snapshot *catalog.CatalogSnapshot) (schema.ColumnExpressions, error) {
+			resolved, err := snapshotBuiltins(ctx, snapshot)
+			if err != nil {
+				return nil, err
+			}
+			opts := columnExpressionOptions
+			opts.Builtin = resolved
+			return opts.ForSnapshot(ctx, snapshot)
+		},
+		Generations: func(ctx context.Context, snapshot *catalog.CatalogSnapshot, job schema.JobDefinition) (schema.GenerationExpressions, error) {
+			resolved, err := snapshotBuiltins(ctx, snapshot)
+			if err != nil {
+				return nil, err
+			}
+			opts := session.GenerationExpressionOptions{
+				Columns: columnExpressionOptions,
+				Indexes: indexExpressionOptions,
+			}
+			opts.Columns.Builtin = resolved
+			opts.Indexes.Builtin = resolved
+			return opts.ForSnapshot(ctx, snapshot, job)
+		},
 		Limits: schema.IndexLimits{MetadataBytes: 8 << 20, EntryBytes: 32 << 20, MaxColumns: 1024},
 	}); err != nil {
 		return err

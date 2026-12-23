@@ -245,24 +245,43 @@ func redefineRowExpression(ctx context.Context, definition *model.ExpressionDefi
 	options.SearchPath = slices.Clone(encoding.SearchPath)
 	options.Collation = encoding.Collation
 	options.DefaultCollation = encoding.DefaultCollation
-	options.Builtin = encoding.Builtin
+	options.Builtin = mergeFrozenBuiltin(encoding.Builtin, options.Builtin)
 	return defineRowExpression(ctx, ast, table, columns, snapshot, options, purpose, targetColumn, target, constraint)
 }
 
-func BindGenerationTransform(ctx context.Context, definition *model.ExpressionDefinition, targetColumn model.ColumnID, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits) (*BoundIndexExpression, error) {
-	return bindRowExpression(ctx, definition, targetColumn, columns, result, snapshot, limits, rowGenerationTransform, 0)
+func mergeFrozenBuiltin(frozen, runtime builtin.ResolveOptions) builtin.ResolveOptions {
+	if frozen.Types == nil {
+		frozen.Types = runtime.Types
+	}
+	if frozen.InformationSchemaTypes == nil {
+		frozen.InformationSchemaTypes = runtime.InformationSchemaTypes
+	}
+	if frozen.InformationSchemaFunctions == nil {
+		frozen.InformationSchemaFunctions = runtime.InformationSchemaFunctions
+	}
+	return frozen
 }
 
+func optionalBuiltinOptions(opts []builtin.ResolveOptions) builtin.ResolveOptions {
+	if len(opts) == 0 {
+		return builtin.ResolveOptions{}
+	}
+	return opts[0]
+}
+
+func BindGenerationTransform(ctx context.Context, definition *model.ExpressionDefinition, targetColumn model.ColumnID, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits, runtime ...builtin.ResolveOptions) (*BoundIndexExpression, error) {
+	return bindRowExpression(ctx, definition, targetColumn, columns, result, snapshot, limits, optionalBuiltinOptions(runtime), rowGenerationTransform, 0)
+}
 
 // BindIndexExpression never reparses SQL. It rebinds the persisted parameterized
 // AST and checks its resolved semantic fingerprint before exposing executable IR.
-func BindIndexExpression(ctx context.Context, definition *model.ExpressionDefinition, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits) (*BoundIndexExpression, error) {
-	return bindRowExpression(ctx, definition, 0, columns, result, snapshot, limits, rowIndexKey, 0)
+func BindIndexExpression(ctx context.Context, definition *model.ExpressionDefinition, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits, runtime ...builtin.ResolveOptions) (*BoundIndexExpression, error) {
+	return bindRowExpression(ctx, definition, 0, columns, result, snapshot, limits, optionalBuiltinOptions(runtime), rowIndexKey, 0)
 }
 
 // BindStatisticsExpression rebinds a persisted statistics expression using its
 // frozen result layout and returns that layout with the executable expression.
-func BindStatisticsExpression(ctx context.Context, definition *model.ExpressionDefinition, columns []storage.ColumnLayout, snapshot CatalogSnapshot, limits ir.Limits) (*BoundIndexExpression, model.TypeLayout, error) {
+func BindStatisticsExpression(ctx context.Context, definition *model.ExpressionDefinition, columns []storage.ColumnLayout, snapshot CatalogSnapshot, limits ir.Limits, runtime ...builtin.ResolveOptions) (*BoundIndexExpression, model.TypeLayout, error) {
 	format, version := rowStatistics.encoding()
 	if definition == nil || definition.SemanticVersion != version {
 		return nil, model.TypeLayout{}, missing("statistics expression semantic encoding", 0)
@@ -274,14 +293,14 @@ func BindStatisticsExpression(ctx context.Context, definition *model.ExpressionD
 	if encoding.Target == nil || encoding.TargetColumn != 0 {
 		return nil, model.TypeLayout{}, bindError("42804", "statistics expression result type is unavailable", 0)
 	}
-	binding, err := bindRowExpression(ctx, definition, 0, columns, *encoding.Target, snapshot, limits, rowStatistics, 0)
+	binding, err := bindRowExpression(ctx, definition, 0, columns, *encoding.Target, snapshot, limits, optionalBuiltinOptions(runtime), rowStatistics, 0)
 	if err != nil {
 		return nil, model.TypeLayout{}, err
 	}
 	return binding, *encoding.Target, nil
 }
 
-func bindRowExpression(ctx context.Context, definition *model.ExpressionDefinition, targetColumn model.ColumnID, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits, purpose rowExpressionPurpose, constraint model.ObjectID) (*BoundIndexExpression, error) {
+func bindRowExpression(ctx context.Context, definition *model.ExpressionDefinition, targetColumn model.ColumnID, columns []storage.ColumnLayout, result model.TypeLayout, snapshot CatalogSnapshot, limits ir.Limits, runtime builtin.ResolveOptions, purpose rowExpressionPurpose, constraint model.ObjectID) (*BoundIndexExpression, error) {
 	format, version := purpose.encoding()
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -296,6 +315,7 @@ func bindRowExpression(ctx context.Context, definition *model.ExpressionDefiniti
 	if err != nil {
 		return nil, err
 	}
+	encoding.Builtin = mergeFrozenBuiltin(encoding.Builtin, runtime)
 	if encoding.TargetColumn != targetColumn || (encoding.Target != nil) != purpose.hasTarget() || encoding.ConstraintID != constraint {
 		return nil, bindError("42804", "row expression purpose or target changed", 0)
 	}
@@ -563,6 +583,7 @@ func bindParameterizedRow(ctx context.Context, ast *zpgparse.Node, encoding inde
 		}
 	}
 	evaluation := builtin.ResolveOptions{DefaultCollation: encoding.DefaultCollation, ExtraFloatDigits: 1, TimeZone: encoding.Builtin.TimeZone}
+	evaluation = mergeFrozenBuiltin(evaluation, encoding.Builtin)
 	return &BoundIndexExpression{Graph: graph, Root: e.id, Parameters: parameters, Result: e.typ, Builtin: evaluation, identities: identities}, b.dependencies, nil
 }
 

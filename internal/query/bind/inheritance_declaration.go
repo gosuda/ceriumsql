@@ -438,7 +438,7 @@ func transplantRowExpression(ctx context.Context, definition *model.ExpressionDe
 	options.SearchPath = slices.Clone(encoding.SearchPath)
 	options.Collation = encoding.Collation
 	options.DefaultCollation = encoding.DefaultCollation
-	options.Builtin = encoding.Builtin
+	options.Builtin = mergeFrozenBuiltin(encoding.Builtin, options.Builtin)
 	var targetLayout *model.TypeLayout
 	if purpose.hasTarget() {
 		targetLayout = &result

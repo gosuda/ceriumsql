@@ -35,6 +35,8 @@ func compileNativeScalar(signature Signature, options ResolveOptions) scalarKern
 		2364, 2365, 2366, 2367, 2368, 2369, 2370, 2377, 2378, 2379, 2380, 2381, 2382, 2383,
 		2520, 2521, 2522, 2523, 2524, 2525, 2526, 2527, 2528, 2529, 2530, 2531, 2532, 2533, 2546:
 		return compileNativeTemporal(signature, namedTimeZone{})
+	case 2218, 2219:
+		return compileRegclassCodec(signature)
 	case 4126, 4127, 4128, 4129, 4130, 4131, 4132, 4139, 4140, 4141:
 		return compileNativeInRange(signature)
 	default:

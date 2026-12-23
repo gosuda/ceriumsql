@@ -189,6 +189,7 @@ func (transactions *Transactions) bindTypeCommand(ctx context.Context, node *zpg
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
 	}
+	options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	bound, handled, bindErr := bind.BindTypeCommand(ctx, node, snapshot, options.Binding)
 	if !handled && bindErr == nil {
 		bindErr = errPreparedInvocation
@@ -308,6 +309,10 @@ func (transactions *Transactions) typeCommandLocks(ctx context.Context, bound *b
 				locked[rowSpec.Type.Array] = struct{}{}
 			}
 		}
+		if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
+			return nil, nil, nil, err
+		}
+		options.Binding.Bind.Builtin.Types = transactions.statementTypes
 		typed, cascadeIndexUpdates, indexDrops, planErr := bindTypeCascadeMetadata(ctx, dependents, snapshot, options.Binding)
 		if planErr != nil {
 			return nil, nil, nil, planErr
@@ -475,6 +480,10 @@ func (transactions *Transactions) stageTypeCommand(ctx context.Context, bound *b
 			}
 		}
 		if bound.Cascade() {
+			if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
+				return err
+			}
+			options.Binding.Bind.Builtin.Types = transactions.statementTypes
 			dependents, err := store.CompositeTypeDependents(ctx, snapshot, catalogUpdates, options.MaxDescriptors)
 			if err != nil {
 				return err

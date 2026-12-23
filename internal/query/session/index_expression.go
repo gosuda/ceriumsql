@@ -24,6 +24,7 @@ type IndexExpressionOptions struct {
 	Evaluation  expr.Limits
 	InputBytes  uint64
 	ResultBytes uint64
+	Builtin     builtin.ResolveOptions
 }
 
 // ForSnapshot supplies schema.IndexPolicyOptions.Expressions without pinning a
@@ -74,7 +75,7 @@ func (c *IndexExpressionCompiler) BindIndexExpression(ctx context.Context, defin
 	if c == nil {
 		return nil, expr.ErrInvalid
 	}
-	binding, err := bind.BindIndexExpression(ctx, definition, columns, result, c.snapshot, c.options.Binding)
+	binding, err := bind.BindIndexExpression(ctx, definition, columns, result, c.snapshot, c.options.Binding, c.options.Builtin)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +91,7 @@ func (c *IndexExpressionCompiler) CompileIndexExpression(ctx context.Context, de
 	if c == nil {
 		return nil, expr.ErrInvalid
 	}
-	binding, err := bind.BindIndexExpression(ctx, definition, columns, result, c.snapshot, c.options.Binding)
+	binding, err := bind.BindIndexExpression(ctx, definition, columns, result, c.snapshot, c.options.Binding, c.options.Builtin)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +134,7 @@ func (c *IndexExpressionCompiler) CompileStatisticsExpression(ctx context.Contex
 	if c == nil {
 		return nil, model.TypeLayout{}, expr.ErrInvalid
 	}
-	binding, result, err := bind.BindStatisticsExpression(ctx, definition, columns, c.snapshot, c.options.Binding)
+	binding, result, err := bind.BindStatisticsExpression(ctx, definition, columns, c.snapshot, c.options.Binding, c.options.Builtin)
 	if err != nil {
 		return nil, model.TypeLayout{}, err
 	}
@@ -205,7 +206,7 @@ func (c *IndexExpressionCompiler) compile(ctx context.Context, binding *bind.Bou
 	}
 	limits.MaxBytes = remaining
 	// Binding supplies the persisted context and fixed immutable output policy.
-	program, err := expr.Compile(ctx, binding.Graph, []ir.ScalarID{binding.Root}, expr.Options{Limits: limits, Parameters: parameters, Builtin: binding.Builtin})
+	program, err := expr.Compile(ctx, binding.Graph, []ir.ScalarID{binding.Root}, expr.Options{Limits: limits, Parameters: parameters, Builtin: mergeSessionBuiltin(binding.Builtin, c.options.Builtin)})
 	if err != nil {
 		return nil, nil, err
 	}

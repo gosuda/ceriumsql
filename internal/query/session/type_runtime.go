@@ -468,7 +468,7 @@ func (c *declaredTypeCompiler) CompileDomainCheck(ctx context.Context, types bui
 	if err != nil {
 		return nil, err
 	}
-	binding, err := bind.BindDomainCheck(ctx, constraint.Expression, domain.ID(), constraint.ID, base, c.snapshot, options.Binding)
+	binding, err := bind.BindDomainCheck(ctx, constraint.Expression, domain.ID(), constraint.ID, base, c.snapshot, options.Binding, options.Builtin)
 	if err != nil {
 		return nil, err
 	}

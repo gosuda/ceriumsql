@@ -55,7 +55,7 @@ func (c *GenerationExpressionCompiler) CompileIdentityDefault(ctx context.Contex
 }
 
 func (c *GenerationExpressionCompiler) CompileGenerationTransform(ctx context.Context, definition *model.ExpressionDefinition, target model.ColumnID, columns []storage.ColumnLayout, result model.TypeLayout) (txn.ValueExpression, error) {
-	binding, err := bind.BindGenerationTransform(ctx, definition, target, columns, result, c.transforms.snapshot, c.transforms.options.Binding)
+	binding, err := bind.BindGenerationTransform(ctx, definition, target, columns, result, c.transforms.snapshot, c.transforms.options.Binding, c.transforms.options.Builtin)
 	if err != nil {
 		return nil, err
 	}

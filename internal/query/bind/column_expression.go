@@ -87,7 +87,7 @@ func DefineStoredGenerated(ctx context.Context, ast *zpgparse.Node, table *model
 }
 
 func BindStoredGenerated(ctx context.Context, definition *model.ExpressionDefinition, column model.ColumnID, columns []storage.ColumnLayout, target model.TypeLayout, snapshot CatalogSnapshot, options Options) (*BoundColumnExpression, error) {
-	bound, err := bindRowExpression(ctx, definition, column, columns, target, snapshot, options.Limits, rowStoredGenerated, 0)
+	bound, err := bindRowExpression(ctx, definition, column, columns, target, snapshot, options.Limits, options.Builtin, rowStoredGenerated, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func BindCheck(ctx context.Context, definition *model.ExpressionDefinition, cons
 		return nil, bindError("22023", "CHECK requires a constraint identity", 0)
 	}
 	boolean := model.TypeLayout{Type: model.Type{ID: 16, Modifier: -1, Storage: model.TypeBoolean}}
-	bound, err := bindRowExpression(ctx, definition, 0, columns, boolean, snapshot, options.Limits, rowCheck, constraint)
+	bound, err := bindRowExpression(ctx, definition, 0, columns, boolean, snapshot, options.Limits, options.Builtin, rowCheck, constraint)
 	if err != nil {
 		return nil, err
 	}

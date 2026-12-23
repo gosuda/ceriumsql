@@ -735,7 +735,9 @@ func (transactions *Transactions) admitTemporaryDescriptors(ctx context.Context,
 		}
 		columns.Builtin.Types = transactions.statementTypes
 		columns.Temporal = transactions.temporal
-		declarationOptions := DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}
+		indexes := options.Indexes
+		indexes.Builtin = mergeSessionBuiltin(columns.Builtin, options.Indexes.Builtin)
+		declarationOptions := DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}
 		admitted, err := declarationTargets(ctx, transactions.transaction, snapshot, descriptors, declarationOptions, false)
 		if err != nil {
 			return err

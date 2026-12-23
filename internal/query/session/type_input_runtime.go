@@ -55,7 +55,7 @@ func (runtime *typeInputRuntime) ValidateTypeInput(ctx context.Context, input, t
 			values[i] = model.StringVal(text)
 		}
 		argument := model.Value{Type: model.TypeArray, ArrayVal: values, Dimensions: []model.ArrayDimension{{Length: int32(len(values)), LowerBound: 1}}}
-		result, err := modifier.Call(ctx, []model.Value{argument}, builtin.CallBudget{OutputBytes: 0, MemoryBytes: maxMemory, Temporal: runtime.temporal, Native: native})
+		result, err := modifier.Call(ctx, []model.Value{argument}, builtin.CallBudget{OutputBytes: 0, MemoryBytes: maxMemory, Temporal: runtime.temporal, Relations: runtime.relations, Native: native})
 		if err != nil {
 			return nil, err
 		}
@@ -74,7 +74,7 @@ func (runtime *typeInputRuntime) ValidateTypeInput(ctx context.Context, input, t
 	if err != nil {
 		return nil, err
 	}
-	_, err = codec.Input(ctx, []model.Value{model.StringVal(input)}, builtin.CallBudget{OutputBytes: maxOutput, MemoryBytes: maxMemory, Temporal: runtime.temporal, Native: native})
+	_, err = codec.Input(ctx, []model.Value{model.StringVal(input)}, builtin.CallBudget{OutputBytes: maxOutput, MemoryBytes: maxMemory, Temporal: runtime.temporal, Relations: runtime.relations, Native: native})
 	if err == nil {
 		return nil, nil
 	}
@@ -95,7 +95,9 @@ func softTypeInputError(err error) (*model.Error, bool) {
 	if !errors.As(err, &state) || state.Code == "" {
 		return nil, false
 	}
-	soft := len(state.Code) == 5 && (strings.HasPrefix(state.Code, "22") || state.Code == "23502" || state.Code == "23514")
+	soft := len(state.Code) == 5 && (strings.HasPrefix(state.Code, "22") || state.Code == "23502" || state.Code == "23514" ||
+		state.Code == "42P01" || state.Code == "3F000" || state.Code == "42601" || state.Code == "42602" || state.Code == "42622" ||
+		(state.Code == "0A000" && state.FeatureID == ""))
 	return state, soft
 }
 
@@ -120,6 +122,9 @@ func (runtime *typeInputRuntime) resolveTypeName(ctx context.Context, text strin
 			break
 		}
 		if found {
+			if err := bind.ValidateBuiltinType(info.ID, 0); err != nil {
+				return model.TypeLayout{}, builtin.TypeInfo{}, nil, err
+			}
 			layout, found = builtin.BuiltinTypeLayout(info.ID, -1)
 		}
 	}

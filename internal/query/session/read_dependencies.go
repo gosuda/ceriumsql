@@ -212,7 +212,7 @@ func (transactions *Transactions) statementScanDependenciesWithTrial(ctx context
 		trial.ValidateBound = nil
 		paramsReady := true
 		if len(options.Environment.Parameters) != 0 {
-			reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Environment.Parameters, trial.Normalize.Builtin, options.Environment.Limits, options.Environment.TextSearch)
+			reconciled, paramErr := reconcileBoundParameters(ctx, bound, options.Environment.Parameters, trial.Normalize.Builtin, options.Environment.Limits, options.Environment.TextSearch, options.Environment.Relations)
 			if paramErr != nil {
 				paramsReady = false
 			} else {

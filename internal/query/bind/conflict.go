@@ -326,7 +326,7 @@ func (b *binder) boundConflictExpression(target mutationTarget, def *model.Expre
 			layouts = append(layouts, storage.ColumnLayout{ID: c.ID, Type: c.Layout.Type, Children: c.Layout.Children})
 		}
 	}
-	return BindIndexExpression(b.ctx, def, layouts, layout, b.catalog, b.options.Limits)
+	return BindIndexExpression(b.ctx, def, layouts, layout, b.catalog, b.options.Limits, b.options.Builtin)
 }
 
 func (b *binder) inferenceMatches(target mutationTarget, keys []inferenceKey, predicate *BoundIndexExpression, index *model.IndexMetadata) (bool, error) {

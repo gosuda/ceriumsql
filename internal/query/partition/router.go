@@ -134,12 +134,23 @@ func NewRouter(ctx context.Context, options Options) (*Router, error) {
 			return nil, ErrInvalidHierarchy
 		}
 		class, found := builtin.LookupOperatorClass(key.OperatorClass)
-		if !found || class.InputType != key.Type.ID {
+		if !found {
 			return nil, ErrInvalidHierarchy
 		}
 		if router.strategy == 'h' {
 			if class.Method != "hash" || class.HashExtendedFunction == 0 {
 				return nil, ErrInvalidHierarchy
+			}
+			if class.InputType != key.Type.ID &&
+				!builtin.BinaryCoercibleTypes(key.Type, model.Type{ID: class.InputType, Storage: key.Type.Storage, Collation: key.Type.Collation}) &&
+				!model.IsPseudoTypeID(class.InputType) {
+				if options.Builtin.Types == nil {
+					return nil, ErrInvalidHierarchy
+				}
+				resolved, ok := options.Builtin.Types.ResolveType(key.Type.ID)
+				if !ok || (resolved.BaseLayout().Type.ID != class.InputType && !builtin.BinaryCoercibleTypes(resolved.BaseLayout().Type, model.Type{ID: class.InputType, Storage: resolved.BaseLayout().Type.Storage, Collation: resolved.BaseLayout().Type.Collation})) {
+					return nil, ErrInvalidHierarchy
+				}
 			}
 			integer := model.TypeLayout{Type: model.Type{ID: 20, Modifier: -1, Storage: model.TypeInt64}}
 			call, err := builtin.ResolveTyped(ctx, class.HashExtendedFunction, []model.TypeLayout{{Type: key.Type, Children: key.Children}, integer}, integer, options.Builtin, limits.MaxBytes-used)

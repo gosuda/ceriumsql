@@ -713,14 +713,14 @@ No resolved catalog objects.
 | internal/query/bind/index.go:162 | `access method "gin" does not support ordering options` |
 | internal/query/bind/index.go:165 | `access method "gin" does not support explicit collations` |
 | internal/query/bind/index.go:72 | `cross-database reference is not supported` |
-| internal/query/bind/index_expression.go:345 | `domain CHECK type identity changed` |
-| internal/query/bind/index_expression.go:348 | `row expression relation identity changed` |
-| internal/query/bind/index_expression.go:402 | `index expression dependency resolution changed` |
-| internal/query/bind/index_expression.go:406 | `index expression dependency resolution changed` |
-| internal/query/bind/index_expression.go:414 | `index expression semantic resolution changed` |
-| internal/query/bind/index_expression.go:631 | `domain CHECK type identity changed` |
-| internal/query/bind/index_expression.go:636 | `row expression relation identity changed` |
-| internal/query/bind/index_expression.go:681 | `index expression column type dependency changed` |
+| internal/query/bind/index_expression.go:365 | `domain CHECK type identity changed` |
+| internal/query/bind/index_expression.go:368 | `row expression relation identity changed` |
+| internal/query/bind/index_expression.go:422 | `index expression dependency resolution changed` |
+| internal/query/bind/index_expression.go:426 | `index expression dependency resolution changed` |
+| internal/query/bind/index_expression.go:434 | `index expression semantic resolution changed` |
+| internal/query/bind/index_expression.go:652 | `domain CHECK type identity changed` |
+| internal/query/bind/index_expression.go:657 | `row expression relation identity changed` |
+| internal/query/bind/index_expression.go:702 | `index expression column type dependency changed` |
 | internal/query/bind/index_expression_encoding.go:82 | `index expression uses a different timezone data revision` |
 | internal/query/bind/indirection.go:14 | `row expansion via * is not supported here` |
 | internal/query/bind/native_rows.go:290 | `could not determine row type for set-returning function` |

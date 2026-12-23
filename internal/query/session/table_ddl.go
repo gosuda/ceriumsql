@@ -155,6 +155,7 @@ func executeTableDeclaration(ctx context.Context, t *Transactions, options Table
 		if err := t.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 			return errors.Join(err, snapshot.Close(), view.Close())
 		}
+		options.Binding.Bind.Builtin.Types = t.statementTypes
 		bound, err := bindCommand(ctx, snapshot, options.Binding)
 		if err == nil {
 			bound, err = t.finalizeTableSequences(ctx, snapshot, bound)
@@ -213,9 +214,12 @@ func executeTableDeclaration(ctx context.Context, t *Transactions, options Table
 			}
 		}
 		columns := options.Columns
-		columns.Builtin = t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		columns.Builtin = mergeSessionBuiltin(t.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Columns.Builtin)
+		columns.Builtin.Types = t.statementTypes
 		columns.Temporal = t.temporal
-		declarationOptions := DeclarationOptions{Catalog: t.sequences.config.Catalog, Encoder: t.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}
+		indexes := options.Indexes
+		indexes.Builtin = mergeSessionBuiltin(columns.Builtin, options.Indexes.Builtin)
+		declarationOptions := DeclarationOptions{Catalog: t.sequences.config.Catalog, Encoder: t.options.KeyEncoder, Columns: columns, Indexes: indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes}
 		if stageTemporary {
 			if err := t.named.applyTemporaryDeclaration(bound); err != nil {
 				return errors.Join(err, snapshot.Close(), view.Close())

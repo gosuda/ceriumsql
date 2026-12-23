@@ -40,10 +40,10 @@ type ResolveOptions struct {
 	DateStyle                  DateStyle
 	DateOrder                  DateOrder
 	TimeZone                   TimeZoneContext
-	Types                      TypeResolver
-	Collations                 CollationResolver
-	InformationSchemaFunctions InformationSchemaFunctionResolver
-	InformationSchemaTypes     InformationSchemaTypeResolver
+	Types                      TypeResolver                      `json:"-"`
+	Collations                 CollationResolver                 `json:"-"`
+	InformationSchemaFunctions InformationSchemaFunctionResolver `json:"-"`
+	InformationSchemaTypes     InformationSchemaTypeResolver     `json:"-"`
 }
 
 func (options ResolveOptions) SameSemantics(other ResolveOptions) bool {

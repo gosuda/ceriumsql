@@ -168,7 +168,7 @@ func (c *ColumnExpressionCompiler) compile(ctx context.Context, binding *bind.Bo
 	}
 	limits := c.options.Evaluation
 	limits.MaxBytes = remaining
-	program, err := expr.Compile(ctx, binding.Graph, []ir.ScalarID{binding.Root}, expr.Options{Limits: limits, Parameters: parameters, Builtin: binding.Builtin, Functions: c.options.Functions})
+	program, err := expr.Compile(ctx, binding.Graph, []ir.ScalarID{binding.Root}, expr.Options{Limits: limits, Parameters: parameters, Builtin: mergeSessionBuiltin(binding.Builtin, c.options.Builtin), Functions: c.options.Functions})
 	if err != nil {
 		return nil, err
 	}
@@ -176,6 +176,19 @@ func (c *ColumnExpressionCompiler) compile(ctx context.Context, binding *bind.Bo
 		return nil, err
 	}
 	return &columnValueExpression{program: program, parameters: parameters, positions: positions, width: len(columns), purpose: purpose, inputBytes: c.options.InputBytes, resultBytes: c.options.ResultBytes, ownedBytes: c.options.Evaluation.MaxBytes - remaining + program.OwnedBytes()}, nil
+}
+
+func mergeSessionBuiltin(frozen, runtime builtin.ResolveOptions) builtin.ResolveOptions {
+	if frozen.Types == nil {
+		frozen.Types = runtime.Types
+	}
+	if frozen.InformationSchemaTypes == nil {
+		frozen.InformationSchemaTypes = runtime.InformationSchemaTypes
+	}
+	if frozen.InformationSchemaFunctions == nil {
+		frozen.InformationSchemaFunctions = runtime.InformationSchemaFunctions
+	}
+	return frozen
 }
 
 type columnValueExpression struct {

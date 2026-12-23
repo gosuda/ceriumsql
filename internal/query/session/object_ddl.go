@@ -362,6 +362,7 @@ func (transactions *Transactions) bindIdentitySequenceAlter(ctx context.Context,
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
 	}
+	options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	bound, bindErr := bind.BindIdentitySequenceAlter(ctx, statement, snapshot, options.Binding)
 	return bound, errors.Join(bindErr, snapshot.Close(), view.Close())
 }
@@ -1033,6 +1034,7 @@ func (transactions *Transactions) bindObjectCommand(ctx context.Context, node *z
 	if err := transactions.activateDeclaredTypes(ctx, snapshot, options.Binding.Bind.Builtin); err != nil {
 		return nil, errors.Join(err, snapshot.Close(), view.Close())
 	}
+	options.Binding.Bind.Builtin.Types = transactions.statementTypes
 	bound, handled, bindErr := bind.BindObjectCommand(ctx, node, snapshot, options.Binding)
 	if !handled && bindErr == nil {
 		bindErr = errPreparedInvocation
@@ -1129,9 +1131,12 @@ func (transactions *Transactions) stageTemporaryObjectCommand(ctx context.Contex
 				}
 			}
 			columns := options.Columns
-			columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+			columns.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Columns.Builtin)
+			columns.Builtin.Types = transactions.statementTypes
 			columns.Temporal = transactions.temporal
-			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, descriptors, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+			indexes := options.Indexes
+			indexes.Builtin = mergeSessionBuiltin(columns.Builtin, options.Indexes.Builtin)
+			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, descriptors, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
 			if err != nil {
 				return err
 			}
@@ -1164,9 +1169,12 @@ func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Contex
 			return nil, err
 		}
 		columns := options.Columns
-		columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+		columns.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Columns.Builtin)
+		columns.Builtin.Types = transactions.statementTypes
 		columns.Temporal = transactions.temporal
-		admitted, err := StageDeclaration(ctx, transactions.transaction, declaration, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+		indexes := options.Indexes
+		indexes.Builtin = mergeSessionBuiltin(columns.Builtin, options.Indexes.Builtin)
+		admitted, err := StageDeclaration(ctx, transactions.transaction, declaration, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
 		if err == nil && admitted != nil {
 			transactions.recordUncommittedTargets(admitted.targets)
 		}
@@ -1259,9 +1267,12 @@ func (transactions *Transactions) stageObjectCommandAdmission(ctx context.Contex
 				return err
 			}
 			columns := options.Columns
-			columns.Builtin = transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation)
+			columns.Builtin = mergeSessionBuiltin(transactions.settings.BuiltinOptions(options.Binding.Bind.Collation, options.Binding.Bind.DefaultCollation), options.Columns.Builtin)
+			columns.Builtin.Types = transactions.statementTypes
 			columns.Temporal = transactions.temporal
-			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, overlay, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: options.Indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
+			indexes := options.Indexes
+			indexes.Builtin = mergeSessionBuiltin(columns.Builtin, options.Indexes.Builtin)
+			admitted, err := admitDeclaration(ctx, transactions.transaction, snapshot, overlay, DeclarationOptions{Catalog: store, Encoder: transactions.options.KeyEncoder, Columns: columns, Indexes: indexes, Limits: options.Limits, PolicyBytes: options.PolicyBytes})
 			if err != nil {
 				return err
 			}
